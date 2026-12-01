@@ -5974,6 +5974,14 @@ Haluatko korvata sen?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>Ladattujen tietojen kirjoittaminen tiedostoon &apos;%1&apos; epäonnistui.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 XeSS FG:llä %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> auto</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12753,6 +12761,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation>Direct3D 11 -renderöijä toimii ominaisuustasolla 10.0. Tämä kokoonpano on TUKEMATON.
 Päivitä laitteistosi/ajurisi ennen kuin pyydät tukea.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS-kuvien generointi: kevyt tila (emulaattori ei pystynyt pitämään täyttä nopeutta).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS-kuvien generointi: takaisin pelin geometriaan.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14750,6 +14766,10 @@ Rekursiivinen skannaus vie enemmän aikaa, mutta tunnistaa tiedostot alikansiois
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>Ala:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Pakota NTSC (60 Hz) PAL-peleissä (kokeellinen)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15353,6 +15373,126 @@ Rekursiivinen skannaus vie enemmän aikaa, mutta tunnistaa tiedostot alikansiois
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation>NxAGSS laskeva näytteistys (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Kuvien generointi (kokeellinen, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Ota XeSS Frame Generation käyttöön</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Kerroin:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (kokeellinen)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (kokeellinen)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Näytä kuvien generoinnin tilastot</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Vianetsintänäkymä:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Pois (oletus)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Syöte: liikevektorit</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Syöte: syvyys</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Syöte: liikkeen lähde</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: merkitse generoidut kuvat</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: näytä vain generoidut kuvat</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: näytä vain generoidut kuvat (musta virheen sattuessa)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automaattinen (suositeltu)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Ohita pelin liikesumennus</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Liikevektorit:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Pelin geometria</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Kevyt (ilman geometriaa)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Huomautuksia (fg-exp, kokeellinen):&lt;/b&gt;&lt;br/&gt;&amp;bull; Vaatii Direct3D 12 -renderöijän laitteistorenderöinnillä, ikkunassa tai reunattomassa koko näytössä. Intel XeSS -kuvien generointi interpoloi kahden renderöidyn kuvan välillä GS-piirroista rakennettujen liikevektorien avulla.&lt;br/&gt;&amp;bull; Viive: kuvien generointi pidättää yhden renderöidyn kuvan, mikä lisää syöteviivettä. Tilastojen peittokuva näyttää mitatun viiveen.&lt;br/&gt;&amp;bull; Kertoimet: 2x on virallinen. 3x-6x NVIDIA/AMD-näytönohjaimilla käyttävät XeFG-kirjaston epävirallista paikkaa; vaihto 2x:n ja 3x+:n välillä luo swapchainin uudelleen.&lt;br/&gt;&amp;bull; Sulavuus: käytä koko näyttöä VRR-näytön (G-Sync/FreeSync) kanssa, tai kerrointa, jolla renderöidyt FPS x kerroin vastaa virkistystaajuutta (60 x 3 = 180 Hz). Ikkunassa kuvat pysyvät kiinteässä virkistysruudukossa.&lt;br/&gt;&amp;bull; Peleissä voi näkyä vääristymiä nopeissa kohteissa tai generointia ei tapahdu valikoissa ja videoissa.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dynaaminen kerroin (Automaattisen kanssa)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Vuorottelee kahta kerrointa osuakseen tarkasti tavoitteeseen. Lähempänä tavoitetta, mutta liike on epätasaisempaa.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dynaaminen: vuorottele kertoimia (epätasaisempi)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Näytettävä taajuus, johon dynaaminen kerroin pyrkii.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Tavoite: näytön virkistystaajuus</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Tavoite: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16839,6 +16979,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>Pakottaa FIFO:n käytön mailbox-esityksen sijasta, eli kaksinkertainen puskurointi kolminkertaisen sijasta. Yleensä tuloksena on huonompi kuvanrytmitys.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Pakota NTSC PAL-peleissä</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Kokeellinen. Kun PAL-peli asettaa videotilansa, pyydetään sen sijaan NTSC:tä, joten peli pyörii 60 Hz:llä 50 Hz:n sijaan. Pelit, jotka kompensoivat 50 Hz:ää, voivat pyöriä jopa 20 % liian nopeasti, ja kuvan alaosa voi leikkautua pois. Tulee voimaan pelin seuraavassa käynnistyksessä (tilatallennukset säilyttävät tilansa).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Ota XeSS Frame Generation käyttöön</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Kokeellinen. Lisää Intel XeSS Frame Generationilla yhden generoidun kuvan jokaisen kahden emuloidun kuvan väliin GS-geometriasta rekonstruoitujen liikevektorien perusteella. Vaatii Direct3D 12 -renderöijän ikkunassa tai reunattomassa koko näytön tilassa sekä pelin kuvataajuutta suuremman virkistystaajuuden.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Kerroin</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Näytä kuvien generoinnin tilastot</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Näyttää vasemmassa alakulmassa XeFG:n tilan, renderöidyn ja näytettävän kuvataajuuden sekä liikevektorien täsmäystilastot.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Vianetsintänäkymä</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Pois</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Syötenäkymät korvaavat pelikuvan sillä, mitä kuvien generointi saa: liikevektorit (harmaa = paikallaan, punainen/vihreä = liike, magenta = ei arviota), syvyys tai liikkeen lähde (vihreä = täsmätty, keltainen = kameran arvioima geometria, sininen = kameran arvioima tausta, magenta = ei mitään). XeFG-näkymät käyttävät SDK:n vianetsintäominaisuuksia: generoitujen kuvien merkitseminen tai vain generoitujen kuvien näyttäminen.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Ohita pelin liikesumennus</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Ohittaa kuvien generoinnin aikana jälkikäsittelyvaiheet, jotka sekoittavat kopion näkymästä itsensä päälle suurennettuna, siirrettynä tai edellisestä kuvasta (zoomaus-, säteittäinen ja tärinäsumennus, liikesumennuksen jäljet). Ne ovat jo kaksoiskuva, ja generoidut kuvat monistavat sen. Kohdistetut efektit kuten bloom säilyvät. Sulavuus tulee sen sijaan kuvien generoinnista.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Liikevektorit</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automaattinen (suositeltu)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Mistä XeSS-kuvien generointi saa kuvan liikkeen. Pelin geometria rakentaa sen uudelleen jokaisesta 3D-piirrosta: tarkin, mutta vie GS-säikeen aikaa raskaissa kohtauksissa. Kevyt ei anna XeFG:lle liikettä ja antaa sen interpoloida itse, lähes ilman kustannusta. Automaattinen käyttää pelin geometriaa ja vaihtaa kevyeen, jos emulaattori ei pysty pitämään täyttä nopeutta kuormitetulla GS-säikeellä. Se palaa takaisin, kun emulaattori pysyy taas mukana.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Automaattinen</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Näytettyjen kuvien määrä emuloitua kuvaa kohden. Kuvien generointi esittää aina VSyncillä. Automaattinen valitsee kertoimen virkistystaajuuden ja pelin FPS:n perusteella: sellaisen, joka jakaa taajuuden tasan (60 FPS x 3 = 180 Hz), tai koko näytössä G-Syncillä/FreeSyncillä suurimman taajuuden alapuolella. Kiinteä kerroin virkistystaajuuden yläpuolella hidastaa peliä. Tilarivi ja näyttöpäällys näyttävät käytössä olevan kertoimen.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17653,6 +17861,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>Tallennuspaikka {0} valittu ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>XeSS-kuvien generoinnin kerroin: automaattinen.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>XeSS-kuvien generoinnin kerroin: dynaaminen.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>XeSS-kuvien generoinnin kerroin: dynaaminen (vuorottele kertoimia).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>XeSS-kuvien generoinnin kerroin: {}x (manuaalinen).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS-kuvien generointi on pois päältä.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>XeSS-kuvien generointi päälle/pois</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS-kuvien generointi: päällä, geometriasta saaduilla liikevektoreilla (vain Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS-kuvien generointi: kevyt (vain interpolointi, ei liiketietoja).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS-kuvien generointi: pois.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>XeSS-kuvien generoinnin tilastot päälle/pois</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Pelin liikesumennuksen ohitus päälle/pois (kuvien generointi)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Pelin liikesumennus ohitetaan kuvien generoinnin aikana.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Pelin liikesumennus piirretään.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Suurenna XeSS-kuvien generoinnin kerrointa</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Pienennä XeSS-kuvien generoinnin kerrointa</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Vaihda XeSS-kuvien generoinnin automaattinen/manuaalinen kerroin</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Vaihda XeSS-kuvien generoinnin dynaaminen kerroin</translation>
     </message>
   </context>
   <context>
@@ -20174,6 +20450,142 @@ Tallennuksia ei voida palauttaa.</translation>
       <source>Downloading Files</source>
       <translation>Ladataan tiedostoja</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Ota XeSS Frame Generation käyttöön</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Tila: pois</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Tila: peliä ei ole käynnissä</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Tila: aktiivinen, %1x (%2 FPS renderöity, %3 FPS näytetty)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Kerroin</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automaattinen (suositeltu)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (kokeellinen)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (kokeellinen)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Liikevektorit</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Pelin geometria</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Kevyt (ilman geometriaa)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Ohita pelin liikesumennus</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Näytä kuvien generoinnin tilastot</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Näytä kerroin näytöllä</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Vianetsintänäkymä</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Pois (oletus)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Syöte: liikevektorit</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Syöte: syvyys</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Syöte: liikkeen lähde</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: merkitse generoidut kuvat</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: näytä vain generoidut kuvat</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: näytä vain generoidut kuvat (musta virheen sattuessa)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Kuvien generoinnin asetukset...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dynaaminen kerroin (Automaattisen kanssa)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dynaaminen: vuorottele kertoimia (epätasaisempi)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Dynaaminen tavoite</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Näytön virkistystaajuus</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Tila: ei saatavilla (vaatii Direct3D 12:n)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Tila: ei käytössä</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22182,6 +22594,10 @@ Kohdenopeus asetettu arvoon 120 %.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation>Näyttää varoituksia, kun päällä on asetuksia jotka saattavat rikkoa pelejä.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Näytä kuvien generoinnin kerroin</translation>
     </message>
   </context>
   <context>
@@ -27422,4 +27838,4 @@ PCSX2 toimii vasta sitten, kun olet sijoittanut BIOS-levykuvan datahakemiston &q
       <translation>Tekstuurivedostus on käytössä, tämä vedostaa tekstuureja levylle jatkuvasti.</translation>
     </message>
   </context>
-</TS>
+    </TS>

@@ -67,6 +67,7 @@ void GSRenderer::Reset(bool hardware_reset)
 	if (hardware_reset)
 		g_gs_device->ClearCurrent();
 
+	GSMotionVectors::Reset();
 	GSState::Reset(hardware_reset);
 }
 
@@ -154,6 +155,7 @@ bool GSRenderer::Merge(int field)
 
 	GSVector4 src_gs_read[2] = {};
 	GSVector4 dst[3] = {};
+	m_fg_mapping_valid = false;
 
 	// Use offset for bob deinterlacing always, extra offset added later for FFMD mode.
 	const bool scanmask_frame = m_scanmask_used && abs(PCRTCDisplays.PCRTCDisplays[0].displayRect.y - PCRTCDisplays.PCRTCDisplays[1].displayRect.y) != 1;
@@ -203,6 +205,12 @@ bool GSRenderer::Merge(int field)
 		}
 
 		dst[i] += GSVector4(0.0f, interlace_offset, 0.0f, interlace_offset);
+
+		// fg-exp: remember the mapping of the displayed circuit (RC2 wins over RC1, like the merge order).
+		m_fg_mapping.fbp = static_cast<u32>(curCircuit.FBP);
+		m_fg_mapping.fb_rect = GSVector4(curCircuit.framebufferRect);
+		m_fg_mapping.merge_dst = dst[i];
+		m_fg_mapping_valid = true;
 	}
 
 	if (feedback_merge && tex[2])
@@ -575,6 +583,7 @@ void GSRenderer::EndPresentFrame()
 	FullscreenUI::Render();
 	ImGuiManager::RenderOSD();
 	g_gs_device->EndPresent();
+	GSFrameGenStats::NotePresent();
 	ImGuiManager::NewFrame();
 }
 
@@ -600,11 +609,38 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 		}
 	}
 
+	// fg-exp: every vsync closes the window of draws used for motion vector matching.
+	if (GSMotionVectors::IsEnabled())
+		GSMotionVectors::OnVSync();
+
+	// fg-exp: once per second, emulator load next to the motion vector cost (framegen.log).
+	if (GSMotionVectors::IsEnabled())
+	{
+		static u64 s_perf_last = Common::Timer::GetCurrentValue();
+		const u64 now = Common::Timer::GetCurrentValue();
+		if (Common::Timer::ConvertValueToSeconds(now - s_perf_last) >= 1.0)
+		{
+			s_perf_last = now;
+			GSFrameGenStats::Stats& fgs = GSFrameGenStats::Get();
+			GSFrameGenLog::Write("[perf] FG=%d speed=%.1f%% internal_fps=%.1f vps=%.1f | EE thread=%.0f%% GS thread=%.0f%% "
+								 "VU thread=%.0f%% GPU=%.0f%% (%.2fms) | motion vectors CPU avg=%.2fms max=%.2fms over %u frames, draw recording %.1fms/s (recording thread %.1fms/s)",
+				GSConfig.FrameGeneration ? 1 : 0, PerformanceMetrics::GetSpeed(), PerformanceMetrics::GetInternalFPS(),
+				PerformanceMetrics::GetAvgVPS(), PerformanceMetrics::GetCPUThreadUsage(), PerformanceMetrics::GetGSThreadUsage(),
+				PerformanceMetrics::GetVUThreadUsage(), PerformanceMetrics::GetGPUUsage(), PerformanceMetrics::GetGPUAverageTime(), fgs.mv_frames ? fgs.mv_ms_sum / fgs.mv_frames : 0.0, fgs.mv_ms_max,
+				fgs.mv_frames, fgs.rec_ms_sum, GSMotionVectors::TakeRecorderThreadMs());
+			fgs.mv_ms_sum = fgs.mv_ms_max = fgs.rec_ms_sum = 0.0;
+			fgs.mv_frames = 0;
+		}
+	}
+
 	const int fb_sprite_blits = g_perfmon.GetDisplayFramebufferSpriteBlits();
 	const bool fb_sprite_frame = (fb_sprite_blits > 0);
 
 	bool skip_frame = false;
-	if (GSConfig.SkipDuplicateFrames && !GSCapture::IsCapturingVideo())
+	// fg-exp: with frame generation, a game running at 25/30 fps must present each frame once;
+	// presenting the repeats would make XeFG interpolate between identical frames (uneven motion).
+	// Needs proper testing with games whose internal FPS detection is unreliable.
+	if ((GSConfig.SkipDuplicateFrames || GSConfig.FrameGeneration) && !GSCapture::IsCapturingVideo())
 	{
 		bool is_unique_frame;
 		switch (PerformanceMetrics::GetInternalFPSMethod())
@@ -689,6 +725,23 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 					cas_log_once = true;
 				}
 			}
+
+			// fg-exp: build motion vectors for this displayed frame and hand them to the device.
+			if (GSMotionVectors::IsEnabled() && m_fg_mapping_valid && GSIsHardwareRenderer())
+			{
+				m_fg_mapping.merge_size = GSVector2(static_cast<float>(m_real_size.x), static_cast<float>(m_real_size.y));
+				m_fg_mapping.src_uv = src_uv;
+				m_fg_mapping.draw_rect = draw_rect;
+				m_fg_mapping.window_size = GSVector2i(g_gs_device->GetWindowWidth(), g_gs_device->GetWindowHeight());
+				const u64 mv_start = Common::Timer::GetCurrentValue();
+				const GSMotionVectors::Output& mv = GSMotionVectors::EndFrame(m_fg_mapping);
+				g_gs_device->SetFrameGenInputs(mv, draw_rect);
+				GSFrameGenStats::Stats& fgs = GSFrameGenStats::Get();
+				const double mv_ms = Common::Timer::ConvertValueToMilliseconds(Common::Timer::GetCurrentValue() - mv_start);
+				fgs.mv_ms_sum += mv_ms;
+				fgs.mv_ms_max = std::max(fgs.mv_ms_max, mv_ms);
+				fgs.mv_frames++;
+			}
 		}
 
 		if (BeginPresentFrame(false))
@@ -698,9 +751,12 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 				const u64 current_time = Common::Timer::GetCurrentValue();
 				const float shader_time = static_cast<float>(Common::Timer::ConvertValueToSeconds(current_time - m_shader_time_start));
 
-				g_gs_device->PresentRect(current, src_uv, nullptr, draw_rect,
-					s_tv_shader_indices[GSConfig.TVShader], shader_time,
-					BilnIf(m_background_blurred || GSConfig.LinearPresent != GSPostBilinearMode::Off));
+				if (!GSConfig.FrameGeneration || !GSMotionVectors::IsInputDebugView(GSConfig.FrameGenDebugView) || !g_gs_device->PresentFrameGenDebug(draw_rect, GSConfig.FrameGenDebugView))
+				{
+					g_gs_device->PresentRect(current, src_uv, nullptr, draw_rect,
+						s_tv_shader_indices[GSConfig.TVShader], shader_time,
+						BilnIf(m_background_blurred || GSConfig.LinearPresent != GSPostBilinearMode::Off));
+				}
 			}
 
 			EndPresentFrame();

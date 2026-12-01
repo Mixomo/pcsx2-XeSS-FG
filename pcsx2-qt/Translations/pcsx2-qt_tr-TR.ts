@@ -5973,6 +5973,14 @@ Do you want to overwrite?</source>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 XeSS FG ile %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> otomatik</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12754,6 +12762,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS kare oluşturma: hafif mod (emülatör tam hızı koruyamadı).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS kare oluşturma: oyun geometrisine dönüldü.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14750,6 +14766,10 @@ Yinelemeli tarama daha fazla zaman alır, ancak alt dizinlerdeki dosyaları bula
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>Alt:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>PAL oyunlarda NTSC (60 Hz) zorla (deneysel)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15353,6 +15373,126 @@ Yinelemeli tarama daha fazla zaman alır, ancak alt dizinlerdeki dosyaları bula
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Kare oluşturma (deneysel, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation&apos;ı etkinleştir</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Çarpan:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (deneysel)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (deneysel)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Kare oluşturma istatistiklerini göster</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Hata ayıklama görünümü:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Kapalı (varsayılan)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Giriş: hareket vektörleri</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Giriş: derinlik</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Giriş: hareket kaynağı</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: oluşturulan kareleri işaretle</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: yalnızca oluşturulan kareleri göster</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: yalnızca oluşturulan kareleri göster (hata durumunda siyah)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Otomatik (önerilen)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Oyunun hareket bulanıklığını atla</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Hareket vektörleri:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Oyun geometrisi</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Hafif (geometri olmadan)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Notlar (fg-exp, deneysel):&lt;/b&gt;&lt;br/&gt;&amp;bull; Pencerede veya kenarlıksız tam ekranda, donanım işlemeli Direct3D 12 işleyicisini gerektirir. Intel XeSS kare oluşturma, GS çizimlerinden yeniden oluşturulan hareket vektörleriyle işlenmiş iki kare arasında ara değer üretir.&lt;br/&gt;&amp;bull; Gecikme: kare oluşturma işlenmiş bir kareyi bekletir, bu da giriş gecikmesi ekler. İstatistik katmanı ölçülen gecikmeyi gösterir.&lt;br/&gt;&amp;bull; Çarpanlar: 2x resmidir. NVIDIA/AMD&apos;de 3x-6x, XeFG kitaplığının resmi olmayan bir yamasını kullanır; 2x ile 3x+ arasında geçiş swapchain&apos;i yeniden oluşturur.&lt;br/&gt;&amp;bull; Akıcılık: VRR ekranla (G-Sync/FreeSync) tam ekran kullanın ya da işlenen FPS x çarpanın yenileme hızına eşit olduğu bir çarpan seçin (60 x 3 = 180 Hz). Pencerede kareler sabit yenileme ızgarasında kalır.&lt;br/&gt;&amp;bull; Oyunlar hızlı nesnelerde bozulma gösterebilir veya menülerde ve videolarda kare oluşturmayabilir.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinamik çarpan (Otomatik ile)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Hedefi tam tutturmak için iki çarpanı dönüşümlü kullanır. Hedefe daha yakındır, ancak hareket daha az düzgündür.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamik: çarpanları dönüşümlü kullan (daha az düzgün)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Dinamik çarpanın hedeflediği görüntüleme hızı.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Hedef: monitör yenileme hızı</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Hedef: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16839,6 +16979,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>PAL oyunlarda NTSC zorla</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Deneysel. Bir PAL oyunu video modunu ayarladığında onun yerine NTSC istenir, böylece oyun 50 Hz yerine 60 Hz&apos;de çalışır. 50 Hz&apos;i telafi eden oyunlar yüzde 20&apos;ye kadar hızlı çalışabilir ve görüntünün altı kesilebilir. Oyunun bir sonraki açılışından itibaren geçerlidir (durum kayıtları kendi modunu korur).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation&apos;ı etkinleştir</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Deneysel. GS geometrisinden yeniden oluşturulan hareket vektörleriyle beslenen Intel XeSS Frame Generation kullanarak her iki öykünülmüş kare arasına bir oluşturulmuş kare ekler. Pencereli veya kenarlıksız tam ekranda Direct3D 12 işleyici ve oyunun kare hızından yüksek bir yenileme hızı gerektirir.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Çarpan</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Kare oluşturma istatistiklerini göster</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Sol alt köşede XeFG durumunu, işlenen ve gösterilen kare hızlarını ve hareket vektörü eşleşme istatistiklerini gösterir.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Hata ayıklama görünümü</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Kapalı</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Giriş görünümleri oyun görüntüsünü kare oluşturmanın aldığı şeyle değiştirir: hareket vektörleri (gri = sabit, kırmızı/yeşil = hareket, macenta = tahmin yok), derinlik veya hareket kaynağı (yeşil = eşleşti, sarı = kamerayla tahmin edilen geometri, mavi = kamerayla tahmin edilen arka plan, macenta = yok). XeFG görünümleri SDK hata ayıklama özelliklerini kullanır: oluşturulan kareleri işaretleme veya yalnızca oluşturulan kareleri gösterme.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Oyunun hareket bulanıklığını atla</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Kare oluşturma sırasında sahnenin büyütülmüş, kaydırılmış ya da önceki kareden alınmış bir kopyasını kendi üzerine karıştıran son işleme geçişlerini atlar (yakınlaştırma, radyal ve sarsıntı bulanıklığı, hareket bulanıklığı izleri). Bunlar zaten çift görüntüdür ve oluşturulan kareler onu çoğaltır. Bloom gibi hizalı efektler kalır. Akıcılığı bunun yerine kare oluşturma sağlar.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Hareket vektörleri</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Otomatik (önerilen)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>XeSS kare oluşturmanın görüntünün hareketini nereden aldığı. Oyun geometrisi onu her 3D çizimden yeniden oluşturur: en doğrusudur ama ağır sahnelerde GS iş parçacığından zaman alır. Hafif, XeFG&apos;ye hareket vermez ve onun kendi başına ara değer üretmesine izin verir, neredeyse hiç maliyeti yoktur. Otomatik oyun geometrisini kullanır ve emülatör meşgul bir GS iş parçacığıyla tam hızı koruyamazsa hafife geçer. Emülatör yeniden yetişince geri döner.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Otomatik</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Emüle edilen kare başına gösterilen kare sayısı. Kare oluşturma her zaman dikey eşitlemeyle sunar. Otomatik, çarpanı yenileme hızına ve oyunun FPS&apos;ine göre seçer: hızı tam bölen bir çarpan (60 FPS x 3 = 180 Hz) ya da tam ekranda G-Sync/FreeSync ile hızın altındaki en büyüğü. Yenileme hızının üzerindeki sabit bir çarpan oyunu yavaşlatır. Durum çubuğu ve ekran göstergesi kullanılan çarpanı gösterir.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17653,6 +17861,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation type="unfinished">Save slot {0} selected ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>XeSS kare oluşturma çarpanı: otomatik.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>XeSS kare oluşturma çarpanı: dinamik.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>XeSS kare oluşturma çarpanı: dinamik (çarpanları dönüşümlü kullan).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>XeSS kare oluşturma çarpanı: {}x (elle).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS kare oluşturma kapalı.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>XeSS kare oluşturmayı aç/kapat</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS kare oluşturma: açık, geometriden hareket vektörleriyle (yalnızca Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS kare oluşturma: hafif (yalnızca ara değerleme, hareket verisi yok).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS kare oluşturma: kapalı.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>XeSS kare oluşturma istatistiklerini aç/kapat</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Oyunun hareket bulanıklığını atlamayı aç/kapat (kare oluşturma)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Oyunun hareket bulanıklığı kare oluşturma sırasında atlanıyor.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Oyunun hareket bulanıklığı çiziliyor.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>XeSS kare oluşturma çarpanını artır</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>XeSS kare oluşturma çarpanını azalt</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>XeSS kare oluşturma otomatik/elle çarpanını değiştir</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>XeSS kare oluşturma dinamik çarpanını değiştir</translation>
     </message>
   </context>
   <context>
@@ -20174,6 +20450,142 @@ The saves will not be recoverable.</translation>
       <source>Downloading Files</source>
       <translation>İndirilen Dosyalar</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation&apos;ı etkinleştir</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Durum: kapalı</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Durum: çalışan oyun yok</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Durum: etkin, %1x (%2 FPS işlendi, %3 FPS gösterildi)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Çarpan</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Otomatik (önerilen)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (deneysel)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (deneysel)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Hareket vektörleri</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Oyun geometrisi</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Hafif (geometri olmadan)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Oyunun hareket bulanıklığını atla</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Kare oluşturma istatistiklerini göster</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Çarpanı ekranda göster</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Hata ayıklama görünümü</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Kapalı (Varsayılan)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Giriş: hareket vektörleri</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Giriş: derinlik</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Giriş: hareket kaynağı</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: oluşturulan kareleri işaretle</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: yalnızca oluşturulan kareleri göster</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: yalnızca oluşturulan kareleri göster (hata durumunda siyah)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Kare oluşturma ayarları...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinamik çarpan (Otomatik ile)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamik: çarpanları dönüşümlü kullan (daha az düzgün)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Dinamik hedef</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Monitör yenileme hızı</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Durum: kullanılamıyor (Direct3D 12 gerekir)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Durum: etkin değil</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22182,6 +22594,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Kare oluşturma çarpanını göster</translation>
     </message>
   </context>
   <context>
@@ -27422,4 +27838,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

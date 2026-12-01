@@ -5976,6 +5976,14 @@ Doriţi să suprascrieţi?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 cu XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> auto</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12755,6 +12763,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>Generare de cadre XeSS: mod ușor (emulatorul nu a putut menține viteza completă).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>Generare de cadre XeSS: revenire la geometria jocului.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14755,6 +14771,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Forțează NTSC (60 Hz) în jocurile PAL (experimental)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15358,6 +15378,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Generare de cadre (experimental, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Activează XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Multiplicator:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (experimental)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (experimental)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Afișează statisticile generării de cadre</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Vizualizare de depanare:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Dezactivat (implicit)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Intrare: vectori de mișcare</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Intrare: adâncime</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Intrare: sursa mișcării</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: marchează cadrele generate</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: afișează doar cadrele generate</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: afișează doar cadrele generate (negru la eroare)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automat (recomandat)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Omite estomparea de mișcare a jocului</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Vectori de mișcare:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Geometria jocului</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Ușor (fără geometrie)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Note (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Necesită randatorul Direct3D 12 cu randare hardware, în fereastră sau pe ecran complet fără margini. Generarea de cadre Intel XeSS interpolează între două cadre randate folosind vectori de mișcare reconstruiți din desenele GS.&lt;br/&gt;&amp;bull; Latență: generarea de cadre reține un cadru randat, ceea ce adaugă întârziere la intrare. Suprapunerea de statistici arată latența măsurată.&lt;br/&gt;&amp;bull; Multiplicatori: 2x este oficial. 3x-6x pe NVIDIA/AMD folosesc un patch neoficial al bibliotecii XeFG; trecerea între 2x și 3x+ recreează lanțul de schimb.&lt;br/&gt;&amp;bull; Fluiditate: folosește ecranul complet cu un monitor VRR (G-Sync/FreeSync), sau un multiplicator la care FPS randate x multiplicator se potrivește cu rata de reîmprospătare (60 x 3 = 180 Hz). În fereastră cadrele rămân pe grila fixă de reîmprospătare.&lt;br/&gt;&amp;bull; Jocurile pot prezenta deformări la obiectele rapide sau nicio generare în meniuri și filmări.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Multiplicator dinamic (cu Automat)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Alternează doi multiplicatori pentru a atinge exact ținta. Mai aproape de ea, dar mișcarea este mai puțin uniformă.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamic: alternează multiplicatorii (mai puțin uniform)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Rata afișată urmărită de multiplicatorul dinamic.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Țintă: rata de reîmprospătare a monitorului</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Țintă: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16844,6 +16984,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Forțează NTSC în jocurile PAL</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Experimental. Când un joc PAL își setează modul video, se cere NTSC în schimb, astfel încât rulează la 60 Hz în loc de 50 Hz. Jocurile care compensează pentru 50 Hz pot rula cu până la 20 la sută mai repede, iar partea de jos a imaginii poate fi tăiată. Se aplică de la următoarea pornire a jocului (stările salvate își păstrează modul).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Activează XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Experimental. Inserează un cadru generat între fiecare două cadre emulate cu Intel XeSS Frame Generation, folosind vectori de mișcare reconstruiți din geometria GS. Necesită randerul Direct3D 12 în fereastră sau ecran complet fără margini și o rată de reîmprospătare mai mare decât rata de cadre a jocului.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Multiplicator</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Afișează statisticile generării de cadre</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Afișează în colțul din stânga jos starea XeFG, rata de cadre randată și afișată și statisticile de potrivire a vectorilor de mișcare.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Vizualizare de depanare</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Dezactivat</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Vizualizările de intrare înlocuiesc imaginea jocului cu ceea ce primește generarea de cadre: vectori de mișcare (gri = static, roșu/verde = mișcare, magenta = neestimat), adâncime sau sursa mișcării (verde = potrivit, galben = geometrie estimată de cameră, albastru = fundal estimat de cameră, magenta = nimic). Vizualizările XeFG folosesc funcțiile de depanare ale SDK-ului: marcarea cadrelor generate sau afișarea doar a cadrelor generate.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Omite estomparea de mișcare a jocului</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Cât timp rulează generarea de cadre, omite trecerile de post-procesare care amestecă o copie a scenei peste ea însăși mărită, deplasată sau din cadrul anterior (estompare de zoom, radială sau de tremur, dâre de estompare de mișcare). Ele sunt deja o imagine dublă, iar cadrele generate o multiplică. Efectele aliniate precum bloom rămân. Generarea de cadre oferă fluiditatea în schimb.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Vectori de mișcare</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automat (recomandat)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>De unde ia generarea de cadre XeSS mișcarea imaginii. Geometria jocului o reconstruiește din fiecare desen 3D: cea mai precisă, dar costă timp pe firul GS în scenele grele. Ușor nu îi dă mișcare lui XeFG și îl lasă să interpoleze singur, aproape fără cost. Automat folosește geometria jocului și trece la ușor dacă emulatorul nu poate menține viteza completă cu firul GS ocupat. Revine când emulatorul ține din nou pasul.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Automat</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Numărul de cadre afișate per cadru emulat. Generarea de cadre prezintă întotdeauna cu sincronizare verticală. Automat alege multiplicatorul după rata de reîmprospătare și FPS-ul jocului: unul care împarte rata exact (60 FPS x 3 = 180 Hz) sau, pe ecran complet cu G-Sync/FreeSync, cel mai mare sub rată. Un multiplicator fix peste rata de reîmprospătare încetinește jocul. Bara de stare și afișajul de pe ecran arată multiplicatorul folosit.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17658,6 +17866,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation type="unfinished">Save slot {0} selected ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Multiplicatorul generării de cadre XeSS: automat.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Multiplicatorul generării de cadre XeSS: dinamic.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Multiplicatorul generării de cadre XeSS: dinamic (alternează multiplicatorii).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Multiplicatorul generării de cadre XeSS: {}x (manual).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>Generarea de cadre XeSS este dezactivată.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Comută generarea de cadre XeSS</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>Generare de cadre XeSS: activată, cu vectori de mișcare din geometrie (doar Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>Generare de cadre XeSS: ușoară (doar interpolare, fără date de mișcare).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>Generare de cadre XeSS: dezactivată.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Comută statisticile generării de cadre XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Comută omiterea estompării de mișcare a jocului (generare de cadre)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Estomparea de mișcare a jocului este omisă cât timp rulează generarea de cadre.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Estomparea de mișcare a jocului este desenată.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Crește multiplicatorul generării de cadre XeSS</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Scade multiplicatorul generării de cadre XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Comută multiplicatorul automat/manual al generării de cadre XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Comută multiplicatorul dinamic al generării de cadre XeSS</translation>
     </message>
   </context>
   <context>
@@ -20181,6 +20457,142 @@ The saves will not be recoverable.</translation>
       <source>Downloading Files</source>
       <translation type="unfinished">Downloading Files</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Activează XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Stare: dezactivată</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Stare: niciun joc nu rulează</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Stare: activă, %1x (%2 FPS randate, %3 FPS afișate)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Multiplicator</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automat (recomandat)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (experimental)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (experimental)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Vectori de mișcare</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Geometria jocului</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Ușor (fără geometrie)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Omite estomparea de mișcare a jocului</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Afișează statisticile generării de cadre</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Afișează multiplicatorul pe ecran</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Vizualizare de depanare</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Dezactivat (implicit)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Intrare: vectori de mișcare</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Intrare: adâncime</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Intrare: sursa mișcării</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: marchează cadrele generate</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: afișează doar cadrele generate</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: afișează doar cadrele generate (negru la eroare)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Setările generării de cadre...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Multiplicator dinamic (cu Automat)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamic: alternează multiplicatorii (mai puțin uniform)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Ținta modului dinamic</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Rata de reîmprospătare a monitorului</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Stare: indisponibilă (necesită Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Stare: inactivă</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22189,6 +22601,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Afișează multiplicatorul generării de cadre</translation>
     </message>
   </context>
   <context>
@@ -27432,4 +27848,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

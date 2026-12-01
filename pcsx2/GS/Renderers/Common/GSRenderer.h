@@ -4,6 +4,7 @@
 #pragma once
 
 #include "GS/GSState.h"
+#include "GS/GSMotionVectors.h"
 #include <memory>
 #include <string>
 
@@ -25,6 +26,10 @@ private:
 	// Tracking draw counters for idle frame detection.
 	u64 m_last_draw_n = 0;
 	u64 m_last_transfer_n = 0;
+
+	// fg-exp: how the displayed framebuffer maps onto the window, captured in Merge().
+	GSMotionVectors::DisplayMapping m_fg_mapping = {};
+	bool m_fg_mapping_valid = false;
 
 protected:
 	GSVector2i m_real_size{0, 0};

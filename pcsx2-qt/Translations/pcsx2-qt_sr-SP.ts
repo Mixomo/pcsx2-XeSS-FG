@@ -5957,6 +5957,14 @@ Do you want to overwrite?</source>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>Није успело да се преузети подаци запишу у датотеку "%1".</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 са XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> ауто</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12694,6 +12702,14 @@ This action cannot be undone.</source>
 Do not request support, please upgrade your hardware/drivers first.</source>
       <translation>Direct3D 11 рендерер ради на нивоу функција 10.0. Ово је НЕПОДРЖАНА конфигурација. Молимо вас да не тражите подршку, већ прво надоградите свој хардвер/драјвере.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS генерисање фрејмова: лаки режим (емулатор није могао да одржи пуну брзину).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS генерисање фрејмова: повратак на геометрију игре.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14681,6 +14697,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>Дно:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Принудно NTSC (60 Hz) у PAL играма (експериментално)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15284,6 +15304,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation>NxAGSS смањење резолуције (Nx аутоматско суперсемпловање мреже)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Генерисање фрејмова (експериментално, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Омогући XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Множилац:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (експериментално)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (експериментално)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Прикажи статистику генерисања фрејмова</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Приказ за отклањање грешака:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Искључено (подразумевано)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Улаз: вектори покрета</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Улаз: дубина</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Улаз: извор покрета</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: означи генерисане фрејмове</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: прикажи само генерисане фрејмове</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: прикажи само генерисане фрејмове (црно при грешци)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Аутоматски (препоручено)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Прескочи замућење покрета игре</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Вектори покрета:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Геометрија игре</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Лако (без геометрије)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Напомене (fg-exp, експериментално):&lt;/b&gt;&lt;br/&gt;&amp;bull; Захтева Direct3D 12 рендерер са хардверским исцртавањем, у прозору или на целом екрану без ивица. Intel XeSS генерисање фрејмова интерполира између два исцртана фрејма помоћу вектора покрета реконструисаних из GS цртања.&lt;br/&gt;&amp;bull; Кашњење: генерисање фрејмова задржава један исцртани фрејм, што додаје кашњење уноса. Преклоп статистике приказује измерено кашњење.&lt;br/&gt;&amp;bull; Множиоци: 2x је званичан. 3x-6x на NVIDIA/AMD користе незваничну закрпу XeFG библиотеке; пребацивање између 2x и 3x+ поново ствара swapchain.&lt;br/&gt;&amp;bull; Глаткоћа: користите цео екран са VRR екраном (G-Sync/FreeSync) или множилац код кога исцртани FPS x множилац одговара фреквенцији освежавања (60 x 3 = 180 Hz). У прозору фрејмови остају на фиксној мрежи освежавања.&lt;br/&gt;&amp;bull; Игре могу показивати изобличења на брзим објектима или никакво генерисање у менијима и видео снимцима.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Динамички множилац (уз Ауто)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Наизменично користи два множиоца да тачно погоди циљ. Ближе је циљу, али је кретање мање равномерно.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Динамички: смењуј множиоце (мање равномерно)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Приказана брзина којој тежи динамички множилац.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Циљ: брзина освежавања монитора</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Циљ: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16770,6 +16910,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>Намеће коришћење FIFO над приказом поштанског сандучета, односно двоструко буферирање уместо троструког буферирања. Обично доводи до лошијег темпирања кадрова.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Принудно NTSC у PAL играма</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Експериментално. Када PAL игра постави свој видео режим, уместо тога се тражи NTSC, па ради на 60 Hz уместо на 50 Hz. Игре које компензују 50 Hz могу радити до 20 процената брже, а дно слике може бити одсечено. Примењује се од следећег покретања игре (сачувана стања задржавају свој режим).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Омогући XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Експериментално. Умеће један генерисан фрејм између свака два емулирана помоћу Intel XeSS Frame Generation, на основу вектора покрета реконструисаних из GS геометрије. Захтева Direct3D 12 рендерер у прозору или целом екрану без ивица и фреквенцију освежавања већу од брзине фрејмова игре.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Множилац</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Прикажи статистику генерисања фрејмова</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>У доњем левом углу приказује стање XeFG-а, рендеровану и приказану брзину фрејмова и статистику упаривања вектора покрета.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Приказ за отклањање грешака</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Искључено</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Улазни прикази замењују слику игре оним што прима генерисање фрејмова: вектори покрета (сиво = мирно, црвено/зелено = покрет, магента = није процењено), дубина или извор покрета (зелено = упарено, жуто = геометрија процењена камером, плаво = позадина процењена камером, магента = ништа). XeFG прикази користе функције SDK-а за отклањање грешака: означавање генерисаних фрејмова или приказ само генерисаних фрејмова.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Прескочи замућење покрета игре</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Током генерисања фрејмова прескаче пролазе накнадне обраде који преко сцене мешају њену копију увећану, померену или из претходног фрејма (замућење зумирања, радијално замућење и замућење од тресења, трагови замућења покрета). Они су већ двострука слика, а генерисани фрејмови је умножавају. Поравнати ефекти попут bloom-а остају. Глаткоћу уместо тога даје генерисање фрејмова.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Вектори покрета</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Аутоматски (препоручено)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Одакле XeSS генерисање фрејмова узима покрет слике. Геометрија игре га реконструише из сваког 3D цртања: најтачније, али у захтевним сценама троши време GS нити. Лако не даје XeFG-у покрет и пушта га да сам интерполира, готово без трошка. Аутоматски користи геометрију игре и прелази на лако ако емулатор не може да одржи пуну брзину са заузетом GS нити. Враћа се када емулатор поново постигне пуну брзину.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Ауто</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Број приказаних фрејмова по емулираном фрејму. Генерисање фрејмова увек приказује са вертикалном синхронизацијом. Аутоматски бира множилац према фреквенцији освежавања и FPS-у игре: онај који фреквенцију дели без остатка (60 FPS x 3 = 180 Hz) или, на целом екрану са G-Sync/FreeSync, највећи испод фреквенције. Фиксни множилац изнад фреквенције освежавања успорава игру. Трака стања и приказ на екрану показују коришћени множилац.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17584,6 +17792,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>Слот {0} је изабран ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Множилац XeSS генерисања фрејмова: аутоматски.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Множилац XeSS генерисања фрејмова: динамички.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Множилац XeSS генерисања фрејмова: динамички (смењуј множиоце).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Множилац XeSS генерисања фрејмова: {}x (ручно).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS генерисање фрејмова је искључено.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Укључи/искључи XeSS генерисање фрејмова</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS генерисање фрејмова: укључено, са векторима покрета из геометрије (само Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS генерисање фрејмова: лако (само интерполација, без података о покрету).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS генерисање фрејмова: искључено.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Укључи/искључи статистику XeSS генерисања фрејмова</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Укључи/искључи прескакање замућења покрета игре (генерисање фрејмова)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Замућење покрета игре се прескаче током генерисања фрејмова.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Замућење покрета игре се црта.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Повећај множилац XeSS генерисања фрејмова</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Смањи множилац XeSS генерисања фрејмова</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Пребаци аутоматски/ручни множилац XeSS генерисања фрејмова</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Пребаци динамички множилац XeSS генерисања фрејмова</translation>
     </message>
   </context>
   <context>
@@ -20091,6 +20367,142 @@ The saves will not be recoverable.</source>
       <source>Downloading Files</source>
       <translation>Преузимање датотека</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Омогући XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Стање: искључено</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Стање: ниједна игра није покренута</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Стање: активно, %1x (%2 FPS исцртано, %3 FPS приказано)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Множилац</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Аутоматски (препоручено)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (експериментално)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (експериментално)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Вектори покрета</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Геометрија игре</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Лако (без геометрије)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Прескочи замућење покрета игре</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Прикажи статистику генерисања фрејмова</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Прикажи множилац на екрану</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Приказ за отклањање грешака</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Искључено (подразумјевано)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Улаз: вектори покрета</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Улаз: дубина</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Улаз: извор покрета</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: означи генерисане фрејмове</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: прикажи само генерисане фрејмове</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: прикажи само генерисане фрејмове (црно при грешци)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Подешавања генерисања фрејмова...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Динамички множилац (уз Ауто)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Динамички: смењуј множиоце (мање равномерно)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Динамички циљ</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Брзина освежавања монитора</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Стање: недоступно (потребан Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Стање: неактивно</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22094,6 +22506,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Прикажи множилац генерисања фрејмова</translation>
     </message>
   </context>
   <context>
@@ -27302,4 +27718,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation>Укључено је исписивање текстура, што ће их непрекидно снимати на диск.</translation>
     </message>
   </context>
-</TS>
+    </TS>

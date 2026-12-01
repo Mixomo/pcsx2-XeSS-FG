@@ -10,6 +10,7 @@
 #include "GS/GSExtra.h"
 #include "GS/GSGL.h"
 #include "GS/GSLzma.h"
+#include "GS/GSMotionVectors.h" // fg-exp: frame generation hotkeys
 #include "GS/GSPerfMon.h"
 #include "GS/GSUtil.h"
 #include "GS/MultiISA.h"
@@ -1206,6 +1207,41 @@ static void HotkeyAdjustUpscaleMultiplier(const float delta)
 	MTGS::ApplySettings();
 }
 
+// fg-exp: frame generation hotkeys. Like the other graphics hotkeys they change the running settings only (not the
+// ini). The multiplier in use comes from the GS thread statistics, so reading it here can lag a frame.
+static u32 FrameGenActiveMultiplier()
+{
+	const u32 active = GSFrameGenStats::Get().interpolated + 1;
+	return (active >= 2) ? active : 3;
+}
+
+static void FrameGenMultiplierOSD()
+{
+	const u8 m = EmuConfig.GS.FrameGenMultiplier;
+	Host::AddKeyedOSDMessage("FrameGenMultiplier",
+		(m == 1 && EmuConfig.GS.FrameGenDynamic && EmuConfig.GS.FrameGenDynamicFractional) ?
+			TRANSLATE_STR("Hotkeys", "XeSS frame generation multiplier: dynamic, alternating multipliers.") :
+		(m == 1 && EmuConfig.GS.FrameGenDynamic) ? TRANSLATE_STR("Hotkeys", "XeSS frame generation multiplier: dynamic.") :
+		(m == 1) ? TRANSLATE_STR("Hotkeys", "XeSS frame generation multiplier: automatic.") :
+				   fmt::format(TRANSLATE_FS("Hotkeys", "XeSS frame generation multiplier: {}x (manual)."), m),
+		Host::OSD_QUICK_DURATION);
+}
+
+static void HotkeyAdjustFrameGenMultiplier(int delta)
+{
+	if (!EmuConfig.GS.FrameGeneration)
+	{
+		Host::AddKeyedOSDMessage("FrameGenMultiplier", TRANSLATE_STR("Hotkeys", "XeSS frame generation is off."),
+			Host::OSD_QUICK_DURATION);
+		return;
+	}
+	const int base = (EmuConfig.GS.FrameGenMultiplier == 1) ? static_cast<int>(FrameGenActiveMultiplier()) :
+															  static_cast<int>(EmuConfig.GS.FrameGenMultiplier);
+	EmuConfig.GS.FrameGenMultiplier = static_cast<u8>(std::clamp(base + delta, 2, 6));
+	FrameGenMultiplierOSD();
+	MTGS::ApplySettings(); // 2x and 3x+ use different XeFG setups: switching between them restarts the renderer
+}
+
 static void HotkeyToggleOSD()
 {
 	GSConfig.OsdShowSettings ^= EmuConfig.GS.OsdShowSettings;
@@ -1321,6 +1357,82 @@ BEGIN_HOTKEY_LIST(g_gs_hotkeys){"Screenshot", TRANSLATE_NOOP("Hotkeys", "Graphic
 					Host::OSD_INFO_DURATION);
 				MTGS::ApplySettings();
 			}
+		}},
+	{"ToggleFrameGeneration", TRANSLATE_NOOP("Hotkeys", "Graphics"), TRANSLATE_NOOP("Hotkeys", "Toggle XeSS Frame Generation"),
+		[](s32 pressed) {
+			if (pressed)
+				return;
+			// fg-exp: three states, off -> with geometry motion (auto or always) -> lite (interpolation only,
+			// no motion data) -> off. The geometry mode the user had (0 = auto, 1 = always) comes back.
+			static u8 s_geometry_mode = 0;
+			if (EmuConfig.GS.FrameGenMotionVectors != 2)
+				s_geometry_mode = EmuConfig.GS.FrameGenMotionVectors;
+			std::string msg;
+			if (!EmuConfig.GS.FrameGeneration)
+			{
+				EmuConfig.GS.FrameGeneration = true;
+				EmuConfig.GS.FrameGenMotionVectors = s_geometry_mode;
+				msg = TRANSLATE_STR("Hotkeys", "XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).");
+			}
+			else if (EmuConfig.GS.FrameGenMotionVectors != 2)
+			{
+				EmuConfig.GS.FrameGenMotionVectors = 2;
+				msg = TRANSLATE_STR("Hotkeys", "XeSS frame generation: lite (interpolation only, no motion data).");
+			}
+			else
+			{
+				EmuConfig.GS.FrameGeneration = false;
+				EmuConfig.GS.FrameGenMotionVectors = s_geometry_mode;
+				msg = TRANSLATE_STR("Hotkeys", "XeSS frame generation: off.");
+			}
+			Host::AddKeyedOSDMessage("ToggleFrameGeneration", msg, Host::OSD_INFO_DURATION);
+			MTGS::ApplySettings();
+		}},
+	{"ToggleFrameGenOverlay", TRANSLATE_NOOP("Hotkeys", "Graphics"),
+		TRANSLATE_NOOP("Hotkeys", "Toggle XeSS Frame Generation Statistics Overlay"),
+		[](s32 pressed) {
+			if (pressed)
+				return;
+			EmuConfig.GS.FrameGenOverlay = !EmuConfig.GS.FrameGenOverlay;
+			MTGS::ApplySettings();
+		}},
+	{"IncreaseFrameGenMultiplier", TRANSLATE_NOOP("Hotkeys", "Graphics"),
+		TRANSLATE_NOOP("Hotkeys", "Increase XeSS Frame Generation Multiplier"),
+		[](s32 pressed) {
+			if (!pressed)
+				HotkeyAdjustFrameGenMultiplier(1);
+		}},
+	{"DecreaseFrameGenMultiplier", TRANSLATE_NOOP("Hotkeys", "Graphics"),
+		TRANSLATE_NOOP("Hotkeys", "Decrease XeSS Frame Generation Multiplier"),
+		[](s32 pressed) {
+			if (!pressed)
+				HotkeyAdjustFrameGenMultiplier(-1);
+		}},
+	{"ToggleFrameGenAutoMultiplier", TRANSLATE_NOOP("Hotkeys", "Graphics"),
+		TRANSLATE_NOOP("Hotkeys", "Toggle XeSS Frame Generation Automatic/Manual Multiplier"),
+		[](s32 pressed) {
+			if (pressed)
+				return;
+			// Manual starts from the multiplier auto had picked, so nothing changes on screen until it is adjusted.
+			EmuConfig.GS.FrameGenMultiplier =
+				(EmuConfig.GS.FrameGenMultiplier == 1) ? static_cast<u8>(FrameGenActiveMultiplier()) : 1;
+			FrameGenMultiplierOSD();
+			MTGS::ApplySettings();
+		}},
+	{"ToggleFrameGenDynamic", TRANSLATE_NOOP("Hotkeys", "Graphics"),
+		TRANSLATE_NOOP("Hotkeys", "Toggle XeSS Frame Generation Dynamic Multiplier"),
+		[](s32 pressed) {
+			if (pressed)
+				return;
+			// Off, dynamic, dynamic alternating two multipliers. The dynamic multiplier needs automatic: from a fixed one it
+			// goes straight to dynamic. Turning it off leaves automatic.
+			const bool dynamic = EmuConfig.GS.FrameGenMultiplier == 1 && EmuConfig.GS.FrameGenDynamic;
+			const bool fractional = dynamic && EmuConfig.GS.FrameGenDynamicFractional;
+			EmuConfig.GS.FrameGenDynamic = !fractional;
+			EmuConfig.GS.FrameGenDynamicFractional = dynamic && !fractional;
+			EmuConfig.GS.FrameGenMultiplier = 1;
+			FrameGenMultiplierOSD();
+			MTGS::ApplySettings();
 		}},
 	{"CycleInterlaceMode", TRANSLATE_NOOP("Hotkeys", "Graphics"), TRANSLATE_NOOP("Hotkeys", "Cycle Deinterlace Mode"),
 		[](s32 pressed) {

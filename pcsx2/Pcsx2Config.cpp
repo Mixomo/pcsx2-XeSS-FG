@@ -737,6 +737,7 @@ Pcsx2Config::GSOptions::GSOptions()
 	OsdShowGPUStats = false;
 	OsdShowGPUShadersStats = false;
 	OsdShowIndicators = true;
+	OsdShowFrameGen = true;
 	OsdShowFrameTimes = false;
 	OsdShowHardwareInfo = false;
 	OsdShowVersion = false;
@@ -886,6 +887,15 @@ bool Pcsx2Config::GSOptions::OptionsAreEqual(const GSOptions& right) const
 		OpEqu(SavedMetricsCaptureSeconds) &&
 
 		OpEqu(ExclusiveFullscreenControl) &&
+		OpEqu(FrameGeneration) &&
+		OpEqu(FrameGenOverlay) &&
+		OpEqu(FrameGenSkipMotionBlur) &&
+		OpEqu(FrameGenDebugView) &&
+		OpEqu(FrameGenMultiplier) &&
+		OpEqu(FrameGenDynamic) &&
+		OpEqu(FrameGenDynamicFractional) &&
+		OpEqu(FrameGenTargetHz) &&
+		OpEqu(FrameGenMotionVectors) &&
 		OpEqu(ScreenshotSize) &&
 		OpEqu(ScreenshotFormat) &&
 		OpEqu(ScreenshotQuality) &&
@@ -924,6 +934,8 @@ bool Pcsx2Config::GSOptions::RestartOptionsAreEqual(const GSOptions& right) cons
 		   OpEqu(OverrideTextureBarriers) &&
 		   OpEqu(DepthFeedbackMode) &&
 		   OpEqu(HWAA1) &&
+		   OpEqu(FrameGeneration) &&
+		   ((FrameGenMultiplier != 2) == (right.FrameGenMultiplier != 2)) && // 2x and 3x+/auto use different XeFG setups
 		   OpEqu(ExclusiveFullscreenControl);
 }
 
@@ -982,6 +994,7 @@ void Pcsx2Config::GSOptions::LoadSave(SettingsWrapper& wrap)
 	SettingsWrapBitBool(OsdShowResolution);
 	SettingsWrapBitBool(OsdShowGSStats);
 	SettingsWrapBitBool(OsdShowIndicators);
+	SettingsWrapBitBool(OsdShowFrameGen);
 	SettingsWrapBitBool(OsdShowSettings);
 	SettingsWrapBitBool(OsdshowPatches);
 	SettingsWrapBitBool(OsdShowInputs);
@@ -1099,6 +1112,19 @@ void Pcsx2Config::GSOptions::LoadSave(SettingsWrapper& wrap)
 	SettingsWrapBitfield(ShadeBoost_Saturation);
 	SettingsWrapBitfield(ShadeBoost_Gamma);
 	SettingsWrapBitfield(ExclusiveFullscreenControl);
+	SettingsWrapEntry(FrameGeneration);
+	SettingsWrapEntry(FrameGenOverlay);
+	SettingsWrapEntry(FrameGenSkipMotionBlur);
+	SettingsWrapBitfield(FrameGenDebugView);
+	SettingsWrapBitfield(FrameGenMultiplier);
+	SettingsWrapEntry(FrameGenDynamic);
+	SettingsWrapEntry(FrameGenDynamicFractional);
+	SettingsWrapBitfield(FrameGenTargetHz);
+	FrameGenTargetHz = (FrameGenTargetHz == 0) ? 0 : std::clamp<u16>(FrameGenTargetHz, 30, 1000);
+	FrameGenMultiplier = std::clamp<u8>(FrameGenMultiplier, 1, 6);
+	SettingsWrapBitfield(FrameGenMotionVectors);
+	FrameGenMotionVectors = std::min<u8>(FrameGenMotionVectors, 2);
+	FrameGenDebugView = std::min<u8>(FrameGenDebugView, 6);
 	SettingsWrapBitfieldEx(PNGCompressionLevel, "png_compression_level");
 	SettingsWrapBitfieldEx(SaveDrawStart, "SaveDrawStart");
 	SettingsWrapBitfieldEx(SaveDrawCount, "SaveDrawCount");
@@ -2006,6 +2032,7 @@ void Pcsx2Config::LoadSaveCore(SettingsWrapper& wrap)
 	SettingsWrapBitBool(EnablePINE);
 	SettingsWrapBitBool(EnableWideScreenPatches);
 	SettingsWrapBitBool(EnableNoInterlacingPatches);
+	SettingsWrapBitBool(ForcePALToNTSC);
 	SettingsWrapBitBool(EnableFastBoot);
 	SettingsWrapBitBool(EnableFastBootFastForward);
 	SettingsWrapBitBool(EnableThreadPinning);

@@ -5973,6 +5973,14 @@ Do you want to overwrite?</source>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>Αποτυχία εγγραφής ληφθέντων δεδομένων στο αρχείο &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 με XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> αυτόματο</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12747,6 +12755,14 @@ This action cannot be undone.</source>
 Do not request support, please upgrade your hardware/drivers first.</source>
       <translation>Το Direct3D 11 εκτελείται σε επίπεδο 10.0. Αυτή είναι μια ΜΗ ΥΠΟΣΤΗΡΙΖΟΜΕΝΗ παραμετροποίηση. Μη ζητήσετε υποστήριξη, παρακαλούμε αναβαθμίστε πρώτα το υλικό / τους οδηγούς σας.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>Δημιουργία καρέ XeSS: ελαφριά λειτουργία (ο εξομοιωτής δεν μπόρεσε να διατηρήσει πλήρη ταχύτητα).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>Δημιουργία καρέ XeSS: επιστροφή στη γεωμετρία παιχνιδιού.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14740,6 +14756,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>Κάτω:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Εξαναγκασμός NTSC (60 Hz) σε παιχνίδια PAL (πειραματικό)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15343,6 +15363,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation>NxAGSS υποδειγματοληψία (Nx Αυτόματη Υπερδειγματοληψία Πλέγματος)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Δημιουργία καρέ (πειραματικό, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Ενεργοποίηση XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Πολλαπλασιαστής:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (πειραματικό)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (πειραματικό)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Εμφάνιση στατιστικών δημιουργίας καρέ</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Προβολή εντοπισμού σφαλμάτων:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Ανενεργό (προεπιλογή)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Είσοδος: διανύσματα κίνησης</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Είσοδος: βάθος</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Είσοδος: πηγή κίνησης</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: σήμανση δημιουργημένων καρέ</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: εμφάνιση μόνο δημιουργημένων καρέ</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: εμφάνιση μόνο δημιουργημένων καρέ (μαύρο σε σφάλμα)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Αυτόματο (συνιστάται)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Παράλειψη θολώματος κίνησης του παιχνιδιού</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Διανύσματα κίνησης:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Γεωμετρία παιχνιδιού</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Ελαφρύ (χωρίς γεωμετρία)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Σημειώσεις (fg-exp, πειραματικό):&lt;/b&gt;&lt;br/&gt;&amp;bull; Απαιτεί τον αποδοτή Direct3D 12 με απόδοση υλικού, σε παράθυρο ή σε πλήρη οθόνη χωρίς περίγραμμα. Η δημιουργία καρέ Intel XeSS παρεμβάλλει ανάμεσα σε δύο αποδοσμένα καρέ με διανύσματα κίνησης ανακατασκευασμένα από τις σχεδιάσεις του GS.&lt;br/&gt;&amp;bull; Καθυστέρηση: η δημιουργία καρέ κρατά πίσω ένα αποδοσμένο καρέ, κάτι που προσθέτει καθυστέρηση εισόδου. Η επικάλυψη στατιστικών δείχνει τη μετρημένη καθυστέρηση.&lt;br/&gt;&amp;bull; Πολλαπλασιαστές: το 2x είναι επίσημο. Τα 3x-6x σε NVIDIA/AMD χρησιμοποιούν ανεπίσημη επιδιόρθωση της βιβλιοθήκης XeFG· η εναλλαγή μεταξύ 2x και 3x+ δημιουργεί ξανά το swapchain.&lt;br/&gt;&amp;bull; Ομαλότητα: χρησιμοποιήστε πλήρη οθόνη με οθόνη VRR (G-Sync/FreeSync) ή πολλαπλασιαστή όπου τα αποδοσμένα FPS x πολλαπλασιαστής ισούνται με τον ρυθμό ανανέωσης (60 x 3 = 180 Hz). Σε παράθυρο τα καρέ μένουν στο σταθερό πλέγμα ανανέωσης.&lt;br/&gt;&amp;bull; Τα παιχνίδια μπορεί να δείχνουν παραμορφώσεις σε γρήγορα αντικείμενα ή καμία δημιουργία σε μενού και βίντεο.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Δυναμικός πολλαπλασιαστής (με Αυτόματο)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Εναλλάσσει δύο πολλαπλασιαστές ώστε να πετύχει ακριβώς τον στόχο. Πιο κοντά σε αυτόν, αλλά η κίνηση είναι λιγότερο ομαλή.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Δυναμικός: εναλλαγή πολλαπλασιαστών (λιγότερο ομαλή)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Ο προβαλλόμενος ρυθμός που επιδιώκει ο δυναμικός πολλαπλασιαστής.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Στόχος: ρυθμός ανανέωσης της οθόνης</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Στόχος: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16829,6 +16969,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>Εξαναγκάζει τη χρήση ουράς FIFO αντί της παρουσίασης Γραμματοκιβωτίου, δηλαδή διπλό buffer αντί για τριπλό buffer. Συνήθως οδηγεί σε χειρότερο ρυθμό καρέ.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Εξαναγκασμός NTSC σε παιχνίδια PAL</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Πειραματικό. Όταν ένα παιχνίδι PAL ορίζει τη λειτουργία βίντεο, ζητείται NTSC αντί γι&apos; αυτή, οπότε τρέχει στα 60 Hz αντί για 50 Hz. Παιχνίδια που αντισταθμίζουν τα 50 Hz μπορεί να τρέχουν έως και 20 τοις εκατό γρηγορότερα και το κάτω μέρος της εικόνας μπορεί να κοπεί. Ισχύει από την επόμενη εκκίνηση του παιχνιδιού (οι αποθηκευμένες καταστάσεις διατηρούν τη λειτουργία τους).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Ενεργοποίηση XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Πειραματικό. Εισάγει ένα δημιουργημένο καρέ ανάμεσα σε κάθε δύο εξομοιωμένα με το Intel XeSS Frame Generation, βάσει διανυσμάτων κίνησης που ανακατασκευάζονται από τη γεωμετρία του GS. Απαιτεί τον renderer Direct3D 12 σε παράθυρο ή πλήρη οθόνη χωρίς περίγραμμα και ρυθμό ανανέωσης μεγαλύτερο από τον ρυθμό καρέ του παιχνιδιού.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Πολλαπλασιαστής</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Εμφάνιση στατιστικών δημιουργίας καρέ</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Εμφανίζει στην κάτω αριστερή γωνία την κατάσταση του XeFG, τον αποδοσμένο και τον εμφανιζόμενο ρυθμό καρέ και στατιστικά ταιριάσματος διανυσμάτων κίνησης.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Προβολή εντοπισμού σφαλμάτων</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Ανενεργό</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Οι προβολές εισόδου αντικαθιστούν την εικόνα του παιχνιδιού με ό,τι λαμβάνει η δημιουργία καρέ: διανύσματα κίνησης (γκρι = ακίνητο, κόκκινο/πράσινο = κίνηση, ματζέντα = χωρίς εκτίμηση), βάθος ή πηγή κίνησης (πράσινο = ταιριασμένο, κίτρινο = γεωμετρία εκτιμημένη από κάμερα, μπλε = φόντο εκτιμημένο από κάμερα, ματζέντα = τίποτα). Οι προβολές XeFG χρησιμοποιούν τις λειτουργίες εντοπισμού σφαλμάτων του SDK: σήμανση δημιουργημένων καρέ ή εμφάνιση μόνο δημιουργημένων καρέ.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Παράλειψη θολώματος κίνησης του παιχνιδιού</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Κατά τη δημιουργία καρέ παραλείπει περάσματα μετεπεξεργασίας που αναμειγνύουν πάνω στη σκηνή ένα αντίγραφό της μεγεθυμένο, μετατοπισμένο ή από το προηγούμενο καρέ (θόλωμα ζουμ, ακτινικό και κραδασμού, ίχνη θολώματος κίνησης). Είναι ήδη διπλή εικόνα και τα δημιουργημένα καρέ την πολλαπλασιάζουν. Τα ευθυγραμμισμένα εφέ όπως το bloom παραμένουν. Την ομαλότητα τη δίνει αντ&apos; αυτού η δημιουργία καρέ.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Διανύσματα κίνησης</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Αυτόματο (συνιστάται)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Από πού παίρνει η δημιουργία καρέ XeSS την κίνηση της εικόνας. Η γεωμετρία παιχνιδιού την ανακατασκευάζει από κάθε σχεδίαση 3D: το πιο ακριβές, αλλά κοστίζει χρόνο στο νήμα GS σε βαριές σκηνές. Το ελαφρύ δεν δίνει κίνηση στο XeFG και το αφήνει να παρεμβάλει μόνο του, σχεδόν χωρίς κόστος. Το αυτόματο χρησιμοποιεί τη γεωμετρία παιχνιδιού και περνά στο ελαφρύ αν ο εξομοιωτής δεν μπορεί να διατηρήσει πλήρη ταχύτητα με απασχολημένο νήμα GS. Επιστρέφει όταν ο εξομοιωτής ανακτήσει ταχύτητα.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Αυτόματο</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Αριθμός εμφανιζόμενων καρέ ανά εξομοιωμένο καρέ. Η δημιουργία καρέ παρουσιάζει πάντα με κατακόρυφο συγχρονισμό. Το αυτόματο επιλέγει τον πολλαπλασιαστή από τον ρυθμό ανανέωσης και τα FPS του παιχνιδιού: έναν που διαιρεί ακριβώς τον ρυθμό (60 FPS x 3 = 180 Hz) ή, σε πλήρη οθόνη με G-Sync/FreeSync, τον μεγαλύτερο κάτω από τον ρυθμό. Ένας σταθερός πολλαπλασιαστής πάνω από τον ρυθμό ανανέωσης επιβραδύνει το παιχνίδι. Η γραμμή κατάστασης και η ένδειξη οθόνης δείχνουν τον πολλαπλασιαστή σε χρήση.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17643,6 +17851,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>Υποδοχή αποθήκευσης {0} επιλέχθηκε ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Πολλαπλασιαστής δημιουργίας καρέ XeSS: αυτόματος.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Πολλαπλασιαστής δημιουργίας καρέ XeSS: δυναμικός.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Πολλαπλασιαστής δημιουργίας καρέ XeSS: δυναμικός (εναλλαγή πολλαπλασιαστών).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Πολλαπλασιαστής δημιουργίας καρέ XeSS: {}x (χειροκίνητος).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>Η δημιουργία καρέ XeSS είναι απενεργοποιημένη.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Εναλλαγή δημιουργίας καρέ XeSS</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>Δημιουργία καρέ XeSS: ενεργή, με διανύσματα κίνησης από τη γεωμετρία (μόνο Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>Δημιουργία καρέ XeSS: ελαφριά (μόνο παρεμβολή, χωρίς δεδομένα κίνησης).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>Δημιουργία καρέ XeSS: ανενεργή.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Εναλλαγή στατιστικών δημιουργίας καρέ XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Εναλλαγή παράλειψης θολώματος κίνησης του παιχνιδιού (δημιουργία καρέ)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Το θόλωμα κίνησης του παιχνιδιού παραλείπεται κατά τη δημιουργία καρέ.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Το θόλωμα κίνησης του παιχνιδιού σχεδιάζεται.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Αύξηση πολλαπλασιαστή δημιουργίας καρέ XeSS</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Μείωση πολλαπλασιαστή δημιουργίας καρέ XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Εναλλαγή αυτόματου/χειροκίνητου πολλαπλασιαστή δημιουργίας καρέ XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Εναλλαγή δυναμικού πολλαπλασιαστή δημιουργίας καρέ XeSS</translation>
     </message>
   </context>
   <context>
@@ -20164,6 +20440,142 @@ The saves will not be recoverable.</source>
       <source>Downloading Files</source>
       <translation>Λήψη Αρχείων</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Ενεργοποίηση XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Κατάσταση: ανενεργή</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Κατάσταση: δεν εκτελείται παιχνίδι</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Κατάσταση: ενεργή, %1x (%2 FPS αποδόθηκαν, %3 FPS εμφανίζονται)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Πολλαπλασιαστής</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Αυτόματο (συνιστάται)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (πειραματικό)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (πειραματικό)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Διανύσματα κίνησης</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Γεωμετρία παιχνιδιού</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Ελαφρύ (χωρίς γεωμετρία)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Παράλειψη θολώματος κίνησης του παιχνιδιού</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Εμφάνιση στατιστικών δημιουργίας καρέ</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Εμφάνιση πολλαπλασιαστή στην οθόνη</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Προβολή εντοπισμού σφαλμάτων</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Ανενεργό (Προεπιλογή)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Είσοδος: διανύσματα κίνησης</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Είσοδος: βάθος</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Είσοδος: πηγή κίνησης</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: σήμανση δημιουργημένων καρέ</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: εμφάνιση μόνο δημιουργημένων καρέ</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: εμφάνιση μόνο δημιουργημένων καρέ (μαύρο σε σφάλμα)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Ρυθμίσεις δημιουργίας καρέ...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Δυναμικός πολλαπλασιαστής (με Αυτόματο)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Δυναμικός: εναλλαγή πολλαπλασιαστών (λιγότερο ομαλή)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Δυναμικός στόχος</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Ρυθμός ανανέωσης της οθόνης</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Κατάσταση: μη διαθέσιμη (απαιτεί Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Κατάσταση: μη ενεργή</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22172,6 +22584,10 @@ Target speed set to 120%.</source>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation>Εμφανίζει προειδοποιήσεις όταν είναι ενεργοποιημένες ρυθμίσεις που μπορούν να σπάσουν παιχνίδια.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Εμφάνιση πολλαπλασιαστή δημιουργίας καρέ</translation>
     </message>
   </context>
   <context>
@@ -27409,4 +27825,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation>Η εξαγωγή δεδομένων υφών είναι ενεργοποιημένη, έτσι θα εξάγονται συνεχώς δεδομένα υφών στο δίσκο.</translation>
     </message>
   </context>
-</TS>
+    </TS>

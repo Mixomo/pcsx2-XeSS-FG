@@ -328,6 +328,10 @@ namespace VMManager
 		/// Throttles execution, or limits the frame rate.
 		void Throttle(bool vsync_start);
 
+		/// fg-exp: shifts the frame limiter's next frame start by ns (any thread). Frame generation uses it to
+		/// lock the present phase to the display's vblank. Applied at most 0.25 ms per frame.
+		void NudgeFrameLimiter(s64 ns);
+
 		/// Resets/clears all execution/code caches.
 		void ClearCPUExecutionCaches();
 
@@ -338,6 +342,7 @@ namespace VMManager
 		bool IsExecutionInterrupted();
 		void ELFLoadingOnCPUThread(std::string elf_path);
 		void EntryPointCompilingOnCPUThread();
+
 		void VSyncOnCPUThread();
 		void PollInputOnCPUThread();
 	} // namespace Internal

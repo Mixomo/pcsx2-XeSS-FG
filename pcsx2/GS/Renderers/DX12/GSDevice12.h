@@ -504,6 +504,80 @@ private:
 
 	void DestroyResources();
 
+	// fg-exp: frame generation (GSDevice12FrameGen.cpp).
+	struct XeFGState; // opaque, only defined when built with the XeSS SDK
+	XeFGState* m_xefg = nullptr;
+	std::array<ComPtr<ID3D12PipelineState>, 2> m_fg_motion_pipelines{}; // [depth_test]
+	ComPtr<ID3D12PipelineState> m_fg_depth_copy_pipeline;
+	std::array<ComPtr<ID3D12PipelineState>, 3> m_fg_debug_pipelines{}; // [0 = motion, 1 = depth]
+	std::unique_ptr<GSTexture> m_fg_motion_tex; // RGBA16F: xy = motion (px), z = coverage
+	// Hole filling (push-pull) of the motion: pipelines [down0, down, pull, apply] and the pyramid levels.
+	std::array<ComPtr<ID3D12PipelineState>, 4> m_fg_fill_pipelines{};
+	std::vector<std::unique_ptr<GSTexture>> m_fg_fill_levels;
+	void FillMotionHoles(GSTexture12* motion, const GSVector4& game_rect);
+	// Per-pixel camera motion (ps_camera): the motion pass rasterizes into m_fg_motion_raw, then this resolves it.
+	ComPtr<ID3D12PipelineState> m_fg_camera_pipeline;
+	std::unique_ptr<GSTexture> m_fg_motion_raw;
+	std::unique_ptr<GSTexture> m_fg_depth_ds;   // D32S8 used for the motion vector pass
+	std::unique_ptr<GSTexture> m_fg_depth_tex;  // R32F copy of the depth for XeFG / debug view
+
+	// fg-exp: display cadence / VRR detector (DXGI frame statistics), see UpdateDisplayCadence().
+	struct DisplayCadence
+	{
+		u32 last_present_count = 0;
+		s64 last_sync_qpc = 0;
+		u64 window_start = 0;      // Common::Timer value of the current 1 s window
+		double residual_sum = 0.0; // sum over samples of |intervals - round(intervals)|, in refresh periods
+		u32 samples = 0;
+		u32 presents = 0;          // presents that reached the display in the window
+		double seconds = 0.0;      // their total duration
+		u32 failures = 0;
+		float refresh_hz = 0.0f;
+	};
+	DisplayCadence m_cadence;
+	void UpdateDisplayCadence();
+
+	// fg-exp: VRR state from the driver (NVAPI on NVIDIA) and the present path it selects, see UpdateVrrState().
+	struct VrrState
+	{
+		u32 nv_flags = 0;           // NV_GET_VRR_INFO bits: 0 enabled, 1 possible, 2 requested, 3 indicator, 4 in VRR mode
+		u64 fast_until = 0; // game_fps comes from the presents until then
+		float dynamic_shown = 0.0f; // what the dynamic multiplier aims at, 0 when it is off
+		float game_fps = 0.0f; // steady game rate (two equal seconds)
+		float last_fps = 0.0f;
+		u64 over_until = 0; // the display held the game back: lowest multiplier until then
+		bool nv_ok = false;         // the last NVAPI query succeeded
+		bool covers_monitor = false; // the window fills its monitor (borderless fullscreen)
+		bool path = false;          // present for VRR: tearing allowed, no vblank lock
+	};
+	VrrState m_vrr;
+	void UpdateVrrState(float refresh_hz);
+	static u32 XeFGBufferCount();
+	double XeFGWaitForBurst(); // fg-exp: before drawing over a back buffer XeFG still has to show
+	u32 XeFGDynamicInterpolations(); // fg-exp: dynamic multiplier
+	void UpdatePresentBlock(double present_ms); // every present: is the display holding the game back?
+	bool VrrUsable() const; // the display is (or can be) driven in VRR mode for this window
+
+	bool m_fg_inputs_valid = false;             // inputs rendered for the frame being presented
+
+	bool CompileFrameGenPipelines();
+	void DestroyFrameGenResources();
+	bool EnsureFrameGenTextures(int width, int height);
+	void XeFGInitialize();       // device creation: loads the SDK and creates the XeLL context
+	bool XeFGAttachSwapChain();  // wraps m_swap_chain with the XeFG proxy swap chain
+	bool XeFGCreateSwapChainFromDesc(HWND hwnd, const DXGI_SWAP_CHAIN_DESC1& desc); // XeFG creates the swap chain
+	bool XeFGInit(HWND hwnd, const DXGI_SWAP_CHAIN_DESC1* desc);
+	void XeFGDetachSwapChain();  // must be called after releasing m_swap_chain
+	void XeFGBeginFrame();
+	void XeFGTagFrame(ID3D12Resource* motion, ID3D12Resource* depth, const GSVector4i& area,
+		bool reset_history);
+	bool XeFGPresentsWithVSync() const; // fg-exp: frame generation presents with vsync (sync interval 1)
+	u32 XeFGAutoInterpolations();       // fg-exp: generated frames per rendered frame for the automatic multiplier
+	void XeFGBeforePresent();
+	void XeFGAfterPresent();
+	void XeFGShutdown();
+	bool IsXeFGActive() const;
+
 protected:
 	using GSDevice::DoStretchRect; // Suppress overloaded virtual function warning
 	virtual void DoStretchRect(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
@@ -562,6 +636,8 @@ public:
 
 	void PresentRect(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
 		PresentShader shader, float shaderTime, Filter filter) override;
+	void SetFrameGenInputs(const GSMotionVectors::Output& mv, const GSVector4& draw_rect) override;
+	bool PresentFrameGenDebug(const GSVector4& draw_rect, u32 mode) override;
 	void UpdateCLUTTexture(
 		GSTexture* sTex, float sScale, u32 offsetX, u32 offsetY, GSTexture* dTex, u32 dOffset, u32 dSize) override;
 	void ConvertToIndexedTexture(GSTexture* sTex, float sScale, u32 offsetX, u32 offsetY, u32 SBW, u32 SPSM,

@@ -52,10 +52,7 @@ if(ENABLE_QT_UI)
 	add_subdirectory(pcsx2-qt)
 endif()
 
-# Updater is Windows only for now.
-if (WIN32)
-	add_subdirectory(updater)
-endif()
+# fg-exp: updater not built: this fork has no update channel, and the auto-updater only works on tagged (official) builds.
 
 # tests
 if(ENABLE_TESTS)

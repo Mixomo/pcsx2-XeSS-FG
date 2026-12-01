@@ -238,6 +238,13 @@ void Pad::SetDefaultHotkeyConfig(SettingsInterface& si)
 	si.SetStringValue("Hotkeys", "GSStartSavingMetricsVariableFrames", "Keyboard/F10");
 	si.SetStringValue("Hotkeys", "GSStartSavingMetricsFixedFrames", "Keyboard/Control & Keyboard/F10");
 	si.SetStringValue("Hotkeys", "ToggleSoftwareRendering", "Keyboard/F9");
+	// fg-exp: XeSS frame generation.
+	si.SetStringValue("Hotkeys", "ToggleFrameGeneration", "Keyboard/Control & Keyboard/F1");
+	si.SetStringValue("Hotkeys", "ToggleFrameGenAutoMultiplier", "Keyboard/Control & Keyboard/F2");
+	si.SetStringValue("Hotkeys", "ToggleFrameGenOverlay", "Keyboard/Control & Keyboard/F3");
+	si.SetStringValue("Hotkeys", "ToggleFrameGenDynamic", "Keyboard/Control & Keyboard/F4");
+	si.SetStringValue("Hotkeys", "IncreaseFrameGenMultiplier", "Keyboard/Control & Keyboard/PageUp");
+	si.SetStringValue("Hotkeys", "DecreaseFrameGenMultiplier", "Keyboard/Control & Keyboard/PageDown");
 	//  si.SetStringValue("Hotkeys", "ToggleTextureDumping", "Keyboard"); TBD
 	//  si.SetStringValue("Hotkeys", "ToggleTextureReplacements", "Keyboard"); TBD
 	si.SetStringValue("Hotkeys", "ZoomIn", "Keyboard/Control & Keyboard/Plus");

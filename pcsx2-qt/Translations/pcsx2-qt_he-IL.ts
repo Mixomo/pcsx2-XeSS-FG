@@ -5976,6 +5976,14 @@ Do you want to overwrite?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 עם XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> אוטומטי</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12756,6 +12764,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>יצירת פריימים XeSS: מצב קל (האמולטור לא הצליח לשמור על מהירות מלאה).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>יצירת פריימים XeSS: חזרה לגאומטריית המשחק.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14756,6 +14772,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>כפה NTSC (60 Hz) במשחקי PAL (ניסיוני)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15359,6 +15379,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>יצירת פריימים (ניסיוני, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>הפעל XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>מכפיל:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (ניסיוני)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (ניסיוני)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>הצג סטטיסטיקות יצירת פריימים</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>תצוגת ניפוי באגים:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>כבוי (ברירת מחדל)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>קלט: וקטורי תנועה</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>קלט: עומק</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>קלט: מקור התנועה</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: סמן פריימים שנוצרו</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: הצג רק פריימים שנוצרו</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: הצג רק פריימים שנוצרו (שחור בשגיאה)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>אוטומטי (מומלץ)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>דלג על טשטוש התנועה של המשחק</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>וקטורי תנועה:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>גאומטריית המשחק</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>קל (ללא גאומטריה)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;הערות (fg-exp, ניסיוני):&lt;/b&gt;&lt;br/&gt;&amp;bull; דורש את מעבד Direct3D 12 עם עיבוד חומרה, בחלון או במסך מלא ללא גבולות. יצירת הפריימים Intel XeSS מבצעת אינטרפולציה בין שני פריימים מעובדים בעזרת וקטורי תנועה המשוחזרים מציורי ה-GS.&lt;br/&gt;&amp;bull; השהיה: יצירת הפריימים מעכבת פריים מעובד אחד, מה שמוסיף השהיית קלט. שכבת הסטטיסטיקות מציגה את ההשהיה שנמדדה.&lt;br/&gt;&amp;bull; מכפילים: 2x רשמי. 3x-6x ב-NVIDIA/AMD משתמשים בתיקון לא רשמי של ספריית XeFG; מעבר בין 2x ל-3x+ יוצר מחדש את שרשרת ההחלפה.&lt;br/&gt;&amp;bull; חלקות: השתמש במסך מלא עם צג VRR ‏(G-Sync/FreeSync), או במכפיל שבו FPS מעובדים x מכפיל שווה לקצב הרענון (60 x 3 = 180 Hz). בחלון הפריימים נשארים על רשת הרענון הקבועה.&lt;br/&gt;&amp;bull; משחקים עשויים להציג עיוותים בעצמים מהירים, או ללא יצירה בתפריטים ובסרטונים.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>מכפיל דינמי (עם אוטומטי)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>מחליף בין שני מכפילים כדי להגיע בדיוק ליעד. קרוב יותר ליעד, אבל התנועה פחות אחידה.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>דינמי: החלפה בין מכפילים (פחות אחיד)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>הקצב המוצג שאליו שואף המכפיל הדינמי.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>יעד: קצב הרענון של הצג</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>יעד: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16845,6 +16985,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>כפה NTSC במשחקי PAL</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>ניסיוני. כשמשחק PAL קובע את מצב הווידאו שלו, מתבקש NTSC במקום, כך שהוא רץ ב-60 Hz במקום 50 Hz. משחקים שמפצים על 50 Hz עלולים לרוץ עד 20 אחוז מהר יותר, ותחתית התמונה עלולה להיחתך. חל מההפעלה הבאה של המשחק (מצבים שמורים שומרים על המצב שלהם).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>הפעל XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>ניסיוני. מכניס פריים שנוצר אחד בין כל שני פריימים מאומלצים בעזרת Intel XeSS Frame Generation, על סמך וקטורי תנועה שמשוחזרים מגאומטריית ה-GS. דורש את מעבד Direct3D 12 בחלון או במסך מלא ללא גבולות, וקצב רענון גבוה מקצב הפריימים של המשחק.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>מכפיל</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>הצג סטטיסטיקות יצירת פריימים</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>מציג בפינה השמאלית התחתונה את מצב XeFG, קצב הפריימים המרונדר והמוצג וסטטיסטיקות התאמת וקטורי תנועה.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>תצוגת ניפוי באגים</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>כבוי</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>תצוגות קלט מחליפות את תמונת המשחק במה שיצירת הפריימים מקבלת: וקטורי תנועה (אפור = סטטי, אדום/ירוק = תנועה, מגנטה = לא הוערך), עומק או מקור התנועה (ירוק = תואם, צהוב = גאומטריה שהוערכה לפי מצלמה, כחול = רקע שהוערך לפי מצלמה, מגנטה = כלום). תצוגות XeFG משתמשות ביכולות ניפוי הבאגים של ה-SDK: סימון פריימים שנוצרו או הצגת פריימים שנוצרו בלבד.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>דלג על טשטוש התנועה של המשחק</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>בזמן יצירת פריימים, מדלג על מעברי עיבוד-לאחר שממזגים על הסצנה עותק שלה מוגדל, מוזז או מהפריים הקודם (טשטוש זום, רדיאלי ורעידה, שובלי טשטוש תנועה). הם כבר תמונה כפולה, והפריימים שנוצרים מכפילים אותה. אפקטים מיושרים כמו bloom נשארים. את החלקות מספקת במקום זאת יצירת הפריימים.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>וקטורי תנועה</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>אוטומטי (מומלץ)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>מהיכן יצירת הפריימים XeSS לוקחת את תנועת התמונה. גאומטריית המשחק משחזרת אותה מכל ציור תלת-ממדי: המדויק ביותר, אך עולה בזמן של תהליכון ה-GS בסצנות כבדות. קל לא נותן ל-XeFG תנועה ומניח לו לבצע אינטרפולציה בעצמו, כמעט ללא עלות. אוטומטי משתמש בגאומטריית המשחק ועובר לקל אם האמולטור לא מצליח לשמור על מהירות מלאה כשתהליכון ה-GS עמוס. הוא חוזר כשהאמולטור שב לעמוד בקצב.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>אוטומטי</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>מספר הפריימים המוצגים לכל פריים מדומה. יצירת הפריימים תמיד מציגה עם סנכרון אנכי. אוטומטי בוחר את המכפיל לפי קצב הרענון ו-FPS המשחק: מכפיל שמחלק את הקצב בדיוק (60 FPS x 3 = 180 Hz) או, במסך מלא עם G-Sync/FreeSync, הגדול ביותר מתחת לקצב. מכפיל קבוע מעל קצב הרענון מאט את המשחק. שורת המצב והתצוגה על המסך מראות את המכפיל שבשימוש.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17659,6 +17867,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation type="unfinished">Save slot {0} selected ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>מכפיל יצירת הפריימים XeSS: אוטומטי.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>מכפיל יצירת הפריימים XeSS: דינמי.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>מכפיל יצירת הפריימים XeSS: דינמי (החלפה בין מכפילים).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>מכפיל יצירת הפריימים XeSS: {}x (ידני).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>יצירת הפריימים XeSS כבויה.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>הפעל/כבה יצירת פריימים XeSS</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>יצירת פריימים XeSS: פועלת, עם וקטורי תנועה מהגאומטריה (Direct3D 12 בלבד).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>יצירת פריימים XeSS: קלה (אינטרפולציה בלבד, ללא נתוני תנועה).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>יצירת פריימים XeSS: כבויה.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>הפעל/כבה סטטיסטיקות יצירת פריימים XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>הפעל/כבה דילוג על טשטוש התנועה של המשחק (יצירת פריימים)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>טשטוש התנועה של המשחק מדולג בזמן יצירת פריימים.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>טשטוש התנועה של המשחק מצויר.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>הגדל את מכפיל יצירת הפריימים XeSS</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>הקטן את מכפיל יצירת הפריימים XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>החלף בין מכפיל אוטומטי/ידני של יצירת פריימים XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>החלף מכפיל דינמי של יצירת פריימים XeSS</translation>
     </message>
   </context>
   <context>
@@ -20182,6 +20458,142 @@ The saves will not be recoverable.</translation>
       <source>Downloading Files</source>
       <translation type="unfinished">Downloading Files</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>הפעל XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>מצב: כבוי</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>מצב: אין משחק פועל</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>מצב: פעיל, %1x (%2 FPS עובדו, %3 FPS מוצגים)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>מכפיל</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>אוטומטי (מומלץ)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (ניסיוני)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (ניסיוני)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>וקטורי תנועה</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>גאומטריית המשחק</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>קל (ללא גאומטריה)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>דלג על טשטוש התנועה של המשחק</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>הצג סטטיסטיקות יצירת פריימים</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>הצג את המכפיל על המסך</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>תצוגת ניפוי באגים</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>כבוי (ברירת מחדל)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>קלט: וקטורי תנועה</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>קלט: עומק</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>קלט: מקור התנועה</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: סמן פריימים שנוצרו</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: הצג רק פריימים שנוצרו</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: הצג רק פריימים שנוצרו (שחור בשגיאה)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>הגדרות יצירת פריימים...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>מכפיל דינמי (עם אוטומטי)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>דינמי: החלפה בין מכפילים (פחות אחיד)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>יעד דינמי</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>קצב הרענון של הצג</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>מצב: לא זמין (דורש Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>מצב: לא פעיל</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22190,6 +22602,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>הצג את מכפיל יצירת הפריימים</translation>
     </message>
   </context>
   <context>
@@ -27433,4 +27849,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

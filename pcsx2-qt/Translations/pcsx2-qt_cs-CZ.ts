@@ -5983,6 +5983,14 @@ Chcete jej přepsat?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 s XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> auto</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12762,6 +12770,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>Generování snímků XeSS: odlehčený režim (emulátor nedokázal udržet plnou rychlost).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>Generování snímků XeSS: návrat ke geometrii hry.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14765,6 +14781,10 @@ Rekurzivní vyhledávání zabere více času, ale identifikuje soubory v podadr
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Vynutit NTSC (60 Hz) ve hrách PAL (experimentální)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15368,6 +15388,126 @@ Rekurzivní vyhledávání zabere více času, ale identifikuje soubory v podadr
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Generování snímků (experimentální, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Zapnout XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Násobič:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (experimentální)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (experimentální)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Zobrazit statistiky generování snímků</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Ladicí zobrazení:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Vypnuto (výchozí)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Vstup: pohybové vektory</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Vstup: hloubka</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Vstup: zdroj pohybu</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: označit generované snímky</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: zobrazit jen generované snímky</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: zobrazit jen generované snímky (černá při chybě)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automaticky (doporučeno)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Přeskakovat rozmazání pohybu hry</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Vektory pohybu:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Geometrie hry</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Odlehčeně (bez geometrie)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Poznámky (fg-exp, experimentální):&lt;/b&gt;&lt;br/&gt;&amp;bull; Vyžaduje renderer Direct3D 12 s hardwarovým vykreslováním, v okně nebo v celé obrazovce bez okrajů. Generování snímků Intel XeSS interpoluje mezi dvěma vykreslenými snímky pomocí vektorů pohybu rekonstruovaných z vykreslení GS.&lt;br/&gt;&amp;bull; Latence: generování snímků zadrží jeden vykreslený snímek, což přidává zpoždění vstupu. Překryv statistik zobrazuje naměřenou latenci.&lt;br/&gt;&amp;bull; Násobiče: 2x je oficiální. 3x-6x na NVIDIA/AMD používají neoficiální záplatu knihovny XeFG; přepnutí mezi 2x a 3x+ znovu vytvoří swapchain.&lt;br/&gt;&amp;bull; Plynulost: použijte celou obrazovku s displejem VRR (G-Sync/FreeSync), nebo násobič, při kterém vykreslené FPS x násobič odpovídá obnovovací frekvenci (60 x 3 = 180 Hz). V okně zůstávají snímky na pevné mřížce obnovování.&lt;br/&gt;&amp;bull; Hry mohou ukazovat zkreslení u rychlých objektů nebo žádné generování v nabídkách a videích.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dynamický násobič (s volbou Automaticky)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Střídá dva násobiče, aby přesně dosáhl cíle. Je mu blíže, ale pohyb je méně rovnoměrný.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dynamicky: střídat násobiče (méně rovnoměrné)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Zobrazovaná frekvence, o kterou dynamický násobič usiluje.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Cíl: obnovovací frekvence monitoru</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Cíl: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16854,6 +16994,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Vynutit NTSC ve hrách PAL</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Experimentální. Když hra PAL nastavuje video režim, požádá se místo toho o NTSC, takže běží na 60 Hz místo 50 Hz. Hry, které 50 Hz kompenzují, mohou běžet až o 20 % rychleji a spodek obrazu může být oříznut. Platí od příštího spuštění hry (uložené stavy si ponechávají svůj režim).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Zapnout XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Experimentální. Vkládá jeden generovaný snímek mezi každé dva emulované snímky pomocí Intel XeSS Frame Generation, na základě pohybových vektorů rekonstruovaných z geometrie GS. Vyžaduje renderer Direct3D 12 v okně nebo v bezokrajovém celoobrazovkovém režimu a obnovovací frekvenci vyšší než snímková frekvence hry.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Násobič</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Zobrazit statistiky generování snímků</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Zobrazuje v levém dolním rohu stav XeFG, vykreslovanou a zobrazovanou snímkovou frekvenci a statistiky párování pohybových vektorů.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Ladicí zobrazení</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Vypnuto</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Vstupní zobrazení nahrazují obraz hry tím, co dostává generování snímků: pohybovými vektory (šedá = statické, červená/zelená = pohyb, purpurová = bez odhadu), hloubkou nebo zdrojem pohybu (zelená = spárováno, žlutá = geometrie odhadnutá kamerou, modrá = pozadí odhadnuté kamerou, purpurová = nic). Zobrazení XeFG používají ladicí funkce SDK: označení generovaných snímků nebo zobrazení jen generovaných snímků.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Přeskakovat rozmazání pohybu hry</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Během generování snímků přeskakuje průchody postprocesingu, které míchají kopii scény přes sebe zvětšenou, posunutou nebo z předchozího snímku (rozmazání při zoomu, radiální a otřesové rozmazání, šmouhy rozmazání pohybu). Ty už jsou dvojitým obrazem a generované snímky ho násobí. Zarovnané efekty jako bloom zůstávají. Plynulost místo toho dává generování snímků.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Vektory pohybu</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automaticky (doporučeno)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Odkud generování snímků XeSS bere pohyb obrazu. Geometrie hry ho rekonstruuje z každého 3D vykreslení: nejpřesněji, ale v náročných scénách to stojí čas vlákna GS. Odlehčeně nedává XeFG žádný pohyb a nechá ho interpolovat samotný, téměř bez nákladů. Automaticky používá geometrii hry a přepne na odlehčený režim, pokud emulátor nedokáže udržet plnou rychlost s vytíženým vláknem GS. Jakmile emulátor zase stíhá, vrátí se zpět.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Automaticky</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Počet zobrazených snímků na jeden emulovaný snímek. Generování snímků vždy prezentuje s vertikální synchronizací. Automaticky volí násobič podle obnovovací frekvence a FPS hry: takový, který frekvenci dělí beze zbytku (60 FPS x 3 = 180 Hz), nebo v celé obrazovce s G-Sync/FreeSync největší pod frekvencí. Pevný násobič nad obnovovací frekvencí hru zpomalí. Stavový řádek a informace na obrazovce ukazují použitý násobič.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17668,6 +17876,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>Slot uložených pozic {0} vybrán ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Násobič generování snímků XeSS: automaticky.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Násobič generování snímků XeSS: dynamicky.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Násobič generování snímků XeSS: dynamicky (střídat násobiče).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Násobič generování snímků XeSS: {}x (ručně).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>Generování snímků XeSS je vypnuto.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Přepnout generování snímků XeSS</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>Generování snímků XeSS: zapnuto, s vektory pohybu z geometrie (pouze Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>Generování snímků XeSS: odlehčené (pouze interpolace, bez dat o pohybu).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>Generování snímků XeSS: vypnuto.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Přepnout statistiky generování snímků XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Přepnout přeskakování rozmazání pohybu hry (generování snímků)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Rozmazání pohybu hry se během generování snímků přeskakuje.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Rozmazání pohybu hry se vykresluje.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Zvýšit násobič generování snímků XeSS</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Snížit násobič generování snímků XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Přepnout automatický/ruční násobič generování snímků XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Přepnout dynamický násobič generování snímků XeSS</translation>
     </message>
   </context>
   <context>
@@ -20191,6 +20467,142 @@ Uložené pozice nebude možné obnovit.</translation>
       <source>Downloading Files</source>
       <translation>Stahování souborů</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Zapnout XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Stav: vypnuto</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Stav: neběží žádná hra</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Stav: aktivní, %1x (%2 FPS vykresleno, %3 FPS zobrazeno)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Násobič</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automaticky (doporučeno)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (experimentální)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (experimentální)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Vektory pohybu</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Geometrie hry</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Odlehčeně (bez geometrie)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Přeskakovat rozmazání pohybu hry</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Zobrazit statistiky generování snímků</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Zobrazit násobič na obrazovce</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Ladicí zobrazení</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Vypnuto (výchozí)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Vstup: pohybové vektory</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Vstup: hloubka</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Vstup: zdroj pohybu</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: označit generované snímky</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: zobrazit jen generované snímky</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: zobrazit jen generované snímky (černá při chybě)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Nastavení generování snímků...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dynamický násobič (s volbou Automaticky)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dynamicky: střídat násobiče (méně rovnoměrné)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Dynamický cíl</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Obnovovací frekvence monitoru</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Stav: nedostupné (vyžaduje Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Stav: neaktivní</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22198,6 +22610,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Zobrazit násobič generování snímků</translation>
     </message>
   </context>
   <context>
@@ -27443,4 +27859,4 @@ PCSX2 bude možné spustit, jakmile umístíte váš obraz BIOSu do složky s n�
       <translation>Výpis textur je povolen, což bude neustále vypisovat textury na disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

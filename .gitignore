@@ -28,6 +28,7 @@ pcsx2.snapshot_*
 svnrev.h
 
 /build*
+!/build.bat
 /obj-*
 *.obj
 
@@ -125,3 +126,32 @@ CMakeSettings.json
 /ci-artifacts/
 /out/
 /.cache/
+
+# Build bootstrap (tools/build/build.ps1): herramientas y descargas locales
+/.local/
+
+# Scripts, lanzadores y capturas de pruebas con juegos concretos: cada uno prueba con su biblioteca
+/tools/build/fg-*.ps1
+/tools/build/fg-*.bat
+/tools/test-local/
+# Scratchpad de pruebas FG (scripts, logs, capturas, traducciones), antes en el ramdisk R:
+/scratchpad/
+/bin/*.png
+/bin/*.log
+*-gameini.bak
+*.matrix-bak
+
+# Test builds and backups left next to the final one
+/bin/pcsx2-qt-*.exe
+/bin/pcsx2-qt-*.pdb
+/bin/*.tmp
+*.ini.bak
+*.ini.before-*
+
+# Never in the repository: states, recordings, memory cards and disc images
+*.p2s
+*.p2m2
+*.ps2
+*.iso
+*.chd
+*.cso

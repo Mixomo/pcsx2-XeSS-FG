@@ -86,6 +86,7 @@ GraphicsSettingsWidget::GraphicsSettingsWidget(SettingsWindow* settings_dialog, 
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_display.integerScaling, "EmuCore/GS", "IntegerScaling", false);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_display.PCRTCOffsets, "EmuCore/GS", "pcrtc_offsets", false);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_display.PCRTCOverscan, "EmuCore/GS", "pcrtc_overscan", false);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_display.forcePALToNTSC, "EmuCore", "ForcePALToNTSC", false);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_display.PCRTCAntiBlur, "EmuCore/GS", "pcrtc_antiblur", true);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_display.disableInterlaceOffset, "EmuCore/GS", "disable_interlace_offset", false);
 	SettingWidgetBinder::BindWidgetToIntSetting(
@@ -211,6 +212,26 @@ GraphicsSettingsWidget::GraphicsSettingsWidget(SettingsWindow* settings_dialog, 
 	// Post-Processing Settings
 	//////////////////////////////////////////////////////////////////////////
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_post.fxaa, "EmuCore/GS", "fxaa", false);
+	// fg-exp: frame generation (D3D12 only, applied on renderer restart).
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_post.frameGeneration, "EmuCore/GS", "FrameGeneration", false);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_post.frameGenDebugView, "EmuCore/GS", "FrameGenDebugView", 0);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_post.frameGenMultiplier, "EmuCore/GS", "FrameGenMultiplier", 1, 1);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_post.frameGenDynamic, "EmuCore/GS", "FrameGenDynamic", false);
+	// fg-exp: a fixed multiplier and the dynamic one exclude each other: choosing one undoes the other. Only for what the
+	// user clicks, so opening the page changes nothing. Per game, the first entry is "use global".
+	connect(m_post.frameGenDynamic, &QCheckBox::clicked, this, [this, auto_index = sif ? 1 : 0]() {
+		if (m_post.frameGenDynamic->checkState() == Qt::Checked)
+			m_post.frameGenMultiplier->setCurrentIndex(auto_index);
+	});
+	connect(m_post.frameGenMultiplier, &QComboBox::activated, this, [this, auto_index = sif ? 1 : 0](int index) {
+		if (index > auto_index)
+			m_post.frameGenDynamic->setCheckState(Qt::Unchecked);
+	});
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_post.frameGenDynamicFractional, "EmuCore/GS", "FrameGenDynamicFractional", false);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_post.frameGenTargetHz, "EmuCore/GS", "FrameGenTargetHz", 0);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_post.frameGenMotionVectors, "EmuCore/GS", "FrameGenMotionVectors", 0);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_post.frameGenOverlay, "EmuCore/GS", "FrameGenOverlay", false);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_post.frameGenSkipMotionBlur, "EmuCore/GS", "FrameGenSkipMotionBlur", false);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_post.shadeBoost, "EmuCore/GS", "ShadeBoost", false);
 	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_post.shadeBoostBrightness, "EmuCore/GS", "ShadeBoost_Brightness", Pcsx2Config::GSOptions::DEFAULT_SHADEBOOST_BRIGHTNESS);
 	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_post.shadeBoostContrast, "EmuCore/GS", "ShadeBoost_Contrast", Pcsx2Config::GSOptions::DEFAULT_SHADEBOOST_CONTRAST);
@@ -439,6 +460,10 @@ GraphicsSettingsWidget::GraphicsSettingsWidget(SettingsWindow* settings_dialog, 
 			tr("Enables PCRTC Offsets which position the screen as the game requests. Useful for some games such as WipEout Fusion for its "
 			   "screen shake effect, but can make the picture blurry."));
 
+		dialog()->registerWidgetHelp(m_display.forcePALToNTSC, tr("Force NTSC on PAL Games"), tr("Unchecked"),
+			tr("Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz "
+			   "instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image "
+			   "can be cut off. Applies on the next boot of the game (savestates keep their mode)."));
 		dialog()->registerWidgetHelp(m_display.PCRTCOverscan, tr("Show Overscan"), tr("Unchecked"),
 			tr("Enables the option to show the overscan area on games which draw more than the safe area of the screen."));
 
@@ -726,6 +751,35 @@ GraphicsSettingsWidget::GraphicsSettingsWidget(SettingsWindow* settings_dialog, 
 
 		dialog()->registerWidgetHelp(
 			m_post.fxaa, tr("FXAA"), tr("Unchecked"), tr("Applies the FXAA anti-aliasing algorithm to improve the visual quality of games."));
+
+		dialog()->registerWidgetHelp(m_post.frameGeneration, tr("Enable XeSS Frame Generation"), tr("Unchecked"),
+			tr("Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame "
+			   "Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer "
+			   "in windowed or borderless fullscreen, and a display refresh rate above the game frame rate."));
+		dialog()->registerWidgetHelp(m_post.frameGenSkipMotionBlur, tr("Skip Game Motion Blur"), tr("Unchecked"),
+			tr("While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, "
+			   "moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double "
+			   "image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the "
+			   "smoothness instead."));
+		dialog()->registerWidgetHelp(m_post.frameGenMotionVectors, tr("Motion Vectors"), tr("Auto (Recommended)"),
+			tr("Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, "
+			   "which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it "
+			   "interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light "
+			   "if the emulator can't keep full speed with a busy GS thread, and goes back once it keeps up again."));
+		dialog()->registerWidgetHelp(m_post.frameGenMultiplier, tr("Multiplier"), tr("Auto"),
+			tr("Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks "
+			   "the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly "
+			   "(60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A "
+			   "fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display "
+			   "show the multiplier in use."));
+		dialog()->registerWidgetHelp(m_post.frameGenOverlay, tr("Show Frame Generation Statistics"), tr("Unchecked"),
+			tr("Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the "
+			   "bottom-left corner."));
+		dialog()->registerWidgetHelp(m_post.frameGenDebugView, tr("Debug View"), tr("Off"),
+			tr("Input views replace the game image with what frame generation receives: motion vectors (grey = static, "
+			   "red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, "
+			   "yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use "
+			   "the SDK debug features: tag generated frames, or present only generated frames."));
 
 		dialog()->registerWidgetHelp(m_post.shadeBoostBrightness, tr("Brightness"), tr("50"), tr("Adjusts brightness. 50 is normal."));
 

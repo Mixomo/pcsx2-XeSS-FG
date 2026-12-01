@@ -506,6 +506,7 @@ set(pcsx2GSSources
 	GS/GSPerfMon.cpp
 	GS/GSPng.cpp
 	GS/GSRingHeap.cpp
+	GS/GSMotionVectors.cpp
 	GS/GSState.cpp
 	GS/GSTables.cpp
 	GS/GSUtil.cpp
@@ -545,6 +546,7 @@ set(pcsx2GSHeaders
 	GS/GSPerfMon.h
 	GS/GSPng.h
 	GS/GSRingHeap.h
+	GS/GSMotionVectors.h
 	GS/GSState.h
 	GS/GSTables.h
 	GS/GSUtil.h
@@ -702,6 +704,7 @@ if(WIN32)
 		GS/Renderers/DX12/D3D12ShaderCache.cpp
 		GS/Renderers/DX12/D3D12StreamBuffer.cpp
 		GS/Renderers/DX12/GSDevice12.cpp
+		GS/Renderers/DX12/GSDevice12FrameGen.cpp
 		GS/Renderers/DX12/GSTexture12.cpp
 	)
 	list(APPEND pcsx2GSHeaders
@@ -1205,6 +1208,35 @@ else()
 	)
 endif()
 
+# fg-exp: Intel XeSS SDK (XeSS Frame Generation + Xe Low Latency) for the D3D12 renderer.
+# tools/build/build.ps1 downloads it to .local/sdk/xess-<version>. The DLLs are delay-loaded so
+# PCSX2 still starts without them when frame generation is off.
+if(WIN32 AND NOT ARCH_ARM64)
+	set(XESS_SDK_DIR "" CACHE PATH "Intel XeSS SDK root (contains inc/, lib/ and bin/)")
+	if(NOT XESS_SDK_DIR)
+		file(GLOB _xess_sdk_dirs LIST_DIRECTORIES true "${CMAKE_SOURCE_DIR}/.local/sdk/xess-*")
+		if(_xess_sdk_dirs)
+			list(SORT _xess_sdk_dirs)
+			list(GET _xess_sdk_dirs -1 _xess_sdk_dir)
+			set(XESS_SDK_DIR "${_xess_sdk_dir}" CACHE PATH "Intel XeSS SDK root (contains inc/, lib/ and bin/)" FORCE)
+		endif()
+	endif()
+	if(XESS_SDK_DIR AND EXISTS "${XESS_SDK_DIR}/inc/xess_fg/xefg_swapchain_d3d12.h")
+		message(STATUS "XeSS SDK (frame generation): ${XESS_SDK_DIR}")
+		target_compile_definitions(PCSX2_FLAGS INTERFACE ENABLE_XEFG)
+		target_include_directories(PCSX2_FLAGS INTERFACE "${XESS_SDK_DIR}/inc")
+		target_link_libraries(PCSX2_FLAGS INTERFACE
+			"${XESS_SDK_DIR}/lib/libxess_fg.lib"
+			"${XESS_SDK_DIR}/lib/libxell.lib"
+			delayimp.lib
+		)
+		target_link_options(PCSX2_FLAGS INTERFACE "/DELAYLOAD:libxess_fg.dll" "/DELAYLOAD:libxell.dll")
+		set_property(GLOBAL PROPERTY PCSX2_XESS_SDK_DIR "${XESS_SDK_DIR}")
+	else()
+		message(STATUS "XeSS SDK not found, frame generation disabled (run build.bat to download it).")
+	endif()
+endif()
+
 # additonal include directories
 if(ARCH_X86)
 	target_include_directories(PCSX2_FLAGS INTERFACE "${CMAKE_SOURCE_DIR}/3rdparty/xbyak")
@@ -1349,6 +1381,12 @@ function(setup_main_executable target)
 		foreach(AGILITY_DEP_TO_COPY ${AGILITY_DEPS_TO_COPY})
 			install(FILES "${DEPS_BINDIR}/D3D12/${AGILITY_DEP_TO_COPY}" DESTINATION "${CMAKE_SOURCE_DIR}/bin/D3D12" OPTIONAL)
 		endforeach()
+
+		# fg-exp: XeSS Frame Generation runtime.
+		get_property(XESS_SDK_DIR GLOBAL PROPERTY PCSX2_XESS_SDK_DIR)
+		if(XESS_SDK_DIR)
+			install(FILES "${XESS_SDK_DIR}/bin/libxess_fg.dll" "${XESS_SDK_DIR}/bin/libxell.dll" DESTINATION "${CMAKE_SOURCE_DIR}/bin")
+		endif()
 
 		get_target_property(WINDEPLOYQT_EXE Qt6::windeployqt IMPORTED_LOCATION)
 		set(DEPS_QT_PATH)

@@ -4,11 +4,14 @@
 #include "GS/GSState.h"
 #include "GS/GSDump.h"
 #include "GS/GSGL.h"
+#include "GS/GSMotionVectors.h"
+#include "common/Timer.h"
 #include "GS/GSPerfMon.h"
 #include "GS/GSUtil.h"
 
 #include "common/Console.h"
 #include "common/BitUtils.h"
+#include "common/FileSystem.h"
 #include "common/Path.h"
 #include "common/StringUtil.h"
 
@@ -2427,6 +2430,8 @@ void GSState::FlushWrite()
 
 	const GSLocalMemory::writeImage wi = GSLocalMemory::m_psm[m_env.BITBLTBUF.DPSM].wi;
 
+	if (m_tr.start == 0)
+		NoteTextureUpload(m_tr.buff, len);
 	wi(m_mem, m_tr.x, m_tr.y, &m_tr.buff[m_tr.start], len, m_tr.m_blit, m_tr.m_pos, m_tr.m_reg);
 
 	m_tr.start += len;
@@ -2634,7 +2639,8 @@ void GSState::FlushPrim()
 		}
 
 		// Skip draw if Z test is enabled, but set to fail all pixels.
-		const bool skip_draw = (m_context->TEST.ZTE && m_context->TEST.ZTST == ZTST_NEVER);
+		// fg-exp: also the game's motion blur pass while frame generation runs (FrameGenPostPass).
+		const bool skip_draw = (m_context->TEST.ZTE && m_context->TEST.ZTST == ZTST_NEVER) || FrameGenPostPass();
 		m_quad_check_valid = false;
 		m_quad_check_valid_shuffle = false;
 		m_drawlist.clear();
@@ -2655,7 +2661,17 @@ void GSState::FlushPrim()
 		}
 
 		if (!skip_draw)
+		{
+			if (GSMotionVectors::RecordsDraws())
+			{
+				const u64 rec_start = Common::Timer::GetCurrentValue();
+				RecordMotionVectorDraw();
+				GSFrameGenStats::Get().rec_ms_sum +=
+					Common::Timer::ConvertValueToMilliseconds(Common::Timer::GetCurrentValue() - rec_start);
+			}
+
 			Draw();
+		}
 
 		g_perfmon.Put(GSPerfMon::Draw, 1);
 		g_perfmon.Put(GSPerfMon::Prim, idx_buff.tail / GSUtil::GetVertexCount(PRIM->PRIM));
@@ -2701,6 +2717,220 @@ void GSState::FlushPrim()
 		}
 	}
 }
+bool GSState::FrameGenPostPass()
+{
+	// fg-exp: game-agnostic detection of post-processing passes that reuse an image of the scene displaced in space
+	// or in time: zoom/radial/shake blur, and motion blur trails that blend the previous frame over the new one.
+	// Frame generation already gives the smoothness, and those passes become double or triple images once the
+	// generated frames warp each copy with the geometry motion.
+	//
+	// It follows where every buffer's content comes from (provenance): a buffer that receives depth-tested
+	// triangles is a scene (its own root, identity map). A replace copy (no blending) from a buffer with provenance
+	// gives the destination the same root, the composed affine map (dst = scene * s + o, per axis, from the uv
+	// rectangle to the screen rectangle) and the root's scene serial at copy time. A scene serial grows when the
+	// buffer gets 3D draws again in a new frame after its content was copied out.
+	//
+	// A blended, textured draw covering most of the scissor is skipped when its texture holds the same scene,
+	// mapped differently than the destination (scale off by more than 1%, or offset beyond 2% of the scissor), or an
+	// older scene (texture serial below the destination's). Aligned copies of the current scene (bloom, depth of
+	// field, colour grading) stay. Replace draws are never skipped. Needs proper testing in other games.
+	if (!GSConfig.FrameGeneration || !GSConfig.FrameGenSkipMotionBlur)
+		return false;
+	const u32 count = m_index->tail;
+	if (count == 0)
+		return false;
+	const int frame = static_cast<int>(g_perfmon.GetFrame());
+
+	struct Prov
+	{
+		u32 block = ~0u; // buffer start block, ~0 = free slot
+		bool valid = false; // content provenance known
+		u32 root = 0; // block of the scene buffer the content comes from
+		float sx = 1.0f, ox = 0.0f, sy = 1.0f, oy = 0.0f; // buffer pixel = root scene pixel * s + o
+		u64 content = 0; // scene serial of the content
+		u64 scene = 0; // for scene buffers: serial of the scene being drawn
+		int last3d = -1; // frame of the last 3D draw into this buffer
+		bool read = false; // copied out since its last 3D draw
+		int touched = 0;
+	};
+	static std::array<Prov, 32> s_prov;
+	static u64 s_scene_serial = 0;
+	const auto find = [](u32 block) -> Prov* {
+		for (Prov& p : s_prov)
+		{
+			if (p.block == block)
+				return &p;
+		}
+		return nullptr;
+	};
+	const auto get = [&](u32 block) -> Prov& {
+		if (Prov* p = find(block))
+			return *p;
+		Prov* oldest = &s_prov[0];
+		for (Prov& p : s_prov)
+		{
+			if (p.block == ~0u)
+			{
+				oldest = &p;
+				break;
+			}
+			if (p.touched < oldest->touched)
+				oldest = &p;
+		}
+		*oldest = Prov();
+		oldest->block = block;
+		return *oldest;
+	};
+
+	const u32 dst_block = m_context->FRAME.Block();
+	const u32 prim = PRIM->PRIM;
+	const bool tri = prim == GS_TRIANGLELIST || prim == GS_TRIANGLESTRIP || prim == GS_TRIANGLEFAN;
+	const bool depth_tested = m_context->TEST.ZTE && m_context->TEST.ZTST >= ZTST_GEQUAL;
+	const bool flat = prim == GS_SPRITE || (tri && !depth_tested); // 2D passes: sprites or untested quads
+
+	// The scene: depth-tested triangles. A new scene starts in a new frame once the previous one was copied out.
+	if (tri && depth_tested)
+	{
+		Prov& d = get(dst_block);
+		d.touched = frame;
+		if (!d.valid || d.root != dst_block || (d.read && d.last3d != frame))
+		{
+			d.scene = ++s_scene_serial;
+			d.read = false;
+		}
+		d.valid = true;
+		d.root = dst_block;
+		d.sx = d.sy = 1.0f;
+		d.ox = d.oy = 0.0f;
+		d.content = d.scene;
+		d.last3d = frame;
+		return false;
+	}
+	if (!flat)
+		return false;
+
+	// Untextured replace draws (clears, fills): the content is not a scene image any more.
+	if (!PRIM->TME)
+	{
+		if (!PRIM->ABE)
+		{
+			if (Prov* d = find(dst_block))
+				d->valid = false;
+		}
+		return false;
+	}
+
+	const u32 tex_block = m_context->TEX0.TBP0;
+	Prov* t = find(tex_block);
+	if (!PRIM->ABE)
+	{
+		// A replace copy: the destination takes the source's provenance, or loses it.
+		Prov* d = find(dst_block);
+		if (!t || !t->valid)
+		{
+			// A scene buffer keeps being one (sky or backgrounds drawn without depth test, textured from VRAM).
+			if (d && dst_block != tex_block && d->root != dst_block)
+				d->valid = false;
+			return false;
+		}
+	}
+	else if (!t || !t->valid)
+	{
+		return false;
+	}
+
+	float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+	float u0 = 1e9f, v0 = 1e9f, u1 = -1e9f, v1 = -1e9f;
+	const float ofx = static_cast<float>(m_context->XYOFFSET.OFX), ofy = static_cast<float>(m_context->XYOFFSET.OFY);
+	const float tw = static_cast<float>(1 << m_context->TEX0.TW), th = static_cast<float>(1 << m_context->TEX0.TH);
+	for (u32 i = 0; i < count; i++)
+	{
+		const GSVertex& v = m_vertex->buff[m_index->buff[i]];
+		const float x = (static_cast<float>(v.XYZ.X) - ofx) / 16.0f, y = (static_cast<float>(v.XYZ.Y) - ofy) / 16.0f;
+		x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y);
+		const float tu = PRIM->FST ? v.U / 16.0f : v.ST.S * tw;
+		const float tv = PRIM->FST ? v.V / 16.0f : v.ST.T * th;
+		u0 = std::min(u0, tu); u1 = std::max(u1, tu); v0 = std::min(v0, tv); v1 = std::max(v1, tv);
+	}
+	const bool mappable = (u1 - u0) >= 2.0f && (v1 - v0) >= 2.0f && (x1 - x0) >= 2.0f && (y1 - y0) >= 2.0f;
+	// Map from the texture's pixels to this draw's pixels: dst = tex * k + c.
+	const float kx = mappable ? (x1 - x0) / (u1 - u0) : 1.0f, ky = mappable ? (y1 - y0) / (v1 - v0) : 1.0f;
+	const float cx = x0 - u0 * kx, cy = y0 - v0 * ky;
+
+	if (!PRIM->ABE)
+	{
+		if (!mappable || dst_block == tex_block)
+			return false;
+		// Copy (possibly in strips, the last one wins; strips share the map). The source is read.
+		const Prov src = *t;
+		t->read = true;
+		Prov& d = get(dst_block);
+		d.touched = frame;
+		d.valid = true;
+		d.root = src.root;
+		d.sx = src.sx * kx;
+		d.ox = src.ox * kx + cx;
+		d.sy = src.sy * ky;
+		d.oy = src.oy * ky + cy;
+		d.content = src.content;
+		return false;
+	}
+
+	// A blended pass onto the destination.
+	const GIFRegSCISSOR& sc = m_context->SCISSOR;
+	const float sw = static_cast<float>(sc.SCAX1 + 1 - sc.SCAX0), sh = static_cast<float>(sc.SCAY1 + 1 - sc.SCAY0);
+	const float cover_x = std::min(x1, static_cast<float>(sc.SCAX1 + 1)) - std::max(x0, static_cast<float>(sc.SCAX0));
+	const float cover_y = std::min(y1, static_cast<float>(sc.SCAY1 + 1)) - std::max(y0, static_cast<float>(sc.SCAY0));
+	const bool covers = cover_x >= 0.9f * sw && cover_y >= 0.9f * sh && sw >= 256.0f && sh >= 192.0f;
+	bool skip = false;
+	const char* why = "";
+	Prov* d = find(dst_block);
+	if (t && t->valid && d && d->valid && covers && mappable)
+	{
+		// Where a scene pixel of the texture lands in the destination, against where the destination has it.
+		const float tsx = t->sx * kx, tox = t->ox * kx + cx, tsy = t->sy * ky, toy = t->oy * ky + cy;
+		const bool same_scene = t->root == d->root;
+		const bool scaled = std::abs(tsx / d->sx - 1.0f) > 0.01f || std::abs(tsy / d->sy - 1.0f) > 0.01f;
+		const float rx = 1.0f / d->sx, ry = 1.0f / d->sy; // destination pixel -> scene pixel
+		const float corners[2][2] = {{static_cast<float>(sc.SCAX0), static_cast<float>(sc.SCAY0)},
+			{static_cast<float>(sc.SCAX1 + 1), static_cast<float>(sc.SCAY1 + 1)}};
+		float shift = 0.0f;
+		for (const auto& c : corners)
+		{
+			const float scene_x = (c[0] - d->ox) * rx, scene_y = (c[1] - d->oy) * ry;
+			shift = std::max(shift, std::max(std::abs(scene_x * tsx + tox - c[0]) / sw, std::abs(scene_y * tsy + toy - c[1]) / sh));
+		}
+		const bool older = t->content < d->content;
+		if (same_scene && (scaled || shift > 0.02f))
+		{
+			skip = true;
+			why = scaled ? "zoomed copy of the scene" : "displaced copy of the scene";
+		}
+		else if (older)
+		{
+			skip = true;
+			why = "previous frame over the new one";
+		}
+		static u32 s_logged = 0;
+		if (skip && s_logged < 5)
+		{
+			s_logged++;
+			GSFrameGenLog::Write("[post] skipping a post-processing pass (%s): f=%d fbp=0x%x tbp=0x%x rect=(%.0f,%.0f)-(%.0f,%.0f) "
+			                     "uv=(%.0f,%.0f)-(%.0f,%.0f)",
+				why, frame, dst_block, tex_block, x0, y0, x1, y1, u0, v0, u1, v1);
+		}
+	}
+
+	return skip;
+}
+
+void GSState::RecordMotionVectorDraw()
+{
+	GSMotionVectors::RecordRaw(FrameGenTexKey(), m_context->TEX0, m_context->FRAME, m_context->ZBUF, m_context->TEST, PRIM->PRIM, PRIM->TME,
+		PRIM->ABE, PRIM->FST, m_context->XYOFFSET.OFX, m_context->XYOFFSET.OFY, m_vertex->buff, m_vertex->tail, m_index->buff,
+		m_index->tail);
+}
+
 GSVector4i GSState::GetTEX0Rect(const GSDrawingContext& prev_ctx)
 {
 	GSVector4i ret = GSVector4i::zero();
@@ -2903,6 +3133,46 @@ void GSState::CheckWriteOverlap(bool req_write, bool req_read)
 	}
 }
 
+void GSState::NoteTextureUpload(const u8* data, u32 len)
+{
+	// fg-exp: frame generation recognizes a texture by its contents, not by its address: games that stream textures
+	// put the same one somewhere else every frame. 32 samples spread over the upload are enough to tell them apart.
+	// Needs proper testing with textures the game rewrites every frame (video, animated water).
+	if (!GSMotionVectors::RecordsDraws() || len < 8)
+		return;
+	const GIFRegBITBLTBUF& blit = m_tr.m_blit;
+	const u32 bytes = static_cast<u32>(m_tr.rect.width() * m_tr.rect.height()) *
+	                  GSLocalMemory::m_psm[blit.DPSM].trbpp / 8;
+	u64 h = (static_cast<u64>(m_tr.w) << 40) ^ (static_cast<u64>(m_tr.h) << 16) ^ blit.DPSM;
+	const u32 words = len / 8;
+	const u32 samples = std::min(words, 32u);
+	for (u32 i = 0; i < samples; i++)
+	{
+		u64 w;
+		std::memcpy(&w, data + static_cast<size_t>(static_cast<u64>(i) * words / samples) * 8, sizeof(w));
+		h = (h ^ w) * 0x9FB21C651E98DF25ull;
+		h ^= h >> 32;
+	}
+	// A draw may use any part of the upload (the image and its palette often travel together).
+	const u32 start = GSLocalMemory::m_psm[blit.DPSM].info.bn(m_tr.x, m_tr.y, blit.DBP, blit.DBW);
+	const u32 blocks = std::clamp<u32>((bytes + 255) / 256, 1, GS_MAX_BLOCKS);
+	for (u32 i = 0; i < blocks; i++)
+		m_fg_tex_id[(start + i) % GS_MAX_BLOCKS] = (h + i * 0xC2B2AE3D27D4EB4Full) | 1;
+}
+
+GIFRegTEX0 GSState::FrameGenTexKey() const
+{
+	GIFRegTEX0 key = m_context->TEX0;
+	const u64 id = m_fg_tex_id[key.TBP0 % GS_MAX_BLOCKS];
+	if (id)
+	{
+		key.TBP0 = 0;
+		key.CBP = 0; // the palette moves with the texture
+		key.U64 ^= id & 0x1FFFFFFFFFFFFFFFull;
+	}
+	return key;
+}
+
 void GSState::Write(const u8* mem, int len)
 {
 	if (m_env.TRXDIR.XDIR == 3)
@@ -2951,6 +3221,7 @@ void GSState::Write(const u8* mem, int len)
 		if (len >= m_tr.total)
 		{
 			// received all data in one piece, no need to buffer it
+			NoteTextureUpload(mem, m_tr.total);
 			InvalidateVideoMem(blit, r);
 
 			psm.wi(m_mem, m_tr.x, m_tr.y, mem, m_tr.total, blit, m_tr.m_pos, m_tr.m_reg);

@@ -25,7 +25,7 @@
 'requires-win-deps-build':
   - changed-files:
     - any-glob-to-any-file:
-      - '.github/workflows/scripts/windows/*'
+      - 'tools/scripts/windows/*'
 'Documentation':
   - changed-files:
     - any-glob-to-any-file:

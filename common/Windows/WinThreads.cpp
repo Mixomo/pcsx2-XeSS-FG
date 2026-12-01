@@ -51,7 +51,7 @@ Threading::ThreadHandle::ThreadHandle(const ThreadHandle& handle)
 	{
 		HANDLE new_handle;
 		if (DuplicateHandle(GetCurrentProcess(), (HANDLE)handle.m_native_handle,
-				GetCurrentProcess(), &new_handle, THREAD_QUERY_INFORMATION | THREAD_SET_LIMITED_INFORMATION, FALSE, 0))
+				GetCurrentProcess(), &new_handle, THREAD_QUERY_INFORMATION | THREAD_SET_INFORMATION | THREAD_SET_LIMITED_INFORMATION, FALSE, 0))
 		{
 			m_native_handle = (void*)new_handle;
 		}
@@ -74,7 +74,7 @@ Threading::ThreadHandle::~ThreadHandle()
 Threading::ThreadHandle Threading::ThreadHandle::GetForCallingThread()
 {
 	ThreadHandle ret;
-	ret.m_native_handle = (void*)OpenThread(THREAD_QUERY_INFORMATION | THREAD_SET_LIMITED_INFORMATION, FALSE, GetCurrentThreadId());
+	ret.m_native_handle = (void*)OpenThread(THREAD_QUERY_INFORMATION | THREAD_SET_INFORMATION | THREAD_SET_LIMITED_INFORMATION, FALSE, GetCurrentThreadId());
 	return ret;
 }
 
@@ -97,7 +97,7 @@ Threading::ThreadHandle& Threading::ThreadHandle::operator=(const ThreadHandle& 
 
 	HANDLE new_handle;
 	if (DuplicateHandle(GetCurrentProcess(), (HANDLE)handle.m_native_handle,
-			GetCurrentProcess(), &new_handle, THREAD_QUERY_INFORMATION | THREAD_SET_LIMITED_INFORMATION, FALSE, 0))
+			GetCurrentProcess(), &new_handle, THREAD_QUERY_INFORMATION | THREAD_SET_INFORMATION | THREAD_SET_LIMITED_INFORMATION, FALSE, 0))
 	{
 		m_native_handle = (void*)new_handle;
 	}
@@ -125,10 +125,16 @@ u64 Threading::ThreadHandle::GetCPUTime() const
 
 bool Threading::ThreadHandle::SetAffinity(u64 processor_mask) const
 {
-	if (processor_mask == 0)
-		processor_mask = ~processor_mask;
-
-	return (SetThreadAffinityMask(GetCurrentThread(), (DWORD_PTR)processor_mask) != 0 || GetLastError() != ERROR_SUCCESS);
+	// fg-exp: acts on the thread of the handle. This used to pin whichever thread called it: with thread pinning on, the EE
+	// thread ended up tied to the processor meant for the GS thread and the other two to none. And a preference plus
+	// priority instead of a hard mask: a thread that can only run on one processor waits for whatever else is running
+	// there, which made the EE thread wake up 5 to 10 ms late. Needs proper testing.
+	const HANDLE thread = m_native_handle ? static_cast<HANDLE>(m_native_handle) : GetCurrentThread();
+	unsigned long index = MAXIMUM_PROCESSORS;
+	if (processor_mask != 0)
+		_BitScanForward64(&index, processor_mask);
+	const bool ideal = processor_mask == 0 || SetThreadIdealProcessor(thread, index) != static_cast<DWORD>(-1);
+	return SetThreadPriority(thread, processor_mask != 0 ? THREAD_PRIORITY_HIGHEST : THREAD_PRIORITY_NORMAL) && ideal;
 }
 
 Threading::Thread::Thread() = default;

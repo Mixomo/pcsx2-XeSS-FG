@@ -5983,6 +5983,14 @@ Do you want to overwrite?</source>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>Не удалось записать загруженные данные в файл &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 с XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> авто</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12762,6 +12770,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation>Графический API Direct3D 11 работает на уровне функций 10.0. Это НЕПОДДЕРЖИВАЕМАЯ конфигурация.
 Не запрашивайте поддержку, сначала обновите оборудование/драйверы.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>Генерация кадров XeSS: облегчённый режим (эмулятор не смог удержать полную скорость).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>Генерация кадров XeSS: возврат к геометрии игры.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14763,6 +14779,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>Снизу:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Принудительный NTSC (60 Гц) в PAL-играх (экспериментально)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15366,6 +15386,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation>Даунсемплинг NxAGSS (суперсэмплинг с автоматической сеткой Nx)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Генерация кадров (экспериментально, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Включить XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Множитель:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (экспериментально)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (экспериментально)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Показывать статистику генерации кадров</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Отладочный вид:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Выкл. (по умолчанию)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Вход: векторы движения</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Вход: глубина</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Вход: источник движения</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: помечать сгенерированные кадры</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: показывать только сгенерированные кадры</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: показывать только сгенерированные кадры (чёрный при ошибке)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Автоматически (рекомендуется)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Пропускать размытие движения игры</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Векторы движения:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Геометрия игры</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Облегчённо (без геометрии)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Примечания (fg-exp, экспериментально):&lt;/b&gt;&lt;br/&gt;&amp;bull; Требуется рендерер Direct3D 12 с аппаратной отрисовкой, в окне или в полноэкранном режиме без рамки. Генерация кадров Intel XeSS интерполирует между двумя отрисованными кадрами с помощью векторов движения, восстановленных по отрисовкам GS.&lt;br/&gt;&amp;bull; Задержка: генерация кадров удерживает один отрисованный кадр, что добавляет задержку ввода. Оверлей статистики показывает измеренную задержку.&lt;br/&gt;&amp;bull; Множители: 2x — официальный. 3x-6x на NVIDIA/AMD используют неофициальный патч библиотеки XeFG; переключение между 2x и 3x+ пересоздаёт цепочку обмена.&lt;br/&gt;&amp;bull; Плавность: используйте полноэкранный режим с VRR-дисплеем (G-Sync/FreeSync) или множитель, при котором отрисованные FPS x множитель совпадают с частотой обновления (60 x 3 = 180 Гц). В окне кадры остаются на фиксированной сетке обновления.&lt;br/&gt;&amp;bull; В играх возможны искажения на быстрых объектах или отсутствие генерации в меню и видеороликах.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Динамический множитель (с режимом «Авто»)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Чередует два множителя, чтобы точно попасть в цель. Ближе к ней, но движение менее равномерное.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Динамический: чередовать множители (менее равномерно)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Отображаемая частота, к которой стремится динамический множитель.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Цель: частота обновления монитора</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Цель: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16853,6 +16993,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>Принудительно включает использование алгоритма FIFO вместо Mailbox, то есть двойную буферизацию вместо тройной. Обычно приводит к ухудшению синхронизации кадров.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Принудительный NTSC в PAL-играх</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Экспериментально. Когда PAL-игра задаёт видеорежим, вместо него запрашивается NTSC, поэтому игра работает на 60 Гц вместо 50 Гц. Игры, компенсирующие 50 Гц, могут работать до 20% быстрее, а нижняя часть изображения может обрезаться. Применяется при следующем запуске игры (сохранения состояния сохраняют свой режим).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Включить XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Экспериментально. Вставляет один сгенерированный кадр между каждыми двумя эмулированными кадрами с помощью Intel XeSS Frame Generation на основе векторов движения, восстановленных из геометрии GS. Требуется рендерер Direct3D 12 в окне или в полноэкранном режиме без рамок и частота обновления выше частоты кадров игры.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Множитель</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Показывать статистику генерации кадров</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Показывает в левом нижнем углу состояние XeFG, частоту отрендеренных и выводимых кадров и статистику сопоставления векторов движения.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Отладочный вид</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Выкл.</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Входные виды заменяют изображение игры тем, что получает генерация кадров: векторы движения (серый = неподвижно, красный/зелёный = движение, пурпурный = нет оценки), глубина или источник движения (зелёный = сопоставлено, жёлтый = геометрия по оценке камеры, синий = фон по оценке камеры, пурпурный = нет). Виды XeFG используют отладочные функции SDK: пометку сгенерированных кадров или показ только сгенерированных кадров.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Пропускать размытие движения игры</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Во время генерации кадров пропускает проходы постобработки, которые смешивают копию сцены с ней самой — увеличенную, смещённую или из предыдущего кадра (размытие при зуме, радиальное размытие и размытие тряски, шлейфы размытия движения). Они уже являются двойным изображением, а сгенерированные кадры его умножают. Выровненные эффекты, такие как bloom, остаются. Плавность вместо этого даёт генерация кадров.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Векторы движения</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Автоматически (рекомендуется)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Откуда генерация кадров XeSS берёт движение изображения. Геометрия игры восстанавливает его по каждой 3D-отрисовке: точнее всего, но в тяжёлых сценах стоит времени потока GS. Облегчённо не передаёт XeFG движение и позволяет ему интерполировать самостоятельно, почти без затрат. Автоматически использует геометрию игры и переходит на облегчённый режим, если эмулятор не может удержать полную скорость при загруженном потоке GS. Когда эмулятор снова справляется, режим возвращается.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Авто</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Число показанных кадров на один эмулируемый кадр. Генерация кадров всегда выводит с вертикальной синхронизацией. Автоматически выбирает множитель по частоте обновления и FPS игры: тот, что делит частоту нацело (60 FPS x 3 = 180 Гц), или в полноэкранном режиме с G-Sync/FreeSync наибольший ниже частоты. Фиксированный множитель выше частоты обновления замедляет игру. Строка состояния и экранная информация показывают используемый множитель.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17667,6 +17875,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>Выбран слот сохранения {0} ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Множитель генерации кадров XeSS: автоматически.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Множитель генерации кадров XeSS: динамически.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Множитель генерации кадров XeSS: динамически (чередовать множители).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Множитель генерации кадров XeSS: {}x (вручную).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>Генерация кадров XeSS выключена.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Переключить генерацию кадров XeSS</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>Генерация кадров XeSS: включена, с векторами движения из геометрии (только Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>Генерация кадров XeSS: облегчённая (только интерполяция, без данных о движении).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>Генерация кадров XeSS: выключена.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Переключить статистику генерации кадров XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Переключить пропуск размытия движения игры (генерация кадров)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Размытие движения игры пропускается во время генерации кадров.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Размытие движения игры отрисовывается.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Увеличить множитель генерации кадров XeSS</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Уменьшить множитель генерации кадров XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Переключить автоматический/ручной множитель генерации кадров XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Переключить динамический множитель генерации кадров XeSS</translation>
     </message>
   </context>
   <context>
@@ -20192,6 +20468,142 @@ The saves will not be recoverable.</source>
       <source>Downloading Files</source>
       <translation>Загрузка файлов</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Включить XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Состояние: выключена</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Состояние: игра не запущена</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Состояние: активна, %1x (%2 FPS отрисовано, %3 FPS показано)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Множитель</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Автоматически (рекомендуется)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (экспериментально)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (экспериментально)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Векторы движения</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Геометрия игры</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Облегчённо (без геометрии)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Пропускать размытие движения игры</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Показывать статистику генерации кадров</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Показывать множитель на экране</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Отладочный вид</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Отключено (по умолчанию)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Вход: векторы движения</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Вход: глубина</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Вход: источник движения</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: помечать сгенерированные кадры</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: показывать только сгенерированные кадры</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: показывать только сгенерированные кадры (чёрный при ошибке)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Настройки генерации кадров...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Динамический множитель (с режимом «Авто»)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Динамический: чередовать множители (менее равномерно)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Цель динамического множителя</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Частота обновления монитора</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Состояние: недоступна (требуется Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Состояние: неактивна</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22200,6 +22612,10 @@ GS дамп сохранён в &apos;gsdump_0001.gs.zst&apos;.
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation>Отображает предупреждения, когда включены настройки, которые могут сломать игру.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Показывать множитель генерации кадров</translation>
     </message>
   </context>
   <context>
@@ -27446,4 +27862,4 @@ PCSX2 начнёт работать, как только вы поместите
       <translation>Дамп текстур включен. Эта опция будет постоянно дампить текстуры на диск.</translation>
     </message>
   </context>
-</TS>
+    </TS>

@@ -46,6 +46,7 @@
 #include "pcsx2/SaveState.h"
 #include "pcsx2/SIO/Sio.h"
 #include "pcsx2/GS/GSExtra.h"
+#include "pcsx2/GS/GSMotionVectors.h"
 
 #include "common/Assertions.h"
 #include "common/CocoaTools.h"
@@ -223,6 +224,12 @@ void MainWindow::setupAdditionalUi()
 	m_ui.toolBar->setMovable(!toolbars_locked);
 	m_ui.toolBar->setContextMenuPolicy(Qt::CustomContextMenu);
 	connect(m_ui.toolBar, &QToolBar::customContextMenuRequested, this, &MainWindow::onToolbarContextMenuRequested);
+
+	// fg-exp: frame generation menu, before Debug in the menu bar; also in the game screen's right-click menu.
+	m_frame_gen_menu = new QMenu(tr("XeSS FG"), this);
+	m_ui.menuBar->insertMenu(m_ui.menuDebug->menuAction(), m_frame_gen_menu);
+	connect(m_frame_gen_menu, &QMenu::aboutToShow, this, &MainWindow::populateFrameGenMenu);
+	populateFrameGenMenu();
 
 	m_settings_toolbar_menu = new QMenu(m_ui.toolBar);
 	m_settings_toolbar_menu->addAction(m_ui.actionSettings);
@@ -2153,6 +2160,170 @@ void MainWindow::onToolbarContextMenuRequested(const QPoint& pos)
 	menu.exec(m_ui.toolBar->mapToGlobal(pos));
 }
 
+// fg-exp: right click on the game screen (window or fullscreen): the toolbar's actions, in the toolbar's order,
+// so everything the toolbar offers in windowed mode is reachable in fullscreen too. The disc and save state
+// entries open their submenus directly. Actions hidden from the toolbar (Customize Toolbar) stay hidden here.
+void MainWindow::onDisplayContextMenuRequested(const QPoint& global_pos)
+{
+	QMenu menu(this);
+	for (QAction* action : m_ui.toolBar->actions())
+	{
+		if (action->isSeparator())
+			menu.addSeparator();
+		else if (action == m_ui.actionToolbarChangeDisc)
+			menu.addMenu(m_ui.menuChangeDisc);
+		else if (action == m_ui.actionToolbarLoadState)
+			menu.addMenu(m_ui.menuLoadState);
+		else if (action == m_ui.actionToolbarSaveState)
+			menu.addMenu(m_ui.menuSaveState);
+		else
+			menu.addAction(action);
+	}
+	menu.addSeparator();
+	menu.addMenu(m_frame_gen_menu);
+
+	// The game pauses while the menu is open and goes on when it closes, unless it was paused already or the menu
+	// was used to pause it. onVMPaused leaves the Pause entry unchecked meanwhile, so choosing it keeps the pause.
+	if (s_vm_paused || m_display_menu_paused)
+	{
+		menu.exec(global_pos);
+		return;
+	}
+	m_display_menu_paused = true;
+	g_emu_thread->setVMPaused(true);
+
+	menu.exec(global_pos);
+	m_display_menu_paused = false;
+	if (!s_vm_valid)
+		return;
+	if (m_ui.actionToolbarPause->isChecked())
+	{
+		QSignalBlocker sb(m_ui.actionPause);
+		m_ui.actionPause->setChecked(true);
+		return;
+	}
+	// Only if it is still paused when the emulation thread gets there: an entry that closed the game must not be undone.
+	Host::RunOnCPUThread([]() {
+		if (VMManager::GetState() == VMState::Paused)
+			VMManager::SetPaused(false);
+	});
+}
+
+// fg-exp: every frame generation setting, the debug views and the settings page. The entries
+// write the global settings (like the settings dialog) and apply them at once; a per-game override of the same
+// setting still wins. Rebuilt every time it opens, so it always shows the current values. Needs proper testing.
+void MainWindow::populateFrameGenMenu()
+{
+	QMenu* const menu = m_frame_gen_menu;
+	menu->clear();
+
+	const auto set_bool = [](const char* key, bool value) {
+		Host::SetBaseBoolSettingValue("EmuCore/GS", key, value);
+		Host::CommitBaseSettingChanges();
+		g_emu_thread->applySettings();
+	};
+	const auto set_int = [](const char* key, int value) {
+		Host::SetBaseIntSettingValue("EmuCore/GS", key, value);
+		Host::CommitBaseSettingChanges();
+		g_emu_thread->applySettings();
+	};
+	const auto add_check = [&](QMenu* m, const QString& text, const char* key, bool def) {
+		QAction* a = m->addAction(text);
+		a->setCheckable(true);
+		a->setChecked(Host::GetBaseBoolSettingValue("EmuCore/GS", key, def));
+		connect(a, &QAction::triggered, this, [set_bool, key](bool checked) { set_bool(key, checked); });
+		return a;
+	};
+	const auto add_choice = [&](QMenu* parent, const QString& title, const char* key, int def, int first,
+								  std::initializer_list<QString> names) {
+		QMenu* m = parent->addMenu(title);
+		QActionGroup* group = new QActionGroup(m);
+		const int current = Host::GetBaseIntSettingValue("EmuCore/GS", key, def);
+		int value = first;
+		for (const QString& name : names)
+		{
+			QAction* a = m->addAction(name);
+			a->setCheckable(true);
+			a->setChecked(value == current);
+			group->addAction(a);
+			connect(a, &QAction::triggered, this, [set_int, key, value]() { set_int(key, value); });
+			value++;
+		}
+		return m;
+	};
+
+	const bool fg_on = Host::GetBaseBoolSettingValue("EmuCore/GS", "FrameGeneration", false);
+	add_check(menu, tr("Enable XeSS Frame Generation"), "FrameGeneration", false);
+
+	// What is running right now (frame generation needs the Direct3D 12 renderer).
+	const GSFrameGenStats::Stats& st = GSFrameGenStats::Get(); // racy read from the GS thread, visual only
+	QString status;
+	if (!fg_on)
+		status = tr("Status: off");
+	else if (!s_vm_valid)
+		status = tr("Status: no game running");
+	else if (st.xefg_active)
+		status = tr("Status: active, %1x (%2 fps rendered, %3 fps shown)")
+		             .arg(st.interpolated + 1)
+		             .arg(st.app_fps, 0, 'f', 0)
+		             .arg(st.displayed_fps, 0, 'f', 0);
+	else
+		status = st.xefg_available ? tr("Status: not active") : tr("Status: unavailable (needs Direct3D 12)");
+	menu->addAction(status)->setEnabled(false);
+	menu->addSeparator();
+
+	// A fixed multiplier and the dynamic one exclude each other: choosing one undoes the other.
+	QMenu* const multiplier = add_choice(menu, tr("Multiplier"), "FrameGenMultiplier", 1, 1,
+		{tr("Auto (Recommended)"), tr("2x"), tr("3x"), tr("4x"), tr("5x (Experimental)"), tr("6x (Experimental)")});
+	const QList<QAction*> multipliers = multiplier->actions();
+	for (qsizetype i = 1; i < multipliers.size(); i++)
+		connect(multipliers[i], &QAction::triggered, this, [set_bool]() { set_bool("FrameGenDynamic", false); });
+	QAction* const dynamic = menu->addAction(tr("Dynamic Multiplier (with Auto)"));
+	dynamic->setCheckable(true);
+	dynamic->setChecked(Host::GetBaseBoolSettingValue("EmuCore/GS", "FrameGenDynamic", false));
+	connect(dynamic, &QAction::triggered, this, [set_bool](bool checked) {
+		if (checked)
+			Host::SetBaseIntSettingValue("EmuCore/GS", "FrameGenMultiplier", 1);
+		set_bool("FrameGenDynamic", checked);
+	});
+	add_check(menu, tr("Dynamic: Alternate Multipliers (less even)"), "FrameGenDynamicFractional", false);
+	{
+		QMenu* const target = menu->addMenu(tr("Dynamic Target"));
+		QActionGroup* const group = new QActionGroup(target);
+		const int current = Host::GetBaseIntSettingValue("EmuCore/GS", "FrameGenTargetHz", 0);
+		for (const int hz : {0, 60, 75, 90, 100, 120, 144, 165, 180, 200, 240, 280, 360})
+		{
+			QAction* a = target->addAction(hz == 0 ? tr("Monitor Refresh Rate") : tr("%1 Hz").arg(hz));
+			a->setCheckable(true);
+			a->setChecked(hz == current);
+			group->addAction(a);
+			connect(a, &QAction::triggered, this, [set_int, hz]() { set_int("FrameGenTargetHz", hz); });
+		}
+	}
+	add_choice(menu, tr("Motion Vectors"), "FrameGenMotionVectors", 0, 0,
+		{tr("Auto (Recommended)"), tr("Game Geometry"), tr("Light (No Geometry)")});
+	add_check(menu, tr("Skip Game Motion Blur"), "FrameGenSkipMotionBlur", false);
+	menu->addSeparator();
+	add_check(menu, tr("Show Frame Generation Statistics"), "FrameGenOverlay", false);
+	add_check(menu, tr("Show Multiplier on Screen"), "OsdShowFrameGen", true);
+	add_choice(menu, tr("Debug View"), "FrameGenDebugView", 0, 0,
+		{tr("Off (Default)"), tr("Input: Motion Vectors"), tr("Input: Depth"), tr("Input: Motion Source"),
+			tr("XeFG: Tag Generated Frames"), tr("XeFG: Show Only Generated Frames"),
+			tr("XeFG: Show Only Generated Frames (Black on Failure)")});
+
+	menu->addSeparator();
+	connect(menu->addAction(tr("Frame Generation Settings...")), &QAction::triggered, this, [this]() { doSettings("Graphics"); });
+
+	// Everything but the switch itself only matters with frame generation on.
+	// (the first entry is the switch, the last one the settings page; the status line is always disabled).
+	const QList<QAction*> all = menu->actions();
+	for (qsizetype i = 1; i + 1 < all.size(); i++)
+	{
+		if (!all[i]->isSeparator() && all[i]->isEnabled())
+			all[i]->setEnabled(fg_on);
+	}
+}
+
 void MainWindow::onViewStatusBarActionToggled(bool checked)
 {
 	Host::SetBaseBoolSettingValue("UI", "ShowStatusBar", checked);
@@ -2563,12 +2734,11 @@ void MainWindow::onVMStarted()
 void MainWindow::onVMPaused()
 {
 	// update UI
+	if (!m_display_menu_paused) // fg-exp: the right click menu's own pause
 	{
 		QSignalBlocker sb(m_ui.actionPause);
 		m_ui.actionPause->setChecked(true);
-	}
-	{
-		QSignalBlocker sb(m_ui.actionToolbarPause);
+		QSignalBlocker sb2(m_ui.actionToolbarPause);
 		m_ui.actionToolbarPause->setChecked(true);
 	}
 
@@ -3092,6 +3262,7 @@ void MainWindow::createDisplayWidget(bool fullscreen, bool render_to_main)
 	// Attatch drag and drop signals
 	connect(m_display_surface, &DisplaySurface::dragEnterEvent, this, &MainWindow::dragEnterEvent);
 	connect(m_display_surface, &DisplaySurface::dropEvent, this, &MainWindow::dropEvent);
+	connect(m_display_surface, &DisplaySurface::contextMenuRequested, this, &MainWindow::onDisplayContextMenuRequested);
 
 	updateDisplayRelatedActions(true, render_to_main, fullscreen);
 

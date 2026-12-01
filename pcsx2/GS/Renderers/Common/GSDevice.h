@@ -12,6 +12,7 @@
 #include "GS/Renderers/Common/GSVertex.h"
 #include "GS/GSAlignedClass.h"
 #include "GS/GSExtra.h"
+#include "GS/GSMotionVectors.h"
 #include <array>
 #include <span>
 
@@ -1709,6 +1710,15 @@ public:
 
 	/// Performs a screen blit for display. If dTex is null, it assumes you are writing to the system framebuffer/swap chain.
 	virtual void PresentRect(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect, PresentShader shader, float shaderTime, Filter filter) = 0;
+
+	/// Frame generation (fg-exp): rasterizes the reconstructed motion vectors/depth for the frame
+	/// about to be presented and hands them to the frame generator. Must be called outside a render pass,
+	/// before BeginPresent(). Backends without frame generation ignore it.
+	virtual void SetFrameGenInputs(const GSMotionVectors::Output& mv, const GSVector4& draw_rect) {}
+
+	/// Frame generation debug view: presents the motion vector (mode 1) or depth (mode 2) buffer
+	/// instead of the game image. Returns false if not supported, in which case the caller presents normally.
+	virtual bool PresentFrameGenDebug(const GSVector4& draw_rect, u32 mode) { return false; }
 
 	/// Same as doing StretchRect for each item, except tries to batch together rectangles in as few draws as possible.
 	/// The provided list should be sorted by texture, the implementations only check if it's the same as the last.

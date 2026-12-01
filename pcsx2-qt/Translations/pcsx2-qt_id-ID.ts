@@ -5968,6 +5968,14 @@ Apakah Anda ingin menimpanya?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>Gagal menyimpan data unduhan ke file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 dengan XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> otomatis</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12751,6 +12759,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
 
 Jangan meminta dukungan terhadap isu ini, harap upgrade komputer/driver Anda terlebih dahulu.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>Pembuatan frame XeSS: mode ringan (emulator tidak dapat mempertahankan kecepatan penuh).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>Pembuatan frame XeSS: kembali ke geometri game.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14745,6 +14761,10 @@ Pemindaian rekursif akan membuat proses pencarian menjadi lebih lama, namun dapa
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>Bawah:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Paksa NTSC (60 Hz) pada game PAL (eksperimental)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15348,6 +15368,126 @@ Pemindaian rekursif akan membuat proses pencarian menjadi lebih lama, namun dapa
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Pembuatan frame (eksperimental, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktifkan XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Pengali:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimental)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimental)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Tampilkan statistik pembuatan frame</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Tampilan debug:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Mati (bawaan)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Input: vektor gerak</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Input: kedalaman</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Input: sumber gerak</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: tandai frame yang dibuat</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: tampilkan hanya frame yang dibuat</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: tampilkan hanya frame yang dibuat (hitam saat galat)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Otomatis (disarankan)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Lewati motion blur game</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Vektor gerak:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Geometri game</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Ringan (tanpa geometri)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Catatan (fg-exp, eksperimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Memerlukan renderer Direct3D 12 dengan rendering perangkat keras, dalam jendela atau layar penuh tanpa batas. Pembuatan frame Intel XeSS menginterpolasi di antara dua frame yang dirender menggunakan vektor gerak yang direkonstruksi dari gambar GS.&lt;br/&gt;&amp;bull; Latensi: pembuatan frame menahan satu frame yang dirender, sehingga menambah jeda input. Overlay statistik menampilkan latensi yang terukur.&lt;br/&gt;&amp;bull; Pengali: 2x resmi. 3x-6x di NVIDIA/AMD menggunakan patch tidak resmi dari pustaka XeFG; beralih antara 2x dan 3x+ membuat ulang swapchain.&lt;br/&gt;&amp;bull; Kehalusan: gunakan layar penuh dengan layar VRR (G-Sync/FreeSync), atau pengali yang membuat FPS dirender x pengali sama dengan refresh rate (60 x 3 = 180 Hz). Dalam jendela, frame tetap berada di grid refresh tetap.&lt;br/&gt;&amp;bull; Game dapat menunjukkan distorsi pada objek cepat, atau tidak ada pembuatan frame di menu dan video.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Pengali Dinamis (dengan Otomatis)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Menggunakan dua pengali secara bergantian agar tepat mencapai target. Lebih dekat, tetapi gerakannya kurang merata.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamis: Pengali Bergantian (kurang merata)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Laju tampilan yang dituju oleh pengali dinamis.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Target: Laju Penyegaran Monitor</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Target: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16834,6 +16974,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>Paksakan penggunaan presentasi FIFO dari pada Mailbox, yaitu double buffering dari pada triple buffering. biasanya dapat menghasilkan frame pacing yang lebih buruk.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Paksa NTSC pada game PAL</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Eksperimental. Saat game PAL mengatur mode videonya, NTSC yang diminta, sehingga berjalan di 60 Hz alih-alih 50 Hz. Game yang mengompensasi 50 Hz bisa berjalan hingga 20 persen lebih cepat, dan bagian bawah gambar bisa terpotong. Berlaku sejak game dijalankan berikutnya (save state mempertahankan modenya).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktifkan XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Eksperimental. Menyisipkan satu frame yang dibuat di antara setiap dua frame yang diemulasi dengan Intel XeSS Frame Generation, berdasarkan vektor gerak yang direkonstruksi dari geometri GS. Memerlukan renderer Direct3D 12 dalam mode jendela atau layar penuh tanpa bingkai, serta refresh rate di atas laju frame game.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Pengali</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Tampilkan statistik pembuatan frame</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Menampilkan status XeFG, laju frame yang dirender dan ditampilkan, serta statistik pencocokan vektor gerak di sudut kiri bawah.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Tampilan debug</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Mati</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Tampilan input mengganti gambar game dengan apa yang diterima pembuatan frame: vektor gerak (abu-abu = diam, merah/hijau = gerak, magenta = tidak diperkirakan), kedalaman, atau sumber gerak (hijau = cocok, kuning = geometri perkiraan kamera, biru = latar perkiraan kamera, magenta = tidak ada). Tampilan XeFG menggunakan fitur debug SDK: menandai frame yang dibuat atau hanya menampilkan frame yang dibuat.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Lewati motion blur game</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Selama pembuatan frame, melewati tahap pascapemrosesan yang mencampur salinan adegan di atas dirinya sendiri dalam keadaan diperbesar, digeser, atau dari frame sebelumnya (blur zoom, radial dan guncangan, jejak motion blur). Itu sudah merupakan gambar ganda dan frame yang dibuat melipatgandakannya. Efek yang sejajar seperti bloom tetap ada. Kehalusan diberikan oleh pembuatan frame sebagai gantinya.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Vektor gerak</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Otomatis (disarankan)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Dari mana pembuatan frame XeSS mengambil gerakan gambar. Geometri game merekonstruksinya dari setiap gambar 3D: paling akurat, tetapi memakan waktu thread GS dalam adegan berat. Ringan tidak memberi XeFG gerakan dan membiarkannya menginterpolasi sendiri, hampir tanpa biaya. Otomatis menggunakan geometri game dan beralih ke ringan jika emulator tidak dapat mempertahankan kecepatan penuh dengan thread GS yang sibuk. Mode ini kembali saat emulator dapat mengimbangi lagi.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Otomatis</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Jumlah frame yang ditampilkan per frame yang diemulasikan. Pembuatan frame selalu menyajikan dengan VSync. Otomatis memilih pengali dari refresh rate dan FPS game: yang membagi refresh rate secara tepat (60 FPS x 3 = 180 Hz) atau, dalam layar penuh dengan G-Sync/FreeSync, yang terbesar di bawah refresh rate. Pengali tetap di atas refresh rate memperlambat game. Bilah status dan tampilan di layar menunjukkan pengali yang digunakan.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17648,6 +17856,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>Slot save state {0} dipilih ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Pengali pembuatan frame XeSS: otomatis.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Pengali pembuatan frame XeSS: dinamis.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Pengali pembuatan frame XeSS: dinamis (Pengali Bergantian).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Pengali pembuatan frame XeSS: {}x (manual).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>Pembuatan frame XeSS nonaktif.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Alihkan pembuatan frame XeSS</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>Pembuatan frame XeSS: aktif, dengan vektor gerak dari geometri (hanya Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>Pembuatan frame XeSS: ringan (hanya interpolasi, tanpa data gerak).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>Pembuatan frame XeSS: nonaktif.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Alihkan statistik pembuatan frame XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Alihkan melewati motion blur game (pembuatan frame)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Motion blur game dilewati selama pembuatan frame.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Motion blur game digambar.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Naikkan pengali pembuatan frame XeSS</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Turunkan pengali pembuatan frame XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Alihkan pengali otomatis/manual pembuatan frame XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Alihkan pengali dinamis pembuatan frame XeSS</translation>
     </message>
   </context>
   <context>
@@ -20167,6 +20443,142 @@ Save State tidak akan dapat dipulihkan.</translation>
       <source>Downloading Files</source>
       <translation>Mengunduh File</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktifkan XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Status: nonaktif</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Status: tidak ada game yang berjalan</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Status: aktif, %1x (%2 FPS dirender, %3 FPS ditampilkan)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Pengali</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Otomatis (disarankan)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimental)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimental)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Vektor gerak</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Geometri game</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Ringan (tanpa geometri)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Lewati motion blur game</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Tampilkan statistik pembuatan frame</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Tampilkan pengali di layar</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Tampilan debug</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Nonaktif (Bawaan)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Input: vektor gerak</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Input: kedalaman</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Input: sumber gerak</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: tandai frame yang dibuat</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: tampilkan hanya frame yang dibuat</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: tampilkan hanya frame yang dibuat (hitam saat galat)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Pengaturan pembuatan frame...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Pengali Dinamis (dengan Otomatis)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamis: Pengali Bergantian (kurang merata)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Target Dinamis</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Laju Penyegaran Monitor</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Status: tidak tersedia (memerlukan Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Status: tidak aktif</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22175,6 +22587,10 @@ Target kecepatan diatur ke 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation>Menampilkan peringatan jika ada pengaturan di aktifkan yang mungkin mempengaruhi stabilitas di game.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Tampilkan pengali pembuatan frame</translation>
     </message>
   </context>
   <context>
@@ -27420,4 +27836,4 @@ PCSX2 akan dapat dijalankan setelah Anda menempatkan file gambar BIOS di dalam f
       <translation>Dump tekstur diaktifkan, ini akan secara terus-menerus men-dump tekstur ke disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

@@ -926,6 +926,15 @@ void SYSCALL()
 			//Function "SetGsCrt(Interlace, Mode, Field)"
 			//Useful for fetching information of interlace/video/field display parameters of the Graphics Synthesizer
 
+			// fg-exp: ask the BIOS for NTSC instead of PAL. The BIOS then programs 60 Hz timings and the
+			// game keeps its own (PAL) DISPLAY registers. Speed and picture height stay game specific;
+			// needs proper testing per game.
+			if (EmuConfig.ForcePALToNTSC && (cpuRegs.GPR.n.a1.UC[0] == 0x1 || cpuRegs.GPR.n.a1.UC[0] == 0x3))
+			{
+				Console.WriteLn("SetGsCrt: forcing NTSC instead of PAL mode 0x%x (ForcePALToNTSC).", cpuRegs.GPR.n.a1.UC[0]);
+				cpuRegs.GPR.n.a1.UD[0] = 0x2;
+			}
+
 			gsIsInterlaced = cpuRegs.GPR.n.a0.UL[0] & 1;
 			bool gsIsFrameMode = cpuRegs.GPR.n.a2.UL[0] & 1;
 			const char* inter = (gsIsInterlaced) ? "Interlaced" : "Progressive";

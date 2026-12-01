@@ -5971,6 +5971,14 @@ Szeretnéd Felülírni?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>A letöltött adatok írása a &apos;%1&apos; fájlba nem sikerült.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 XeSS FG-vel %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> auto</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12753,6 +12761,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation>A Direct3D leképező a 10.0-ás szolgáltatási szinten fut. Ez egy NEM TÁMOGATOTT konfiguráció.
 Ne kérj támogatást, kérjük frissítsd a hardvered/illesztőprogramot először.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS képkocka-generálás: könnyű mód (az emulátor nem tudta tartani a teljes sebességet).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS képkocka-generálás: vissza a játékgeometriához.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14747,6 +14763,10 @@ Ez több időt vehet igénybe, de megtalálja a fájlokat az almappákban is.</t
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>Lent:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>NTSC (60 Hz) kényszerítése PAL játékokban (kísérleti)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15350,6 +15370,126 @@ Ez több időt vehet igénybe, de megtalálja a fájlokat az almappákban is.</t
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation>NxAGSS alul-mintavételezés (Nx Automatikus Négyzetrács Szuper-Mintavételezés)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Képkocka-generálás (kísérleti, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation engedélyezése</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Szorzó:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (kísérleti)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (kísérleti)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Képkocka-generálási statisztikák megjelenítése</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Hibakeresési nézet:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Ki (alapértelmezett)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Bemenet: mozgásvektorok</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Bemenet: mélység</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Bemenet: mozgás forrása</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: generált képkockák jelölése</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: csak a generált képkockák megjelenítése</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: csak a generált képkockák megjelenítése (hiba esetén fekete)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatikus (ajánlott)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>A játék mozgási elmosásának kihagyása</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Mozgásvektorok:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Játékgeometria</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Könnyű (geometria nélkül)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Megjegyzések (fg-exp, kísérleti):&lt;/b&gt;&lt;br/&gt;&amp;bull; A Direct3D 12 renderelő szükséges hardveres rendereléssel, ablakban vagy keret nélküli teljes képernyőn. Az Intel XeSS képkocka-generálás két renderelt képkocka között interpolál a GS-rajzolásokból rekonstruált mozgásvektorokkal.&lt;br/&gt;&amp;bull; Késleltetés: a képkocka-generálás visszatart egy renderelt képkockát, ami bemeneti késleltetést ad. A statisztikai átfedés mutatja a mért késleltetést.&lt;br/&gt;&amp;bull; Szorzók: a 2x hivatalos. A 3x-6x NVIDIA/AMD kártyákon a XeFG könyvtár nem hivatalos javítását használja; a 2x és 3x+ közötti váltás újra létrehozza a swapchaint.&lt;br/&gt;&amp;bull; Folyamatosság: használj teljes képernyőt VRR kijelzővel (G-Sync/FreeSync), vagy olyan szorzót, amelynél a renderelt FPS x szorzó megegyezik a frissítési gyakorisággal (60 x 3 = 180 Hz). Ablakban a képkockák a rögzített frissítési rácson maradnak.&lt;br/&gt;&amp;bull; A játékokban gyors tárgyaknál torzulás jelenhet meg, vagy a menükben és videókban nincs generálás.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinamikus szorzó (Automatikus mellett)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Két szorzót váltogat, hogy pontosan elérje a célt. Közelebb kerül hozzá, de a mozgás kevésbé egyenletes.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamikus: szorzók váltogatása (kevésbé egyenletes)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>A dinamikus szorzó által célzott megjelenítési sebesség.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Cél: a monitor képfrissítési gyakorisága</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Cél: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16836,6 +16976,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>Kényszeríti a FIFO használatát a Mailbox bemutatással szemben, azaz kettős pufferelés a hármas pufferelés helyett. Általában rosszabb képkocka elosztást eredményez.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>NTSC kényszerítése PAL játékokban</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Kísérleti. Amikor egy PAL játék beállítja a videómódját, helyette NTSC-t kér, így 50 Hz helyett 60 Hz-en fut. Az 50 Hz-et kompenzáló játékok akár 20 százalékkal gyorsabban futhatnak, és a kép alja levágódhat. A játék következő indításától érvényes (a mentett állapotok megtartják a módjukat).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation engedélyezése</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Kísérleti. Az Intel XeSS Frame Generation segítségével minden két emulált képkocka közé beszúr egy generáltat, a GS-geometriából visszaállított mozgásvektorok alapján. Direct3D 12 renderelőt igényel ablakos vagy keret nélküli teljes képernyős módban, valamint a játék képkocka-sebességénél nagyobb frissítési frekvenciát.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Szorzó</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Képkocka-generálási statisztikák megjelenítése</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>A bal alsó sarokban megjeleníti az XeFG állapotát, a renderelt és megjelenített képkocka-sebességet, valamint a mozgásvektorok párosítási statisztikáit.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Hibakeresési nézet</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Ki</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>A bemeneti nézetek a játék képét azzal helyettesítik, amit a képkocka-generálás kap: mozgásvektorok (szürke = álló, piros/zöld = mozgás, bíbor = nincs becslés), mélység vagy mozgás forrása (zöld = párosított, sárga = kamerával becsült geometria, kék = kamerával becsült háttér, bíbor = semmi). Az XeFG nézetek az SDK hibakeresési funkcióit használják: a generált képkockák jelölése vagy csak a generált képkockák megjelenítése.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>A játék mozgási elmosásának kihagyása</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Képkocka-generálás közben kihagyja azokat az utófeldolgozási lépéseket, amelyek a jelenet egy nagyított, eltolt vagy az előző képkockából vett másolatát keverik rá önmagára (zoom-, sugárirányú és rázkódási elmosás, mozgási elmosás csíkjai). Ezek már eleve dupla képet adnak, és a generált képkockák megsokszorozzák. Az igazított effektek, például a bloom, megmaradnak. A folyamatosságot helyettük a képkocka-generálás adja.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Mozgásvektorok</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatikus (ajánlott)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Honnan veszi a XeSS képkocka-generálás a kép mozgását. A játékgeometria minden 3D rajzolásból rekonstruálja: ez a legpontosabb, de nehéz jelenetekben a GS-szál idejébe kerül. A könnyű nem ad mozgást a XeFG-nek, és hagyja, hogy maga interpoláljon, szinte költség nélkül. Az automatikus a játékgeometriát használja, és könnyűre vált, ha az emulátor leterhelt GS-szállal nem tudja tartani a teljes sebességet. Visszavált, amint az emulátor ismét tartja a tempót.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Automatikus</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Az emulált képkockánként megjelenített képkockák száma. A képkocka-generálás mindig VSync-kel jelenít meg. Az automatikus a frissítési gyakoriság és a játék FPS-e alapján választ szorzót: olyat, amely maradék nélkül osztja a gyakoriságot (60 FPS x 3 = 180 Hz), vagy teljes képernyőn G-Sync/FreeSync mellett a gyakoriság alatti legnagyobbat. A frissítési gyakoriság feletti rögzített szorzó lelassítja a játékot. Az állapotsor és a képernyőn megjelenő kijelzés mutatja a használt szorzót.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17650,6 +17858,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>{0} Mentési foglalat kiválasztva ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>XeSS képkocka-generálás szorzója: automatikus.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>XeSS képkocka-generálás szorzója: dinamikus.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>XeSS képkocka-generálás szorzója: dinamikus (szorzók váltogatása).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>XeSS képkocka-generálás szorzója: {}x (kézi).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>A XeSS képkocka-generálás ki van kapcsolva.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>XeSS képkocka-generálás be/ki</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS képkocka-generálás: be, a geometriából származó mozgásvektorokkal (csak Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS képkocka-generálás: könnyű (csak interpoláció, mozgásadatok nélkül).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS képkocka-generálás: ki.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>XeSS képkocka-generálás statisztikái be/ki</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>A játék mozgási elmosásának kihagyása be/ki (képkocka-generálás)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>A játék mozgási elmosása képkocka-generálás közben ki van hagyva.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>A játék mozgási elmosása rajzolva van.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>XeSS képkocka-generálás szorzójának növelése</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>XeSS képkocka-generálás szorzójának csökkentése</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>XeSS képkocka-generálás automatikus/kézi szorzójának váltása</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>XeSS képkocka-generálás dinamikus szorzójának váltása</translation>
     </message>
   </context>
   <context>
@@ -20172,6 +20448,142 @@ Ezek az állásmentések nem lesznek helyreállíthatók.</translation>
       <source>Downloading Files</source>
       <translation>Fájlok Letöltése</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation engedélyezése</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Állapot: ki</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Állapot: nem fut játék</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Állapot: aktív, %1x (%2 FPS renderelve, %3 FPS megjelenítve)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Szorzó</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatikus (ajánlott)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (kísérleti)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (kísérleti)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Mozgásvektorok</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Játékgeometria</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Könnyű (geometria nélkül)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>A játék mozgási elmosásának kihagyása</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Képkocka-generálási statisztikák megjelenítése</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Szorzó megjelenítése a képernyőn</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Hibakeresési nézet</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Ki (Alapértelmezett)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Bemenet: mozgásvektorok</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Bemenet: mélység</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Bemenet: mozgás forrása</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: generált képkockák jelölése</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: csak a generált képkockák megjelenítése</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: csak a generált képkockák megjelenítése (hiba esetén fekete)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Képkocka-generálási beállítások...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinamikus szorzó (Automatikus mellett)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamikus: szorzók váltogatása (kevésbé egyenletes)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Dinamikus cél</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>A monitor képfrissítési gyakorisága</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Állapot: nem érhető el (Direct3D 12 szükséges)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Állapot: nem aktív</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22178,6 +22590,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation>Figyelmeztetést jelenít meg, ha olyan beállítások vannak engedélyezve amik problémákat okozhatnak.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Képkocka-generálás szorzójának megjelenítése</translation>
     </message>
   </context>
   <context>
@@ -27419,4 +27835,4 @@ A PCSX2 akkor fog működni, ha a BIOS-képet az adat könyvtár (Eszközök men
       <translation>Textúra mentés engedélyezve, folyamatosan menteni fogja a textúrákat a lemezre.</translation>
     </message>
   </context>
-</TS>
+    </TS>

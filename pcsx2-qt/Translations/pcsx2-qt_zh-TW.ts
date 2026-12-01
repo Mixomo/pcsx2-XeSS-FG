@@ -5969,6 +5969,14 @@ Do you want to overwrite?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2，XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> 自動</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12748,6 +12756,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS 畫格生成：輕量模式（模擬器無法維持全速）。</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS 畫格生成：已恢復遊戲幾何。</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14742,6 +14758,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>在 PAL 遊戲中強制 NTSC (60 Hz) (實驗性)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15345,6 +15365,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>畫格生成 (實驗性，Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>啟用 XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>倍數:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (實驗性)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (實驗性)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>顯示畫格生成統計</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>除錯檢視:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>關閉 (預設)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>輸入: 運動向量</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>輸入: 深度</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>輸入: 運動來源</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: 標記生成的畫格</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: 只顯示生成的畫格</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: 只顯示生成的畫格 (失敗時為黑色)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>自動（建議）</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>略過遊戲的動態模糊</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>動態向量：</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>遊戲幾何</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>輕量（無幾何）</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;說明（fg-exp，實驗性）：&lt;/b&gt;&lt;br/&gt;&amp;bull; 需要使用硬體算繪的 Direct3D 12 算繪器，視窗或無邊框全螢幕皆可。Intel XeSS 畫格生成使用從 GS 繪製中重建的動態向量，在兩個已算繪畫格之間插補。&lt;br/&gt;&amp;bull; 延遲：畫格生成會保留一個已算繪畫格，因而增加輸入延遲。統計資訊疊加層會顯示測得的延遲。&lt;br/&gt;&amp;bull; 倍數：2x 為官方支援。NVIDIA/AMD 上的 3x-6x 使用 XeFG 函式庫的非官方修補；在 2x 與 3x 以上之間切換會重新建立交換鏈。&lt;br/&gt;&amp;bull; 流暢度：請在 VRR 顯示器 (G-Sync/FreeSync) 上使用全螢幕，或選擇算繪 FPS x 倍數等於更新率的倍數 (60 x 3 = 180 Hz)。在視窗中，畫格仍位於固定的更新格線上。&lt;br/&gt;&amp;bull; 部分遊戲在快速物體上可能出現變形，或在選單和影片中不生成畫格。</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>動態倍數（搭配自動）</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>交替使用兩個倍數以精確達到目標。更接近目標，但動態較不均勻。</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>動態：交替倍數（較不均勻）</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>動態倍數所追求的顯示幀率。</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>目標：顯示器更新率</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>目標： </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16831,6 +16971,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>在 PAL 遊戲中強制 NTSC</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>實驗性。PAL 遊戲設定視訊模式時改為要求 NTSC，因此以 60 Hz 而非 50 Hz 執行。針對 50 Hz 做了補償的遊戲可能快上最多 20%，畫面底部也可能被裁切。於遊戲下次啟動時生效 (即時存檔會保留其模式)。</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>啟用 XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>實驗性。使用 Intel XeSS Frame Generation，根據從 GS 幾何體重建的運動向量，在每兩個模擬畫格之間插入一個生成畫格。需要視窗或無邊框全螢幕模式下的 Direct3D 12 渲染器，且螢幕更新率高於遊戲畫格率。</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>倍數</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>顯示畫格生成統計</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>在左下角顯示 XeFG 狀態、渲染畫格率與顯示畫格率，以及運動向量配對統計。</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>除錯檢視</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>關閉</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>輸入檢視會用畫格生成收到的內容取代遊戲畫面: 運動向量 (灰 = 靜止，紅/綠 = 運動，洋紅 = 無估計)、深度，或運動來源 (綠 = 已配對，黃 = 鏡頭估計的幾何體，藍 = 鏡頭估計的背景，洋紅 = 無)。XeFG 檢視使用 SDK 的除錯功能: 標記生成的畫格，或只顯示生成的畫格。</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>略過遊戲的動態模糊</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>在畫格生成期間，略過將場景副本經放大、平移或取自上一畫格後與自身混合的後製處理階段（縮放模糊、放射模糊、晃動模糊、動態模糊殘影）。它們本身已是重影，生成畫格會將其放大。像光暈這樣對齊的效果會保留。流暢度改由畫格生成提供。</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>動態向量</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>自動（建議）</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>XeSS 畫格生成從何處取得畫面的動態。遊戲幾何從每次 3D 繪製中重建動態：最準確，但在重負載場景中會佔用 GS 執行緒的時間。輕量不向 XeFG 提供動態，讓它自行插補，幾乎沒有開銷。自動使用遊戲幾何，若 GS 執行緒繁忙導致模擬器無法維持全速，則切換為輕量。恢復全速後會切換回來。</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>自動</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>每個模擬畫格顯示的畫格數。畫格生成一律使用垂直同步呈現。自動依更新率和遊戲 FPS 選擇倍數：能整除更新率的倍數 (60 FPS x 3 = 180 Hz)，或在 G-Sync/FreeSync 全螢幕下低於更新率的最大倍數。高於更新率的固定倍數會使遊戲變慢。狀態列和螢幕顯示會顯示正在使用的倍數。</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17645,6 +17853,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation type="unfinished">Save slot {0} selected ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>XeSS 畫格生成倍數：自動。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>XeSS 畫格生成倍數：動態。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>XeSS 畫格生成倍數：動態（交替倍數）。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>XeSS 畫格生成倍數：{}x（手動）。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS 畫格生成已關閉。</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>切換 XeSS 畫格生成</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS 畫格生成：開啟，使用來自幾何的動態向量（僅 Direct3D 12）。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS 畫格生成：輕量（僅插補，無動態資料）。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS 畫格生成：關閉。</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>切換 XeSS 畫格生成統計資訊</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>切換略過遊戲的動態模糊（畫格生成）</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>畫格生成期間略過遊戲的動態模糊。</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>正在繪製遊戲的動態模糊。</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>提高 XeSS 畫格生成倍數</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>降低 XeSS 畫格生成倍數</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>切換 XeSS 畫格生成自動/手動倍數</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>切換 XeSS 畫格生成動態倍數</translation>
     </message>
   </context>
   <context>
@@ -20164,6 +20440,142 @@ The saves will not be recoverable.</source>
       <source>Downloading Files</source>
       <translation>下載檔案中</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>啟用 XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>狀態：關閉</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>狀態：沒有正在執行的遊戲</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>狀態：已啟用，%1x（算繪 %2 FPS，顯示 %3 FPS）</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>倍數</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>自動（建議）</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (實驗性)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (實驗性)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>動態向量</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>遊戲幾何</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>輕量（無幾何）</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>略過遊戲的動態模糊</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>顯示畫格生成統計</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>在螢幕上顯示倍數</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>除錯檢視</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>關 (預設)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>輸入: 運動向量</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>輸入: 深度</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>輸入: 運動來源</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: 標記生成的畫格</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: 只顯示生成的畫格</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: 只顯示生成的畫格 (失敗時為黑色)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>畫格生成設定...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>動態倍數（搭配自動）</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>動態：交替倍數（較不均勻）</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>動態目標</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>顯示器更新率</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>狀態：無法使用（需要 Direct3D 12）</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>狀態：未啟用</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22172,6 +22584,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>顯示畫格生成倍數</translation>
     </message>
   </context>
   <context>
@@ -27409,4 +27825,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

@@ -500,6 +500,11 @@ public:
 	void FlushDraw(GSFlushReason reason);
 	u32 CalcMask(int exp, int max_exp);
 	void FlushPrim();
+	void RecordMotionVectorDraw(); // fg-exp: feeds GSMotionVectors before the draw is rendered
+	bool FrameGenPostPass(); // fg-exp: full-screen post-processing passes (diagnostics, motion blur skip)
+	std::array<u64, GS_MAX_BLOCKS> m_fg_tex_id{}; // fg-exp: identity of the texture uploaded to each block (0 = none)
+	void NoteTextureUpload(const u8* data, u32 len);
+	GIFRegTEX0 FrameGenTexKey() const;
 	bool TestDrawChanged();
 	void FlushWrite();
 	virtual void Draw() = 0;

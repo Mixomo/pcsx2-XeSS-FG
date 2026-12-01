@@ -16,6 +16,8 @@
 #include "common/BitUtils.h"
 #include "common/Error.h"
 #include "common/HostSys.h"
+#include "common/ScopedGuard.h"
+#include "common/Timer.h"
 #include "common/SmallString.h"
 #include "common/StringUtil.h"
 #include "common/FileSystem.h"
@@ -24,6 +26,8 @@
 #include "D3D12MemAlloc.h"
 #include "imgui.h"
 
+#include <clocale>
+#include <locale>
 #include <sstream>
 #include <limits>
 
@@ -389,6 +393,24 @@ bool GSDevice12::CreateDevice(u32& vendor_id)
 			filter.DenyList.pIDList = id_list.data();
 			info_queue->PushStorageFilter(&filter);
 		}
+
+		// fg-exp: mirror debug layer messages into framegen.log (used to debug XeFG init).
+		if (ComPtr<ID3D12InfoQueue1> info_queue1 = m_device.try_query<ID3D12InfoQueue1>())
+		{
+			DWORD cookie = 0;
+			info_queue1->RegisterMessageCallback(
+				[](D3D12_MESSAGE_CATEGORY category, D3D12_MESSAGE_SEVERITY severity, D3D12_MESSAGE_ID id, LPCSTR description, void*) {
+					if (severity <= D3D12_MESSAGE_SEVERITY_WARNING)
+						GSFrameGenLog::Write("[d3d12 sev=%d cat=%d id=%d] %s", static_cast<int>(severity), static_cast<int>(category),
+							static_cast<int>(id), description);
+				},
+				D3D12_MESSAGE_CALLBACK_FLAG_NONE, nullptr, &cookie);
+			GSFrameGenLog::Write("[d3d12] debug layer message callback registered (cookie %lu)", cookie);
+		}
+		else
+		{
+			GSFrameGenLog::Write("[d3d12] ID3D12InfoQueue1 not available, debug messages not captured");
+		}
 	}
 
 	const D3D12_COMMAND_QUEUE_DESC queue_desc = {
@@ -716,10 +738,19 @@ void GSDevice12::DestroyPendingResources(CommandListResources& cmdlist)
 	cmdlist.pending_resources.clear();
 }
 
+// fg-exp: time the GS thread spends waiting for the GPU (logged with [present]).
+static double s_fence_wait_ms = 0.0;
+static u32 s_fence_waits = 0;
+
 void GSDevice12::WaitForFence(u64 fence, bool spin)
 {
 	if (m_completed_fence_value >= fence)
 		return;
+	const u64 wait_start = Common::Timer::GetCurrentValue();
+	ScopedGuard wait_timer([wait_start]() {
+		s_fence_wait_ms += Common::Timer::ConvertValueToMilliseconds(Common::Timer::GetCurrentValue() - wait_start);
+		s_fence_waits++;
+	});
 
 	if (spin)
 	{
@@ -1016,6 +1047,9 @@ bool GSDevice12::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	if (!CreateDescriptorHeaps() || !CreateCommandLists() || !CreateTimestampQuery() || !CreatePipelineStatisticsQuery())
 		return false;
 
+	// fg-exp: XeLL must exist before the swap chain is wrapped by XeFG.
+	XeFGInitialize();
+
 	if (!AcquireWindow(true) || (m_window_info.type != WindowInfo::Type::Surfaceless && !CreateSwapChain()))
 		return false;
 
@@ -1061,6 +1095,9 @@ bool GSDevice12::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	if (!CompileImGuiPipeline())
 		return false;
 
+	if (!CompileFrameGenPipelines())
+		Console.Warning("D3D12: Frame generation pipelines failed to compile, motion vectors disabled.");
+
 	InitializeState();
 	InitializeSamplers();
 	// Reference stencil isn't tied to pipeline, so we can set it once and leave it.
@@ -1079,6 +1116,7 @@ void GSDevice12::Destroy()
 	}
 
 	DestroySwapChain();
+	XeFGShutdown();
 	DestroyResources();
 }
 
@@ -1193,7 +1231,16 @@ bool GSDevice12::CreateSwapChain()
 		}
 	}
 
-	if (!m_is_exclusive_fullscreen)
+	// fg-exp: let XeFG create the swap chain itself (the path used by the SDK sample). XeFG wants
+	// more than PCSX2's usual two buffers. Needs proper testing for latency.
+	bool xefg_from_desc = false;
+	if (m_xefg && !m_is_exclusive_fullscreen)
+	{
+		swap_chain_desc.BufferCount = XeFGBufferCount();
+		xefg_from_desc = XeFGCreateSwapChainFromDesc(window_hwnd, swap_chain_desc);
+	}
+
+	if (!m_is_exclusive_fullscreen && !xefg_from_desc)
 	{
 		Console.WriteLn("D3D12: Creating a %dx%d windowed swap chain", swap_chain_desc.Width, swap_chain_desc.Height);
 		hr = m_dxgi_factory->CreateSwapChainForHwnd(
@@ -1205,7 +1252,8 @@ bool GSDevice12::CreateSwapChain()
 
 	// MWA needs to be called on the correct factory.
 	wil::com_ptr_nothrow<IDXGIFactory> swap_chain_factory;
-	hr = m_swap_chain->GetParent(IID_PPV_ARGS(swap_chain_factory.put()));
+	hr = xefg_from_desc ? m_dxgi_factory->QueryInterface(IID_PPV_ARGS(swap_chain_factory.put())) :
+	                      m_swap_chain->GetParent(IID_PPV_ARGS(swap_chain_factory.put()));
 	if (SUCCEEDED(hr))
 	{
 		hr = swap_chain_factory->MakeWindowAssociation(window_hwnd, DXGI_MWA_NO_WINDOW_CHANGES);
@@ -1215,6 +1263,21 @@ bool GSDevice12::CreateSwapChain()
 	else
 	{
 		Console.ErrorFmt("D3D12: GetParent() on swap chain to get factory failed: {}", Error::CreateHResult(hr).GetDescription());
+	}
+
+	// fg-exp: wrap the swap chain with the XeFG proxy. On failure XeFG has already released the
+	// native swap chain, so create a plain one again.
+	// Fallback: wrap the swap chain we just created.
+	if (m_xefg && !m_is_exclusive_fullscreen && !xefg_from_desc && !XeFGAttachSwapChain() && !m_swap_chain)
+	{
+		Console.Warning("D3D12: Continuing without frame generation.");
+		hr = m_dxgi_factory->CreateSwapChainForHwnd(
+			m_command_queue.get(), window_hwnd, &swap_chain_desc, nullptr, nullptr, m_swap_chain.put());
+		if (FAILED(hr))
+		{
+			Console.Error("D3D12: Failed to recreate windowed swap chain.");
+			return false;
+		}
 	}
 
 	if (!CreateSwapChainRTV())
@@ -1232,7 +1295,9 @@ bool GSDevice12::CreateSwapChain()
 	cmdlist.list4->ClearRenderTargetView(swap_chain_buf->GetWriteDescriptor(), s_present_clear_color.data(), 0, nullptr);
 	swap_chain_buf->TransitionToState(cmdlist, GSTexture12::ResourceState::Present);
 	ExecuteCommandList(false);
+	XeFGBeforePresent();
 	m_swap_chain->Present(0, m_using_allow_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+	XeFGAfterPresent();
 	return true;
 }
 
@@ -1309,6 +1374,9 @@ void GSDevice12::DestroySwapChain()
 
 	m_swap_chain.reset();
 	m_is_exclusive_fullscreen = false;
+
+	// fg-exp: destroys the XeFG context and the native swap chain it owns.
+	XeFGDetachSwapChain();
 }
 
 bool GSDevice12::UpdateWindow()
@@ -1386,8 +1454,20 @@ void GSDevice12::ResizeWindow(u32 new_window_width, u32 new_window_height, float
 
 	DestroySwapChainRTVs();
 
-	HRESULT hr = m_swap_chain->ResizeBuffers(
-		0, 0, 0, DXGI_FORMAT_UNKNOWN, m_using_allow_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
+	HRESULT hr;
+	{
+		// fg-exp: the XeFG proxy swap chain re-initializes itself in ResizeBuffers, and that fails with
+		// "Invalid internal state" under a locale with a decimal comma (PCSX2 sets the user locale).
+		// Same workaround as XeFGInit: run it under the "C" locale.
+		const char* cur = std::setlocale(LC_ALL, nullptr);
+		const std::string old_c = cur ? cur : "C";
+		const std::locale old_cpp = std::locale::global(std::locale::classic());
+		std::setlocale(LC_ALL, "C");
+		hr = m_swap_chain->ResizeBuffers(
+			0, 0, 0, DXGI_FORMAT_UNKNOWN, m_using_allow_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
+		std::locale::global(old_cpp);
+		std::setlocale(LC_ALL, old_c.c_str());
+	}
 	if (FAILED(hr))
 		Console.Error("D3D12: ResizeBuffers() failed: 0x%08X", hr);
 
@@ -1460,6 +1540,7 @@ void GSDevice12::EndPresent()
 	m_current_swap_chain_buffer = ((m_current_swap_chain_buffer + 1) % static_cast<u32>(m_swap_chain_buffers.size()));
 
 	swap_chain_buf->TransitionToState(GSTexture12::ResourceState::Present);
+	const double burst_ms = XeFGWaitForBurst();
 	if (!ExecuteCommandList(WaitType::None))
 	{
 		m_device_lost = true;
@@ -1467,9 +1548,55 @@ void GSDevice12::EndPresent()
 		return;
 	}
 
-	const UINT sync_interval = static_cast<UINT>(m_vsync_mode == GSVSyncMode::FIFO);
-	const UINT flags = (m_vsync_mode == GSVSyncMode::Disabled && m_using_allow_tearing) ? DXGI_PRESENT_ALLOW_TEARING : 0;
+	// fg-exp: with frame generation, present with sync interval 0 and without tearing, whatever the VSync setting.
+	// XeFG (and the MFG pacing hooks above 2x) already space the generated frames; DWM puts each one on a refresh,
+	// so there is no tearing either. Sync interval 1 used to be forced here: XeFG then held the app's Present about
+	// 5 ms per frame (320 ms/s), and above 2x the two generated frames of each burst came out stale on screen,
+	// nearly identical and about 1.7 game frames behind the real one, the double image in fast camera turns.
+	// Measured with desktop duplication captures of a zigzag in NFSU at 3x: 170-210 back-and-forth jumps in 8 s
+	// with sync 1, none with sync 0 (Present blocking down to 75 ms/s). Needs proper testing with VRR displays.
+	const bool fg_vsync = XeFGPresentsWithVSync();
+	UINT sync_interval = fg_vsync ? 0u : static_cast<UINT>(m_vsync_mode == GSVSyncMode::FIFO);
+	UINT flags = (!fg_vsync && m_vsync_mode == GSVSyncMode::Disabled && m_using_allow_tearing) ? DXGI_PRESENT_ALLOW_TEARING : 0;
+	// fg-exp: on the VRR path (UpdateVrrState) the display follows the presents; without the flag a sync
+	// interval 0 present still waits for the next fixed refresh in fullscreen.
+	if (fg_vsync && m_vrr.path && m_using_allow_tearing)
+		flags = DXGI_PRESENT_ALLOW_TEARING;
+	// Fixed path at 2x, below the top of the range: PCSX2's normal vsync (sync interval 1), clean there as measured. Above 2x
+	// it brings the stale frames back, at the top of the range it can fill the present queue. Needs proper testing.
+	const GSFrameGenStats::Stats& fg_stats = GSFrameGenStats::Get();
+	if (fg_vsync && !m_vrr.path && fg_stats.interpolated == 1 && m_vrr.game_fps > 10.0f &&
+		m_vrr.game_fps * 2.0f <= fg_stats.display_refresh_hz * 0.95f)
+	{
+		sync_interval = 1;
+	}
+	// fg-exp: time spent blocked in Present (XeFG's proxy swap chain can wait here), logged once per second.
+	static u64 s_present_t0 = Common::Timer::GetCurrentValue();
+	static double s_present_ms = 0.0, s_before_ms = 0.0, s_after_ms = 0.0;
+	static u32 s_present_n = 0;
+	const u64 t0 = Common::Timer::GetCurrentValue();
+	XeFGBeforePresent();
+	const u64 t1 = Common::Timer::GetCurrentValue();
 	m_swap_chain->Present(sync_interval, flags);
+	const u64 t2 = Common::Timer::GetCurrentValue();
+	UpdatePresentBlock(Common::Timer::ConvertValueToMilliseconds(t2 - t1) + burst_ms);
+	XeFGAfterPresent();
+	const u64 t3 = Common::Timer::GetCurrentValue();
+	s_before_ms += Common::Timer::ConvertValueToMilliseconds(t1 - t0);
+	s_present_ms += Common::Timer::ConvertValueToMilliseconds(t2 - t1);
+	s_after_ms += Common::Timer::ConvertValueToMilliseconds(t3 - t2);
+	s_present_n++;
+	if (Common::Timer::ConvertValueToSeconds(t3 - s_present_t0) >= 1.0)
+	{
+		GSFrameGenLog::Write("[present] %u presents/s, blocked: before %.1f ms/s, Present %.1f ms/s, after %.1f ms/s, GPU fence waits %u = %.1f ms/s (sync %u, flags 0x%x)",
+			s_present_n, s_before_ms, s_present_ms, s_after_ms, s_fence_waits, s_fence_wait_ms, sync_interval, flags);
+		s_fence_wait_ms = 0.0;
+		s_fence_waits = 0;
+		s_present_t0 = t3;
+		s_present_ms = s_before_ms = s_after_ms = 0.0;
+		s_present_n = 0;
+	}
+	UpdateDisplayCadence();
 
 	InvalidateCachedState();
 }
@@ -1754,8 +1881,27 @@ std::unique_ptr<GSDownloadTexture> GSDevice12::CreateDownloadTexture(u32 width, 
 	return GSDownloadTexture12::Create(width, height, format);
 }
 
-void GSDevice12::CopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i& r, u32 destX, u32 destY)
+void GSDevice12::CopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i& r_in, u32 destX, u32 destY)
 {
+	// fg-exp: keep the copy inside both textures. With the 4:3 HUD fix on, a save state load asked for a
+	// 2048x2048 box from a 2048x1792 target; D3D12 then rejects the whole command list on Close (E_INVALIDARG)
+	// and PCSX2 recreates the device. Needs proper testing: the real cause is upstream of this copy.
+	GSVector4i r = r_in.rintersect(GSVector4i(0, 0, sTex->GetWidth(), sTex->GetHeight()));
+	if (!r.rempty())
+	{
+		destX += static_cast<u32>(r.x - r_in.x);
+		destY += static_cast<u32>(r.y - r_in.y);
+		r.z = std::min(r.z, r.x + std::max(0, dTex->GetWidth() - static_cast<int>(destX)));
+		r.w = std::min(r.w, r.y + std::max(0, dTex->GetHeight() - static_cast<int>(destY)));
+		if (!r.eq(r_in))
+		{
+			static u32 s_clamped_logs = 0;
+			if (s_clamped_logs++ < 10)
+				GSFrameGenLog::Write("[dev] CopyRect clamped: box (%d,%d,%d,%d) from %dx%d to %dx%d at (%u,%u)", r_in.x, r_in.y, r_in.z,
+					r_in.w, sTex->GetWidth(), sTex->GetHeight(), dTex->GetWidth(), dTex->GetHeight(), destX, destY);
+		}
+	}
+
 	// Empty rect, abort copy.
 	if (r.rempty())
 	{
@@ -3197,6 +3343,7 @@ bool GSDevice12::CompilePostProcessingPipelines()
 
 void GSDevice12::DestroyResources()
 {
+	DestroyFrameGenResources();
 	m_convert_vs.reset();
 
 	m_cas_sharpen_pipeline.reset();

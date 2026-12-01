@@ -72,7 +72,7 @@ Persistence Model**. This option is enabled by default in 17.13 and later.
 Build the dependencies using the same script as the Linux CI release builds:
 
 ```sh
-.github/workflows/scripts/linux/build-dependencies-qt.sh deps
+tools/scripts/linux/build-dependencies-qt.sh deps
 ```
 
 Configure an out-of-tree Ninja build with Clang:

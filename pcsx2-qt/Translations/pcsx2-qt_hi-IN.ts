@@ -5975,6 +5975,14 @@ Do you want to overwrite?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 XeSS FG के साथ %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> स्वचालित</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12754,6 +12762,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS फ़्रेम जनरेशन: हल्का मोड (एमुलेटर पूरी गति नहीं रख सका)।</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS फ़्रेम जनरेशन: गेम ज्यामिति पर वापस।</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14751,6 +14767,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>PAL गेम में NTSC (60 Hz) लागू करें (प्रायोगिक)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15354,6 +15374,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>फ़्रेम जनरेशन (प्रायोगिक, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation सक्षम करें</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>गुणक:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (प्रायोगिक)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (प्रायोगिक)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>फ़्रेम जनरेशन आँकड़े दिखाएँ</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>डीबग दृश्य:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>बंद (डिफ़ॉल्ट)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>इनपुट: मोशन वेक्टर</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>इनपुट: गहराई</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>इनपुट: गति का स्रोत</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: जनरेट किए गए फ़्रेम चिह्नित करें</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: केवल जनरेट किए गए फ़्रेम दिखाएँ</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: केवल जनरेट किए गए फ़्रेम दिखाएँ (त्रुटि पर काला)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>स्वचालित (अनुशंसित)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>गेम का मोशन ब्लर छोड़ें</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>मोशन वेक्टर:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>गेम ज्यामिति</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>हल्का (ज्यामिति के बिना)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;टिप्पणियाँ (fg-exp, प्रायोगिक):&lt;/b&gt;&lt;br/&gt;&amp;bull; विंडो या बॉर्डरलेस फ़ुलस्क्रीन में हार्डवेयर रेंडरिंग के साथ Direct3D 12 रेंडरर आवश्यक है। Intel XeSS फ़्रेम जनरेशन GS ड्रॉ से पुनर्निर्मित मोशन वेक्टर का उपयोग करके दो रेंडर किए गए फ़्रेम के बीच इंटरपोलेट करता है।&lt;br/&gt;&amp;bull; विलंबता: फ़्रेम जनरेशन एक रेंडर किया गया फ़्रेम रोककर रखता है, जिससे इनपुट विलंब बढ़ता है। आँकड़ों का ओवरले मापी गई विलंबता दिखाता है।&lt;br/&gt;&amp;bull; गुणक: 2x आधिकारिक है। NVIDIA/AMD पर 3x-6x XeFG लाइब्रेरी के एक अनौपचारिक पैच का उपयोग करते हैं; 2x और 3x+ के बीच बदलने पर swapchain फिर से बनता है।&lt;br/&gt;&amp;bull; सहजता: VRR डिस्प्ले (G-Sync/FreeSync) के साथ फ़ुलस्क्रीन का उपयोग करें, या ऐसा गुणक जिसमें रेंडर FPS x गुणक रीफ़्रेश दर के बराबर हो (60 x 3 = 180 Hz)। विंडो में फ़्रेम स्थिर रीफ़्रेश ग्रिड पर रहते हैं।&lt;br/&gt;&amp;bull; गेम तेज़ वस्तुओं पर विकृति दिखा सकते हैं, या मेनू और वीडियो में कोई जनरेशन नहीं हो सकता।</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>डायनामिक गुणक (स्वचालित के साथ)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>लक्ष्य तक ठीक-ठीक पहुँचने के लिए दो गुणकों को बारी-बारी से इस्तेमाल करता है। लक्ष्य के अधिक निकट, लेकिन गति कम समान होती है।</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>डायनामिक: गुणक बारी-बारी से बदलें (कम समान)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>प्रदर्शित दर जिसे डायनामिक गुणक लक्ष्य बनाता है।</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>लक्ष्य: मॉनिटर की रीफ़्रेश दर</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>लक्ष्य: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16840,6 +16980,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>PAL गेम में NTSC लागू करें</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>प्रायोगिक। जब कोई PAL गेम अपना वीडियो मोड सेट करता है, तो उसकी जगह NTSC माँगा जाता है, इसलिए यह 50 Hz के बजाय 60 Hz पर चलता है। जो गेम 50 Hz की भरपाई करते हैं, वे 20 प्रतिशत तक तेज़ चल सकते हैं, और छवि का निचला हिस्सा कट सकता है। गेम की अगली शुरुआत से लागू होता है (सेव स्टेट अपना मोड बनाए रखते हैं)।</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation सक्षम करें</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>प्रायोगिक। Intel XeSS Frame Generation से, GS ज्यामिति से पुनर्निर्मित मोशन वेक्टर के आधार पर, हर दो एमुलेट किए गए फ़्रेम के बीच एक जनरेट किया गया फ़्रेम डालता है। विंडो या बॉर्डरलेस फ़ुलस्क्रीन में Direct3D 12 रेंडरर और गेम के फ़्रेम रेट से ऊँचा रिफ़्रेश रेट आवश्यक है।</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>गुणक</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>फ़्रेम जनरेशन आँकड़े दिखाएँ</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>निचले बाएँ कोने में XeFG स्थिति, रेंडर और दिखाया गया फ़्रेम रेट, और मोशन वेक्टर मिलान आँकड़े दिखाता है।</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>डीबग दृश्य</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>बंद</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>इनपुट दृश्य गेम की छवि को उससे बदल देते हैं जो फ़्रेम जनरेशन को मिलता है: मोशन वेक्टर (धूसर = स्थिर, लाल/हरा = गति, मैजेंटा = अनुमानित नहीं), गहराई या गति का स्रोत (हरा = मेल खाता, पीला = कैमरा-अनुमानित ज्यामिति, नीला = कैमरा-अनुमानित पृष्ठभूमि, मैजेंटा = कुछ नहीं)। XeFG दृश्य SDK की डीबग सुविधाओं का उपयोग करते हैं: जनरेट किए गए फ़्रेम चिह्नित करना या केवल जनरेट किए गए फ़्रेम दिखाना।</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>गेम का मोशन ब्लर छोड़ें</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>फ़्रेम जनरेशन के दौरान उन पोस्ट-प्रोसेसिंग पास को छोड़ता है जो दृश्य की बड़ी की गई, खिसकाई गई या पिछले फ़्रेम की प्रति को उसी पर मिलाते हैं (ज़ूम, रेडियल और झटके का ब्लर, मोशन ब्लर की लकीरें)। ये पहले से दोहरी छवि हैं और जनरेट किए गए फ़्रेम इसे कई गुना कर देते हैं। bloom जैसे संरेखित प्रभाव बने रहते हैं। इनके बजाय फ़्रेम जनरेशन सहजता देता है।</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>मोशन वेक्टर</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>स्वचालित (अनुशंसित)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>XeSS फ़्रेम जनरेशन छवि की गति कहाँ से लेता है। गेम ज्यामिति इसे हर 3D ड्रॉ से फिर से बनाती है: सबसे सटीक, लेकिन भारी दृश्यों में GS थ्रेड का समय लेती है। हल्का XeFG को कोई गति नहीं देता और उसे ख़ुद इंटरपोलेट करने देता है, लगभग बिना लागत के। स्वचालित गेम ज्यामिति का उपयोग करता है और यदि व्यस्त GS थ्रेड के साथ एमुलेटर पूरी गति नहीं रख पाता तो हल्के पर चला जाता है। एमुलेटर के फिर से गति पकड़ने पर यह वापस आ जाता है।</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>स्वचालित</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>प्रति एमुलेटेड फ़्रेम प्रदर्शित फ़्रेम की संख्या। फ़्रेम जनरेशन हमेशा VSync के साथ प्रस्तुत करता है। स्वचालित रीफ़्रेश दर और गेम के FPS से गुणक चुनता है: वह जो दर को ठीक-ठीक विभाजित करे (60 FPS x 3 = 180 Hz) या, G-Sync/FreeSync के साथ फ़ुलस्क्रीन में, दर से नीचे का सबसे बड़ा। रीफ़्रेश दर से ऊपर का निश्चित गुणक गेम को धीमा कर देता है। स्टेटस बार और ऑन-स्क्रीन डिस्प्ले उपयोग में गुणक दिखाते हैं।</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17654,6 +17862,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation type="unfinished">Save slot {0} selected ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>XeSS फ़्रेम जनरेशन गुणक: स्वचालित।</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>XeSS फ़्रेम जनरेशन गुणक: डायनामिक।</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>XeSS फ़्रेम जनरेशन गुणक: डायनामिक (गुणक बारी-बारी से बदलें)।</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>XeSS फ़्रेम जनरेशन गुणक: {}x (मैनुअल)।</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS फ़्रेम जनरेशन बंद है।</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>XeSS फ़्रेम जनरेशन टॉगल करें</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS फ़्रेम जनरेशन: चालू, ज्यामिति से मोशन वेक्टर के साथ (केवल Direct3D 12)।</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS फ़्रेम जनरेशन: हल्का (केवल इंटरपोलेशन, कोई गति डेटा नहीं)।</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS फ़्रेम जनरेशन: बंद।</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>XeSS फ़्रेम जनरेशन आँकड़े टॉगल करें</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>गेम का मोशन ब्लर छोड़ना टॉगल करें (फ़्रेम जनरेशन)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>फ़्रेम जनरेशन के दौरान गेम का मोशन ब्लर छोड़ा जा रहा है।</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>गेम का मोशन ब्लर बनाया जा रहा है।</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>XeSS फ़्रेम जनरेशन गुणक बढ़ाएँ</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>XeSS फ़्रेम जनरेशन गुणक घटाएँ</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>XeSS फ़्रेम जनरेशन का स्वचालित/मैनुअल गुणक बदलें</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>XeSS फ़्रेम जनरेशन का डायनामिक गुणक बदलें</translation>
     </message>
   </context>
   <context>
@@ -20175,6 +20451,142 @@ The saves will not be recoverable.</translation>
       <source>Downloading Files</source>
       <translation type="unfinished">Downloading Files</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation सक्षम करें</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>स्थिति: बंद</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>स्थिति: कोई गेम नहीं चल रहा</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>स्थिति: सक्रिय, %1x (%2 FPS रेंडर, %3 FPS प्रदर्शित)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>गुणक</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>स्वचालित (अनुशंसित)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (प्रायोगिक)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (प्रायोगिक)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>मोशन वेक्टर</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>गेम ज्यामिति</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>हल्का (ज्यामिति के बिना)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>गेम का मोशन ब्लर छोड़ें</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>फ़्रेम जनरेशन आँकड़े दिखाएँ</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>स्क्रीन पर गुणक दिखाएँ</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>डीबग दृश्य</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>बंद (डिफ़ॉल्ट)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>इनपुट: मोशन वेक्टर</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>इनपुट: गहराई</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>इनपुट: गति का स्रोत</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: जनरेट किए गए फ़्रेम चिह्नित करें</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: केवल जनरेट किए गए फ़्रेम दिखाएँ</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: केवल जनरेट किए गए फ़्रेम दिखाएँ (त्रुटि पर काला)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>फ़्रेम जनरेशन सेटिंग्स...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>डायनामिक गुणक (स्वचालित के साथ)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>डायनामिक: गुणक बारी-बारी से बदलें (कम समान)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>डायनामिक लक्ष्य</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>मॉनिटर की रीफ़्रेश दर</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>स्थिति: अनुपलब्ध (Direct3D 12 आवश्यक)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>स्थिति: सक्रिय नहीं</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22183,6 +22595,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>फ़्रेम जनरेशन गुणक दिखाएँ</translation>
     </message>
   </context>
   <context>
@@ -27423,4 +27839,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

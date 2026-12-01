@@ -42,6 +42,7 @@ Q_SIGNALS:
 
 	void dragEnterEvent(QDragEnterEvent* event);
 	void dropEvent(QDropEvent* event);
+	void contextMenuRequested(const QPoint& global_pos); // fg-exp: right click on the game screen
 
 protected:
 	void handleCloseEvent(QCloseEvent* event);

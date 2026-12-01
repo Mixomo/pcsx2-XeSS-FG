@@ -5968,6 +5968,14 @@ Do you want to overwrite?</source>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>ダウンロードしたデータを &apos;%1&apos; に書き込めませんでした。</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2、XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> 自動</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12746,6 +12754,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS フレーム生成: 軽量モード (エミュレーターがフルスピードを維持できませんでした)。</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS フレーム生成: ゲームのジオメトリに戻りました。</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14738,6 +14754,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>下:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>PAL ゲームで NTSC (60 Hz) を強制 (実験的)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15341,6 +15361,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>フレーム生成 (実験的、Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation を有効化</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>倍率:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (実験的)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (実験的)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>フレーム生成の統計を表示</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>デバッグ表示:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>オフ (デフォルト)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>入力: モーションベクトル</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>入力: 深度</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>入力: モーションの出所</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: 生成フレームにタグ付け</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: 生成フレームのみ表示</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: 生成フレームのみ表示 (失敗時は黒)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>自動 (推奨)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>ゲームのモーションブラーをスキップ</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>モーションベクター:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>ゲームのジオメトリ</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>軽量 (ジオメトリなし)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;注意 (fg-exp、実験的):&lt;/b&gt;&lt;br/&gt;&amp;bull; ハードウェアレンダリングの Direct3D 12 レンダラーが必要です (ウィンドウまたはボーダーレス全画面)。Intel XeSS フレーム生成は、GS 描画から再構築したモーションベクターを使って 2 つのレンダリング済みフレームの間を補間します。&lt;br/&gt;&amp;bull; 遅延: フレーム生成はレンダリング済みフレームを 1 つ保持するため、入力遅延が増えます。統計オーバーレイに計測した遅延が表示されます。&lt;br/&gt;&amp;bull; 倍率: 2x は公式です。NVIDIA/AMD での 3x～6x は XeFG ライブラリの非公式パッチを使用します。2x と 3x 以上の切り替えではスワップチェーンが再作成されます。&lt;br/&gt;&amp;bull; 滑らかさ: VRR ディスプレイ (G-Sync/FreeSync) で全画面を使うか、レンダリング FPS x 倍率がリフレッシュレートと一致する倍率を使ってください (60 x 3 = 180 Hz)。ウィンドウではフレームは固定のリフレッシュグリッドに乗ったままです。&lt;br/&gt;&amp;bull; ゲームによっては速い物体に歪みが出たり、メニューや動画で生成されないことがあります。</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>動的倍率 (自動と併用)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>2 つの倍率を交互に使い、目標にちょうど合わせます。目標に近づきますが、動きの均一さは下がります。</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>動的: 倍率を交互に使用 (均一さは低下)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>動的倍率が目標とする表示レートです。</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>目標: モニターのリフレッシュレート</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>目標: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16827,6 +16967,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>Mailbox presentationではなくFIFOを強制的に使用します。例えば、トリプルバッファリングではなくダブルバッファリングです。通常、フレームペースが悪化します。</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>PAL ゲームで NTSC を強制</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>実験的。PAL ゲームがビデオモードを設定するときに代わりに NTSC を要求するため、50 Hz ではなく 60 Hz で動作します。50 Hz を補正しているゲームは最大 20% 速くなることがあり、画面下部が切れることがあります。次回のゲーム起動から適用されます (ステートセーブはそのモードを保持します)。</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation を有効化</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>実験的。Intel XeSS Frame Generation を使い、GS のジオメトリから再構築したモーションベクトルをもとに、エミュレートした 2 フレームごとに 1 枚の生成フレームを挿入します。ウィンドウまたはボーダーレス全画面の Direct3D 12 レンダラーと、ゲームのフレームレートより高いリフレッシュレートが必要です。</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>倍率</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>フレーム生成の統計を表示</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>左下に XeFG の状態、レンダリングと表示のフレームレート、モーションベクトルの対応付け統計を表示します。</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>デバッグ表示</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>オフ</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>入力表示は、ゲーム画像をフレーム生成が受け取る内容に置き換えます: モーションベクトル (灰 = 静止、赤/緑 = 動き、マゼンタ = 推定なし)、深度、またはモーションの出所 (緑 = 対応付け済み、黄 = カメラ推定のジオメトリ、青 = カメラ推定の背景、マゼンタ = なし)。XeFG 表示は SDK のデバッグ機能を使います: 生成フレームへのタグ付け、または生成フレームのみの表示。</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>ゲームのモーションブラーをスキップ</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>フレーム生成中、シーンのコピーを拡大・移動したもの、または前のフレームのものとして自身に重ねる後処理パス (ズーム・放射状・揺れのブラー、モーションブラーの残像) をスキップします。これらはすでに二重像であり、生成フレームがそれを増幅します。ブルームのような位置の揃ったエフェクトは残ります。代わりにフレーム生成が滑らかさを担います。</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>モーションベクター</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>自動 (推奨)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>XeSS フレーム生成が画像の動きをどこから得るか。ゲームのジオメトリは各 3D 描画から動きを再構築します。最も正確ですが、重いシーンでは GS スレッドの時間を消費します。軽量は XeFG に動きを渡さず、ほぼコストなしで XeFG 自身に補間させます。自動はゲームのジオメトリを使い、GS スレッドが忙しくエミュレーターがフルスピードを維持できない場合、軽量に切り替えます。速度が回復するとゲームのジオメトリに戻ります。</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>自動</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>エミュレートされた 1 フレームあたりの表示フレーム数。フレーム生成は常に垂直同期で表示します。自動はリフレッシュレートとゲームの FPS から倍率を選びます。リフレッシュレートを割り切れる倍率 (60 FPS x 3 = 180 Hz)、または G-Sync/FreeSync の全画面ではリフレッシュレート未満で最大の倍率です。リフレッシュレートを超える固定倍率はゲームを遅くします。ステータスバーとオンスクリーン表示に使用中の倍率が表示されます。</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17641,6 +17849,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>スロット {0} を選択しました ({1})</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>XeSS フレーム生成の倍率: 自動。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>XeSS フレーム生成の倍率: 動的。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>XeSS フレーム生成の倍率: 動的（倍率を交互に使用）。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>XeSS フレーム生成の倍率: {}x (手動)。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS フレーム生成はオフです。</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>XeSS フレーム生成の切り替え</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS フレーム生成: オン、ジオメトリからのモーションベクターを使用 (Direct3D 12 のみ)。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS フレーム生成: 軽量 (補間のみ、動きデータなし)。</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS フレーム生成: オフ。</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>XeSS フレーム生成の統計の切り替え</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>ゲームのモーションブラーのスキップを切り替え (フレーム生成)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>フレーム生成中はゲームのモーションブラーをスキップしています。</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>ゲームのモーションブラーを描画しています。</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>XeSS フレーム生成の倍率を上げる</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>XeSS フレーム生成の倍率を下げる</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>XeSS フレーム生成の自動/手動倍率を切り替え</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>XeSS フレーム生成の動的倍率を切り替え</translation>
     </message>
   </context>
   <context>
@@ -20160,6 +20436,142 @@ The saves will not be recoverable.</source>
       <source>Downloading Files</source>
       <translation>ファイルをダウンロードしています</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation を有効化</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>状態: オフ</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>状態: ゲームが実行されていません</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>状態: 有効、%1x (レンダリング %2 FPS、表示 %3 FPS)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>倍率</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>自動 (推奨)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (実験的)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (実験的)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>モーションベクター</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>ゲームのジオメトリ</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>軽量 (ジオメトリなし)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>ゲームのモーションブラーをスキップ</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>フレーム生成の統計を表示</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>倍率を画面に表示</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>デバッグ表示</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>オフ (既定)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>入力: モーションベクトル</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>入力: 深度</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>入力: モーションの出所</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: 生成フレームにタグ付け</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: 生成フレームのみ表示</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: 生成フレームのみ表示 (失敗時は黒)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>フレーム生成の設定...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>動的倍率 (自動と併用)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>動的: 倍率を交互に使用 (均一さは低下)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>動的倍率の目標</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>モニターのリフレッシュレート</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>状態: 利用不可 (Direct3D 12 が必要)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>状態: 非アクティブ</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22168,6 +22580,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>フレーム生成の倍率を表示</translation>
     </message>
   </context>
   <context>
@@ -27405,4 +27821,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation>テクスチャダンピングが有効になっているため、テクスチャは継続的にダンプされます。</translation>
     </message>
   </context>
-</TS>
+    </TS>

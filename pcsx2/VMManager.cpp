@@ -62,6 +62,7 @@
 #include "discord_rpc.h"
 #include "fmt/format.h"
 
+#include <algorithm>
 #include <atomic>
 #include <mutex>
 #include <sstream>
@@ -190,6 +191,7 @@ static bool s_thread_affinities_set = false;
 static LimiterModeType s_limiter_mode = LimiterModeType::Nominal;
 static s64 s_limiter_ticks_per_frame = 0;
 static u64 s_limiter_frame_start = 0;
+static std::atomic<s64> s_limiter_nudge_ns{0}; // fg-exp: see NudgeFrameLimiter()
 static float s_target_speed = 0.0f;
 static bool s_target_speed_can_sync_to_host = false;
 static bool s_target_speed_synced_to_host = false;
@@ -2310,6 +2312,11 @@ void VMManager::ResetFrameLimiter()
 	s_limiter_frame_start = GetCPUTicks();
 }
 
+void VMManager::Internal::NudgeFrameLimiter(s64 ns)
+{
+	s_limiter_nudge_ns.fetch_add(ns, std::memory_order_relaxed);
+}
+
 void VMManager::Internal::Throttle(bool vsync_start)
 {
 	if (s_target_speed == 0.0f || s_use_vsync_for_timing)
@@ -2326,6 +2333,11 @@ void VMManager::Internal::Throttle(bool vsync_start)
 	{
 		// ... Fudge the next frame start over a bit. Prevents fast forward zoomies.
 		s_limiter_frame_start += (sDeltaTime / s_limiter_ticks_per_frame) * s_limiter_ticks_per_frame;
+		// fg-exp: over a frame late, the limiter stays late by that much and never waits. With a full present queue
+		// that is stable for good (Present sets the pace, frames reach the screen late), and frame generation's request
+		// to slow down was never read. Drop the backlog then. Needs proper testing.
+		if (!vsync_start && s_limiter_nudge_ns.exchange(0, std::memory_order_relaxed) > 0)
+			s_limiter_frame_start = iEnd;
 		return;
 	}
 
@@ -2350,6 +2362,14 @@ void VMManager::Internal::Throttle(bool vsync_start)
 	{
 		// Finally, set our next frame start to when this one ends
 		s_limiter_frame_start = uExpectedEnd;
+
+		// fg-exp: phase nudge from frame generation, bounded so a bad measurement can only move a frame a little.
+		// Needs proper testing with audio sync.
+		if (const s64 nudge = s_limiter_nudge_ns.exchange(0, std::memory_order_relaxed); nudge != 0)
+		{
+			const s64 ns = std::clamp<s64>(nudge, -250000, 1000000); // later: up to 1 ms, to drain a full present queue
+			s_limiter_frame_start += static_cast<u64>(ns * static_cast<s64>(GetTickFrequency()) / 1000000000LL);
+		}
 	}
 }
 

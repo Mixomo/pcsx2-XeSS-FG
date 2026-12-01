@@ -5981,6 +5981,14 @@ Vai vēlaties pārrakstīt?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>Neizdevās ierakstīt lejupielādētos datus failā &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 ar XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> auto</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12760,6 +12768,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation>Direct3D 11 renderētājs darbojas ar funkciju līmeni 10.0. Šī ir NEATBALSTĪTA konfigurācija.
 Nepieprasiet atbalstu, lūdzu, vispirms jauniniet aparatūru/draiverus.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS kadru ģenerēšana: vieglais režīms (emulators nespēja noturēt pilnu ātrumu).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS kadru ģenerēšana: atgriešanās pie spēles ģeometrijas.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14756,6 +14772,10 @@ Rekursīva skenēšana aizņem vairāk laika, bet identificēs failus apakšdire
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>Apakša:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Piespiedu NTSC (60 Hz) PAL spēlēs (eksperimentāls)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15359,6 +15379,126 @@ Rekursīva skenēšana aizņem vairāk laika, bet identificēs failus apakšdire
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation>NxAGSS izšķirtspējas samazināšana (Nx Automātiska Režģa SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Kadru ģenerēšana (eksperimentāla, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Iespējot XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Reizinātājs:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimentāls)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimentāls)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Rādīt kadru ģenerēšanas statistiku</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Atkļūdošanas skats:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Izslēgts (noklusējums)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Ievade: kustības vektori</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Ievade: dziļums</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Ievade: kustības avots</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: atzīmēt ģenerētos kadrus</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: rādīt tikai ģenerētos kadrus</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: rādīt tikai ģenerētos kadrus (melns kļūdas gadījumā)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automātiski (ieteicams)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Izlaist spēles kustības izplūdumu</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Kustības vektori:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Spēles ģeometrija</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Viegls (bez ģeometrijas)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Piezīmes (fg-exp, eksperimentāls):&lt;/b&gt;&lt;br/&gt;&amp;bull; Nepieciešams Direct3D 12 renderētājs ar aparatūras renderēšanu, logā vai pilnekrāna režīmā bez apmalēm. Intel XeSS kadru ģenerēšana interpolē starp diviem renderētiem kadriem, izmantojot kustības vektorus, kas atjaunoti no GS zīmējumiem.&lt;br/&gt;&amp;bull; Latentums: kadru ģenerēšana aiztur vienu renderētu kadru, kas palielina ievades aizkavi. Statistikas pārklājums rāda izmērīto latentumu.&lt;br/&gt;&amp;bull; Reizinātāji: 2x ir oficiāls. 3x-6x uz NVIDIA/AMD izmanto neoficiālu XeFG bibliotēkas ielāpu; pārslēgšana starp 2x un 3x+ no jauna izveido swapchain.&lt;br/&gt;&amp;bull; Plūdums: izmantojiet pilnekrāna režīmu ar VRR displeju (G-Sync/FreeSync) vai reizinātāju, ar kuru renderētie FPS x reizinātājs atbilst atsvaidzes intensitātei (60 x 3 = 180 Hz). Logā kadri paliek fiksētajā atsvaidzes režģī.&lt;br/&gt;&amp;bull; Spēlēs var būt kropļojumi pie ātriem objektiem vai nebūt ģenerēšanas izvēlnēs un video.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinamiskais reizinātājs (ar Auto)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Pārmaiņus lieto divus reizinātājus, lai precīzi sasniegtu mērķi. Tuvāk tam, bet kustība ir mazāk vienmērīga.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamiskais: mainīt reizinātājus (mazāk vienmērīgi)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Attēlotais ātrums, uz kuru tiecas dinamiskais reizinātājs.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Mērķis: monitora atsvaidzes intensitāte</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Mērķis: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16845,6 +16985,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>Piespiež izmantot FIFO prezentāciju Mailbox vietā, t.i., dubultu buferēšanu nevis trīskāršu. Parasti tas pasliktina kadru vienmērīgumu.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Piespiedu NTSC PAL spēlēs</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Eksperimentāls. Kad PAL spēle iestata video režīmu, tā vietā tiek pieprasīts NTSC, tāpēc tā darbojas ar 60 Hz, nevis 50 Hz. Spēles, kas kompensē 50 Hz, var darboties līdz 20 procentiem ātrāk, un attēla apakšdaļa var tikt nogriezta. Attiecas no nākamās spēles palaišanas (saglabātie stāvokļi saglabā savu režīmu).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Iespējot XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Eksperimentāls. Ar Intel XeSS Frame Generation ievieto vienu ģenerētu kadru starp katriem diviem emulētajiem, pamatojoties uz kustības vektoriem, kas rekonstruēti no GS ģeometrijas. Nepieciešams Direct3D 12 renderētājs logā vai pilnekrāna režīmā bez apmales un atsvaidzes frekvence, kas lielāka par spēles kadru frekvenci.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Reizinātājs</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Rādīt kadru ģenerēšanas statistiku</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Apakšējā kreisajā stūrī rāda XeFG stāvokli, renderēto un parādīto kadru frekvenci un kustības vektoru saskaņošanas statistiku.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Atkļūdošanas skats</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Izslēgts</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Ievades skati aizstāj spēles attēlu ar to, ko saņem kadru ģenerēšana: kustības vektori (pelēks = nekustīgs, sarkans/zaļš = kustība, fuksīns = nav novērtēts), dziļums vai kustības avots (zaļš = saskaņots, dzeltens = kameras novērtēta ģeometrija, zils = kameras novērtēts fons, fuksīns = nekas). XeFG skati izmanto SDK atkļūdošanas funkcijas: ģenerēto kadru atzīmēšanu vai tikai ģenerēto kadru rādīšanu.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Izlaist spēles kustības izplūdumu</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Kadru ģenerēšanas laikā izlaiž pēcapstrādes posmus, kas uz ainas sajauc tās kopiju — palielinātu, nobīdītu vai no iepriekšējā kadra (tālummaiņas, radiālais un kratīšanas izplūdums, kustības izplūduma pēdas). Tie jau ir dubults attēls, un ģenerētie kadri to pavairo. Izlīdzināti efekti, piemēram, bloom, paliek. Plūdumu tā vietā sniedz kadru ģenerēšana.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Kustības vektori</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automātiski (ieteicams)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>No kurienes XeSS kadru ģenerēšana ņem attēla kustību. Spēles ģeometrija to atjauno no katra 3D zīmējuma: visprecīzāk, bet smagās ainās tas patērē GS pavediena laiku. Viegls nedod XeFG kustību un ļauj tam interpolēt pašam, gandrīz bez izmaksām. Automātiski izmanto spēles ģeometriju un pārslēdzas uz vieglo, ja emulators nespēj noturēt pilnu ātrumu ar noslogotu GS pavedienu. Tas atgriežas, kad emulators atkal tiek līdzi.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Auto</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Parādīto kadru skaits uz vienu emulēto kadru. Kadru ģenerēšana vienmēr attēlo ar vertikālo sinhronizāciju. Automātiski izvēlas reizinātāju pēc atsvaidzes intensitātes un spēles FPS: tādu, kas intensitāti dala bez atlikuma (60 FPS x 3 = 180 Hz), vai pilnekrāna režīmā ar G-Sync/FreeSync lielāko zem intensitātes. Fiksēts reizinātājs virs atsvaidzes intensitātes palēnina spēli. Statusa josla un ekrāna informācija rāda izmantoto reizinātāju.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17659,6 +17867,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>Saglabāšanas slots {0} atlasīts ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>XeSS kadru ģenerēšanas reizinātājs: automātisks.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>XeSS kadru ģenerēšanas reizinātājs: dinamisks.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>XeSS kadru ģenerēšanas reizinātājs: dinamisks (mainīt reizinātājus).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>XeSS kadru ģenerēšanas reizinātājs: {}x (manuāls).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS kadru ģenerēšana ir izslēgta.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Pārslēgt XeSS kadru ģenerēšanu</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS kadru ģenerēšana: ieslēgta, ar kustības vektoriem no ģeometrijas (tikai Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS kadru ģenerēšana: viegla (tikai interpolācija, bez kustības datiem).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS kadru ģenerēšana: izslēgta.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Pārslēgt XeSS kadru ģenerēšanas statistiku</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Pārslēgt spēles kustības izplūduma izlaišanu (kadru ģenerēšana)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Spēles kustības izplūdums tiek izlaists kadru ģenerēšanas laikā.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Spēles kustības izplūdums tiek zīmēts.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Palielināt XeSS kadru ģenerēšanas reizinātāju</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Samazināt XeSS kadru ģenerēšanas reizinātāju</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Pārslēgt automātisko/manuālo XeSS kadru ģenerēšanas reizinātāju</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Pārslēgt dinamisko XeSS kadru ģenerēšanas reizinātāju</translation>
     </message>
   </context>
   <context>
@@ -20182,6 +20458,142 @@ Saglabājumus nevarēs atgūt.</translation>
       <source>Downloading Files</source>
       <translation>Failu Lejupielāde</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Iespējot XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Statuss: izslēgta</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Statuss: neviena spēle nedarbojas</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Statuss: aktīva, %1x (%2 FPS renderēti, %3 FPS parādīti)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Reizinātājs</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automātiski (ieteicams)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimentāls)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimentāls)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Kustības vektori</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Spēles ģeometrija</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Viegls (bez ģeometrijas)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Izlaist spēles kustības izplūdumu</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Rādīt kadru ģenerēšanas statistiku</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Rādīt reizinātāju ekrānā</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Atkļūdošanas skats</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Izslēgts (Noklusējums)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Ievade: kustības vektori</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Ievade: dziļums</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Ievade: kustības avots</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: atzīmēt ģenerētos kadrus</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: rādīt tikai ģenerētos kadrus</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: rādīt tikai ģenerētos kadrus (melns kļūdas gadījumā)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Kadru ģenerēšanas iestatījumi...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinamiskais reizinātājs (ar Auto)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamiskais: mainīt reizinātājus (mazāk vienmērīgi)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Dinamiskais mērķis</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Monitora atsvaidzes intensitāte</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Statuss: nav pieejama (nepieciešams Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Statuss: nav aktīva</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22190,6 +22602,10 @@ Mērķa ātrums ir iestatīts uz 120 %.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation>Rāda brīdinājumus, ja ir iespējoti iestatījumi, kas var sabojāt spēles.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Rādīt kadru ģenerēšanas reizinātāju</translation>
     </message>
   </context>
   <context>
@@ -27432,4 +27848,4 @@ PCSX2 varēs darboties, kad BIOS attēls būs ievietots mapē ar nosaukumu &quot
       <translation>Tekstūru izgūšana ir ieslēgta, tas nepārtraukti saglabās tekstūras diskā.</translation>
     </message>
   </context>
-</TS>
+    </TS>

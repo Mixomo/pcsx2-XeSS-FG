@@ -5972,6 +5972,14 @@ Vill du skriva över?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>Kunde inte skriva hämtat data till filen &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 med XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> auto</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12752,6 +12760,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation>Direct3D 11-renderaren körs på funktionsnivå 10.0. Detta är en konfiguration SOM INTE STÖDS.
 Begär inte support, uppgradera först din hårdvara/drivrutiner.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS-bildrutegenerering: lätt läge (emulatorn kunde inte hålla full hastighet).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS-bildrutegenerering: tillbaka till spelets geometri.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14749,6 +14765,10 @@ Söka igenom den rekursivt tar längre tid men identifierar filer i underkatalog
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>Nederst:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Tvinga NTSC (60 Hz) i PAL-spel (experimentell)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15352,6 +15372,126 @@ Söka igenom den rekursivt tar längre tid men identifierar filer i underkatalog
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation>NxAGSS nedsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Bildrutegenerering (experimentell, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktivera XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Multiplikator:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (experimentell)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (experimentell)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Visa statistik för bildrutegenerering</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Felsökningsvy:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Av (standard)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Indata: rörelsevektorer</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Indata: djup</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Indata: rörelsekälla</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: märk genererade bildrutor</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: visa endast genererade bildrutor</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: visa endast genererade bildrutor (svart vid fel)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatiskt (rekommenderas)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Hoppa över spelets rörelseoskärpa</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Rörelsevektorer:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Spelets geometri</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Lätt (utan geometri)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Anteckningar (fg-exp, experimentell):&lt;/b&gt;&lt;br/&gt;&amp;bull; Kräver Direct3D 12-renderaren med hårdvarurendering, i fönster eller kantlös helskärm. Intel XeSS-bildrutegenerering interpolerar mellan två renderade bildrutor med rörelsevektorer som rekonstrueras från GS-ritningarna.&lt;br/&gt;&amp;bull; Latens: bildrutegenerering håller kvar en renderad bildruta, vilket lägger till indatafördröjning. Statistiköverlägget visar den uppmätta latensen.&lt;br/&gt;&amp;bull; Multiplikatorer: 2x är officiell. 3x-6x på NVIDIA/AMD använder en inofficiell patch av XeFG-biblioteket; byte mellan 2x och 3x+ återskapar swapchainen.&lt;br/&gt;&amp;bull; Mjukhet: använd helskärm med en VRR-skärm (G-Sync/FreeSync), eller en multiplikator där renderade FPS x multiplikator motsvarar uppdateringsfrekvensen (60 x 3 = 180 Hz). I ett fönster ligger bildrutorna kvar på det fasta uppdateringsrutnätet.&lt;br/&gt;&amp;bull; Spel kan visa förvrängning på snabba objekt eller ingen generering i menyer och videor.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dynamisk multiplikator (med Automatiskt)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Växlar mellan två multiplikatorer för att träffa målet exakt. Närmare målet, men rörelsen blir mindre jämn.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dynamiskt: växla multiplikatorer (mindre jämnt)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Visad hastighet som den dynamiska multiplikatorn siktar på.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Mål: skärmens uppdateringsfrekvens</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Mål: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16839,6 +16979,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>Tvingar fram användning av FIFO i stället för Mailbox-presentation, dvs. dubbel buffring i stället för trippel buffring. Detta resulterar vanligen i sämre frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Tvinga NTSC i PAL-spel</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Experimentell. När ett PAL-spel ställer in sitt videoläge begärs NTSC i stället, så att det körs i 60 Hz i stället för 50 Hz. Spel som kompenserar för 50 Hz kan gå upp till 20 % för fort och bildens nederkant kan klippas bort. Gäller från nästa start av spelet (sparade tillstånd behåller sitt läge).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktivera XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Experimentell. Infogar en genererad bildruta mellan varannan emulerad bildruta med Intel XeSS Frame Generation, baserat på rörelsevektorer som återskapas från GS-geometrin. Kräver Direct3D 12-renderaren i fönster eller kantlös helskärm och en uppdateringsfrekvens högre än spelets bildfrekvens.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Multiplikator</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Visa statistik för bildrutegenerering</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Visar XeFG-status, renderad och visad bildfrekvens samt statistik över matchning av rörelsevektorer i nedre vänstra hörnet.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Felsökningsvy</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Av</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Indatavyer ersätter spelbilden med det som bildrutegenereringen tar emot: rörelsevektorer (grått = stilla, rött/grönt = rörelse, magenta = ingen uppskattning), djup eller rörelsekälla (grönt = matchad, gult = kamerauppskattad geometri, blått = kamerauppskattad bakgrund, magenta = ingen). XeFG-vyer använder SDK:ns felsökningsfunktioner: märk genererade bildrutor eller visa endast genererade bildrutor.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Hoppa över spelets rörelseoskärpa</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Hoppar under bildrutegenerering över efterbehandlingspass som blandar en kopia av scenen över sig själv förstorad, förskjuten eller från föregående bildruta (zoom-, radial- och skakoskärpa, spår av rörelseoskärpa). De är redan en dubbelbild och de genererade bildrutorna mångdubblar den. Justerade effekter som bloom finns kvar. Mjukheten kommer i stället från bildrutegenereringen.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Rörelsevektorer</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatiskt (rekommenderas)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Var XeSS-bildrutegenerering hämtar bildens rörelse. Spelets geometri rekonstruerar den från varje 3D-ritning: mest exakt, men kostar tid på GS-tråden i tunga scener. Lätt ger XeFG ingen rörelse och låter den interpolera själv, nästan utan kostnad. Automatiskt använder spelets geometri och byter till lätt om emulatorn inte kan hålla full hastighet med en upptagen GS-tråd. Det går tillbaka när emulatorn hänger med igen.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Automatiskt</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Antal visade bildrutor per emulerad bildruta. Bildrutegenerering presenterar alltid med VSync. Automatiskt väljer multiplikatorn utifrån uppdateringsfrekvensen och spelets FPS: en som delar frekvensen jämnt (60 FPS x 3 = 180 Hz) eller, i helskärm med G-Sync/FreeSync, den största under frekvensen. En fast multiplikator över uppdateringsfrekvensen gör spelet långsammare. Statusfältet och skärmvisningen visar den multiplikator som används.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17653,6 +17861,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>Sparplats {0} vald ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Multiplikator för XeSS-bildrutegenerering: automatisk.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Multiplikator för XeSS-bildrutegenerering: dynamisk.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Multiplikator för XeSS-bildrutegenerering: dynamisk (växla multiplikatorer).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Multiplikator för XeSS-bildrutegenerering: {}x (manuell).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS-bildrutegenerering är avstängd.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Växla XeSS-bildrutegenerering</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS-bildrutegenerering: på, med rörelsevektorer från geometrin (endast Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS-bildrutegenerering: lätt (endast interpolering, inga rörelsedata).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS-bildrutegenerering: av.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Växla statistik för XeSS-bildrutegenerering</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Växla överhoppning av spelets rörelseoskärpa (bildrutegenerering)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Spelets rörelseoskärpa hoppas över under bildrutegenerering.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Spelets rörelseoskärpa ritas.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Öka multiplikatorn för XeSS-bildrutegenerering</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Minska multiplikatorn för XeSS-bildrutegenerering</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Växla automatisk/manuell multiplikator för XeSS-bildrutegenerering</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Växla dynamisk multiplikator för XeSS-bildrutegenerering</translation>
     </message>
   </context>
   <context>
@@ -20174,6 +20450,142 @@ Detta går inte att ångra.</translation>
       <source>Downloading Files</source>
       <translation>Hämtar filer</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktivera XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Status: av</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Status: inget spel körs</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Status: aktiv, %1x (%2 FPS renderade, %3 FPS visade)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Multiplikator</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatiskt (rekommenderas)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (experimentell)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (experimentell)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Rörelsevektorer</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Spelets geometri</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Lätt (utan geometri)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Hoppa över spelets rörelseoskärpa</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Visa statistik för bildrutegenerering</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Visa multiplikatorn på skärmen</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Felsökningsvy</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Av (Standard)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Indata: rörelsevektorer</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Indata: djup</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Indata: rörelsekälla</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: märk genererade bildrutor</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: visa endast genererade bildrutor</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: visa endast genererade bildrutor (svart vid fel)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Inställningar för bildrutegenerering...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dynamisk multiplikator (med Automatiskt)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dynamiskt: växla multiplikatorer (mindre jämnt)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Dynamiskt mål</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Skärmens uppdateringsfrekvens</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Status: otillgänglig (kräver Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Status: inte aktiv</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22182,6 +22594,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Visa multiplikatorn för bildrutegenerering</translation>
     </message>
   </context>
   <context>
@@ -27422,4 +27838,4 @@ PCSX2 kommer att kunna köras när du har placerat din BIOS-avbild i mappen med 
       <translation>Texturdumpning är aktiverat. Detta kommer dumpa texturer till disk hela tiden.</translation>
     </message>
   </context>
-</TS>
+    </TS>

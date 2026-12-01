@@ -778,6 +778,7 @@ struct Pcsx2Config
 					OsdShowGPUStats : 1,
 					OsdShowGPUShadersStats : 1,
 					OsdShowIndicators : 1,
+					OsdShowFrameGen : 1, // fg-exp: frame generation multiplier in the performance overlay
 					OsdShowFrameTimes : 1,
 					OsdShowHardwareInfo : 1,
 					OsdShowVersion : 1,
@@ -923,6 +924,25 @@ struct Pcsx2Config
 		u32 SavedMetricsCaptureSeconds = 10;
 
 		s8 ExclusiveFullscreenControl = -1;
+
+		// Frame generation (fg-exp fork): Intel XeSS Frame Generation on the D3D12 renderer,
+		// fed with motion vectors reconstructed from GS draws (see GS/GSMotionVectors.h).
+		// FrameGenDebugView: see GSMotionVectors::DebugView (0 = off).
+		// FrameGenMultiplier: 2 = one generated frame per rendered frame, 3..6 = multi frame generation
+		bool FrameGeneration = false;
+		bool FrameGenOverlay = false;
+		bool FrameGenSkipMotionBlur = false; // fg-exp: skip the game's zoom (speed) blur pass while frame generation runs
+		u8 FrameGenDebugView = 0;
+		// fg-exp: dynamic multiplier (only with FrameGenMultiplier = 1): the multiplier follows the rate the game really
+		// runs at, to stay near a displayed rate. FrameGenTargetHz = 0 aims at the monitor's refresh rate.
+		bool FrameGenDynamic = false;
+		bool FrameGenDynamicFractional = false; // alternate two multipliers to land on the target
+		u16 FrameGenTargetHz = 0;
+		u8 FrameGenMultiplier = 1; // 1 = automatic (from the refresh rate and the game frame rate), 2..6 = fixed
+		// Motion vectors for XeFG: 0 = automatic (game geometry, light once the GS thread can't keep up),
+		// 1 = always from the game geometry, 2 = light (zero motion: no draw recording, XeFG interpolates on its own).
+		u8 FrameGenMotionVectors = 0;
+
 		GSScreenshotSize ScreenshotSize = GSScreenshotSize::WindowResolution;
 		GSScreenshotFormat ScreenshotFormat = GSScreenshotFormat::PNG;
 		int ScreenshotQuality = 90;
@@ -1361,6 +1381,7 @@ struct Pcsx2Config
 		EnablePINE : 1, // enables inter-process communication
 		EnableWideScreenPatches : 1,
 		EnableNoInterlacingPatches : 1,
+		ForcePALToNTSC : 1, // fg-exp: SetGsCrt PAL -> NTSC (60 Hz), see R5900OpcodeImpl.cpp
 		EnableFastBoot : 1,
 		EnableFastBootFastForward : 1,
 		EnableThreadPinning : 1,

@@ -5982,6 +5982,14 @@ Ar norite perrašyti?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 su XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> auto</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12761,6 +12769,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS kadrų generavimas: lengvas režimas (emuliatorius negalėjo išlaikyti viso greičio).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS kadrų generavimas: grįžta į žaidimo geometriją.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14764,6 +14780,10 @@ Skenavimas pakartotinai užima daugiau laiko, tačiau bus nustatyti papildomai s
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Priverstinis NTSC (60 Hz) PAL žaidimuose (eksperimentinis)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15367,6 +15387,126 @@ Skenavimas pakartotinai užima daugiau laiko, tačiau bus nustatyti papildomai s
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Kadrų generavimas (eksperimentinis, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Įjungti XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Daugiklis:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimentinis)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimentinis)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Rodyti kadrų generavimo statistiką</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Derinimo vaizdas:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Išjungta (numatytasis)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Įvestis: judesio vektoriai</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Įvestis: gylis</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Įvestis: judesio šaltinis</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: žymėti sugeneruotus kadrus</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: rodyti tik sugeneruotus kadrus</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: rodyti tik sugeneruotus kadrus (juoda klaidos atveju)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatiškai (rekomenduojama)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Praleisti žaidimo judesio suliejimą</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Judesio vektoriai:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Žaidimo geometrija</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Lengvas (be geometrijos)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Pastabos (fg-exp, eksperimentinė):&lt;/b&gt;&lt;br/&gt;&amp;bull; Reikia Direct3D 12 atvaizdavimo variklio su aparatiniu atvaizdavimu, lange arba viso ekrano režimu be rėmelių. Intel XeSS kadrų generavimas interpoliuoja tarp dviejų atvaizduotų kadrų, naudodamas judesio vektorius, atkurtus iš GS piešimų.&lt;br/&gt;&amp;bull; Delsa: kadrų generavimas sulaiko vieną atvaizduotą kadrą, todėl padidėja įvesties delsa. Statistikos perdanga rodo išmatuotą delsą.&lt;br/&gt;&amp;bull; Daugikliai: 2x yra oficialus. 3x-6x NVIDIA/AMD naudoja neoficialią XeFG bibliotekos pataisą; perjungimas tarp 2x ir 3x+ iš naujo sukuria swapchain.&lt;br/&gt;&amp;bull; Sklandumas: naudokite visą ekraną su VRR ekranu (G-Sync/FreeSync) arba daugiklį, su kuriuo atvaizduoti FPS x daugiklis atitinka atnaujinimo dažnį (60 x 3 = 180 Hz). Lange kadrai lieka fiksuotame atnaujinimo tinklelyje.&lt;br/&gt;&amp;bull; Žaidimuose gali būti iškraipymų prie greitų objektų arba nebūti generavimo meniu ir vaizdo įrašuose.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinaminis daugiklis (su Auto)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Kaitalioja du daugiklius, kad tiksliai pasiektų tikslą. Arčiau jo, bet judesys mažiau tolygus.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinaminis: kaitalioti daugiklius (mažiau tolygu)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Rodomas dažnis, kurio siekia dinaminis daugiklis.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Tikslas: monitoriaus atnaujinimo dažnis</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Tikslas: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16853,6 +16993,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Priverstinis NTSC PAL žaidimuose</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Eksperimentinis. Kai PAL žaidimas nustato vaizdo režimą, vietoj jo prašoma NTSC, todėl jis veikia 60 Hz vietoj 50 Hz. Žaidimai, kompensuojantys 50 Hz, gali veikti iki 20 procentų greičiau, o vaizdo apačia gali būti nukirpta. Taikoma nuo kito žaidimo paleidimo (išsaugotos būsenos išlaiko savo režimą).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Įjungti XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Eksperimentinis. Naudodamas Intel XeSS Frame Generation įterpia vieną sugeneruotą kadrą tarp kiekvienų dviejų emuliuotų kadrų pagal judesio vektorius, atkurtus iš GS geometrijos. Reikia Direct3D 12 atvaizdavimo modulio lange arba viso ekrano režime be rėmelio ir atnaujinimo dažnio, didesnio už žaidimo kadrų dažnį.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Daugiklis</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Rodyti kadrų generavimo statistiką</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Apatiniame kairiajame kampe rodo XeFG būseną, atvaizduotą ir rodomą kadrų dažnį bei judesio vektorių suderinimo statistiką.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Derinimo vaizdas</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Išjungta</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Įvesties vaizdai pakeičia žaidimo vaizdą tuo, ką gauna kadrų generavimas: judesio vektoriai (pilka = nejuda, raudona/žalia = judesys, purpurinė = neįvertinta), gylis arba judesio šaltinis (žalia = suderinta, geltona = kamera įvertinta geometrija, mėlyna = kamera įvertintas fonas, purpurinė = nieko). XeFG vaizdai naudoja SDK derinimo funkcijas: sugeneruotų kadrų žymėjimą arba tik sugeneruotų kadrų rodymą.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Praleisti žaidimo judesio suliejimą</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Kadrų generavimo metu praleidžia papildomo apdorojimo etapus, kurie ant scenos maišo jos kopiją – padidintą, pastumtą ar iš ankstesnio kadro (priartinimo, radialinis ir drebėjimo suliejimas, judesio suliejimo pėdsakai). Jie jau yra dvigubas vaizdas, o sugeneruoti kadrai jį padaugina. Sulygiuoti efektai, pvz., bloom, lieka. Sklandumą vietoj jų suteikia kadrų generavimas.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Judesio vektoriai</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatiškai (rekomenduojama)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Iš kur XeSS kadrų generavimas gauna vaizdo judesį. Žaidimo geometrija jį atkuria iš kiekvieno 3D piešimo: tiksliausia, bet sunkiose scenose užima GS gijos laiką. Lengvas neduoda XeFG judesio ir leidžia jam interpoliuoti pačiam, beveik be sąnaudų. Automatiškai naudoja žaidimo geometriją ir pereina į lengvą, jei emuliatorius neišlaiko viso greičio su užimta GS gija. Grįžta, kai emuliatorius vėl spėja.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Auto</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Rodomų kadrų skaičius vienam emuliuojamam kadrui. Kadrų generavimas visada pateikia su vertikaliu sinchronizavimu. Automatiškai parenka daugiklį pagal atnaujinimo dažnį ir žaidimo FPS: tokį, kuris dažnį dalija be liekanos (60 FPS x 3 = 180 Hz), arba viso ekrano režimu su G-Sync/FreeSync didžiausią žemiau dažnio. Fiksuotas daugiklis virš atnaujinimo dažnio sulėtina žaidimą. Būsenos juosta ir ekrano informacija rodo naudojamą daugiklį.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17667,6 +17875,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation type="unfinished">Save slot {0} selected ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>XeSS kadrų generavimo daugiklis: automatinis.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>XeSS kadrų generavimo daugiklis: dinaminis.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>XeSS kadrų generavimo daugiklis: dinaminis (kaitalioti daugiklius).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>XeSS kadrų generavimo daugiklis: {}x (rankinis).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS kadrų generavimas išjungtas.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Perjungti XeSS kadrų generavimą</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS kadrų generavimas: įjungtas, su judesio vektoriais iš geometrijos (tik Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS kadrų generavimas: lengvas (tik interpoliacija, be judesio duomenų).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS kadrų generavimas: išjungtas.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Perjungti XeSS kadrų generavimo statistiką</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Perjungti žaidimo judesio suliejimo praleidimą (kadrų generavimas)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Žaidimo judesio suliejimas praleidžiamas kadrų generavimo metu.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Žaidimo judesio suliejimas piešiamas.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Padidinti XeSS kadrų generavimo daugiklį</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Sumažinti XeSS kadrų generavimo daugiklį</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Perjungti automatinį/rankinį XeSS kadrų generavimo daugiklį</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Perjungti dinaminį XeSS kadrų generavimo daugiklį</translation>
     </message>
   </context>
   <context>
@@ -20190,6 +20466,142 @@ Išsaugotų būsenų nebus galima atkurti.</translation>
       <source>Downloading Files</source>
       <translation>Atsisiunčiami failai</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Įjungti XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Būsena: išjungta</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Būsena: žaidimas nevykdomas</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Būsena: aktyvi, %1x (%2 FPS atvaizduota, %3 FPS rodoma)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Daugiklis</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatiškai (rekomenduojama)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimentinis)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimentinis)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Judesio vektoriai</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Žaidimo geometrija</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Lengvas (be geometrijos)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Praleisti žaidimo judesio suliejimą</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Rodyti kadrų generavimo statistiką</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Rodyti daugiklį ekrane</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Derinimo vaizdas</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Išjungta (numatytasis)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Įvestis: judesio vektoriai</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Įvestis: gylis</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Įvestis: judesio šaltinis</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: žymėti sugeneruotus kadrus</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: rodyti tik sugeneruotus kadrus</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: rodyti tik sugeneruotus kadrus (juoda klaidos atveju)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Kadrų generavimo nustatymai...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinaminis daugiklis (su Auto)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinaminis: kaitalioti daugiklius (mažiau tolygu)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Dinaminis tikslas</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Monitoriaus atnaujinimo dažnis</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Būsena: nepasiekiama (reikia Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Būsena: neaktyvi</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22198,6 +22610,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Rodyti kadrų generavimo daugiklį</translation>
     </message>
   </context>
   <context>
@@ -27444,4 +27860,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

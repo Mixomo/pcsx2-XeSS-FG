@@ -97,6 +97,207 @@
     </widget>
    </item>
    <item>
+    <widget class="QGroupBox" name="frameGenerationGroup">
+     <property name="title">
+      <string>Frame Generation (Experimental, Direct3D 12)</string>
+     </property>
+     <layout class="QFormLayout" name="frameGenerationLayout">
+      <item row="0" column="0" colspan="2">
+       <widget class="QCheckBox" name="frameGeneration">
+        <property name="text">
+         <string>Enable XeSS Frame Generation</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="frameGenMultiplierLabel">
+        <property name="text">
+         <string>Multiplier:</string>
+        </property>
+        <property name="buddy">
+         <cstring>frameGenMultiplier</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="frameGenMultiplier">
+        <item>
+         <property name="text">
+          <string>Auto (Recommended)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>2x</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>3x</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>4x</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>5x (Experimental)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>6x (Experimental)</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QCheckBox" name="frameGenOverlay">
+        <property name="text">
+         <string>Show Frame Generation Statistics</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QCheckBox" name="frameGenSkipMotionBlur">
+        <property name="text">
+         <string>Skip Game Motion Blur</string>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="0">
+       <widget class="QLabel" name="frameGenDebugViewLabel">
+        <property name="text">
+         <string>Debug View:</string>
+        </property>
+        <property name="buddy">
+         <cstring>frameGenDebugView</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QComboBox" name="frameGenDebugView">
+        <item>
+         <property name="text">
+          <string>Off (Default)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Input: Motion Vectors</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Input: Depth</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Input: Motion Source</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>XeFG: Tag Generated Frames</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>XeFG: Show Only Generated Frames</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>XeFG: Show Only Generated Frames (Black on Failure)</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="9" column="0">
+       <widget class="QLabel" name="frameGenMotionVectorsLabel">
+        <property name="text">
+         <string>Motion Vectors:</string>
+        </property>
+        <property name="buddy">
+         <cstring>frameGenMotionVectors</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="9" column="1">
+       <widget class="QComboBox" name="frameGenMotionVectors">
+        <item>
+         <property name="text">
+          <string>Auto (Recommended)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Game Geometry</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Light (No Geometry)</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="13" column="0" colspan="2">
+       <widget class="QLabel" name="frameGenNotes">
+        <property name="text">
+         <string>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</string>
+        </property>
+        <property name="textFormat">
+         <enum>Qt::TextFormat::RichText</enum>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="14" column="0">
+       <widget class="QCheckBox" name="frameGenDynamic">
+        <property name="text">
+         <string>Dynamic Multiplier (with Auto)</string>
+        </property>
+       </widget>
+      </item>
+      <item row="15" column="0" colspan="2">
+       <widget class="QCheckBox" name="frameGenDynamicFractional">
+        <property name="toolTip">
+         <string>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</string>
+        </property>
+        <property name="text">
+         <string>Dynamic: Alternate Multipliers (less even)</string>
+        </property>
+       </widget>
+      </item>
+      <item row="14" column="1">
+       <widget class="QSpinBox" name="frameGenTargetHz">
+        <property name="toolTip">
+         <string>Displayed rate the dynamic multiplier aims at.</string>
+        </property>
+        <property name="specialValueText">
+         <string>Target: Monitor Refresh Rate</string>
+        </property>
+        <property name="prefix">
+         <string>Target: </string>
+        </property>
+        <property name="suffix">
+         <string> Hz</string>
+        </property>
+        <property name="maximum">
+         <number>1000</number>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <widget class="QGroupBox" name="filtersLayout">
      <property name="title">
       <string>Filters</string>
@@ -269,6 +470,15 @@
   <tabstop>casMode</tabstop>
   <tabstop>casSharpness</tabstop>
   <tabstop>fxaa</tabstop>
+  <tabstop>frameGeneration</tabstop>
+  <tabstop>frameGenMultiplier</tabstop>
+  <tabstop>frameGenDynamic</tabstop>
+  <tabstop>frameGenTargetHz</tabstop>
+  <tabstop>frameGenDynamicFractional</tabstop>
+  <tabstop>frameGenMotionVectors</tabstop>
+  <tabstop>frameGenOverlay</tabstop>
+  <tabstop>frameGenSkipMotionBlur</tabstop>
+  <tabstop>frameGenDebugView</tabstop>
   <tabstop>tvShader</tabstop>
   <tabstop>shadeBoost</tabstop>
   <tabstop>shadeBoostBrightness</tabstop>

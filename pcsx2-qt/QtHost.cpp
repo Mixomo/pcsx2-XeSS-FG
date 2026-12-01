@@ -20,6 +20,7 @@
 #include "pcsx2/DebugTools/Debug.h"
 #include "pcsx2/GS.h"
 #include "pcsx2/GS/GS.h"
+#include "pcsx2/GS/GSMotionVectors.h"
 #include "pcsx2/GSDumpReplayer.h"
 #include "pcsx2/GameList.h"
 #include "pcsx2/Host.h"
@@ -1025,11 +1026,13 @@ void EmuThread::updatePerformanceMetrics(bool force)
 	const float gpu_usage = std::round(PerformanceMetrics::GetGPUUsage());
 	const float gfps = std::round(PerformanceMetrics::GetInternalFPS());
 	const float vfps = std::round(PerformanceMetrics::GetFPS());
+	const float fgfps = std::round(GSFrameGenStats::GetDisplayedFPS()); // fg-exp: 0 when inactive
+	const u32 fgmult = GSFrameGenStats::Get().interpolated + 1; // fg-exp: racy read from the GS thread, visual only
 	int iwidth, iheight;
 	GSgetInternalResolution(&iwidth, &iheight);
 
 	if (iwidth != m_last_internal_width || iheight != m_last_internal_height || upscale != m_last_upscale ||
-		speed != m_last_speed || gpu_usage != m_last_gpu_usage || gfps != m_last_game_fps || vfps != m_last_video_fps || renderer != m_last_renderer ||
+		speed != m_last_speed || gpu_usage != m_last_gpu_usage || gfps != m_last_game_fps || fgfps != m_last_fg_fps || fgmult != m_last_fg_mult || vfps != m_last_video_fps || renderer != m_last_renderer ||
 		volume != m_last_volume || muted != m_last_muted || force)
 	{
 
@@ -1078,11 +1081,24 @@ void EmuThread::updatePerformanceMetrics(bool force)
 			m_last_gpu_usage = gpu_usage;
 		}
 
-		if (gfps != m_last_game_fps || force)
+		if (gfps != m_last_game_fps || fgfps != m_last_fg_fps || fgmult != m_last_fg_mult || force)
 		{
-			QMetaObject::invokeMethod(g_main_window, "setStatusFPSText", Qt::QueuedConnection,
-				Q_ARG(const QString&, gfps == 0 ? tr("FPS: N/A") : tr("FPS: %1").arg(gfps, 0, 'f', 0)));
+			// fg-exp: with frame generation active, also show the multiplier in use and what reaches the display.
+			QString fps_text;
+			if (gfps == 0)
+				fps_text = tr("FPS: N/A");
+			else if (fgfps > 0)
+				fps_text = tr("FPS: %1 (%2 XeSS FG %3x%4)")
+				               .arg(gfps, 0, 'f', 0)
+				               .arg(fgfps, 0, 'f', 0)
+				               .arg(fgmult)
+				               .arg(EmuConfig.GS.FrameGenMultiplier <= 1 ? tr(" auto") : QString());
+			else
+				fps_text = tr("FPS: %1").arg(gfps, 0, 'f', 0);
+			QMetaObject::invokeMethod(g_main_window, "setStatusFPSText", Qt::QueuedConnection, Q_ARG(const QString&, fps_text));
 			m_last_game_fps = gfps;
+			m_last_fg_fps = fgfps;
+			m_last_fg_mult = fgmult;
 		}
 
 		if (vfps != m_last_video_fps || force)

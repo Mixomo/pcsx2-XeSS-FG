@@ -13,7 +13,7 @@ if exist "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Bu
 
 pushd %~dp0
 
-cd ..\..\..\..
+cd ......
 cd deps || goto error
 set "DEPSDIR=%CD%"
 cd ..

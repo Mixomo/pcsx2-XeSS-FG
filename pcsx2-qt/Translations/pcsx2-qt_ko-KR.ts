@@ -5966,6 +5966,14 @@ Do you want to overwrite?</source>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation>내려받은 데이터를 파일 &apos;%1&apos;에 쓰는 데 실패했습니다.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2, XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> 자동</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12743,6 +12751,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation>Direct3D 11 렌더러가 기능 수준 10.0으로 실행 중입니다. 이는 지원되지 않는 구성입니다.
 지원을 요청하지 마시고, 먼저 하드웨어/드라이버를 업그레이드하십시오.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS 프레임 생성: 경량 모드(에뮬레이터가 최대 속도를 유지하지 못했습니다).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS 프레임 생성: 게임 지오메트리로 돌아갑니다.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14735,6 +14751,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation>↓ :</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>PAL 게임에서 NTSC(60Hz) 강제 (실험적)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15338,6 +15358,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation>NxAGSS 다운샘플링(N배 자동 그리드 슈퍼샘플링)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>프레임 생성 (실험적, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation 사용</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>배수:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (실험적)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (실험적)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>프레임 생성 통계 표시</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>디버그 보기:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>끔 (기본값)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>입력: 모션 벡터</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>입력: 깊이</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>입력: 모션 출처</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: 생성된 프레임 표시</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: 생성된 프레임만 표시</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: 생성된 프레임만 표시 (실패 시 검은색)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>자동(권장)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>게임의 모션 블러 건너뛰기</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>모션 벡터:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>게임 지오메트리</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>경량(지오메트리 없음)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;참고(fg-exp, 실험적):&lt;/b&gt;&lt;br/&gt;&amp;bull; 창 모드 또는 테두리 없는 전체 화면에서 하드웨어 렌더링을 사용하는 Direct3D 12 렌더러가 필요합니다. Intel XeSS 프레임 생성은 GS 그리기에서 재구성한 모션 벡터로 렌더링된 두 프레임 사이를 보간합니다.&lt;br/&gt;&amp;bull; 지연: 프레임 생성은 렌더링된 프레임 하나를 붙잡아 두므로 입력 지연이 늘어납니다. 통계 오버레이에 측정된 지연이 표시됩니다.&lt;br/&gt;&amp;bull; 배수: 2x는 공식입니다. NVIDIA/AMD의 3x~6x는 XeFG 라이브러리의 비공식 패치를 사용합니다. 2x와 3x 이상을 전환하면 스왑 체인이 다시 생성됩니다.&lt;br/&gt;&amp;bull; 부드러움: VRR 디스플레이(G-Sync/FreeSync)로 전체 화면을 사용하거나, 렌더링 FPS x 배수가 주사율과 같은 배수를 사용하세요(60 x 3 = 180 Hz). 창 모드에서는 프레임이 고정된 주사율 격자에 머뭅니다.&lt;br/&gt;&amp;bull; 게임에 따라 빠른 물체가 왜곡되거나 메뉴와 동영상에서 프레임이 생성되지 않을 수 있습니다.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>동적 배수 (자동과 함께 사용)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>두 배수를 번갈아 사용하여 목표에 정확히 맞춥니다. 목표에 더 가깝지만 움직임이 덜 고릅니다.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>동적: 배수 번갈아 사용 (덜 고름)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>동적 배수가 목표로 하는 표시 속도입니다.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>목표: 모니터 주사율</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>목표: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16824,6 +16964,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation>사서함 표시에 대해 FIFO를 강제로 사용합니다. 즉, 삼중 버퍼링 대신 이중 버퍼링을 사용합니다. 일반적으로 프레임 속도가 저하됩니다.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>PAL 게임에서 NTSC 강제</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>실험적. PAL 게임이 비디오 모드를 설정할 때 대신 NTSC를 요청하므로 50Hz 대신 60Hz로 실행됩니다. 50Hz를 보정하는 게임은 최대 20% 빨라질 수 있고 화면 아래쪽이 잘릴 수 있습니다. 다음 게임 부팅부터 적용됩니다 (상태 저장은 자신의 모드를 유지합니다).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation 사용</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>실험적. GS 지오메트리에서 재구성한 모션 벡터를 바탕으로 Intel XeSS Frame Generation을 사용해 에뮬레이션된 두 프레임마다 생성된 프레임 하나를 넣습니다. 창 모드 또는 테두리 없는 전체 화면의 Direct3D 12 렌더러와 게임 프레임 속도보다 높은 주사율이 필요합니다.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>배수</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>프레임 생성 통계 표시</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>왼쪽 아래에 XeFG 상태, 렌더링 및 표시 프레임 속도, 모션 벡터 매칭 통계를 표시합니다.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>디버그 보기</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>끔</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>입력 보기는 게임 이미지를 프레임 생성이 받는 내용으로 바꿉니다: 모션 벡터(회색 = 정지, 빨강/초록 = 움직임, 자홍 = 추정 없음), 깊이, 또는 모션 출처(초록 = 매칭됨, 노랑 = 카메라 추정 지오메트리, 파랑 = 카메라 추정 배경, 자홍 = 없음). XeFG 보기는 SDK 디버그 기능을 사용합니다: 생성된 프레임 표시 또는 생성된 프레임만 표시.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>게임의 모션 블러 건너뛰기</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>프레임 생성 중에 장면의 복사본을 확대하거나 이동하거나 이전 프레임에서 가져와 자기 위에 섞는 후처리 패스(줌·방사형·흔들림 블러, 모션 블러 잔상)를 건너뜁니다. 이것들은 이미 이중 이미지이며 생성된 프레임이 이를 증폭합니다. 블룸처럼 정렬된 효과는 유지됩니다. 대신 프레임 생성이 부드러움을 제공합니다.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>모션 벡터</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>자동(권장)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>XeSS 프레임 생성이 이미지의 움직임을 어디서 가져오는지 정합니다. 게임 지오메트리는 각 3D 그리기에서 움직임을 재구성합니다. 가장 정확하지만 무거운 장면에서는 GS 스레드 시간을 소모합니다. 경량은 XeFG에 움직임을 주지 않고 스스로 보간하게 하며, 비용이 거의 없습니다. 자동은 게임 지오메트리를 사용하고, GS 스레드가 바빠 에뮬레이터가 최대 속도를 유지하지 못하면 경량으로 전환합니다. 속도가 회복되면 게임 지오메트리로 돌아갑니다.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>자동</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>에뮬레이션된 프레임당 표시되는 프레임 수입니다. 프레임 생성은 항상 수직 동기화로 표시합니다. 자동은 주사율과 게임의 FPS로 배수를 고릅니다. 주사율을 나누어 떨어지게 하는 배수(60 FPS x 3 = 180 Hz) 또는 G-Sync/FreeSync 전체 화면에서는 주사율 아래의 가장 큰 배수입니다. 주사율보다 높은 고정 배수는 게임을 느리게 합니다. 상태 표시줄과 화면 표시에 사용 중인 배수가 나타납니다.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17638,6 +17846,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>슬롯 {0} 선택한 {1}을(를) 저장합니다.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>XeSS 프레임 생성 배수: 자동.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>XeSS 프레임 생성 배수: 동적.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>XeSS 프레임 생성 배수: 동적 (배수 번갈아 사용).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>XeSS 프레임 생성 배수: {}x(수동).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS 프레임 생성이 꺼져 있습니다.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>XeSS 프레임 생성 전환</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS 프레임 생성: 켜짐, 지오메트리의 모션 벡터 사용(Direct3D 12 전용).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS 프레임 생성: 경량(보간만, 움직임 데이터 없음).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS 프레임 생성: 꺼짐.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>XeSS 프레임 생성 통계 전환</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>게임의 모션 블러 건너뛰기 전환(프레임 생성)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>프레임 생성 중에는 게임의 모션 블러를 건너뜁니다.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>게임의 모션 블러를 그립니다.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>XeSS 프레임 생성 배수 높이기</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>XeSS 프레임 생성 배수 낮추기</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>XeSS 프레임 생성 자동/수동 배수 전환</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>XeSS 프레임 생성 동적 배수 전환</translation>
     </message>
   </context>
   <context>
@@ -20156,6 +20432,142 @@ The saves will not be recoverable.</source>
       <source>Downloading Files</source>
       <translation>파일 내려받는 중</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>XeSS Frame Generation 사용</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>상태: 꺼짐</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>상태: 실행 중인 게임 없음</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>상태: 활성, %1x(렌더링 %2 FPS, 표시 %3 FPS)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>배수</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>자동(권장)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (실험적)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (실험적)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>모션 벡터</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>게임 지오메트리</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>경량(지오메트리 없음)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>게임의 모션 블러 건너뛰기</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>프레임 생성 통계 표시</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>화면에 배수 표시</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>디버그 보기</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>끔(기본값)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>입력: 모션 벡터</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>입력: 깊이</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>입력: 모션 출처</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: 생성된 프레임 표시</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: 생성된 프레임만 표시</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: 생성된 프레임만 표시 (실패 시 검은색)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>프레임 생성 설정...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>동적 배수 (자동과 함께 사용)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>동적: 배수 번갈아 사용 (덜 고름)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>동적 목표</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>모니터 주사율</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>상태: 사용할 수 없음 (Direct3D 12 필요)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>상태: 비활성</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22163,6 +22575,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>프레임 생성 배수 표시</translation>
     </message>
   </context>
   <context>
@@ -27398,4 +27814,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation>텍스처 덤핑이 활성화되면 지속적으로 텍스처를 디스크에 덤프합니다.</translation>
     </message>
   </context>
-</TS>
+    </TS>

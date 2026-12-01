@@ -8,6 +8,7 @@
 #include "GS/GSShaderCompileIndicator.h"
 #include "GS/GSCapture.h"
 #include "GS/GSVector.h"
+#include "GS/GSMotionVectors.h"
 #include "GS/Renderers/Common/GSDevice.h"
 #ifdef _WIN32
 #include "GS/Renderers/DX12/GSDevice12.h"
@@ -339,6 +340,34 @@ __ri void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, f
 			if (GSConfig.OsdShowVPS)
 				s_speed_line.append_format("{}VPS: {:.2f} (Avg. {:.2f})", s_speed_line.empty() ? "" : " | ", PerformanceMetrics::GetFPS(), PerformanceMetrics::GetAvgVPS());
 
+			// fg-exp: the active frame generation multiplier ("auto" when the multiplier is chosen automatically) and,
+			// the frames reaching the screen (rendered + generated); with FPS or VPS shown, how many of them are generated.
+			if (GSConfig.FrameGeneration && (GSConfig.OsdShowFPS || GSConfig.OsdShowVPS || GSConfig.OsdShowFrameGen))
+			{
+				const GSFrameGenStats::Stats& fg = GSFrameGenStats::Get();
+				const char* const mode = (GSConfig.FrameGenMultiplier <= 1) ? " auto" : "";
+				if (fg.xefg_active && fg.displayed_fps > 0.0f && (GSConfig.OsdShowFPS || GSConfig.OsdShowVPS))
+				{
+					const float generated = std::max(0.0f, fg.displayed_fps - fg.app_fps);
+					s_speed_line.append_format("{}FG {}x{}: {:.1f} fps ({:.1f} generated)", s_speed_line.empty() ? "" : " | ",
+						fg.interpolated + 1, mode, fg.displayed_fps, generated);
+				}
+				else if (fg.xefg_active && fg.displayed_fps > 0.0f)
+				{
+					s_speed_line.append_format("{}FG {}x{}: {:.0f} fps", s_speed_line.empty() ? "" : " | ", fg.interpolated + 1, mode, fg.displayed_fps);
+				}
+				else if (fg.xefg_active)
+				{
+					s_speed_line.append_format("{}FG {}x{}", s_speed_line.empty() ? "" : " | ", fg.interpolated + 1, mode);
+				}
+				else
+				{
+					s_speed_line.append_format("{}FG: {}", s_speed_line.empty() ? "" : " | ", fg.xefg_available ? fg.status : "off");
+				}
+			}
+			if (GSConfig.OsdShowFPS && GSFrameGenStats::Get().input_latency_ms > 0.0f)
+				s_speed_line.append_format(" | Lat: {:.0f} ms", GSFrameGenStats::Get().input_latency_ms);
+
 			if (GSConfig.OsdShowSpeed)
 			{
 				s_speed_line.append_format("{}Speed: {}%", s_speed_line.empty() ? "" : " | ", static_cast<u32>(std::round(speed)));
@@ -517,7 +546,8 @@ __ri void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, f
 		// No refresh yet. Display cached lines.
 		else
 		{
-			if (GSConfig.OsdShowFPS || GSConfig.OsdShowVPS || GSConfig.OsdShowSpeed || GSConfig.OsdShowVersion)
+			if ((GSConfig.OsdShowFPS || GSConfig.OsdShowVPS || GSConfig.OsdShowSpeed || GSConfig.OsdShowVersion ||
+					(GSConfig.FrameGeneration && GSConfig.OsdShowFrameGen)) && !s_speed_line.empty())
 				DRAW_LINE(osd_font, font_size, s_speed_line.c_str(), s_speed_line_color);
 
 			if (GSConfig.OsdShowGSStats)
@@ -1797,6 +1827,162 @@ void SaveStateSelectorUI::ShowSlotOSDMessage()
 		Host::OSD_QUICK_DURATION);
 }
 
+// fg-exp: frame generation statistics, bottom-left corner. GS thread only.
+static void DrawFrameGenOverlay(float scale, float margin, float spacing)
+{
+	if (!GSConfig.FrameGenOverlay || FullscreenUI::HasActiveWindow())
+		return;
+
+	const GSFrameGenStats::Stats& s = GSFrameGenStats::Get();
+	ImFont* const font = ImGuiManager::GetOSDFont();
+	const float font_size = ImGuiManager::GetFontSizeStandard();
+	const float shadow_offset = std::ceil(scale);
+	ImDrawList* const dl = ImGui::GetBackgroundDrawList();
+
+	std::array<std::pair<SmallString, ImU32>, 16> lines;
+	size_t count = 0;
+	const ImU32 white = IM_COL32(255, 255, 255, 255);
+	const ImU32 green = IM_COL32(97, 240, 84, 255);
+	const ImU32 yellow = IM_COL32(255, 220, 60, 255);
+	const ImU32 red = IM_COL32(255, 80, 80, 255);
+
+	if (GSConfig.FrameGeneration)
+	{
+		const bool generating = s.xefg_active && std::strcmp(s.status, "generating") == 0;
+		lines[count++] = {SmallString::from_format("XeSS FG: {}", s.xefg_available ? s.status : "unavailable"),
+			generating ? green : (s.xefg_active ? yellow : red)};
+		if (s.xefg_available)
+		{
+			if (GSConfig.FrameGenMultiplier == 1 && GSConfig.FrameGenDynamic)
+				lines[count++] = {SmallString::from_format("Multiplier: dynamic, {:.2f}x on average (max {}x), target {}",
+									  s.app_fps > 0.0f ? s.displayed_fps / s.app_fps : 0.0f, s.max_interpolated + 1,
+									  GSConfig.FrameGenTargetHz ? SmallString::from_format("{} Hz", static_cast<u32>(GSConfig.FrameGenTargetHz)).c_str() : "refresh rate"), white};
+			else if (GSConfig.FrameGenMultiplier == 1)
+				lines[count++] = {SmallString::from_format("Multiplier: auto, {}x active (max {}x), vsync on",
+									  s.interpolated + 1, s.max_interpolated + 1), white};
+			else
+				lines[count++] = {SmallString::from_format("Multiplier: {}x requested, {}x active (max {}x), vsync on",
+									  static_cast<u32>(GSConfig.FrameGenMultiplier), s.interpolated + 1, s.max_interpolated + 1),
+					(static_cast<u32>(GSConfig.FrameGenMultiplier) == s.interpolated + 1) ? white : yellow};
+			bool light_auto = false;
+			const bool light = GSMotionVectors::LightModeActive(&light_auto);
+			lines[count++] = {SmallString::from_format("Motion vectors: {}", !light ? "game geometry" : light_auto ? "light (auto, GS thread overloaded)" : "light"),
+				light_auto ? yellow : white};
+			lines[count++] = {SmallString::from_format("Rendered {:.1f} fps -> displayed {:.1f} fps", s.app_fps, s.displayed_fps), white};
+			lines[count++] = {SmallString::from_format("Last result: {} ({})", s.last_result_name, s.last_result),
+				(s.last_result < 0) ? red : white};
+		}
+	}
+
+	{
+		using Display = GSFrameGenStats::Stats::Display;
+		using Vrr = GSFrameGenStats::Stats::Vrr;
+		bool uneven = false;
+		const char* where = s.fullscreen ? "fullscreen" : "window";
+		const float shown = (s.xefg_active && s.displayed_fps > 0.0f) ? s.displayed_fps : s.app_fps;
+		// fg-exp: the driver's answer (NVIDIA) comes first; DXGI statistics are empty in fullscreen through XeFG.
+		if ((s.vrr == Vrr::Active || s.vrr == Vrr::Enabled) && s.fullscreen)
+		{
+			lines[count++] = {SmallString::from_format("Display: VRR (G-Sync), fullscreen, {:.0f} Hz max, {:.1f} fps shown, {}",
+								  s.display_refresh_hz, shown, s.vrr_path ? "presenting for VRR" : "at the top of the range, fixed grid"),
+				green};
+		}
+		else if (s.vrr == Vrr::Active || s.vrr == Vrr::Enabled)
+		{
+			// In a window DWM composes on the fixed grid whatever the driver says (measured).
+			const float per_frame = (shown > 0.0f) ? s.display_refresh_hz / shown : 0.0f;
+			const bool even = per_frame > 0.0f && std::abs(per_frame - std::round(per_frame)) < 0.1f;
+			uneven = !even;
+			lines[count++] = {SmallString::from_format("Display: G-Sync available, window composed at {:.0f} Hz, {:.2f} refreshes per frame{}",
+								  s.display_refresh_hz, per_frame, even ? " (even)" : " -> uneven"),
+				even ? white : yellow};
+		}
+		else if (s.vrr == Vrr::Off && shown > 0.0f)
+		{
+			const float per_frame = s.display_refresh_hz / shown;
+			const bool even = std::abs(per_frame - std::round(per_frame)) < 0.1f;
+			uneven = !even;
+			lines[count++] = {SmallString::from_format("Display: fixed {:.0f} Hz, G-Sync off, {}, {:.2f} refreshes per frame{}",
+								  s.display_refresh_hz, where, per_frame, even ? " (even)" : " -> uneven"),
+				even ? white : yellow};
+		}
+		else if (s.display == Display::Variable)
+		{
+			lines[count++] = {SmallString::from_format("Display: VRR active (G-Sync/FreeSync), {:.0f} Hz max, {:.1f} fps on screen",
+								  s.display_refresh_hz, s.display_fps), green};
+		}
+		else if (s.display == Display::Fixed && s.display_fps > 0.0f)
+		{
+			// Refreshes per shown frame: whole numbers are even pacing, anything else alternates (judder).
+			// DXGI counts XeFG's proxy presents (rendered frames only); generated frames come from XeFG's own stats.
+			const float shown_fps = (s.xefg_active && s.displayed_fps > 0.0f) ? s.displayed_fps : s.display_fps;
+			const float per_frame = s.display_refresh_hz / shown_fps;
+			const bool even = std::abs(per_frame - std::round(per_frame)) < 0.1f;
+			uneven = !even;
+			lines[count++] = {SmallString::from_format("Display: fixed {:.0f} Hz, no VRR, {:.2f} refreshes per frame{}",
+								  s.display_refresh_hz, per_frame, even ? " (even)" : " -> uneven"),
+				even ? white : yellow};
+		}
+		else
+		{
+			lines[count++] = {SmallString::from_format("Display: {:.0f} Hz, no frame statistics yet", s.display_refresh_hz), white};
+		}
+
+		// What to do about it, once it has lasted two seconds: the measured rates jump for a moment after loads and states.
+		// Alternating multipliers only helps when the refresh rate is between 3x and the maximum. Needs proper testing on
+		// other refresh rates.
+		static double s_uneven_since = 0.0;
+		const double now = ImGui::GetTime();
+		if (!uneven)
+			s_uneven_since = 0.0;
+		else if (s_uneven_since == 0.0)
+			s_uneven_since = now;
+		else if (now - s_uneven_since > 2.0)
+		{
+			const bool vrr_on = s.vrr == Vrr::Active || s.vrr == Vrr::Enabled;
+			const char* vrr = !vrr_on ? "turn on VRR (G-Sync/FreeSync) and use fullscreen" : "use fullscreen (VRR)";
+			const float ratio = s.app_fps > 1.0f ? s.display_refresh_hz / s.app_fps : 0.0f;
+			const bool fractional_on = GSConfig.FrameGenMultiplier == 1 && GSConfig.FrameGenDynamic && GSConfig.FrameGenDynamicFractional;
+			const bool full_target = GSConfig.FrameGenTargetHz == 0 || static_cast<float>(GSConfig.FrameGenTargetHz) >= s.display_refresh_hz;
+			const bool fractional_helps = GSConfig.FrameGeneration && s.xefg_active && !fractional_on && full_target && ratio > 3.0f &&
+			                              ratio <= static_cast<float>(s.max_interpolated + 1);
+			lines[count++] = {SmallString::from_format("Recommended: {}{}", vrr,
+								  fractional_helps ? ", or Dynamic + Alternate Multipliers" : ""), yellow};
+		}
+	}
+
+	const u32 pct = s.total_draws ? (s.matched_draws * 100 / s.total_draws) : 0;
+	lines[count++] = {SmallString::from_format("Motion: {}/{} draws matched ({}%), {} from camera, {} HUD, avg {:.1f} px{}",
+						  s.matched_draws, s.total_draws, pct, s.camera_draws, s.hud_draws, s.avg_motion_px, s.reset_history ? ", RESET" : ""),
+		(pct >= 70) ? white : yellow};
+	lines[count++] = {SmallString::from_format("Game frame every {} vsync(s)", s.frame_vsyncs), white};
+	if (s.input_latency_ms > 0.0f)
+	{
+		// XeFG shows a rendered frame only once the next one exists: about one rendered frame more.
+		const float hold = (s.xefg_active && s.app_fps > 1.0f) ? (1000.0f / s.app_fps) : 0.0f;
+		lines[count++] = {SmallString::from_format("Input latency: {:.1f} ms poll->present (max {:.1f}){}", s.input_latency_ms,
+							  s.input_latency_max_ms, (hold > 0.0f) ? SmallString::from_format(", +~{:.0f} ms FG hold", hold).c_str() : ""),
+			white};
+	}
+	lines[count++] = {s.camera_valid ?
+						  SmallString::from_format("Camera ({}): {} inliers / {} samples, {:.2f} deg",
+							  (s.camera_kind == GSMotionVectors::CameraKind::Parallax) ? "3D reprojection" : "rotation only",
+							  s.camera_inliers, s.camera_samples, s.camera_angle_deg) :
+						  SmallString::from_format("Camera: no estimate ({} samples)", s.camera_samples),
+		s.camera_valid ? white : yellow};
+
+	float y = ImGuiManager::GetWindowHeight() - margin;
+	for (size_t i = count; i-- > 0;)
+	{
+		const char* text = lines[i].first.c_str();
+		const ImVec2 size = font->CalcTextSizeA(font_size, std::numeric_limits<float>::max(), -1.0f, text);
+		y -= size.y;
+		dl->AddText(font, font_size, ImVec2(margin + shadow_offset, y + shadow_offset), IM_COL32(0, 0, 0, 150), text);
+		dl->AddText(font, font_size, ImVec2(margin, y), lines[i].second, text);
+		y -= spacing;
+	}
+}
+
 void ImGuiManager::RenderOverlays()
 {
 	const float scale = ImGuiManager::GetGlobalScale();
@@ -1813,6 +1999,7 @@ void ImGuiManager::RenderOverlays()
 	DrawSettingsOverlay(scale, margin, spacing);
 	DrawShaderCompileIndicator(scale, margin, spacing);
 	DrawInputsOverlay(scale, margin, spacing);
+	DrawFrameGenOverlay(scale, margin, spacing);
 	if (SaveStateSelectorUI::s_open)
 		SaveStateSelectorUI::Draw();
 }

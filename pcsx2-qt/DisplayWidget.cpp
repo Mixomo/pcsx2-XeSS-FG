@@ -357,6 +357,17 @@ bool DisplaySurface::event(QEvent* event)
 				});
 			}
 
+			// fg-exp: right click opens the toolbar's actions as a menu, in a window and in fullscreen, unless the
+			// right button is bound to an input, the mouse is captured, or the big picture UI / an ImGui window
+			// wants it. Needs proper testing with exclusive fullscreen.
+			if (event->type() == QEvent::MouseButtonRelease &&
+				static_cast<const QMouseEvent*>(event)->button() == Qt::RightButton && !m_relative_mouse_enabled &&
+				QtHost::IsVMValid() && !FullscreenUI::HasActiveWindow() && !ImGuiManager::WantsMouseInput() &&
+				!InputManager::HasAnyBindingsForKey(InputManager::MakePointerButtonKey(0, 1)))
+			{
+				emit contextMenuRequested(static_cast<const QMouseEvent*>(event)->globalPosition().toPoint());
+			}
+
 			// don't toggle fullscreen when we're bound.. that wouldn't end well.
 			if (event->type() == QEvent::MouseButtonDblClick &&
 				static_cast<const QMouseEvent*>(event)->button() == Qt::LeftButton &&

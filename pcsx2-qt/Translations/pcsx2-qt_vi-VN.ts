@@ -5971,6 +5971,14 @@ Do you want to overwrite?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 với XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> tự động</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12750,6 +12758,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>Tạo khung hình XeSS: chế độ nhẹ (trình giả lập không giữ được tốc độ tối đa).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>Tạo khung hình XeSS: trở lại hình học trò chơi.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14744,6 +14760,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Buộc NTSC (60 Hz) trong game PAL (thử nghiệm)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15347,6 +15367,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Tạo khung hình (thử nghiệm, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Bật XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Hệ số nhân:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (thử nghiệm)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (thử nghiệm)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Hiển thị thống kê tạo khung hình</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Chế độ xem gỡ lỗi:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Tắt (mặc định)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Đầu vào: vector chuyển động</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Đầu vào: độ sâu</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Đầu vào: nguồn chuyển động</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: đánh dấu khung hình được tạo</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: chỉ hiển thị khung hình được tạo</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: chỉ hiển thị khung hình được tạo (đen khi lỗi)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Tự động (khuyến nghị)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Bỏ qua hiệu ứng nhòe chuyển động của trò chơi</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Vectơ chuyển động:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Hình học trò chơi</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Nhẹ (không có hình học)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Ghi chú (fg-exp, thử nghiệm):&lt;/b&gt;&lt;br/&gt;&amp;bull; Yêu cầu trình kết xuất Direct3D 12 với kết xuất phần cứng, ở chế độ cửa sổ hoặc toàn màn hình không viền. Tạo khung hình Intel XeSS nội suy giữa hai khung hình đã kết xuất bằng vectơ chuyển động được dựng lại từ các lần vẽ GS.&lt;br/&gt;&amp;bull; Độ trễ: tạo khung hình giữ lại một khung hình đã kết xuất, làm tăng độ trễ đầu vào. Lớp phủ thống kê hiển thị độ trễ đo được.&lt;br/&gt;&amp;bull; Hệ số nhân: 2x là chính thức. 3x-6x trên NVIDIA/AMD dùng một bản vá không chính thức của thư viện XeFG; chuyển giữa 2x và 3x+ sẽ tạo lại swapchain.&lt;br/&gt;&amp;bull; Độ mượt: dùng toàn màn hình với màn hình VRR (G-Sync/FreeSync), hoặc hệ số nhân sao cho FPS kết xuất x hệ số nhân bằng tần số làm mới (60 x 3 = 180 Hz). Trong cửa sổ, khung hình vẫn nằm trên lưới làm mới cố định.&lt;br/&gt;&amp;bull; Trò chơi có thể bị méo ở vật thể nhanh, hoặc không tạo khung hình trong menu và video.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Hệ số nhân động (với Tự động)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Luân phiên hai hệ số nhân để đạt đúng mục tiêu. Gần mục tiêu hơn nhưng chuyển động kém đều hơn.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Động: luân phiên hệ số nhân (kém đều hơn)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Tốc độ hiển thị mà hệ số nhân động hướng tới.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Mục tiêu: tần số quét của màn hình</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Mục tiêu: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16833,6 +16973,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Buộc NTSC trong game PAL</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Thử nghiệm. Khi game PAL đặt chế độ video, NTSC sẽ được yêu cầu thay thế, nên game chạy ở 60 Hz thay vì 50 Hz. Game bù trừ cho 50 Hz có thể chạy nhanh hơn tới 20 phần trăm, và phần dưới hình ảnh có thể bị cắt. Áp dụng từ lần khởi động game tiếp theo (save state giữ nguyên chế độ của nó).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Bật XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Thử nghiệm. Chèn một khung hình được tạo giữa mỗi hai khung hình giả lập bằng Intel XeSS Frame Generation, dựa trên vector chuyển động dựng lại từ hình học GS. Cần trình kết xuất Direct3D 12 ở chế độ cửa sổ hoặc toàn màn hình không viền, và tần số quét cao hơn tốc độ khung hình của game.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Hệ số nhân</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Hiển thị thống kê tạo khung hình</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Hiển thị trạng thái XeFG, tốc độ khung hình kết xuất và hiển thị, cùng thống kê khớp vector chuyển động ở góc dưới bên trái.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Chế độ xem gỡ lỗi</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Tắt</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Chế độ xem đầu vào thay hình ảnh game bằng những gì tạo khung hình nhận được: vector chuyển động (xám = đứng yên, đỏ/xanh lá = chuyển động, đỏ tía = không ước tính), độ sâu hoặc nguồn chuyển động (xanh lá = đã khớp, vàng = hình học ước tính theo camera, xanh dương = nền ước tính theo camera, đỏ tía = không có). Chế độ xem XeFG dùng tính năng gỡ lỗi của SDK: đánh dấu khung hình được tạo hoặc chỉ hiển thị khung hình được tạo.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Bỏ qua hiệu ứng nhòe chuyển động của trò chơi</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Trong khi tạo khung hình, bỏ qua các lượt hậu xử lý trộn một bản sao của cảnh lên chính nó khi được phóng to, dịch chuyển hoặc lấy từ khung hình trước (nhòe thu phóng, nhòe hướng tâm và rung, vệt nhòe chuyển động). Chúng vốn đã là ảnh kép và khung hình được tạo sẽ nhân nó lên. Các hiệu ứng được căn chỉnh như bloom vẫn giữ nguyên. Độ mượt thay vào đó do tạo khung hình đảm nhận.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Vectơ chuyển động</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Tự động (khuyến nghị)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Nơi tạo khung hình XeSS lấy chuyển động của hình ảnh. Hình học trò chơi dựng lại nó từ mỗi lần vẽ 3D: chính xác nhất, nhưng tốn thời gian của luồng GS trong cảnh nặng. Nhẹ không cung cấp chuyển động cho XeFG và để nó tự nội suy, gần như không tốn chi phí. Tự động dùng hình học trò chơi và chuyển sang nhẹ nếu trình giả lập không giữ được tốc độ tối đa khi luồng GS bận. Nó quay lại khi trình giả lập theo kịp trở lại.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Tự động</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Số khung hình hiển thị cho mỗi khung hình giả lập. Tạo khung hình luôn trình chiếu với VSync. Tự động chọn hệ số nhân theo tần số làm mới và FPS của trò chơi: hệ số chia hết tần số (60 FPS x 3 = 180 Hz) hoặc, ở toàn màn hình với G-Sync/FreeSync, hệ số lớn nhất dưới tần số. Hệ số nhân cố định cao hơn tần số làm mới làm trò chơi chậm lại. Thanh trạng thái và hiển thị trên màn hình cho biết hệ số nhân đang dùng.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17647,6 +17855,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation type="unfinished">Save slot {0} selected ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Hệ số nhân tạo khung hình XeSS: tự động.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Hệ số nhân tạo khung hình XeSS: động.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Hệ số nhân tạo khung hình XeSS: động (luân phiên hệ số nhân).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Hệ số nhân tạo khung hình XeSS: {}x (thủ công).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>Tạo khung hình XeSS đang tắt.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Bật/tắt tạo khung hình XeSS</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>Tạo khung hình XeSS: bật, với vectơ chuyển động từ hình học (chỉ Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>Tạo khung hình XeSS: nhẹ (chỉ nội suy, không có dữ liệu chuyển động).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>Tạo khung hình XeSS: tắt.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Bật/tắt thống kê tạo khung hình XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Bật/tắt bỏ qua nhòe chuyển động của trò chơi (tạo khung hình)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Nhòe chuyển động của trò chơi bị bỏ qua khi tạo khung hình.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Nhòe chuyển động của trò chơi được vẽ.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Tăng hệ số nhân tạo khung hình XeSS</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Giảm hệ số nhân tạo khung hình XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Chuyển hệ số nhân tự động/thủ công của tạo khung hình XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Chuyển hệ số nhân động của tạo khung hình XeSS</translation>
     </message>
   </context>
   <context>
@@ -20166,6 +20442,142 @@ The saves will not be recoverable.</translation>
       <source>Downloading Files</source>
       <translation type="unfinished">Downloading Files</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Bật XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Trạng thái: tắt</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Trạng thái: không có trò chơi nào đang chạy</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Trạng thái: đang hoạt động, %1x (%2 FPS kết xuất, %3 FPS hiển thị)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Hệ số nhân</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Tự động (khuyến nghị)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (thử nghiệm)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (thử nghiệm)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Vectơ chuyển động</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Hình học trò chơi</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Nhẹ (không có hình học)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Bỏ qua hiệu ứng nhòe chuyển động của trò chơi</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Hiển thị thống kê tạo khung hình</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Hiển thị hệ số nhân trên màn hình</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Chế độ xem gỡ lỗi</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Tắt (mặc định)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Đầu vào: vector chuyển động</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Đầu vào: độ sâu</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Đầu vào: nguồn chuyển động</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: đánh dấu khung hình được tạo</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: chỉ hiển thị khung hình được tạo</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: chỉ hiển thị khung hình được tạo (đen khi lỗi)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Cài đặt tạo khung hình...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Hệ số nhân động (với Tự động)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Động: luân phiên hệ số nhân (kém đều hơn)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Mục tiêu động</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Tần số quét của màn hình</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Trạng thái: không khả dụng (cần Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Trạng thái: không hoạt động</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22174,6 +22586,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Hiển thị hệ số nhân tạo khung hình</translation>
     </message>
   </context>
   <context>
@@ -27411,4 +27827,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

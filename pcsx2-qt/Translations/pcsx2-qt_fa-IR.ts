@@ -5973,6 +5973,14 @@ Do you want to overwrite?</source>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 با XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> خودکار</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12752,6 +12760,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>تولید فریم XeSS: حالت سبک (شبیه‌ساز نتوانست سرعت کامل را حفظ کند).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>تولید فریم XeSS: بازگشت به هندسه بازی.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14749,6 +14765,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>اجبار NTSC (60 Hz) در بازی‌های PAL (آزمایشی)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15352,6 +15372,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>تولید فریم (آزمایشی، Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>فعال‌سازی XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>ضریب:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (آزمایشی)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (آزمایشی)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>نمایش آمار تولید فریم</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>نمای اشکال‌زدایی:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>خاموش (پیش‌فرض)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>ورودی: بردارهای حرکت</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>ورودی: عمق</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>ورودی: منبع حرکت</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: علامت‌گذاری فریم‌های تولیدشده</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: نمایش فقط فریم‌های تولیدشده</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: نمایش فقط فریم‌های تولیدشده (سیاه در صورت خطا)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>خودکار (توصیه‌شده)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>رد کردن تاری حرکت بازی</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>بردارهای حرکت:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>هندسه بازی</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>سبک (بدون هندسه)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;یادداشت‌ها (fg-exp، آزمایشی):&lt;/b&gt;&lt;br/&gt;&amp;bull; به رندرکننده Direct3D 12 با رندر سخت‌افزاری، در پنجره یا تمام‌صفحه بدون حاشیه نیاز دارد. تولید فریم Intel XeSS با بردارهای حرکتی که از رسم‌های GS بازسازی می‌شوند، بین دو فریم رندرشده درون‌یابی می‌کند.&lt;br/&gt;&amp;bull; تأخیر: تولید فریم یک فریم رندرشده را نگه می‌دارد که تأخیر ورودی اضافه می‌کند. لایه آمار تأخیر اندازه‌گیری‌شده را نشان می‌دهد.&lt;br/&gt;&amp;bull; ضریب‌ها: 2x رسمی است. 3x-6x روی NVIDIA/AMD از یک وصله غیررسمی کتابخانه XeFG استفاده می‌کنند؛ جابه‌جایی بین 2x و 3x+ زنجیره مبادله را دوباره می‌سازد.&lt;br/&gt;&amp;bull; روانی: از تمام‌صفحه با نمایشگر VRR ‏(G-Sync/FreeSync) استفاده کنید، یا ضریبی که در آن FPS رندرشده x ضریب با نرخ تازه‌سازی برابر باشد (60 x 3 = 180 Hz). در پنجره فریم‌ها روی شبکه ثابت تازه‌سازی می‌مانند.&lt;br/&gt;&amp;bull; بازی‌ها ممکن است روی اجسام سریع اعوجاج نشان دهند، یا در منوها و ویدیوها تولیدی انجام نشود.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>ضریب پویا (با خودکار)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>دو ضریب را به‌نوبت به کار می‌برد تا دقیقاً به هدف برسد. به هدف نزدیک‌تر است، اما حرکت یکنواختی کمتری دارد.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>پویا: تناوب ضریب‌ها (یکنواختی کمتر)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>نرخ نمایشی که ضریب پویا هدف می‌گیرد.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>هدف: نرخ تازه‌سازی نمایشگر</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>هدف: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16838,6 +16978,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>اجبار NTSC در بازی‌های PAL</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>آزمایشی. وقتی یک بازی PAL حالت ویدیوی خود را تنظیم می‌کند، به جای آن NTSC درخواست می‌شود، بنابراین در 60 Hz به جای 50 Hz اجرا می‌شود. بازی‌هایی که 50 Hz را جبران می‌کنند ممکن است تا 20 درصد سریع‌تر اجرا شوند و پایین تصویر ممکن است بریده شود. از اجرای بعدی بازی اعمال می‌شود (وضعیت‌های ذخیره‌شده حالت خود را حفظ می‌کنند).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>فعال‌سازی XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>آزمایشی. با Intel XeSS Frame Generation یک فریم تولیدشده بین هر دو فریم شبیه‌سازی‌شده درج می‌کند، بر اساس بردارهای حرکتی که از هندسه GS بازسازی می‌شوند. به رندرکننده Direct3D 12 در حالت پنجره یا تمام‌صفحه بدون حاشیه و نرخ تازه‌سازی بالاتر از نرخ فریم بازی نیاز دارد.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>ضریب</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>نمایش آمار تولید فریم</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>وضعیت XeFG، نرخ فریم رندرشده و نمایش‌داده‌شده و آمار تطبیق بردارهای حرکت را در گوشه پایین چپ نمایش می‌دهد.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>نمای اشکال‌زدایی</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>خاموش</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>نماهای ورودی تصویر بازی را با آنچه تولید فریم دریافت می‌کند جایگزین می‌کنند: بردارهای حرکت (خاکستری = ساکن، قرمز/سبز = حرکت، سرخابی = تخمین‌زده‌نشده)، عمق یا منبع حرکت (سبز = تطبیق‌یافته، زرد = هندسه تخمین‌زده با دوربین، آبی = پس‌زمینه تخمین‌زده با دوربین، سرخابی = هیچ). نماهای XeFG از قابلیت‌های اشکال‌زدایی SDK استفاده می‌کنند: علامت‌گذاری فریم‌های تولیدشده یا نمایش فقط فریم‌های تولیدشده.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>رد کردن تاری حرکت بازی</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>هنگام تولید فریم، مراحل پس‌پردازشی را رد می‌کند که نسخه‌ای بزرگ‌شده، جابه‌جاشده یا از فریم قبلی صحنه را روی خودش ترکیب می‌کنند (تاری زوم، شعاعی و لرزش، رد تاری حرکت). این‌ها از قبل تصویر دوگانه‌اند و فریم‌های تولیدشده آن را چند برابر می‌کنند. افکت‌های هم‌تراز مانند bloom می‌مانند. روانی را به‌جای آن تولید فریم فراهم می‌کند.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>بردارهای حرکت</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>خودکار (توصیه‌شده)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>تولید فریم XeSS حرکت تصویر را از کجا می‌گیرد. هندسه بازی آن را از هر رسم سه‌بعدی بازسازی می‌کند: دقیق‌ترین است، اما در صحنه‌های سنگین زمان رشته GS را می‌گیرد. سبک هیچ حرکتی به XeFG نمی‌دهد و می‌گذارد خودش درون‌یابی کند، تقریباً بدون هزینه. خودکار از هندسه بازی استفاده می‌کند و اگر شبیه‌ساز با رشته GS پرمشغله نتواند سرعت کامل را حفظ کند، به سبک می‌رود. وقتی شبیه‌ساز دوباره سرعت بگیرد برمی‌گردد.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>خودکار</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>تعداد فریم‌های نمایش‌داده‌شده برای هر فریم شبیه‌سازی‌شده. تولید فریم همیشه با همگام‌سازی عمودی نمایش می‌دهد. خودکار ضریب را بر اساس نرخ تازه‌سازی و FPS بازی انتخاب می‌کند: ضریبی که نرخ را دقیقاً تقسیم کند (60 FPS x 3 = 180 Hz) یا، در تمام‌صفحه با G-Sync/FreeSync، بزرگ‌ترین زیر نرخ. ضریب ثابت بالاتر از نرخ تازه‌سازی بازی را کند می‌کند. نوار وضعیت و نمایش روی صفحه ضریب در حال استفاده را نشان می‌دهند.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17652,6 +17860,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation>اسلات ذخیره {0} انتخاب شده ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>ضریب تولید فریم XeSS: خودکار.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>ضریب تولید فریم XeSS: پویا.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>ضریب تولید فریم XeSS: پویا (تناوب ضریب‌ها).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>ضریب تولید فریم XeSS: {}x (دستی).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>تولید فریم XeSS خاموش است.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>روشن/خاموش کردن تولید فریم XeSS</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>تولید فریم XeSS: روشن، با بردارهای حرکت از هندسه (فقط Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>تولید فریم XeSS: سبک (فقط درون‌یابی، بدون داده حرکت).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>تولید فریم XeSS: خاموش.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>روشن/خاموش کردن آمار تولید فریم XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>روشن/خاموش کردن رد کردن تاری حرکت بازی (تولید فریم)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>تاری حرکت بازی هنگام تولید فریم رد می‌شود.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>تاری حرکت بازی رسم می‌شود.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>افزایش ضریب تولید فریم XeSS</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>کاهش ضریب تولید فریم XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>تغییر ضریب خودکار/دستی تولید فریم XeSS</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>تغییر ضریب پویای تولید فریم XeSS</translation>
     </message>
   </context>
   <context>
@@ -20173,6 +20449,142 @@ The saves will not be recoverable.</source>
       <source>Downloading Files</source>
       <translation>در حال دانلود فایل ها</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>فعال‌سازی XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>وضعیت: خاموش</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>وضعیت: هیچ بازی‌ای در حال اجرا نیست</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>وضعیت: فعال، %1x (%2 FPS رندرشده، %3 FPS نمایش‌داده‌شده)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>ضریب</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>خودکار (توصیه‌شده)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (آزمایشی)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (آزمایشی)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>بردارهای حرکت</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>هندسه بازی</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>سبک (بدون هندسه)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>رد کردن تاری حرکت بازی</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>نمایش آمار تولید فریم</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>نمایش ضریب روی صفحه</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>نمای اشکال‌زدایی</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>خاموش (پیش‌فرض)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>ورودی: بردارهای حرکت</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>ورودی: عمق</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>ورودی: منبع حرکت</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: علامت‌گذاری فریم‌های تولیدشده</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: نمایش فقط فریم‌های تولیدشده</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: نمایش فقط فریم‌های تولیدشده (سیاه در صورت خطا)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>تنظیمات تولید فریم...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>ضریب پویا (با خودکار)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>پویا: تناوب ضریب‌ها (یکنواختی کمتر)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>هدف پویا</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>نرخ تازه‌سازی نمایشگر</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>وضعیت: در دسترس نیست (به Direct3D 12 نیاز دارد)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>وضعیت: غیرفعال</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22181,6 +22593,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>نمایش ضریب تولید فریم</translation>
     </message>
   </context>
   <context>
@@ -27421,4 +27837,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

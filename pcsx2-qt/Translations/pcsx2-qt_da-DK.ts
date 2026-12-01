@@ -5973,6 +5973,14 @@ Do you want to overwrite?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 med XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> auto</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12752,6 +12760,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS-billedgenerering: let tilstand (emulatoren kunne ikke holde fuld hastighed).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS-billedgenerering: tilbage til spillets geometri.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14749,6 +14765,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Gennemtving NTSC (60 Hz) i PAL-spil (eksperimentel)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15352,6 +15372,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Billedgenerering (eksperimentel, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktivér XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Multiplikator:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimentel)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimentel)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Vis statistik for billedgenerering</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Fejlfindingsvisning:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Fra (standard)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Input: bevægelsesvektorer</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Input: dybde</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Input: bevægelseskilde</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: markér genererede billeder</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: vis kun genererede billeder</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: vis kun genererede billeder (sort ved fejl)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatisk (anbefalet)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Spring spillets bevægelsessløring over</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Bevægelsesvektorer:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Spillets geometri</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Let (uden geometri)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Bemærkninger (fg-exp, eksperimentel):&lt;/b&gt;&lt;br/&gt;&amp;bull; Kræver Direct3D 12-rendereren med hardwarerendering, i vindue eller kantløs fuld skærm. Intel XeSS-billedgenerering interpolerer mellem to renderede billeder med bevægelsesvektorer rekonstrueret fra GS-tegningerne.&lt;br/&gt;&amp;bull; Latens: billedgenerering holder et renderet billede tilbage, hvilket tilføjer inputforsinkelse. Statistik-overlayet viser den målte latens.&lt;br/&gt;&amp;bull; Multiplikatorer: 2x er officiel. 3x-6x på NVIDIA/AMD bruger en uofficiel patch af XeFG-biblioteket; skift mellem 2x og 3x+ genopretter swapchainen.&lt;br/&gt;&amp;bull; Glathed: brug fuld skærm med en VRR-skærm (G-Sync/FreeSync), eller en multiplikator hvor renderet FPS x multiplikator svarer til opdateringshastigheden (60 x 3 = 180 Hz). I et vindue bliver billederne på det faste opdateringsgitter.&lt;br/&gt;&amp;bull; Spil kan vise forvrængning ved hurtige objekter eller ingen generering i menuer og videoer.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dynamisk multiplikator (med Automatisk)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Skifter mellem to multiplikatorer for at ramme målet præcist. Tættere på, men bevægelsen er mindre jævn.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dynamisk: skift mellem multiplikatorer (mindre jævnt)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Den viste hastighed, som den dynamiske multiplikator sigter efter.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Mål: skærmens opdateringshastighed</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Mål: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16838,6 +16978,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Gennemtving NTSC i PAL-spil</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Eksperimentel. Når et PAL-spil indstiller sin videotilstand, anmodes der i stedet om NTSC, så det kører ved 60 Hz i stedet for 50 Hz. Spil, der kompenserer for 50 Hz, kan køre op til 20 % for hurtigt, og bunden af billedet kan blive skåret af. Gælder fra næste start af spillet (gemte tilstande beholder deres tilstand).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktivér XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Eksperimentel. Indsætter et genereret billede mellem hver to emulerede billeder med Intel XeSS Frame Generation, ud fra bevægelsesvektorer, der genskabes fra GS-geometrien. Kræver Direct3D 12-rendereren i vindue eller kantløs fuldskærm og en opdateringshastighed over spillets billedhastighed.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Multiplikator</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Vis statistik for billedgenerering</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Viser XeFG-status, renderet og vist billedhastighed samt statistik for matchning af bevægelsesvektorer i nederste venstre hjørne.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Fejlfindingsvisning</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Fra</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Inputvisninger erstatter spilbilledet med det, billedgenereringen modtager: bevægelsesvektorer (grå = stille, rød/grøn = bevægelse, magenta = intet estimat), dybde eller bevægelseskilde (grøn = matchet, gul = kameraestimeret geometri, blå = kameraestimeret baggrund, magenta = ingen). XeFG-visninger bruger SDK&apos;ets fejlfindingsfunktioner: markér genererede billeder eller vis kun genererede billeder.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Spring spillets bevægelsessløring over</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Springer under billedgenerering efterbehandlingstrin over, som blander en kopi af scenen over sig selv forstørret, forskudt eller fra det forrige billede (zoom-, radial- og rystesløring, spor af bevægelsessløring). De er allerede et dobbeltbillede, og de genererede billeder mangedobler det. Justerede effekter som bloom bliver. Glatheden kommer i stedet fra billedgenereringen.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Bevægelsesvektorer</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatisk (anbefalet)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Hvor XeSS-billedgenerering får billedets bevægelse fra. Spillets geometri rekonstruerer den fra hver 3D-tegning: mest præcist, men det koster tid på GS-tråden i tunge scener. Let giver ikke XeFG nogen bevægelse og lader det interpolere selv, næsten uden omkostning. Automatisk bruger spillets geometri og skifter til let, hvis emulatoren ikke kan holde fuld hastighed med en travl GS-tråd. Den går tilbage, når emulatoren kan følge med igen.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Automatisk</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Antal viste billeder pr. emuleret billede. Billedgenerering præsenterer altid med VSync. Automatisk vælger multiplikatoren ud fra opdateringshastigheden og spillets FPS: en der går lige op i opdateringshastigheden (60 FPS x 3 = 180 Hz) eller, i fuld skærm med G-Sync/FreeSync, den største under opdateringshastigheden. En fast multiplikator over opdateringshastigheden gør spillet langsommere. Statuslinjen og skærmvisningen viser den anvendte multiplikator.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17652,6 +17860,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation type="unfinished">Save slot {0} selected ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Multiplikator for XeSS-billedgenerering: automatisk.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Multiplikator for XeSS-billedgenerering: dynamisk.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Multiplikator for XeSS-billedgenerering: dynamisk (skift mellem multiplikatorer).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Multiplikator for XeSS-billedgenerering: {}x (manuel).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS-billedgenerering er slået fra.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Slå XeSS-billedgenerering til/fra</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS-billedgenerering: til, med bevægelsesvektorer fra geometrien (kun Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS-billedgenerering: let (kun interpolation, ingen bevægelsesdata).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS-billedgenerering: fra.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Slå statistik for XeSS-billedgenerering til/fra</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Slå overspringning af spillets bevægelsessløring til/fra (billedgenerering)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Spillets bevægelsessløring springes over under billedgenerering.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Spillets bevægelsessløring tegnes.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Øg multiplikatoren for XeSS-billedgenerering</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Sænk multiplikatoren for XeSS-billedgenerering</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Skift automatisk/manuel multiplikator for XeSS-billedgenerering</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Skift dynamisk multiplikator for XeSS-billedgenerering</translation>
     </message>
   </context>
   <context>
@@ -20173,6 +20449,142 @@ The saves will not be recoverable.</translation>
       <source>Downloading Files</source>
       <translation type="unfinished">Downloading Files</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktivér XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Status: fra</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Status: intet spil kører</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Status: aktiv, %1x (%2 FPS renderet, %3 FPS vist)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Multiplikator</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Automatisk (anbefalet)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimentel)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimentel)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Bevægelsesvektorer</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Spillets geometri</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Let (uden geometri)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Spring spillets bevægelsessløring over</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Vis statistik for billedgenerering</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Vis multiplikatoren på skærmen</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Fejlfindingsvisning</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Fra (standard)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Input: bevægelsesvektorer</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Input: dybde</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Input: bevægelseskilde</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: markér genererede billeder</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: vis kun genererede billeder</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: vis kun genererede billeder (sort ved fejl)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Indstillinger for billedgenerering...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dynamisk multiplikator (med Automatisk)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dynamisk: skift mellem multiplikatorer (mindre jævnt)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Dynamisk mål</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Skærmens opdateringshastighed</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Status: ikke tilgængelig (kræver Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Status: ikke aktiv</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22181,6 +22593,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Vis multiplikatoren for billedgenerering</translation>
     </message>
   </context>
   <context>
@@ -27421,4 +27837,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

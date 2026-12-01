@@ -20,6 +20,8 @@
 #include "Recording/InputRecording.h"
 #include "VMManager.h"
 #include "VUmicro.h"
+#include "GS/GSMotionVectors.h"
+#include "common/Timer.h"
 
 static const uint EECNT_FUTURE_TARGET = 0x10000000;
 
@@ -503,6 +505,10 @@ static __fi void VSyncStart(u64 sCycle)
 
 	// Poll input after MTGS frame push, just in case it has to stall to catch up.
 	VMManager::Internal::PollInputOnCPUThread();
+
+	// fg-exp: input latency measurement for the overlays (poll -> present, see GSFrameGenStats).
+	if (EmuConfig.GS.FrameGenOverlay || EmuConfig.GS.OsdShowFPS)
+		MTGS::RunOnGSThread([t = Common::Timer::GetCurrentValue()]() { GSFrameGenStats::NoteInputPoll(t); });
 
 	EECNT_LOG("    ================  EE COUNTER VSYNC START (frame: %d)  ================", g_FrameCount);
 

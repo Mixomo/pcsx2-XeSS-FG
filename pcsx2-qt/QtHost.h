@@ -214,6 +214,8 @@ private:
 	float m_last_speed = 0.0f;
 	float m_last_gpu_usage = 0.0f;
 	float m_last_game_fps = 0.0f;
+	float m_last_fg_fps = 0.0f; // fg-exp: displayed FPS with frame generation
+	u32 m_last_fg_mult = 0;     // fg-exp: frame generation multiplier shown with it
 	float m_last_video_fps = 0.0f;
 	int m_last_internal_width = 0;
 	int m_last_internal_height = 0;

@@ -5973,6 +5973,14 @@ Do you want to overwrite?</translation>
       <source>Failed to write downloaded data to file &apos;%1&apos;.</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
+    <message>
+      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
+      <translation>FPS: %1 (%2 met XeSS FG %3x%4)</translation>
+    </message>
+    <message>
+      <source> auto</source>
+      <translation> auto</translation>
+    </message>
   </context>
   <context>
     <name>EmulationSettingsWidget</name>
@@ -12752,6 +12760,14 @@ Do not request support, please upgrade your hardware/drivers first.</source>
       <translation type="unfinished">The Direct3D 11 renderer is running at feature level 10.0. This is an UNSUPPORTED configuration.
 Do not request support, please upgrade your hardware/drivers first.</translation>
     </message>
+    <message>
+      <source>XeSS frame generation: light mode (the emulator could not keep full speed).</source>
+      <translation>XeSS-raamgenerering: ligte modus (die emulator kon nie volle spoed hou nie).</translation>
+    </message>
+    <message>
+        <source>XeSS frame generation: back to the game geometry.</source>
+        <translation>XeSS-raamgenerering: terug na speletjiegeometrie.</translation>
+    </message>
   </context>
   <context>
     <name>GSCapture</name>
@@ -14749,6 +14765,10 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <extracomment>Warning: short space constraints. Abbreviate if necessary.</extracomment>
       <translation type="unfinished">Bottom:</translation>
     </message>
+    <message>
+      <source>Force NTSC (60 Hz) on PAL Games (Experimental)</source>
+      <translation>Dwing NTSC (60 Hz) in PAL-speletjies af (eksperimenteel)</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsHardwareFixesSettingsTab</name>
@@ -15352,6 +15372,126 @@ Scanning recursively takes more time, but will identify files in subdirectories.
       <location filename="../Settings/GraphicsPostProcessingSettingsTab.ui" line="245"/>
       <source>NxAGSS downsampling (Nx Automatic Grid SuperSampling)</source>
       <translation type="unfinished">NxAGSS downsampling (Nx Automatic Grid SuperSampling)</translation>
+    </message>
+    <message>
+      <source>Frame Generation (Experimental, Direct3D 12)</source>
+      <translation>Raamgenerering (eksperimenteel, Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktiveer XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Multiplier:</source>
+      <translation>Vermenigvuldiger:</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimenteel)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimenteel)</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Wys raamgenereringstatistiek</translation>
+    </message>
+    <message>
+      <source>Debug View:</source>
+      <translation>Ontfoutaansig:</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Af (verstek)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Invoer: bewegingsvektore</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Invoer: diepte</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Invoer: bewegingsbron</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: merk gegenereerde rame</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: wys slegs gegenereerde rame</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: wys slegs gegenereerde rame (swart by fout)</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Outomaties (aanbeveel)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Slaan die speletjie se bewegingsvervaging oor</translation>
+    </message>
+    <message>
+      <source>Motion Vectors:</source>
+      <translation>Bewegingsvektore:</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Speletjiegeometrie</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Lig (sonder geometrie)</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Notes (fg-exp, experimental):&lt;/b&gt;&lt;br/&gt;&amp;bull; Needs the Direct3D 12 renderer with Hardware rendering, in windowed or borderless fullscreen. Intel XeSS frame generation interpolates between two rendered frames using motion vectors rebuilt from the GS draws.&lt;br/&gt;&amp;bull; Latency: frame generation holds back one rendered frame, which adds input lag. The statistics overlay shows the measured latency.&lt;br/&gt;&amp;bull; Multipliers: 2x is official. 3x-6x on NVIDIA/AMD use an unofficial patch of the XeFG library; switching between 2x and 3x+ recreates the swap chain.&lt;br/&gt;&amp;bull; Smoothness: use fullscreen with a VRR display (G-Sync/FreeSync), or a multiplier where rendered fps x multiplier matches the refresh rate (60 x 3 = 180 Hz). In a window the frames stay on the fixed refresh grid.&lt;br/&gt;&amp;bull; Games may show warping on fast objects, or no generation in menus and FMVs.</source>
+      <translation>&lt;b&gt;Notas (fg-exp, eksperimenteel):&lt;/b&gt;&lt;br/&gt;&amp;bull; Vereis die Direct3D 12-weergawer met hardewareweergawe, in &apos;n venster of randlose volskerm. Intel XeSS-raamgenerering interpoleer tussen twee gelewerde rame met bewegingsvektore wat uit die GS-tekeninge herbou word.&lt;br/&gt;&amp;bull; Latensie: raamgenerering hou een gelewerde raam terug, wat insetvertraging byvoeg. Die statistiekoorleg wys die gemete latensie.&lt;br/&gt;&amp;bull; Vermenigvuldigers: 2x is amptelik. 3x-6x op NVIDIA/AMD gebruik &apos;n nie-amptelike laslap van die XeFG-biblioteek; om tussen 2x en 3x+ te wissel, herskep die swapchain.&lt;br/&gt;&amp;bull; Gladheid: gebruik volskerm met &apos;n VRR-skerm (G-Sync/FreeSync), of &apos;n vermenigvuldiger waar gelewerde FPS x vermenigvuldiger ooreenstem met die herlaaitempo (60 x 3 = 180 Hz). In &apos;n venster bly die rame op die vaste herlaairooster.&lt;br/&gt;&amp;bull; Speletjies kan vervorming by vinnige voorwerpe wys, of geen generering in kieslyste en video&apos;s nie.</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinamiese vermenigvuldiger (met Outomaties)</translation>
+    </message>
+    <message>
+      <source>Alternates two multipliers to land exactly on the target. Closer to it, but the motion is less even.</source>
+      <translation>Wissel twee vermenigvuldigers af om presies die teiken te bereik. Nader daaraan, maar die beweging is minder egalig.</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamies: wissel vermenigvuldigers af (minder egalig)</translation>
+    </message>
+    <message>
+      <source>Displayed rate the dynamic multiplier aims at.</source>
+      <translation>Vertoonde tempo waarna die dinamiese vermenigvuldiger mik.</translation>
+    </message>
+    <message>
+      <source>Target: Monitor Refresh Rate</source>
+      <translation>Teiken: verfristempo van die monitor</translation>
+    </message>
+    <message>
+      <source>Target: </source>
+      <translation>Teiken: </translation>
+    </message>
+    <message>
+      <source> Hz</source>
+      <translation> Hz</translation>
     </message>
   </context>
   <context>
@@ -16838,6 +16978,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <source>Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</source>
       <translation type="unfinished">Forces the use of FIFO over Mailbox presentation, i.e. double buffering instead of triple buffering. Usually results in worse frame pacing.</translation>
     </message>
+    <message>
+      <source>Force NTSC on PAL Games</source>
+      <translation>Dwing NTSC in PAL-speletjies af</translation>
+    </message>
+    <message>
+      <source>Experimental. When a PAL game sets its video mode, NTSC is requested instead, so it runs at 60 Hz instead of 50 Hz. Games that compensate for 50 Hz may run up to 20% fast, and the bottom of the image can be cut off. Applies on the next boot of the game (savestates keep their mode).</source>
+      <translation>Eksperimenteel. Wanneer &apos;n PAL-speletjie sy videomodus stel, word NTSC eerder gevra, sodat dit teen 60 Hz in plaas van 50 Hz loop. Speletjies wat vir 50 Hz kompenseer, kan tot 20 persent te vinnig loop, en die onderkant van die beeld kan afgesny word. Geld vanaf die volgende keer dat die speletjie begin (gestoorde toestande behou hul modus).</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktiveer XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Experimental. Inserts one generated frame between every two emulated frames using Intel XeSS Frame Generation, fed with motion vectors reconstructed from the GS geometry. Requires the Direct3D 12 renderer in windowed or borderless fullscreen, and a display refresh rate above the game frame rate.</source>
+      <translation>Eksperimenteel. Voeg met Intel XeSS Frame Generation een gegenereerde raam tussen elke twee geëmuleerde rame in, gebaseer op bewegingsvektore wat uit die GS-geometrie herbou word. Vereis die Direct3D 12-weergewer in venster- of randlose volskermmodus, en &apos;n herlaaitempo hoër as die speletjie se raamtempo.</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Vermenigvuldiger</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Wys raamgenereringstatistiek</translation>
+    </message>
+    <message>
+      <source>Shows XeFG status, rendered and displayed frame rates, and motion vector matching statistics in the bottom-left corner.</source>
+      <translation>Wys die XeFG-status, weergegewe en vertoonde raamtempo en statistiek oor die paring van bewegingsvektore in die onderste linkerhoek.</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Ontfoutaansig</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Af</translation>
+    </message>
+    <message>
+      <source>Input views replace the game image with what frame generation receives: motion vectors (grey = static, red/green = motion, magenta = no motion estimate), depth, or the motion source (green = matched, yellow = camera-estimated geometry, blue = camera-estimated background, magenta = none). XeFG views use the SDK debug features: tag generated frames, or present only generated frames.</source>
+      <translation>Invoeraansigte vervang die speletjiebeeld met wat die raamgenerering ontvang: bewegingsvektore (grys = stil, rooi/groen = beweging, magenta = nie geskat nie), diepte of bewegingsbron (groen = gepaar, geel = kamerageskatte geometrie, blou = kamerageskatte agtergrond, magenta = niks). XeFG-aansigte gebruik die SDK se ontfoutfunksies: merk gegenereerde rame of wys slegs gegenereerde rame.</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Slaan die speletjie se bewegingsvervaging oor</translation>
+    </message>
+    <message>
+      <source>While frame generation runs, skips post-processing passes that blend a copy of the scene over itself zoomed, moved, or from the previous frame (zoom, radial and shake blur, motion blur trails). They are already a double image, and the generated frames multiply it. Aligned effects such as bloom stay. Frame generation gives the smoothness instead.</source>
+      <translation>Slaan tydens raamgenerering naverwerkingsfases oor wat &apos;n kopie van die toneel oor homself meng, vergroot, verskuif of uit die vorige raam (zoem-, radiale en skudvervaging, bewegingsvervagingstrepe). Hulle is reeds &apos;n dubbelbeeld en die gegenereerde rame vermenigvuldig dit. Belynde effekte soos bloom bly. Raamgenerering gee eerder die gladheid.</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Bewegingsvektore</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Outomaties (aanbeveel)</translation>
+    </message>
+    <message>
+      <source>Where XeSS frame generation gets the motion of the image from. Game Geometry rebuilds it from every 3D draw, which is the most accurate but costs GS thread time in heavy scenes. Light gives XeFG no motion and lets it interpolate on its own, at almost no cost. Auto uses the game geometry, switches to light if the emulator can&apos;t keep full speed with a busy GS thread, and goes back once it keeps up again.</source>
+      <translation>Waar XeSS-raamgenerering die beeld se beweging vandaan kry. Speletjiegeometrie herbou dit uit elke 3D-tekening: die akkuraatste, maar dit kos tyd op die GS-draad in swaar tonele. Lig gee XeFG geen beweging nie en laat dit self interpoleer, byna sonder koste. Outomaties gebruik speletjiegeometrie en skakel oor na lig as die emulator nie volle spoed met &apos;n besige GS-draad kan hou nie. Dit keer terug sodra die emulator weer byhou.</translation>
+    </message>
+    <message>
+      <source>Auto</source>
+      <translation>Outomaties</translation>
+    </message>
+    <message>
+      <source>Number of displayed frames per emulated frame. Frame generation always presents with vsync. Auto picks the multiplier from the refresh rate and the game frame rate: one that divides the refresh rate evenly (60 fps x 3 = 180 Hz), or in fullscreen with G-Sync/FreeSync the largest one under the refresh rate. A fixed multiplier above the refresh rate slows the game down. The status bar and the on-screen display show the multiplier in use.</source>
+      <translation>Aantal vertoonde rame per geëmuleerde raam. Raamgenerering bied altyd met VSync aan. Outomaties kies die vermenigvuldiger volgens die herlaaitempo en die speletjie se FPS: een wat die tempo presies deel (60 FPS x 3 = 180 Hz) of, in volskerm met G-Sync/FreeSync, die grootste onder die tempo. &apos;n Vaste vermenigvuldiger bo die herlaaitempo vertraag die speletjie. Die statusbalk en die skermvertoning wys die vermenigvuldiger wat gebruik word.</translation>
+    </message>
   </context>
   <context>
     <name>GraphicsSettingsWidget::GraphicsSettingsWidget</name>
@@ -17652,6 +17860,74 @@ Swap chain: see Microsoft&apos;s Terminology Portal.</extracomment>
       <location filename="../../pcsx2/ImGui/ImGuiOverlays.cpp" line="1806"/>
       <source>Save slot {0} selected ({1}).</source>
       <translation type="unfinished">Save slot {0} selected ({1}).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: automatic.</source>
+      <translation>Vermenigvuldiger van XeSS-raamgenerering: outomaties.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic.</source>
+      <translation>Vermenigvuldiger van XeSS-raamgenerering: dinamies.</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: dynamic, alternating multipliers.</source>
+      <translation>Vermenigvuldiger van XeSS-raamgenerering: dinamies (wissel vermenigvuldigers af).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation multiplier: {}x (manual).</source>
+      <translation>Vermenigvuldiger van XeSS-raamgenerering: {}x (handmatig).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation is off.</source>
+      <translation>XeSS-raamgenerering is af.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation</source>
+      <translation>Wissel XeSS-raamgenerering</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: on, with geometry motion vectors (Direct3D 12 only).</source>
+      <translation>XeSS-raamgenerering: aan, met bewegingsvektore uit die geometrie (slegs Direct3D 12).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: lite (interpolation only, no motion data).</source>
+      <translation>XeSS-raamgenerering: lig (slegs interpolasie, geen bewegingsdata nie).</translation>
+    </message>
+    <message>
+      <source>XeSS frame generation: off.</source>
+      <translation>XeSS-raamgenerering: af.</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Statistics Overlay</source>
+      <translation>Wissel statistiek van XeSS-raamgenerering</translation>
+    </message>
+    <message>
+      <source>Toggle Skipping the Game Motion Blur (Frame Generation)</source>
+      <translation>Wissel oorslaan van die speletjie se bewegingsvervaging (raamgenerering)</translation>
+    </message>
+    <message>
+      <source>Game motion blur skipped while frame generation runs.</source>
+      <translation>Die speletjie se bewegingsvervaging word tydens raamgenerering oorgeslaan.</translation>
+    </message>
+    <message>
+      <source>Game motion blur drawn.</source>
+      <translation>Die speletjie se bewegingsvervaging word geteken.</translation>
+    </message>
+    <message>
+      <source>Increase XeSS Frame Generation Multiplier</source>
+      <translation>Verhoog die vermenigvuldiger van XeSS-raamgenerering</translation>
+    </message>
+    <message>
+      <source>Decrease XeSS Frame Generation Multiplier</source>
+      <translation>Verlaag die vermenigvuldiger van XeSS-raamgenerering</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Automatic/Manual Multiplier</source>
+      <translation>Wissel outomatiese/handmatige vermenigvuldiger van XeSS-raamgenerering</translation>
+    </message>
+    <message>
+      <source>Toggle XeSS Frame Generation Dynamic Multiplier</source>
+      <translation>Wissel dinamiese vermenigvuldiger van XeSS-raamgenerering</translation>
     </message>
   </context>
   <context>
@@ -20173,6 +20449,142 @@ The saves will not be recoverable.</translation>
       <source>Downloading Files</source>
       <translation type="unfinished">Downloading Files</translation>
     </message>
+    <message>
+      <source>XeSS FG</source>
+      <translation>XeSS FG</translation>
+    </message>
+    <message>
+      <source>Enable XeSS Frame Generation</source>
+      <translation>Aktiveer XeSS Frame Generation</translation>
+    </message>
+    <message>
+      <source>Status: off</source>
+      <translation>Status: af</translation>
+    </message>
+    <message>
+      <source>Status: no game running</source>
+      <translation>Status: geen speletjie loop nie</translation>
+    </message>
+    <message>
+      <source>Status: active, %1x (%2 fps rendered, %3 fps shown)</source>
+      <translation>Status: aktief, %1x (%2 FPS gelewer, %3 FPS vertoon)</translation>
+    </message>
+    <message>
+      <source>Multiplier</source>
+      <translation>Vermenigvuldiger</translation>
+    </message>
+    <message>
+      <source>Auto (Recommended)</source>
+      <translation>Outomaties (aanbeveel)</translation>
+    </message>
+    <message>
+      <source>2x</source>
+      <translation>2x</translation>
+    </message>
+    <message>
+      <source>3x</source>
+      <translation>3x</translation>
+    </message>
+    <message>
+      <source>4x</source>
+      <translation>4x</translation>
+    </message>
+    <message>
+      <source>5x (Experimental)</source>
+      <translation>5x (eksperimenteel)</translation>
+    </message>
+    <message>
+      <source>6x (Experimental)</source>
+      <translation>6x (eksperimenteel)</translation>
+    </message>
+    <message>
+      <source>Motion Vectors</source>
+      <translation>Bewegingsvektore</translation>
+    </message>
+    <message>
+      <source>Game Geometry</source>
+      <translation>Speletjiegeometrie</translation>
+    </message>
+    <message>
+      <source>Light (No Geometry)</source>
+      <translation>Lig (sonder geometrie)</translation>
+    </message>
+    <message>
+      <source>Skip Game Motion Blur</source>
+      <translation>Slaan die speletjie se bewegingsvervaging oor</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Statistics</source>
+      <translation>Wys raamgenereringstatistiek</translation>
+    </message>
+    <message>
+      <source>Show Multiplier on Screen</source>
+      <translation>Wys die vermenigvuldiger op die skerm</translation>
+    </message>
+    <message>
+      <source>Debug View</source>
+      <translation>Ontfoutaansig</translation>
+    </message>
+    <message>
+      <source>Off (Default)</source>
+      <translation>Af (verstek)</translation>
+    </message>
+    <message>
+      <source>Input: Motion Vectors</source>
+      <translation>Invoer: bewegingsvektore</translation>
+    </message>
+    <message>
+      <source>Input: Depth</source>
+      <translation>Invoer: diepte</translation>
+    </message>
+    <message>
+      <source>Input: Motion Source</source>
+      <translation>Invoer: bewegingsbron</translation>
+    </message>
+    <message>
+      <source>XeFG: Tag Generated Frames</source>
+      <translation>XeFG: merk gegenereerde rame</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames</source>
+      <translation>XeFG: wys slegs gegenereerde rame</translation>
+    </message>
+    <message>
+      <source>XeFG: Show Only Generated Frames (Black on Failure)</source>
+      <translation>XeFG: wys slegs gegenereerde rame (swart by fout)</translation>
+    </message>
+    <message>
+      <source>Frame Generation Settings...</source>
+      <translation>Instellings vir raamgenerering...</translation>
+    </message>
+    <message>
+      <source>Dynamic Multiplier (with Auto)</source>
+      <translation>Dinamiese vermenigvuldiger (met Outomaties)</translation>
+    </message>
+    <message>
+      <source>Dynamic: Alternate Multipliers (less even)</source>
+      <translation>Dinamies: wissel vermenigvuldigers af (minder egalig)</translation>
+    </message>
+    <message>
+      <source>Dynamic Target</source>
+      <translation>Dinamiese teiken</translation>
+    </message>
+    <message>
+      <source>Monitor Refresh Rate</source>
+      <translation>Verfristempo van die monitor</translation>
+    </message>
+    <message>
+      <source>Status: unavailable (needs Direct3D 12)</source>
+      <translation>Status: nie beskikbaar nie (benodig Direct3D 12)</translation>
+    </message>
+    <message>
+      <source>Status: not active</source>
+      <translation>Status: nie aktief nie</translation>
+    </message>
+    <message>
+      <source>%1 Hz</source>
+      <translation>%1 Hz</translation>
+    </message>
   </context>
   <context>
     <name>MemoryCard</name>
@@ -22181,6 +22593,10 @@ Target speed set to 120%.</translation>
       <location filename="../Settings/OSDSettingsWidget.cpp" line="164"/>
       <source>Displays warnings when settings are enabled which may break games.</source>
       <translation type="unfinished">Displays warnings when settings are enabled which may break games.</translation>
+    </message>
+    <message>
+      <source>Show Frame Generation Multiplier</source>
+      <translation>Wys die vermenigvuldiger van raamgenerering</translation>
     </message>
   </context>
   <context>
@@ -27421,4 +27837,4 @@ PCSX2 will be able to run once you&apos;ve placed your BIOS image inside the fol
       <translation type="unfinished">Texture dumping is enabled, this will continually dump textures to disk.</translation>
     </message>
   </context>
-</TS>
+    </TS>

@@ -187,6 +187,8 @@ private Q_SLOTS:
 	void onViewLockToolbarActionToggled(bool checked);
 	void onCustomizeToolbarTriggered();
 	void onToolbarContextMenuRequested(const QPoint& pos);
+	void onDisplayContextMenuRequested(const QPoint& global_pos); // fg-exp
+	void populateFrameGenMenu(); // fg-exp: rebuilds m_frame_gen_menu from the current settings
 	void onViewStatusBarActionToggled(bool checked);
 	void onViewGameListActionTriggered();
 	void onViewGameGridActionTriggered();
@@ -350,6 +352,7 @@ private:
 	QLabel* m_status_resolution_widget = nullptr;
 
 	QMenu* m_settings_toolbar_menu = nullptr;
+	QMenu* m_frame_gen_menu = nullptr; // fg-exp: "XeSS FG", in the menu bar and the game screen's right-click menu
 
 	bool m_display_created = false;
 	bool m_status_volume_muted = false;
@@ -358,6 +361,7 @@ private:
 	bool m_relative_mouse_mode = false;
 	bool m_hide_mouse_cursor = false;
 	bool m_was_paused_on_surface_loss = false;
+	bool m_display_menu_paused = false; // fg-exp: the right click menu paused the game
 	bool m_was_disc_change_request = false;
 	bool m_is_closing = false;
 	bool m_is_temporarily_windowed = false;

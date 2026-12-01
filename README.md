@@ -1,5 +1,6 @@
 # PCSX2 with XeSS Frame Generation
 
+> [!NOTE]
 > **Disclaimer**
 >
 > - This repository is a **personal, experimental and unofficial fork** of [PCSX2](https://github.com/PCSX2/pcsx2). **It is not affiliated with, endorsed by or maintained by the PCSX2 team.** Do not report its bugs on the PCSX2 repository, forums or Discord.

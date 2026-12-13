@@ -9,7 +9,7 @@
 > - It's very possible that this is the first and only version of this modification, since it's based on a personal theory and experiment, which was successfully verified. Every computer and game is different, so optimal performance isn't guaranteed in all scenarios. Please don't bother the PCSX2 developers—they have nothing to do with this fork. 
 > - You are free to fork this repository and make your own improvements and modifications. 
 
-PCSX2 is a free and open-source PlayStation 2 emulator. This fork (branch `fg-exp`) adds **frame generation** with Intel XeSS Frame Generation (XeFG), fed with motion vectors rebuilt from the GS draws. For everything else, see the original project: <https://pcsx2.net>.
+PCSX2 is a free and open-source PlayStation 2 emulator. This fork (branch `fg-exp`) adds **frame generation** with Intel Xe Frame Generation (XeFG), fed with motion vectors rebuilt from the GS draws. For everything else, see the original project: <https://pcsx2.net>.
 
 A BIOS dumped from a PS2 console you own is required. This repository does not and will not include BIOS files, games, keys or any other protected data.
 
@@ -47,7 +47,7 @@ Known issues:
 ## How to use it
 
 1. Choose the **Direct3D 12** renderer in Graphics settings.
-2. Turn on **Enable XeSS Frame Generation** in Graphics → Post-Processing, or in the right-click menu.
+2. Turn on **Enable Xe Frame Generation** in Graphics → Post-Processing, or in the right-click menu.
 3. Leave the multiplier and the motion vectors on **Auto**.
 4. With a VRR display (G-Sync/FreeSync) play in **fullscreen**. In a window the desktop compositor always shows the frames on the fixed refresh grid.
 
@@ -70,9 +70,9 @@ Frame generation tools that work outside the game, such as Lossless Scaling or N
 A PS2 game has no such vectors. Its engine never computes per-pixel velocity. But an emulator sees every triangle the game sends to the Graphics Synthesizer (GS), every frame. The theory behind this fork: **the emulator can rebuild real, geometry-based motion vectors from the GS draw stream**, and give a frame generator better input than any image-only tool.
 
 ![GTASA](assets/FGMVD.gif)
-*XessFG X3: 50 fps > 150 fps | motion vectors debug views | Grand Theft Auto: San Andreas - Rockstar Games - All Rights Reserved.*
+*XeFG X3: 50 fps > 150 fps | motion vectors debug views | Grand Theft Auto: San Andreas - Rockstar Games - All Rights Reserved.*
 
-**Intel XeSS Frame Generation (XeFG)** was chosen because:
+**Intel Xe Frame Generation (XeFG)** was chosen because:
 
 - **Its SDK is openly and publicly available.** It is published on GitHub ([intel/xess](https://github.com/intel/xess)), with headers, documentation and samples, and may be redistributed. The runtime DLLs themselves are binary-only, under the Intel Simplified Software License.
 - **Nothing private is injected.** It is integrated the way the SDK documents. There are no NVIDIA DLLs and no code injected into other programs.

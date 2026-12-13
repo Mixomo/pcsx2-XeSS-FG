@@ -1,4 +1,4 @@
-# PCSX2 with XeSS Frame Generation
+# PCSX2 with Xe Frame Generation
 
 > [!NOTE]
 > **Disclaimer**

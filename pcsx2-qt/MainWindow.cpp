@@ -226,7 +226,7 @@ void MainWindow::setupAdditionalUi()
 	connect(m_ui.toolBar, &QToolBar::customContextMenuRequested, this, &MainWindow::onToolbarContextMenuRequested);
 
 	// fg-exp: frame generation menu, before Debug in the menu bar; also in the game screen's right-click menu.
-	m_frame_gen_menu = new QMenu(tr("XeSS FG"), this);
+	m_frame_gen_menu = new QMenu(tr("Xe-FG"), this);
 	m_ui.menuBar->insertMenu(m_ui.menuDebug->menuAction(), m_frame_gen_menu);
 	connect(m_frame_gen_menu, &QMenu::aboutToShow, this, &MainWindow::populateFrameGenMenu);
 	populateFrameGenMenu();

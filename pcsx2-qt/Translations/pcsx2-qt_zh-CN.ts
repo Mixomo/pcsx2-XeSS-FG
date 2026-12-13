@@ -5969,8 +5969,8 @@ Do you want to overwrite?</source>
       <translation>将已下载的数据写入到文件 '%1' 失败。</translation>
     </message>
     <message>
-      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
-      <translation>FPS: %1 (%2，XeSS FG %3x%4)</translation>
+      <source>FPS: %1 (%2 Xe-FG %3x%4)</source>
+      <translation>FPS: %1 (%2，Xe-FG %3x%4)</translation>
     </message>
     <message>
       <source> auto</source>
@@ -20440,8 +20440,8 @@ The saves will not be recoverable.</source>
       <translation>正在下载文件</translation>
     </message>
     <message>
-      <source>XeSS FG</source>
-      <translation>XeSS FG</translation>
+      <source>Xe-FG</source>
+      <translation>Xe-FG</translation>
     </message>
     <message>
       <source>Enable XeSS Frame Generation</source>

@@ -352,7 +352,7 @@ private:
 	QLabel* m_status_resolution_widget = nullptr;
 
 	QMenu* m_settings_toolbar_menu = nullptr;
-	QMenu* m_frame_gen_menu = nullptr; // fg-exp: "XeSS FG", in the menu bar and the game screen's right-click menu
+	QMenu* m_frame_gen_menu = nullptr; // fg-exp: "Xe-FG", in the menu bar and the game screen's right-click menu
 
 	bool m_display_created = false;
 	bool m_status_volume_muted = false;

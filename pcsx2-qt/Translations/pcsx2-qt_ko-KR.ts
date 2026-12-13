@@ -5967,8 +5967,8 @@ Do you want to overwrite?</source>
       <translation>내려받은 데이터를 파일 &apos;%1&apos;에 쓰는 데 실패했습니다.</translation>
     </message>
     <message>
-      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
-      <translation>FPS: %1 (%2, XeSS FG %3x%4)</translation>
+      <source>FPS: %1 (%2 Xe-FG %3x%4)</source>
+      <translation>FPS: %1 (%2, Xe-FG %3x%4)</translation>
     </message>
     <message>
       <source> auto</source>
@@ -20433,8 +20433,8 @@ The saves will not be recoverable.</source>
       <translation>파일 내려받는 중</translation>
     </message>
     <message>
-      <source>XeSS FG</source>
-      <translation>XeSS FG</translation>
+      <source>Xe-FG</source>
+      <translation>Xe-FG</translation>
     </message>
     <message>
       <source>Enable XeSS Frame Generation</source>

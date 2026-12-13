@@ -5973,8 +5973,8 @@ Vill du skriva över?</translation>
       <translation>Kunde inte skriva hämtat data till filen &apos;%1&apos;.</translation>
     </message>
     <message>
-      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
-      <translation>FPS: %1 (%2 med XeSS FG %3x%4)</translation>
+      <source>FPS: %1 (%2 Xe-FG %3x%4)</source>
+      <translation>FPS: %1 (%2 med Xe-FG %3x%4)</translation>
     </message>
     <message>
       <source> auto</source>
@@ -20451,8 +20451,8 @@ Detta går inte att ångra.</translation>
       <translation>Hämtar filer</translation>
     </message>
     <message>
-      <source>XeSS FG</source>
-      <translation>XeSS FG</translation>
+      <source>Xe-FG</source>
+      <translation>Xe-FG</translation>
     </message>
     <message>
       <source>Enable XeSS Frame Generation</source>

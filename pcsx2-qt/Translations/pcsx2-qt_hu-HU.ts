@@ -5972,8 +5972,8 @@ Szeretnéd Felülírni?</translation>
       <translation>A letöltött adatok írása a &apos;%1&apos; fájlba nem sikerült.</translation>
     </message>
     <message>
-      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
-      <translation>FPS: %1 (%2 XeSS FG-vel %3x%4)</translation>
+      <source>FPS: %1 (%2 Xe-FG %3x%4)</source>
+      <translation>FPS: %1 (%2 Xe-FG-vel %3x%4)</translation>
     </message>
     <message>
       <source> auto</source>
@@ -20449,8 +20449,8 @@ Ezek az állásmentések nem lesznek helyreállíthatók.</translation>
       <translation>Fájlok Letöltése</translation>
     </message>
     <message>
-      <source>XeSS FG</source>
-      <translation>XeSS FG</translation>
+      <source>Xe-FG</source>
+      <translation>Xe-FG</translation>
     </message>
     <message>
       <source>Enable XeSS Frame Generation</source>

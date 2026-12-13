@@ -1088,7 +1088,7 @@ void EmuThread::updatePerformanceMetrics(bool force)
 			if (gfps == 0)
 				fps_text = tr("FPS: N/A");
 			else if (fgfps > 0)
-				fps_text = tr("FPS: %1 (%2 XeSS FG %3x%4)")
+				fps_text = tr("FPS: %1 (%2 Xe-FG %3x%4)")
 				               .arg(gfps, 0, 'f', 0)
 				               .arg(fgfps, 0, 'f', 0)
 				               .arg(fgmult)

@@ -5974,8 +5974,8 @@ Onu dəyişmək istəyirsiniz?</translation>
       <translation>Endirilmiş verilənin &apos;%1&apos; faylına yazılışı uğursuz oldu.</translation>
     </message>
     <message>
-      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
-      <translation>FPS: %1 (%2 XeSS FG ilə %3x%4)</translation>
+      <source>FPS: %1 (%2 Xe-FG %3x%4)</source>
+      <translation>FPS: %1 (%2 Xe-FG ilə %3x%4)</translation>
     </message>
     <message>
       <source> auto</source>
@@ -20456,8 +20456,8 @@ Qorunuşların qaytarılışı olmayacaq.</translation>
       <translation>Fayllar Endirilir</translation>
     </message>
     <message>
-      <source>XeSS FG</source>
-      <translation>XeSS FG</translation>
+      <source>Xe-FG</source>
+      <translation>Xe-FG</translation>
     </message>
     <message>
       <source>Enable XeSS Frame Generation</source>

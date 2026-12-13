@@ -5972,8 +5972,8 @@ Deseja substituí-la?</translation>
       <translation>Falha ao gravar os dados transferidos para o ficheiro&apos;%1&apos;.</translation>
     </message>
     <message>
-      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
-      <translation>FPS: %1 (%2 com XeSS FG %3x%4)</translation>
+      <source>FPS: %1 (%2 Xe-FG %3x%4)</source>
+      <translation>FPS: %1 (%2 com Xe-FG %3x%4)</translation>
     </message>
     <message>
       <source> auto</source>
@@ -20451,8 +20451,8 @@ Os estados não poderão ser recuperados.</translation>
       <translation>A descarregar ficheiros</translation>
     </message>
     <message>
-      <source>XeSS FG</source>
-      <translation>XeSS FG</translation>
+      <source>Xe-FG</source>
+      <translation>Xe-FG</translation>
     </message>
     <message>
       <source>Enable XeSS Frame Generation</source>

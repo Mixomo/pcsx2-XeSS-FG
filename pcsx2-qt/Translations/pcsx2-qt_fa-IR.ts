@@ -5974,8 +5974,8 @@ Do you want to overwrite?</source>
       <translation type="unfinished">Failed to write downloaded data to file &apos;%1&apos;.</translation>
     </message>
     <message>
-      <source>FPS: %1 (%2 XeSS FG %3x%4)</source>
-      <translation>FPS: %1 (%2 با XeSS FG %3x%4)</translation>
+      <source>FPS: %1 (%2 Xe-FG %3x%4)</source>
+      <translation>FPS: %1 (%2 با Xe-FG %3x%4)</translation>
     </message>
     <message>
       <source> auto</source>
@@ -20450,8 +20450,8 @@ The saves will not be recoverable.</source>
       <translation>در حال دانلود فایل ها</translation>
     </message>
     <message>
-      <source>XeSS FG</source>
-      <translation>XeSS FG</translation>
+      <source>Xe-FG</source>
+      <translation>Xe-FG</translation>
     </message>
     <message>
       <source>Enable XeSS Frame Generation</source>

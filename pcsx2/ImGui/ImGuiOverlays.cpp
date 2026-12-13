@@ -1849,7 +1849,7 @@ static void DrawFrameGenOverlay(float scale, float margin, float spacing)
 	if (GSConfig.FrameGeneration)
 	{
 		const bool generating = s.xefg_active && std::strcmp(s.status, "generating") == 0;
-		lines[count++] = {SmallString::from_format("XeSS FG: {}", s.xefg_available ? s.status : "unavailable"),
+		lines[count++] = {SmallString::from_format("Xe-FG: {}", s.xefg_available ? s.status : "unavailable"),
 			generating ? green : (s.xefg_active ? yellow : red)};
 		if (s.xefg_available)
 		{

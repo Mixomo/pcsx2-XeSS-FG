@@ -171,9 +171,23 @@ Once XeFG is set up for 3x or more it can't go back to 2x without recreating the
 
 - **Statistics overlay:** XeFG status, multiplier, rendered and displayed frame rates, VRR, matching and input latency. When the frames come out uneven for more than two seconds it recommends VRR in fullscreen or, if it can reach the refresh rate, the dynamic multiplier with Alternate Multipliers. The latency goes from the emulator polling the host pad to presenting the frame emulated after it. It excludes the game's own latency, the GPU and the display; frame generation adds about one rendered frame on top.
 - **Debug views:** motion vectors, depth, motion source and XeFG tags.
-- **`Documents/PCSX2/logs/framegen.log`:** a summary every second while frame generation is on, overwritten every session: speed and thread loads (`[perf]`), rendered and displayed frames (`[xefg]`), spacing (`[pacing]`), display and VRR (`[present]`, `[display]`), latency (`[latency]`) and matching (`[mv N]`).
+- **`Documents/PCSX2/logs/framegen.log`:** a summary every second while frame generation or the statistics overlay is on, overwritten every session: speed and thread loads (`[perf]`), rendered and displayed frames (`[xefg]`), spacing (`[pacing]`), display and VRR (`[present]`, `[display]`), latency (`[latency]`) and matching (`[mv N]`).
 
 ## Changelog
+
+### 2026-12-16
+
+- **Three later fixes from the [PCSX2 Performance Fork](https://github.com/LWTS-Dev/pcsx2-performance):**
+  - The x86 code emitter encodes multiplies by a constant and some register moves correctly.
+  - With *Precache disc into RAM*, sectors are copied straight from memory. SPU2 audio transfers are streamlined. Save states from earlier builds still load.
+  - The debugger includes the elapsed CPU counter ticks when it reads or writes that counter.
+- The fork's other new commits were left out:
+  - Its large CPU, VU and GS rewrites clash with the motion vector code, and the fork itself measured no clear speed gain from them.
+  - Its frame generation is an earlier copy of this fork's.
+  - Its presentation changes would interfere with frame pacing.
+  - Its extra GS memory only works with patched games.
+- `framegen.log` also gets the per-second speed and thread loads (`[perf]`) when only the statistics overlay is on, so runs without frame generation can be measured.
+- Tested on the 11-game battery with Direct3D 12 and frame generation, and on Vulkan without it (all games at full speed).
 
 ### 2026-12-13
 

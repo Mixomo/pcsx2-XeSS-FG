@@ -60,7 +60,7 @@ public:
 		VMLock& operator=(const VMLock&) = delete;
 
 		/// Returns the parent widget, which can be used for any popup dialogs.
-		__fi QWidget* getDialogParent() const { return m_dialog_parent; }
+		PCSX2_FORCE_INLINE QWidget* getDialogParent() const { return m_dialog_parent; }
 
 		/// Cancels any pending unpause/fullscreen transition.
 		/// Call when you're going to destroy the VM anyway.
@@ -101,14 +101,14 @@ public:
 	VMLock pauseAndLockVM();
 
 	/// Accessors for the status bar widgets, updated by the emulation thread.
-	__fi QLabel* getStatusVerboseWidget() const { return m_status_verbose_widget; }
-	__fi QToolButton* getStatusSpeedWidget() const { return m_status_speed_widget; }
-	__fi QToolButton* getStatusVolumeWidget() const { return m_status_volume_widget; }
-	__fi QLabel* getStatusRendererWidget() const { return m_status_renderer_widget; }
-	__fi QLabel* getStatusResolutionWidget() const { return m_status_resolution_widget; }
-	__fi QLabel* getStatusGPUWidget() const { return m_status_gpu_widget; }
-	__fi QLabel* getStatusFPSWidget() const { return m_status_fps_widget; }
-	__fi QLabel* getStatusVPSWidget() const { return m_status_vps_widget; }
+	PCSX2_FORCE_INLINE QLabel* getStatusVerboseWidget() const { return m_status_verbose_widget; }
+	PCSX2_FORCE_INLINE QToolButton* getStatusSpeedWidget() const { return m_status_speed_widget; }
+	PCSX2_FORCE_INLINE QToolButton* getStatusVolumeWidget() const { return m_status_volume_widget; }
+	PCSX2_FORCE_INLINE QLabel* getStatusRendererWidget() const { return m_status_renderer_widget; }
+	PCSX2_FORCE_INLINE QLabel* getStatusResolutionWidget() const { return m_status_resolution_widget; }
+	PCSX2_FORCE_INLINE QLabel* getStatusGPUWidget() const { return m_status_gpu_widget; }
+	PCSX2_FORCE_INLINE QLabel* getStatusFPSWidget() const { return m_status_fps_widget; }
+	PCSX2_FORCE_INLINE QLabel* getStatusVPSWidget() const { return m_status_vps_widget; }
 
 	/// Rescans a single file. NOTE: Happens on UI thread.
 	void rescanFile(const std::string& path);

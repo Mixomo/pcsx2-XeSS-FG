@@ -3,142 +3,92 @@
 
 #include "SettingsWidget.h"
 
-#include <QtWidgets/QGridLayout>
-#include <QtWidgets/QScrollArea>
-#include <QtWidgets/QScrollBar>
-#include <QtWidgets/QTabBar>
-#include <QtWidgets/QTabWidget>
-#include <QtWidgets/QVBoxLayout>
+#include "common/Console.h"
 
-SettingsWidget::SettingsWidget(SettingsWindow* settings_dialog, QWidget* parent)
+#include <QtWidgets/QGridLayout>
+#include <QtWidgets/QLayoutItem>
+
+#include <cstddef>
+#include <vector>
+
+SettingsWidget::SettingsWidget(SettingsWindow* const settings_dialog, QWidget* const parent)
 	: QWidget(parent)
 	, m_dialog(settings_dialog)
+	, m_page_layout(*this)
 {
-	QVBoxLayout* layout = new QVBoxLayout(this);
-	layout->setContentsMargins(0, 0, 0, 0);
-
-	m_tab_widget = new QTabWidget(this);
-	m_tab_widget->setDocumentMode(true);
-	layout->addWidget(m_tab_widget);
 }
 
-void SettingsWidget::addPageHeader(QWidget* header, bool custom_margins)
+void SettingsWidget::addPageHeader(QWidget* const header, const bool custom_margins)
 {
-	QVBoxLayout* box_layout = static_cast<QVBoxLayout*>(layout());
-	box_layout->insertWidget(layout()->count() - 1, header);
-
-	if (!custom_margins && header->layout())
-		header->layout()->setContentsMargins(0, 0, 0, 0);
-}
-
-QWidget* SettingsWidget::addTab(QString name, QWidget* contents, bool custom_margins)
-{
-	QScrollArea* scroll_area = new QScrollArea(this);
-	scroll_area->setWidget(contents);
-	scroll_area->setWidgetResizable(true);
-	scroll_area->setFrameStyle(QFrame::NoFrame);
-
-	m_tab_widget->addTab(scroll_area, name);
-
-	// Only show the tab bar if there's more than one tab to choose from.
-	if (m_tab_widget->count() == 1)
-		m_tab_widget->tabBar()->setVisible(false);
-	else if ((m_tab_widget->count() == 2))
-		m_tab_widget->tabBar()->setVisible(true);
-
-	// Automatically setup the margins on the tab contents and headers.
-	if (m_tab_widget->count() == 1)
+	if (!header)
 	{
-		if (!custom_margins)
-			updateTabMargins(scroll_area);
-	}
-	else
-	{
-		if (m_tab_widget->count() == 2 && m_last_scroll_area)
-			updateTabMargins(m_last_scroll_area);
-
-		if (!custom_margins)
-			updateTabMargins(scroll_area);
-	}
-
-	if (!custom_margins)
-	{
-		m_last_scroll_area = scroll_area;
-
-		connect(scroll_area->verticalScrollBar(), &QScrollBar::rangeChanged, this, [this, scroll_area]() {
-			updateTabMargins(scroll_area);
-		});
-
-		connect(scroll_area->horizontalScrollBar(), &QScrollBar::rangeChanged, this, [this, scroll_area]() {
-			updateTabMargins(scroll_area);
-		});
-	}
-
-	return scroll_area;
-}
-
-void SettingsWidget::setTabVisible(QWidget* tab, bool is_visible, QWidget* switch_to)
-{
-	int index = m_tab_widget->indexOf(tab);
-	if (index < 0)
+		Console.Error("Settings page header is missing. Header insertion skipped.");
 		return;
+	}
 
-	if (!is_visible && index == m_tab_widget->currentIndex() && switch_to)
-		m_tab_widget->setCurrentWidget(switch_to);
-
-	m_tab_widget->setTabEnabled(index, is_visible);
-	m_tab_widget->setTabVisible(index, is_visible);
+	m_page_layout.addPageHeader(*header, custom_margins);
 }
 
-void SettingsWidget::updateTabMargins(QScrollArea* scroll_area)
+QWidget* SettingsWidget::addTab(const QString& name, QWidget* const contents, const bool custom_margins)
 {
-	if (!scroll_area->widget()->layout())
+	if (!contents)
+	{
+		Console.Error("Settings tab contents are missing. Tab insertion skipped.");
+		return nullptr;
+	}
+
+	return m_page_layout.addTab(name, *contents, custom_margins);
+}
+
+void SettingsWidget::setTabVisible(QWidget* const tab, const bool is_visible, QWidget* const switch_to)
+{
+	if (!tab)
+	{
 		return;
-
-	if (m_tab_widget->count() == 1)
-	{
-		int horizontal_margin = 0;
-		if (scroll_area->verticalScrollBar()->minimum() < scroll_area->verticalScrollBar()->maximum())
-			horizontal_margin = -1;
-
-		int vertical_margin = 0;
-		if (scroll_area->horizontalScrollBar()->minimum() < scroll_area->horizontalScrollBar()->maximum())
-			vertical_margin = -1;
-
-		if (layoutDirection() == Qt::RightToLeft)
-			scroll_area->widget()->layout()->setContentsMargins(horizontal_margin, 0, 0, vertical_margin);
-		else
-			scroll_area->widget()->layout()->setContentsMargins(0, 0, horizontal_margin, vertical_margin);
 	}
-	else
-	{
-		scroll_area->widget()->layout()->setContentsMargins(-1, -1, -1, -1);
-	}
+
+	m_page_layout.setTabVisible(*tab, is_visible, switch_to);
 }
 
-void SettingsWidget::reflowCheckBoxes(QGridLayout* layout)
+void SettingsWidget::reflowCheckBoxes(QGridLayout* const layout)
 {
+	if (!layout)
+	{
+		Console.Error("Settings checkbox layout is missing. Checkbox reflow skipped.");
+		return;
+	}
+
 	std::vector<QWidget*> widgets;
+	widgets.reserve(static_cast<std::size_t>(layout->count()));
 
 	for (int row = 0; row < layout->rowCount(); row++)
 	{
 		for (int column = 0; column < layout->columnCount(); column++)
 		{
-			QLayoutItem* item = layout->itemAtPosition(row, column);
-			if (item && item->widget())
+			const QLayoutItem* const item = layout->itemAtPosition(row, column);
+			if (!item)
 			{
-				widgets.push_back(item->widget());
-				layout->removeWidget(item->widget());
+				continue;
 			}
+
+			QWidget* const widget = item->widget();
+			if (!widget)
+			{
+				continue;
+			}
+
+			widgets.push_back(widget);
+			layout->removeWidget(widget);
 		}
 	}
 
-	for (size_t i = 0; i < widgets.size(); i++)
+	for (std::size_t index = 0; index < widgets.size(); index++)
 	{
-		int row = static_cast<int>(i / 2);
-		int column = static_cast<int>(i % 2);
-		layout->addWidget(widgets[i], row, column);
+		const int row = static_cast<int>(index / 2);
+		const int column = static_cast<int>(index % 2);
+		layout->addWidget(widgets[index], row, column);
 	}
 }
 
+// NOLINTNEXTLINE(bugprone-suspicious-include)
 #include "moc_SettingsWidget.cpp"

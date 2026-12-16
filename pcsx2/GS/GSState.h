@@ -39,8 +39,10 @@ private:
 	void GIFPackedRegHandlerSTQ(const GIFPackedReg* RESTRICT r);
 	void GIFPackedRegHandlerUV(const GIFPackedReg* RESTRICT r);
 	void GIFPackedRegHandlerUV_Hack(const GIFPackedReg* RESTRICT r);
-	template<u32 prim, u32 adc, bool auto_flush> void GIFPackedRegHandlerXYZF2(const GIFPackedReg* RESTRICT r);
-	template<u32 prim, u32 adc, bool auto_flush> void GIFPackedRegHandlerXYZ2(const GIFPackedReg* RESTRICT r);
+	template <u32 prim, u32 adc, bool auto_flush>
+	void GIFPackedRegHandlerXYZF2(const GIFPackedReg* RESTRICT r);
+	template <u32 prim, u32 adc, bool auto_flush>
+	void GIFPackedRegHandlerXYZ2(const GIFPackedReg* RESTRICT r);
 	void GIFPackedRegHandlerFOG(const GIFPackedReg* RESTRICT r);
 	void GIFPackedRegHandlerA_D(const GIFPackedReg* RESTRICT r);
 	void GIFPackedRegHandlerNOP(const GIFPackedReg* RESTRICT r);
@@ -56,11 +58,14 @@ private:
 	GIFPackedRegHandlerC m_fpGIFPackedRegHandlerSTQRGBAXYZF2[8] = {};
 	GIFPackedRegHandlerC m_fpGIFPackedRegHandlerSTQRGBAXYZ2[8] = {};
 
-	template<u32 prim, bool auto_flush> void GIFPackedRegHandlerSTQRGBAXYZF2(const GIFPackedReg* RESTRICT r, u32 size);
-	template<u32 prim, bool auto_flush> void GIFPackedRegHandlerSTQRGBAXYZ2(const GIFPackedReg* RESTRICT r, u32 size);
+	template <u32 prim, bool auto_flush>
+	void GIFPackedRegHandlerSTQRGBAXYZF2(const GIFPackedReg* RESTRICT r, u32 size);
+	template <u32 prim, bool auto_flush>
+	void GIFPackedRegHandlerSTQRGBAXYZ2(const GIFPackedReg* RESTRICT r, u32 size);
 	void GIFPackedRegHandlerNOP(const GIFPackedReg* RESTRICT r, u32 size);
 
-	template<int i> void ApplyTEX0(GIFRegTEX0& TEX0);
+	template <int i>
+	void ApplyTEX0(GIFRegTEX0& TEX0);
 	void ApplyPRIM(u32 prim);
 
 	void GIFRegHandlerNull(const GIFReg* RESTRICT r);
@@ -69,41 +74,59 @@ private:
 	void GIFRegHandlerST(const GIFReg* RESTRICT r);
 	void GIFRegHandlerUV(const GIFReg* RESTRICT r);
 	void GIFRegHandlerUV_Hack(const GIFReg* RESTRICT r);
-	template<u32 prim, u32 adc, bool auto_flush> void GIFRegHandlerXYZF2(const GIFReg* RESTRICT r);
-	template<u32 prim, u32 adc, bool auto_flush> void GIFRegHandlerXYZ2(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerTEX0(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerCLAMP(const GIFReg* RESTRICT r);
+	template <u32 prim, u32 adc, bool auto_flush>
+	void GIFRegHandlerXYZF2(const GIFReg* RESTRICT r);
+	template <u32 prim, u32 adc, bool auto_flush>
+	void GIFRegHandlerXYZ2(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerTEX0(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerCLAMP(const GIFReg* RESTRICT r);
 	void GIFRegHandlerFOG(const GIFReg* RESTRICT r);
 	void GIFRegHandlerNOP(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerTEX1(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerTEX2(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerXYOFFSET(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerTEX1(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerTEX2(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerXYOFFSET(const GIFReg* RESTRICT r);
 	void GIFRegHandlerPRMODECONT(const GIFReg* RESTRICT r);
 	void GIFRegHandlerPRMODE(const GIFReg* RESTRICT r);
 	void GIFRegHandlerTEXCLUT(const GIFReg* RESTRICT r);
 	void GIFRegHandlerSCANMSK(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerMIPTBP1(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerMIPTBP2(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerMIPTBP1(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerMIPTBP2(const GIFReg* RESTRICT r);
 	void GIFRegHandlerTEXA(const GIFReg* RESTRICT r);
 	void GIFRegHandlerFOGCOL(const GIFReg* RESTRICT r);
 	void GIFRegHandlerTEXFLUSH(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerSCISSOR(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerALPHA(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerSCISSOR(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerALPHA(const GIFReg* RESTRICT r);
 	void GIFRegHandlerDIMX(const GIFReg* RESTRICT r);
 	void GIFRegHandlerDTHE(const GIFReg* RESTRICT r);
 	void GIFRegHandlerCOLCLAMP(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerTEST(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerTEST(const GIFReg* RESTRICT r);
 	void GIFRegHandlerPABE(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerFBA(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerFRAME(const GIFReg* RESTRICT r);
-	template<int i> void GIFRegHandlerZBUF(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerFBA(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerFRAME(const GIFReg* RESTRICT r);
+	template <int i>
+	void GIFRegHandlerZBUF(const GIFReg* RESTRICT r);
 	void GIFRegHandlerBITBLTBUF(const GIFReg* RESTRICT r);
 	void GIFRegHandlerTRXPOS(const GIFReg* RESTRICT r);
 	void GIFRegHandlerTRXREG(const GIFReg* RESTRICT r);
 	void GIFRegHandlerTRXDIR(const GIFReg* RESTRICT r);
 	void GIFRegHandlerHWREG(const GIFReg* RESTRICT r);
+	void GIFRegHandlerPrivateTextureControl(const GIFReg* RESTRICT r);
+	void GIFRegHandlerPrivateTextureData(const GIFReg* RESTRICT r);
 
-	template<bool auto_flush> void SetPrimHandlers();
+	template <bool auto_flush>
+	void SetPrimHandlers();
 
 	struct GSTransferBuffer
 	{
@@ -132,7 +155,7 @@ protected:
 	GSVertex m_v = {};
 	float m_q = 1.0f;
 	GSVector4i m_xyof = {};
-	int  m_used_buffers_idx = 0;
+	int m_used_buffers_idx = 0;
 	int m_current_buffer_idx = 0;
 	bool m_recent_buffer_switch = false;
 	u32 m_max_vertex_count;
@@ -186,12 +209,14 @@ protected:
 
 	void GrowVertexBuffer();
 	bool IsAutoFlushDraw(u32 prim, int& tex_layer);
-	template<u32 prim> void HandleAutoFlush();
+	template <u32 prim>
+	void HandleAutoFlush();
 	bool EarlyDetectShuffle(u32 prim);
 	void CheckCLUTValidity(u32 prim);
 	bool CheckOverlapVerts(u32 n);
 
-	template <u32 prim, bool auto_flush> void VertexKick(u32 skip);
+	template <u32 prim, bool auto_flush>
+	void VertexKick(u32 skip);
 
 	// following functions need m_vt to be initialized
 
@@ -206,15 +231,15 @@ protected:
 	{
 		enum UsesBoundary
 		{
-			USES_BOUNDARY_LEFT   = 1 << 0,
-			USES_BOUNDARY_TOP    = 1 << 1,
-			USES_BOUNDARY_RIGHT  = 1 << 2,
+			USES_BOUNDARY_LEFT = 1 << 0,
+			USES_BOUNDARY_TOP = 1 << 1,
+			USES_BOUNDARY_RIGHT = 1 << 2,
 			USES_BOUNDARY_BOTTOM = 1 << 3,
 			USES_BOUNDARY_U = USES_BOUNDARY_LEFT | USES_BOUNDARY_RIGHT,
 			USES_BOUNDARY_V = USES_BOUNDARY_TOP | USES_BOUNDARY_BOTTOM,
 		};
 		GSVector4i coverage; ///< Part of the texture used
-		u8 uses_boundary;    ///< Whether or not the usage touches the left, top, right, or bottom edge (and therefore needs wrap modes preserved)
+		u8 uses_boundary; ///< Whether or not the usage touches the left, top, right, or bottom edge (and therefore needs wrap modes preserved)
 	};
 	TextureMinMaxResult GetTextureMinMax(GIFRegTEX0 TEX0, GIFRegCLAMP CLAMP, bool linear, bool clamp_to_tsize);
 	bool TryAlphaTest(u32& fm, u32& zm);
@@ -230,22 +255,22 @@ protected:
 
 	// Utility functions for getting position/texture coordinates.
 	GSVector4 GetXYWindow(const GSVertex& v);
-	template<bool fst>
+	template <bool fst>
 	GSVector4 GetTexCoordsImpl(const GSVertex& v, float q);
-	template<bool fst>
+	template <bool fst>
 	GSVector4 GetTexCoordsImpl(const GSVertex& v);
 	GSVector4 GetTexCoords(const GSVertex& v, float q);
 	GSVector4 GetTexCoords(const GSVertex& v);
 
 	// Utility functions to detect and get corners of quads.
-	template<u32 primclass, bool tme = false, bool fst = false>
+	template <u32 primclass, bool tme = false, bool fst = false>
 	static bool GetQuadCornersImpl(const GSVertex* v, const u16* i, GSVertex& vout0, GSVertex& vout1);
 	bool GetQuadCorners(const GSVertex* v, const u16* i, GSVertex& vout0, GSVertex& vout1);
 
 	// Utility functions to get window/texture coordinates of a quad.
-	template<u32 primclass>
+	template <u32 primclass>
 	void GetQuadBBoxWindowImpl(const GSVertex& v0, const GSVertex& v1, GSVector4& xyout);
-	template<u32 primclass, bool tme = false, bool fst = false>
+	template <u32 primclass, bool tme = false, bool fst = false>
 	void GetQuadBBoxWindowImpl(const GSVertex& v0, const GSVertex& v1, GSVector4& xyout, GSVector4& texout, bool keep_tex_order = true);
 	void GetQuadBBoxWindow(const GSVertex& v0, const GSVertex& v1, GSVector4& xyout);
 	void GetQuadBBoxWindow(const GSVertex& v0, const GSVertex& v1, GSVector4& xyout, GSVector4& texout, bool keep_tex_order = true);
@@ -283,6 +308,29 @@ public:
 	GIFPath m_path[4] = {};
 	const GIFRegPRIM* PRIM = nullptr;
 	GSPrivRegSet* m_regs = nullptr;
+	struct PrivateIndexedTexture
+	{
+		static constexpr u32 WIDTH = 256;
+		static constexpr u32 HEIGHT = 384;
+		static constexpr u32 BYTE_SIZE = WIDTH * HEIGHT;
+		static constexpr u32 SAMPLE_HEIGHT = 512;
+		alignas(64) std::array<u8, WIDTH * SAMPLE_HEIGHT> indices;
+		bool full_view = false;
+		u32 UploadSize() const { return full_view ? WIDTH * SAMPLE_HEIGHT : BYTE_SIZE; }
+		void FinishUpload();
+		u32 written = 0;
+		u32 contexts = 0;
+	};
+
+	void DiscardPrivateTexture();
+	std::shared_ptr<const PrivateIndexedTexture> GetBoundPrivateTexture(const GIFRegTEX0& tex0) const;
+	u64 GetPrivateTextureGeneration() const { return m_private_texture_generation; }
+
+private:
+	std::shared_ptr<PrivateIndexedTexture> m_private_texture;
+	u64 m_private_texture_generation = 0;
+
+public:
 	GSLocalMemory m_mem;
 	GSDrawingEnvironment m_env = {};
 	GSDrawingEnvironment m_prev_env = {};
@@ -320,25 +368,25 @@ public:
 	static u64 s_transfer_n;
 
 	GSPerfMon m_perfmon_frame; // Track stats across a frame.
-	GSPerfMon m_perfmon_draw;  // Track stats across a draw.
-	
-	void IncDraw();
-	
-	static constexpr u32 STATE_VERSION = 9;
+	GSPerfMon m_perfmon_draw; // Track stats across a draw.
 
-	#define PRIM_REG_MASK 0x7FF
-	#define MIPTBP_REG_MASK ((1ULL << 60) - 1ULL)
-	#define CLAMP_REG_MASK ((1ULL << 44) - 1ULL)
-	#define TEX1_REG_MASK 0xFFF001803FDULL
-	#define XYOFFSET_REG_MASK 0x0000FFFF0000FFFFULL
-	#define TEXA_REG_MASK 0xFF000080FFULL
-	#define FOGCOL_REG_MASK 0xFFFFFF
-	#define SCISSOR_REG_MASK 0x7FF07FF07FF07FFULL
-	#define ALPHA_REG_MASK 0xFF000000FFULL
-	#define DIMX_REG_MASK 0x7777777777777777ULL
-	#define FRAME_REG_MASK 0xFFFFFFFF3F3F01FFULL
-	#define ZBUF_REG_MASK 0x10F0001FFULL
-	#define TEST_REG_MASK 0x7FFFF
+	void IncDraw();
+
+	static constexpr u32 STATE_VERSION = 11;
+
+#define PRIM_REG_MASK 0x7FF
+#define MIPTBP_REG_MASK ((1ULL << 60) - 1ULL)
+#define CLAMP_REG_MASK ((1ULL << 44) - 1ULL)
+#define TEX1_REG_MASK 0xFFF001803FDULL
+#define XYOFFSET_REG_MASK 0x0000FFFF0000FFFFULL
+#define TEXA_REG_MASK 0xFF000080FFULL
+#define FOGCOL_REG_MASK 0xFFFFFF
+#define SCISSOR_REG_MASK 0x7FF07FF07FF07FFULL
+#define ALPHA_REG_MASK 0xFF000000FFULL
+#define DIMX_REG_MASK 0x7777777777777777ULL
+#define FRAME_REG_MASK 0xFFFFFFFF3F3F01FFULL
+#define ZBUF_REG_MASK 0x10F0001FFULL
+#define TEST_REG_MASK 0x7FFFF
 
 	enum REG_DIRTY
 	{
@@ -379,7 +427,7 @@ public:
 		SAVESTATE = 1 << 10,
 		LOADSTATE = 1 << 11,
 		AUTOFLUSH = 1 << 12,
-		VSYNC  = 1 << 13,
+		VSYNC = 1 << 13,
 		GSREOPEN = 1 << 14,
 		VERTEXCOUNT = 1 << 15,
 	};
@@ -416,7 +464,7 @@ public:
 			GSVector2i framebufferOffsets;
 			GSVector4i framebufferRect;
 
-			__fi int Block() const { return FBP << 5; }
+			PCSX2_FORCE_INLINE int Block() const { return FBP << 5; }
 		};
 
 		int videomode = 0;
@@ -437,7 +485,7 @@ public:
 		void EnableDisplays(GSRegPMODE pmode, GSRegSMODE2 smode2, bool smodetoggle);
 
 		void CheckSameSource();
-		
+
 		bool FrameWrap();
 
 		// If the start point of both frames match, we can do a single read
@@ -525,7 +573,8 @@ public:
 	void WriteCSR(u32 csr) { m_regs->CSR.U32[1] = csr; }
 	void ReadFIFO(u8* mem, int size);
 	void ReadLocalMemoryUnsync(u8* mem, int qwc, GIFRegBITBLTBUF BITBLTBUF, GIFRegTRXPOS TRXPOS, GIFRegTRXREG TRXREG);
-	template<int index> void Transfer(const u8* mem, u32 size);
+	template <int index>
+	void Transfer(const u8* mem, u32 size);
 	int Freeze(freezeData* fd, bool sizeonly);
 	int Defrost(const freezeData* fd);
 
@@ -536,8 +585,8 @@ public:
 	void DumpVertices(const std::string& filename);
 	void DumpTransferList(const std::string& filename);
 	void DumpTransferImages();
-	
-	template<bool shuffle_check>
+
+	template <bool shuffle_check>
 	bool TrianglesAreQuadsImpl();
 	bool TrianglesAreQuads(bool shuffle_check = false);
 	template <u32 primclass>

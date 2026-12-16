@@ -10,25 +10,25 @@
 namespace SPU2
 {
 #ifdef PCSX2_DEVBUILD
-	__fi static bool MsgToConsole()
+	PCSX2_FORCE_INLINE static bool MsgToConsole()
 	{
 		return EmuConfig.SPU2.DebugEnabled;
 	}
 
-	__fi static bool MsgKeyOnOff() { return EmuConfig.SPU2.MsgKeyOnOff; }
-	__fi static bool MsgVoiceOff() { return EmuConfig.SPU2.MsgVoiceOff; }
-	__fi static bool MsgDMA() { return EmuConfig.SPU2.MsgDMA; }
-	__fi static bool MsgAutoDMA() { return EmuConfig.SPU2.MsgAutoDMA; }
-	__fi static bool MsgCache() { return EmuConfig.SPU2.MsgCache; }
+	PCSX2_FORCE_INLINE static bool MsgKeyOnOff() { return EmuConfig.SPU2.MsgKeyOnOff; }
+	PCSX2_FORCE_INLINE static bool MsgVoiceOff() { return EmuConfig.SPU2.MsgVoiceOff; }
+	PCSX2_FORCE_INLINE static bool MsgDMA() { return EmuConfig.SPU2.MsgDMA; }
+	PCSX2_FORCE_INLINE static bool MsgAutoDMA() { return EmuConfig.SPU2.MsgAutoDMA; }
+	PCSX2_FORCE_INLINE static bool MsgCache() { return EmuConfig.SPU2.MsgCache; }
 
-	__fi static bool AccessLog() { return EmuConfig.SPU2.AccessLog; }
-	__fi static bool DMALog() { return EmuConfig.SPU2.DMALog; }
-	__fi static bool WaveLog() { return EmuConfig.SPU2.WaveLog; }
+	PCSX2_FORCE_INLINE static bool AccessLog() { return EmuConfig.SPU2.AccessLog; }
+	PCSX2_FORCE_INLINE static bool DMALog() { return EmuConfig.SPU2.DMALog; }
+	PCSX2_FORCE_INLINE static bool WaveLog() { return EmuConfig.SPU2.WaveLog; }
 
-	__fi static bool CoresDump() { return EmuConfig.SPU2.CoresDump; }
-	__fi static bool MemDump() { return EmuConfig.SPU2.MemDump; }
-	__fi static bool RegDump() { return EmuConfig.SPU2.RegDump; }
-	__fi static bool VisualDebug() { return EmuConfig.SPU2.VisualDebugEnabled; }
+	PCSX2_FORCE_INLINE static bool CoresDump() { return EmuConfig.SPU2.CoresDump; }
+	PCSX2_FORCE_INLINE static bool MemDump() { return EmuConfig.SPU2.MemDump; }
+	PCSX2_FORCE_INLINE static bool RegDump() { return EmuConfig.SPU2.RegDump; }
+	PCSX2_FORCE_INLINE static bool VisualDebug() { return EmuConfig.SPU2.VisualDebugEnabled; }
 
 	extern void OpenFileLog();
 	extern void CloseFileLog();
@@ -40,26 +40,26 @@ namespace SPU2
 	extern void WriteRegLog(const char* action, u32 rmem, u16 value);
 
 #else
-	__fi static constexpr bool MsgToConsole() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool MsgToConsole() { return false; }
 
-	__fi static constexpr bool MsgKeyOnOff() { return false; }
-	__fi static constexpr bool MsgVoiceOff() { return false; }
-	__fi static constexpr bool MsgDMA() { return false; }
-	__fi static constexpr bool MsgAutoDMA() { return false; }
-	__fi static constexpr bool MsgOverruns() { return false; }
-	__fi static constexpr bool MsgCache() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool MsgKeyOnOff() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool MsgVoiceOff() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool MsgDMA() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool MsgAutoDMA() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool MsgOverruns() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool MsgCache() { return false; }
 
-	__fi static constexpr bool AccessLog() { return false; }
-	__fi static constexpr bool DMALog() { return false; }
-	__fi static constexpr bool WaveLog() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool AccessLog() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool DMALog() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool WaveLog() { return false; }
 
-	__fi static constexpr bool CoresDump() { return false; }
-	__fi static constexpr bool MemDump() { return false; }
-	__fi static constexpr bool RegDump() { return false; }
-	__fi static constexpr bool VisualDebug() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool CoresDump() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool MemDump() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool RegDump() { return false; }
+	PCSX2_FORCE_INLINE static constexpr bool VisualDebug() { return false; }
 
-	__fi static void FileLog(const char* fmt, ...) {}
-	__fi static void ConLog(const char* fmt, ...) {}
+	PCSX2_FORCE_INLINE static void FileLog(const char* fmt, ...) {}
+	PCSX2_FORCE_INLINE static void ConLog(const char* fmt, ...) {}
 #endif
 } // namespace SPU2
 

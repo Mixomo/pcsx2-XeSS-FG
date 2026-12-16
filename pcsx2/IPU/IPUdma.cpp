@@ -10,8 +10,8 @@ IPUDMAStatus IPU1Status;
 
 void ipuDmaReset()
 {
-	IPU1Status.InProgress	= false;
-	IPU1Status.DMAFinished	= true;
+	IPU1Status.InProgress = false;
+	IPU1Status.DMAFinished = true;
 }
 
 bool SaveStateBase::ipuDmaFreeze()
@@ -23,12 +23,13 @@ bool SaveStateBase::ipuDmaFreeze()
 	return IsOkay();
 }
 
-static __fi int IPU1chain() {
+static PCSX2_FORCE_INLINE int IPU1chain()
+{
 
 	int totalqwc = 0;
 
 	int qwc = ipu1ch.qwc;
-	u32 *pMem;
+	u32* pMem;
 
 	pMem = (u32*)dmaGetAddr(ipu1ch.madr, false);
 
@@ -55,7 +56,7 @@ static __fi int IPU1chain() {
 
 void IPU1dma()
 {
-	if(!ipu1ch.chcr.STR || ipu1ch.chcr.MOD == 2)
+	if (!ipu1ch.chcr.STR || ipu1ch.chcr.MOD == 2)
 	{
 		//We MUST stop the IPU from trying to fill the FIFO with more data if the DMA has been suspended
 		//if we don't, we risk causing the data to go out of sync with the fifo and we end up losing some!
@@ -89,7 +90,7 @@ void IPU1dma()
 		if (IPU1Status.DMAFinished)
 			DevCon.Warning("IPU1 DMA Somehow reading tag when finished??");
 
-		tDMA_TAG* ptag = dmaGetAddr(ipu1ch.tadr, false);  //Set memory pointer to TADR
+		tDMA_TAG* ptag = dmaGetAddr(ipu1ch.tadr, false); //Set memory pointer to TADR
 
 		if (!ipu1ch.transfer("IPU1", ptag))
 		{
@@ -99,7 +100,8 @@ void IPU1dma()
 
 		tagcycles += 1; // Add 1 cycles from the QW read for the tag
 
-		if (ipu1ch.chcr.TTE) DevCon.Warning("TTE?");
+		if (ipu1ch.chcr.TTE)
+			DevCon.Warning("TTE?");
 
 		IPU1Status.DMAFinished = hwDmacSrcChain(ipu1ch, ptag->ID);
 
@@ -117,15 +119,15 @@ void IPU1dma()
 		totalqwc += IPU1chain();
 
 	// Nothing has been processed except maybe a tag, or the DMA is ending
-	if(totalqwc == 0 || (IPU1Status.DMAFinished && !IPU1Status.InProgress))
+	if (totalqwc == 0 || (IPU1Status.DMAFinished && !IPU1Status.InProgress))
 	{
 		totalqwc = std::max(4, totalqwc) + tagcycles;
 		IPU_INT_TO(totalqwc * BIAS);
 	}
 	else
 	{
-			cpuRegs.eCycle[4] = 0x9999;
-			CPU_SET_DMASTALL(DMAC_TO_IPU, true);
+		cpuRegs.eCycle[4] = 0x9999;
+		CPU_SET_DMASTALL(DMAC_TO_IPU, true);
 	}
 
 	if (IPUCoreStatus.WaitingOnIPUTo && g_BP.IFC >= 1)
@@ -139,7 +141,7 @@ void IPU1dma()
 
 void IPU0dma()
 {
-	if(!ipuRegs.ctrl.OFC)
+	if (!ipuRegs.ctrl.OFC)
 	{
 		// This shouldn't happen.
 		if (IPUCoreStatus.WaitingOnIPUFrom)
@@ -169,7 +171,7 @@ void IPU0dma()
 	pxAssert(!(ipu0ch.chcr.TTE));
 
 	IPU_LOG("dmaIPU0 chcr = %lx, madr = %lx, qwc  = %lx",
-	        ipu0ch.chcr._u32, ipu0ch.madr, ipu0ch.qwc);
+		ipu0ch.chcr._u32, ipu0ch.madr, ipu0ch.qwc);
 
 	pxAssert(ipu0ch.chcr.MOD == NORMAL_MODE);
 
@@ -181,7 +183,7 @@ void IPU0dma()
 	ipu0ch.madr += readsize << 4;
 	ipu0ch.qwc -= readsize;
 
-	if (dmacRegs.ctrl.STS == STS_fromIPU)   // STS == fromIPU
+	if (dmacRegs.ctrl.STS == STS_fromIPU) // STS == fromIPU
 	{
 		//DevCon.Warning("fromIPU Stall Control");
 		dmacRegs.stadr.ADDR = ipu0ch.madr;
@@ -199,11 +201,11 @@ void IPU0dma()
 	}
 }
 
-__fi void dmaIPU0() // fromIPU
+PCSX2_FORCE_INLINE void dmaIPU0() // fromIPU
 {
 	//if (dmacRegs.ctrl.STS == STS_fromIPU) DevCon.Warning("DMA Stall enabled on IPU0");
 
-	if (dmacRegs.ctrl.STS == STS_fromIPU)   // STS == fromIPU - Initial settings
+	if (dmacRegs.ctrl.STS == STS_fromIPU) // STS == fromIPU - Initial settings
 		dmacRegs.stadr.ADDR = ipu0ch.madr;
 
 	CPU_SET_DMASTALL(DMAC_FROM_IPU, false);
@@ -229,15 +231,15 @@ __fi void dmaIPU0() // fromIPU
 	}
 }
 
-__fi void dmaIPU1() // toIPU
+PCSX2_FORCE_INLINE void dmaIPU1() // toIPU
 {
 	IPU_LOG("IPU1DMAStart QWC %x, MADR %x, CHCR %x, TADR %x", ipu1ch.qwc, ipu1ch.madr, ipu1ch.chcr._u32, ipu1ch.tadr);
 	CPU_SET_DMASTALL(DMAC_TO_IPU, false);
 
-	if (ipu1ch.chcr.MOD == CHAIN_MODE)  //Chain Mode
+	if (ipu1ch.chcr.MOD == CHAIN_MODE) //Chain Mode
 	{
 		IPU_LOG("Setting up IPU1 Chain mode");
-		if(ipu1ch.qwc == 0)
+		if (ipu1ch.qwc == 0)
 		{
 			IPU1Status.InProgress = false;
 			IPU1Status.DMAFinished = false;
@@ -258,9 +260,9 @@ __fi void dmaIPU1() // toIPU
 	}
 	else // Normal Mode
 	{
-			IPU_LOG("Setting up IPU1 Normal mode");
-			IPU1Status.InProgress = true;
-			IPU1Status.DMAFinished = true;
+		IPU_LOG("Setting up IPU1 Normal mode");
+		IPU1Status.InProgress = true;
+		IPU1Status.DMAFinished = true;
 	}
 
 	IPU1dma();
@@ -275,7 +277,7 @@ void ipu0Interrupt()
 {
 	IPU_LOG("ipu0Interrupt: %llx", cpuRegs.cycle);
 
-	if(ipu0ch.qwc > 0)
+	if (ipu0ch.qwc > 0)
 	{
 		IPU0dma();
 		return;
@@ -287,11 +289,11 @@ void ipu0Interrupt()
 	DMA_LOG("IPU0 DMA End");
 }
 
-__fi void ipu1Interrupt()
+PCSX2_FORCE_INLINE void ipu1Interrupt()
 {
 	IPU_LOG("ipu1Interrupt %llx:", cpuRegs.cycle);
 
-	if(!IPU1Status.DMAFinished || IPU1Status.InProgress)  //Sanity Check
+	if (!IPU1Status.DMAFinished || IPU1Status.InProgress) //Sanity Check
 	{
 		IPU1dma();
 		return;

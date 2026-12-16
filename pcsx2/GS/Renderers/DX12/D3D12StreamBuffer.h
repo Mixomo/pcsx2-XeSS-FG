@@ -26,21 +26,21 @@ public:
 	// gpu_backed_buffer specifies if a second buffer should be created in the default heap.
 	bool Create(u32 size, bool gpu_backed_buffer = false);
 
-	__fi bool IsValid() const { return static_cast<bool>(m_buffer_upload); }
-	__fi ID3D12Resource* GetBuffer() const
+	PCSX2_FORCE_INLINE bool IsValid() const { return static_cast<bool>(m_buffer_upload); }
+	PCSX2_FORCE_INLINE ID3D12Resource* GetBuffer() const
 	{
 		// This function is currently only used for textures, which already need to bt copied to a texture resource.
 		// For now, assert that gpu_backed_buffer was false.
 		pxAssert(m_buffer_default == nullptr);
 		return m_buffer_upload.get();
 	}
-	__fi D3D12_GPU_VIRTUAL_ADDRESS GetGPUPointer() const { return m_gpu_pointer; }
-	__fi void* GetHostPointer() const { return m_host_pointer; }
-	__fi void* GetCurrentHostPointer() const { return m_host_pointer + m_current_offset; }
-	__fi D3D12_GPU_VIRTUAL_ADDRESS GetCurrentGPUPointer() const { return m_gpu_pointer + m_current_offset; }
-	__fi u32 GetSize() const { return m_size; }
-	__fi u32 GetCurrentOffset() const { return m_current_offset; }
-	__fi u32 GetCurrentSpace() const { return m_current_space; }
+	PCSX2_FORCE_INLINE D3D12_GPU_VIRTUAL_ADDRESS GetGPUPointer() const { return m_gpu_pointer; }
+	PCSX2_FORCE_INLINE void* GetHostPointer() const { return m_host_pointer; }
+	PCSX2_FORCE_INLINE void* GetCurrentHostPointer() const { return m_host_pointer + m_current_offset; }
+	PCSX2_FORCE_INLINE D3D12_GPU_VIRTUAL_ADDRESS GetCurrentGPUPointer() const { return m_gpu_pointer + m_current_offset; }
+	PCSX2_FORCE_INLINE u32 GetSize() const { return m_size; }
+	PCSX2_FORCE_INLINE u32 GetCurrentOffset() const { return m_current_offset; }
+	PCSX2_FORCE_INLINE u32 GetCurrentSpace() const { return m_current_space; }
 
 	bool ReserveMemory(u32 num_bytes, u32 alignment);
 	void CommitMemory(u32 final_num_bytes);

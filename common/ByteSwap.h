@@ -11,7 +11,7 @@
 #endif
 
 template <typename T>
-T ByteSwap(T value)
+[[nodiscard]] T ByteSwap(const T value)
 {
 	if constexpr (std::is_signed_v<T>)
 	{

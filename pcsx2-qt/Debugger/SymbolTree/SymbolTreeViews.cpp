@@ -8,20 +8,22 @@
 #include "Debugger/SymbolTree/NewSymbolDialogs.h"
 #include "Debugger/SymbolTree/SymbolTreeDelegates.h"
 
+#include <QtCore/QPersistentModelIndex>
 #include <QtGui/QActionGroup>
 #include <QtGui/QClipboard>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QScrollBar>
 
+#include <algorithm>
+#include <array>
+#include <utility>
+
 static bool testName(const QString& name, const QString& filter);
 
-SymbolTreeView::SymbolTreeView(
-	u32 flags,
-	s32 symbol_address_alignment,
-	const DebuggerViewParameters& parameters)
+SymbolTreeView::SymbolTreeView(Options options, const DebuggerViewParameters& parameters)
 	: DebuggerView(parameters, MONOSPACE_FONT)
-	, m_flags(flags)
-	, m_symbol_address_alignment(symbol_address_alignment)
+	, m_flags(options.flags)
+	, m_symbol_address_alignment(options.symbol_address_alignment)
 	, m_group_by_module(cpu().getCpuType() == BREAKPOINT_IOP)
 {
 	m_ui.setupUi(this);
@@ -97,7 +99,7 @@ bool SymbolTreeView::fromJson(const JsonValueWrapper& json)
 	bool needs_reset = false;
 	bool needs_update = false;
 
-	auto show_size_column = json.value().FindMember("showSizeColumn");
+	const rapidjson::Value::ConstMemberIterator show_size_column = json.value().FindMember("showSizeColumn");
 	if (show_size_column != json.value().MemberEnd() && show_size_column->value.IsBool())
 	{
 		needs_reset |= show_size_column->value.GetBool() != m_show_size_column;
@@ -106,21 +108,21 @@ bool SymbolTreeView::fromJson(const JsonValueWrapper& json)
 
 	if (m_flags & ALLOW_GROUPING)
 	{
-		auto group_by_module = json.value().FindMember("groupByModule");
+		const rapidjson::Value::ConstMemberIterator group_by_module = json.value().FindMember("groupByModule");
 		if (group_by_module != json.value().MemberEnd() && group_by_module->value.IsBool())
 		{
 			needs_reset |= group_by_module->value.GetBool() != m_group_by_module;
 			m_group_by_module = group_by_module->value.GetBool();
 		}
 
-		auto group_by_section = json.value().FindMember("groupBySection");
+		const rapidjson::Value::ConstMemberIterator group_by_section = json.value().FindMember("groupBySection");
 		if (group_by_section != json.value().MemberEnd() && group_by_section->value.IsBool())
 		{
 			needs_reset |= group_by_section->value.GetBool() != m_group_by_section;
 			m_group_by_section = group_by_section->value.GetBool();
 		}
 
-		auto group_by_source_file = json.value().FindMember("groupBySourceFile");
+		const rapidjson::Value::ConstMemberIterator group_by_source_file = json.value().FindMember("groupBySourceFile");
 		if (group_by_source_file != json.value().MemberEnd() && group_by_source_file->value.IsBool())
 		{
 			needs_reset |= group_by_source_file->value.GetBool() != m_group_by_source_file;
@@ -130,7 +132,7 @@ bool SymbolTreeView::fromJson(const JsonValueWrapper& json)
 
 	if (m_flags & ALLOW_SORTING_BY_IF_TYPE_IS_KNOWN)
 	{
-		auto sort_by_if_type_is_known = json.value().FindMember("sortByIfTypeIsKnown");
+		const rapidjson::Value::ConstMemberIterator sort_by_if_type_is_known = json.value().FindMember("sortByIfTypeIsKnown");
 		if (sort_by_if_type_is_known != json.value().MemberEnd() && sort_by_if_type_is_known->value.IsBool())
 		{
 			needs_reset |= sort_by_if_type_is_known->value.GetBool() != m_sort_by_if_type_is_known;
@@ -140,11 +142,11 @@ bool SymbolTreeView::fromJson(const JsonValueWrapper& json)
 
 	if (m_flags & ALLOW_TYPE_ACTIONS)
 	{
-		auto integer_base = json.value().FindMember("integerBase");
+		const rapidjson::Value::ConstMemberIterator integer_base = json.value().FindMember("integerBase");
 		if (integer_base != json.value().MemberEnd() && integer_base->value.IsInt())
 			needs_update |= m_display_options.setIntegerBase(integer_base->value.GetInt());
 
-		auto show_leading_zeroes = json.value().FindMember("showLeadingZeroes");
+		const rapidjson::Value::ConstMemberIterator show_leading_zeroes = json.value().FindMember("showLeadingZeroes");
 		if (show_leading_zeroes != json.value().MemberEnd() && show_leading_zeroes->value.IsBool())
 			needs_update |= m_display_options.setShowLeadingZeroes(show_leading_zeroes->value.GetBool());
 	}
@@ -203,9 +205,12 @@ void SymbolTreeView::updateVisibleNodes(bool update_hashes)
 	// Enumerate visible symbol nodes.
 	std::vector<const SymbolTreeNode*> nodes;
 	QModelIndex index = m_ui.treeView->indexAt(m_ui.treeView->rect().topLeft());
-	while (m_ui.treeView->visualRect(index).intersects(m_ui.treeView->viewport()->rect()))
+	while (index.isValid() && m_ui.treeView->visualRect(index).intersects(m_ui.treeView->viewport()->rect()))
 	{
-		nodes.emplace_back(m_model->nodeFromIndex(index));
+		const SymbolTreeNode* node = m_model->nodeFromIndex(index);
+		if (!node)
+			break;
+		nodes.emplace_back(node);
 		index = m_ui.treeView->indexBelow(index);
 	}
 
@@ -229,16 +234,18 @@ void SymbolTreeView::expandGroups(QModelIndex index)
 	if (!m_model)
 		return;
 
-	SymbolTreeNode* node = m_model->nodeFromIndex(index);
+	const SymbolTreeNode* node = m_model->nodeFromIndex(index);
+	if (!node)
+		return;
 	if (node->tag == SymbolTreeNode::OBJECT)
 		return;
 
 	m_ui.treeView->expand(index);
 
-	int child_count = m_model->rowCount(index);
+	const int child_count = m_model->rowCount(index);
 	for (int i = 0; i < child_count; i++)
 	{
-		QModelIndex child = m_model->index(i, 0, index);
+		const QModelIndex child = m_model->index(i, 0, index);
 		expandGroups(child);
 	}
 }
@@ -249,13 +256,13 @@ void SymbolTreeView::setupTree()
 	m_model->setDisplayOptions(m_display_options);
 	m_ui.treeView->setModel(m_model);
 
-	auto location_delegate = new SymbolTreeLocationDelegate(cpu(), m_symbol_address_alignment, this);
+	SymbolTreeLocationDelegate* const location_delegate = new SymbolTreeLocationDelegate(cpu(), m_symbol_address_alignment, this);
 	m_ui.treeView->setItemDelegateForColumn(SymbolTreeModel::LOCATION, location_delegate);
 
-	auto type_delegate = new SymbolTreeTypeDelegate(cpu(), this);
+	SymbolTreeTypeDelegate* const type_delegate = new SymbolTreeTypeDelegate(cpu(), this);
 	m_ui.treeView->setItemDelegateForColumn(SymbolTreeModel::TYPE, type_delegate);
 
-	auto value_delegate = new SymbolTreeValueDelegate(cpu(), this);
+	SymbolTreeValueDelegate* const value_delegate = new SymbolTreeValueDelegate(cpu(), this);
 	m_ui.treeView->setItemDelegateForColumn(SymbolTreeModel::VALUE, value_delegate);
 
 	m_ui.treeView->setAlternatingRowColors(true);
@@ -270,37 +277,52 @@ std::unique_ptr<SymbolTreeNode> SymbolTreeView::buildTree(const ccc::SymbolDatab
 {
 	std::vector<SymbolWork> symbols = getSymbols(m_ui.filterBox->text(), database);
 
-	auto source_file_comparator = [](const SymbolWork& lhs, const SymbolWork& rhs) -> bool {
-		if (lhs.source_file)
-			return rhs.source_file && lhs.source_file->handle() < rhs.source_file->handle();
-		else
-			return rhs.source_file;
+	struct SourceFileLess
+	{
+		bool operator()(const SymbolWork& lhs, const SymbolWork& rhs) const
+		{
+			if (!lhs.source_file)
+				return rhs.source_file != nullptr;
+			if (!rhs.source_file)
+				return false;
+			return lhs.source_file->handle() < rhs.source_file->handle();
+		}
 	};
 
-	auto section_comparator = [](const SymbolWork& lhs, const SymbolWork& rhs) -> bool {
-		if (lhs.section)
-			return rhs.section && lhs.section->handle() < rhs.section->handle();
-		else
-			return rhs.section;
+	struct SectionLess
+	{
+		bool operator()(const SymbolWork& lhs, const SymbolWork& rhs) const
+		{
+			if (!lhs.section)
+				return rhs.section != nullptr;
+			if (!rhs.section)
+				return false;
+			return lhs.section->handle() < rhs.section->handle();
+		}
 	};
 
-	auto module_comparator = [](const SymbolWork& lhs, const SymbolWork& rhs) -> bool {
-		if (lhs.module_symbol)
-			return rhs.module_symbol && lhs.module_symbol->handle() < rhs.module_symbol->handle();
-		else
-			return rhs.module_symbol;
+	struct ModuleLess
+	{
+		bool operator()(const SymbolWork& lhs, const SymbolWork& rhs) const
+		{
+			if (!lhs.module_symbol)
+				return rhs.module_symbol != nullptr;
+			if (!rhs.module_symbol)
+				return false;
+			return lhs.module_symbol->handle() < rhs.module_symbol->handle();
+		}
 	};
 
 	// Sort all of the symbols so that we can iterate over them in order and
 	// build a tree.
 	if (m_group_by_source_file)
-		std::stable_sort(symbols.begin(), symbols.end(), source_file_comparator);
+		std::stable_sort(symbols.begin(), symbols.end(), SourceFileLess{});
 
 	if (m_group_by_section)
-		std::stable_sort(symbols.begin(), symbols.end(), section_comparator);
+		std::stable_sort(symbols.begin(), symbols.end(), SectionLess{});
 
 	if (m_group_by_module)
-		std::stable_sort(symbols.begin(), symbols.end(), module_comparator);
+		std::stable_sort(symbols.begin(), symbols.end(), ModuleLess{});
 
 	std::unique_ptr<SymbolTreeNode> root = std::make_unique<SymbolTreeNode>();
 	root->tag = SymbolTreeNode::ROOT;
@@ -319,6 +341,8 @@ std::unique_ptr<SymbolTreeNode> SymbolTreeView::buildTree(const ccc::SymbolDatab
 	for (SymbolWork& work : symbols)
 	{
 		std::unique_ptr<SymbolTreeNode> node = buildNode(work, database);
+		if (!node)
+			continue;
 
 		if (m_group_by_source_file)
 		{
@@ -353,8 +377,8 @@ std::unique_ptr<SymbolTreeNode> SymbolTreeView::groupBySourceFile(
 	SymbolTreeNode*& prev_group,
 	const SymbolWork*& prev_work)
 {
-	bool group_exists =
-		prev_group &&
+	const bool group_exists =
+		prev_group && prev_work &&
 		child_work.source_file == prev_work->source_file &&
 		(!m_group_by_section || child_work.section == prev_work->section) &&
 		(!m_group_by_module || child_work.module_symbol == prev_work->module_symbol);
@@ -396,8 +420,8 @@ std::unique_ptr<SymbolTreeNode> SymbolTreeView::groupBySection(
 	SymbolTreeNode*& prev_group,
 	const SymbolWork*& prev_work)
 {
-	bool group_exists =
-		prev_group &&
+	const bool group_exists =
+		prev_group && prev_work &&
 		child_work.section == prev_work->section &&
 		(!m_group_by_module || child_work.module_symbol == prev_work->module_symbol);
 	if (group_exists)
@@ -435,8 +459,8 @@ std::unique_ptr<SymbolTreeNode> SymbolTreeView::groupByModule(
 	SymbolTreeNode*& prev_group,
 	const SymbolWork*& prev_work)
 {
-	bool group_exists =
-		prev_group &&
+	const bool group_exists =
+		prev_group && prev_work &&
 		child_work.module_symbol == prev_work->module_symbol;
 	if (group_exists)
 	{
@@ -454,8 +478,8 @@ std::unique_ptr<SymbolTreeNode> SymbolTreeView::groupByModule(
 			group_node->location = SymbolTreeLocation(SymbolTreeLocation::MEMORY, child_work.module_symbol->address().value);
 		if (child_work.module_symbol->is_irx)
 		{
-			s32 major = child_work.module_symbol->version_major;
-			s32 minor = child_work.module_symbol->version_minor;
+			const s32 major = child_work.module_symbol->version_major;
+			const s32 minor = child_work.module_symbol->version_minor;
 			group_node->name += QString(" v%1.%2").arg(major).arg(minor);
 		}
 	}
@@ -476,27 +500,27 @@ std::unique_ptr<SymbolTreeNode> SymbolTreeView::groupByModule(
 
 void SymbolTreeView::openContextMenu(QPoint pos)
 {
-	SymbolTreeNode* node = currentNode();
+	const SymbolTreeNode* node = currentNode();
 	if (!node)
 		return;
 
-	bool node_is_object = node->tag == SymbolTreeNode::OBJECT;
-	bool node_is_symbol = node->symbol.valid();
-	bool node_is_memory = node->location.type == SymbolTreeLocation::MEMORY;
+	const bool node_is_object = node->tag == SymbolTreeNode::OBJECT;
+	const bool node_is_symbol = node->symbol.valid();
+	const bool node_is_memory = node->location.type == SymbolTreeLocation::MEMORY;
 
 	QMenu* menu = new QMenu(this);
 	menu->setAttribute(Qt::WA_DeleteOnClose);
 
-	QAction* copy_name = menu->addAction(tr("Copy Name"));
+	const QAction* copy_name = menu->addAction(tr("Copy Name"));
 	connect(copy_name, &QAction::triggered, this, &SymbolTreeView::onCopyName);
 
 	if (m_flags & ALLOW_MANGLED_NAME_ACTIONS)
 	{
-		QAction* copy_mangled_name = menu->addAction(tr("Copy Mangled Name"));
+		const QAction* copy_mangled_name = menu->addAction(tr("Copy Mangled Name"));
 		connect(copy_mangled_name, &QAction::triggered, this, &SymbolTreeView::onCopyMangledName);
 	}
 
-	QAction* copy_location = menu->addAction(tr("Copy Location"));
+	const QAction* copy_location = menu->addAction(tr("Copy Location"));
 	connect(copy_location, &QAction::triggered, this, &SymbolTreeView::onCopyLocation);
 
 	menu->addSeparator();
@@ -507,9 +531,9 @@ void SymbolTreeView::openContextMenu(QPoint pos)
 
 	menu->addSeparator();
 
-	std::vector<QAction*> go_to_actions = createEventActions<DebuggerEvents::GoToAddress>(
+	const std::vector<QAction*> go_to_actions = createEventActions<DebuggerEvents::GoToAddress>(
 		menu, [this]() -> std::optional<DebuggerEvents::GoToAddress> {
-			SymbolTreeNode* node = currentNode();
+			const SymbolTreeNode* node = currentNode();
 			if (!node)
 				return std::nullopt;
 
@@ -599,12 +623,15 @@ void SymbolTreeView::openContextMenu(QPoint pos)
 		QMenu* integer_base_menu = menu->addMenu(tr("Integer Base"));
 		QActionGroup* base_actions = new QActionGroup(integer_base_menu);
 
-		for (const auto& [base, name] : bases)
+		for (const IntegerDisplayBase& display_base : bases)
 		{
-			QAction* base_action = integer_base_menu->addAction(name);
+			const int base = display_base.base;
+			QAction* base_action = integer_base_menu->addAction(display_base.name);
 			base_action->setCheckable(true);
 			base_action->setChecked(m_model->displayOptions().integerBase() == base);
 			connect(base_action, &QAction::toggled, this, [this, base](bool checked) {
+				if (!checked)
+					return;
 				m_display_options.setIntegerBase(base);
 				m_model->setDisplayOptions(m_display_options);
 
@@ -635,7 +662,7 @@ bool SymbolTreeView::needsReset() const
 
 void SymbolTreeView::onDeleteButtonPressed()
 {
-	SymbolTreeNode* node = currentNode();
+	const SymbolTreeNode* node = currentNode();
 	if (!node)
 		return;
 
@@ -656,7 +683,7 @@ void SymbolTreeView::onDeleteButtonPressed()
 
 void SymbolTreeView::onCopyName()
 {
-	SymbolTreeNode* node = currentNode();
+	const SymbolTreeNode* node = currentNode();
 	if (!node)
 		return;
 
@@ -665,7 +692,7 @@ void SymbolTreeView::onCopyName()
 
 void SymbolTreeView::onCopyMangledName()
 {
-	SymbolTreeNode* node = currentNode();
+	const SymbolTreeNode* node = currentNode();
 	if (!node)
 		return;
 
@@ -677,7 +704,7 @@ void SymbolTreeView::onCopyMangledName()
 
 void SymbolTreeView::onCopyLocation()
 {
-	SymbolTreeNode* node = currentNode();
+	const SymbolTreeNode* node = currentNode();
 	if (!node)
 		return;
 
@@ -686,12 +713,12 @@ void SymbolTreeView::onCopyLocation()
 
 void SymbolTreeView::onRenameSymbol()
 {
-	SymbolTreeNode* node = currentNode();
+	const SymbolTreeNode* node = currentNode();
 	if (!node || !node->symbol.valid())
 		return;
 
-	QString title = tr("Rename Symbol");
-	QString label = tr("Name:");
+	const QString title = tr("Rename Symbol");
+	const QString label = tr("Name:");
 
 	QString text;
 	cpu().GetSymbolGuardian().Read([&](const ccc::SymbolDatabase& database) {
@@ -714,7 +741,7 @@ void SymbolTreeView::onResetChildren()
 	if (!m_model)
 		return;
 
-	QModelIndex index = m_ui.treeView->currentIndex();
+	const QModelIndex index = m_ui.treeView->currentIndex();
 	if (!index.isValid())
 		return;
 
@@ -726,21 +753,28 @@ void SymbolTreeView::onChangeTypeTemporarily()
 	if (!m_model)
 		return;
 
-	QModelIndex index = m_ui.treeView->currentIndex();
+	const QPersistentModelIndex index = m_ui.treeView->currentIndex();
 	if (!index.isValid())
 		return;
 
-	QString title = tr("Change Type To");
-	QString label = tr("Type:");
-	std::optional<QString> old_type = m_model->typeFromModelIndexToString(index);
+	const QString title = tr("Change Type To");
+	const QString label = tr("Type:");
+	const std::optional<QString> old_type = m_model->typeFromModelIndexToString(index);
 	if (!old_type.has_value())
 	{
 		AsyncDialogs::warning(this, tr("Cannot Change Type"), tr("That node cannot have a type."));
 		return;
 	}
 
-	AsyncDialogs::getText(this, title, label, *old_type, [this, index](QString type_string) {
-		std::optional<QString> error_message = m_model->changeTypeTemporarily(index, type_string.toStdString());
+	AsyncDialogs::getText(this, title, label, *old_type, [this, index](const QString& type_string) {
+		if (!m_model)
+			return;
+		if (!index.isValid())
+			return;
+		if (index.model() != m_model)
+			return;
+
+		const std::optional<QString> error_message = m_model->changeTypeTemporarily(index, type_string.toStdString());
 		if (error_message.has_value() && !error_message->isEmpty())
 			AsyncDialogs::warning(this, tr("Cannot Change Type"), *error_message);
 	});
@@ -748,6 +782,8 @@ void SymbolTreeView::onChangeTypeTemporarily()
 
 void SymbolTreeView::onTreeViewClicked(const QModelIndex& index)
 {
+	if (!m_model)
+		return;
 	if (!index.isValid())
 		return;
 
@@ -757,29 +793,26 @@ void SymbolTreeView::onTreeViewClicked(const QModelIndex& index)
 	if ((QGuiApplication::mouseButtons() & Qt::LeftButton) == 0)
 		return;
 
-	SymbolTreeNode* node = m_model->nodeFromIndex(index);
+	const SymbolTreeNode* node = m_model->nodeFromIndex(index);
 	if (!node || node->location.type != SymbolTreeLocation::MEMORY)
 		return;
 
 	goToInDisassembler(node->location.address, false);
 }
 
-SymbolTreeNode* SymbolTreeView::currentNode()
+const SymbolTreeNode* SymbolTreeView::currentNode() const
 {
 	if (!m_model)
 		return nullptr;
 
-	QModelIndex index = m_ui.treeView->currentIndex();
+	const QModelIndex index = m_ui.treeView->currentIndex();
 	return m_model->nodeFromIndex(index);
 }
 
 // *****************************************************************************
 
 FunctionTreeView::FunctionTreeView(const DebuggerViewParameters& parameters)
-	: SymbolTreeView(
-		  ALLOW_GROUPING | ALLOW_MANGLED_NAME_ACTIONS | CLICK_TO_GO_TO_IN_DISASSEMBLER,
-		  4,
-		  parameters)
+	: SymbolTreeView({.flags = static_cast<u32>(ALLOW_GROUPING) | static_cast<u32>(ALLOW_MANGLED_NAME_ACTIONS) | static_cast<u32>(CLICK_TO_GO_TO_IN_DISASSEMBLER), .symbol_address_alignment = 4}, parameters)
 {
 }
 
@@ -825,7 +858,7 @@ std::unique_ptr<SymbolTreeNode> FunctionTreeView::buildNode(
 	node->size = function.size();
 	node->symbol = ccc::MultiSymbolHandle(function);
 
-	for (auto address_handle : database.labels.handles_from_address_range(function.address_range()))
+	for (const std::pair<const u32, ccc::LabelHandle>& address_handle : database.labels.handles_from_address_range(function.address_range()))
 	{
 		const ccc::Label* label = database.labels.symbol_from_handle(address_handle.second);
 		if (!label || label->address() == function.address())
@@ -866,10 +899,7 @@ void FunctionTreeView::onNewButtonPressed()
 // *****************************************************************************
 
 GlobalVariableTreeView::GlobalVariableTreeView(const DebuggerViewParameters& parameters)
-	: SymbolTreeView(
-		  ALLOW_GROUPING | ALLOW_SORTING_BY_IF_TYPE_IS_KNOWN | ALLOW_TYPE_ACTIONS | ALLOW_MANGLED_NAME_ACTIONS,
-		  1,
-		  parameters)
+	: SymbolTreeView({.flags = static_cast<u32>(ALLOW_GROUPING) | static_cast<u32>(ALLOW_SORTING_BY_IF_TYPE_IS_KNOWN) | static_cast<u32>(ALLOW_TYPE_ACTIONS) | static_cast<u32>(ALLOW_MANGLED_NAME_ACTIONS), .symbol_address_alignment = 1}, parameters)
 {
 }
 
@@ -910,7 +940,7 @@ std::vector<SymbolTreeView::SymbolWork> GlobalVariableTreeView::getSymbols(
 		if (!local_variable.address().valid())
 			continue;
 
-		ccc::FunctionHandle function_handle = local_variable.function();
+		const ccc::FunctionHandle function_handle = local_variable.function();
 		const ccc::Function* function = database.functions.symbol_from_handle(function_handle);
 
 		QString function_name;
@@ -1011,10 +1041,7 @@ void GlobalVariableTreeView::onNewButtonPressed()
 // *****************************************************************************
 
 LocalVariableTreeView::LocalVariableTreeView(const DebuggerViewParameters& parameters)
-	: SymbolTreeView(
-		  ALLOW_TYPE_ACTIONS,
-		  1,
-		  parameters)
+	: SymbolTreeView({.flags = static_cast<u32>(ALLOW_TYPE_ACTIONS), .symbol_address_alignment = 1}, parameters)
 {
 }
 
@@ -1025,7 +1052,7 @@ bool LocalVariableTreeView::needsReset() const
 	if (!m_function.valid())
 		return true;
 
-	u32 program_counter = cpu().getPC();
+	const u32 program_counter = cpu().getPC();
 
 	bool left_function = true;
 	cpu().GetSymbolGuardian().Read([&](const ccc::SymbolDatabase& database) {
@@ -1033,8 +1060,8 @@ bool LocalVariableTreeView::needsReset() const
 		if (!function || !function->address().valid())
 			return;
 
-		u32 begin = function->address().value;
-		u32 end = function->address().value + function->size();
+		const u32 begin = function->address().value;
+		const u32 end = function->address().value + function->size();
 
 		left_function = program_counter < begin || program_counter >= end;
 	});
@@ -1048,7 +1075,7 @@ bool LocalVariableTreeView::needsReset() const
 std::vector<SymbolTreeView::SymbolWork> LocalVariableTreeView::getSymbols(
 	const QString& filter, const ccc::SymbolDatabase& database)
 {
-	u32 program_counter = cpu().getPC();
+	const u32 program_counter = cpu().getPC();
 	const ccc::Function* function = database.functions.symbol_overlapping_address(program_counter);
 	if (!function || !function->local_variables().has_value())
 	{
@@ -1106,9 +1133,15 @@ std::unique_ptr<SymbolTreeNode> LocalVariableTreeView::buildNode(
 	if (std::get_if<ccc::GlobalStorage>(&local_variable.storage))
 		node->location = SymbolTreeLocation(SymbolTreeLocation::MEMORY, local_variable.address().value);
 	else if (const ccc::RegisterStorage* storage = std::get_if<ccc::RegisterStorage>(&local_variable.storage))
-		node->location = SymbolTreeLocation(SymbolTreeLocation::REGISTER, storage->dbx_register_number);
+		node->location = SymbolTreeLocation(SymbolTreeLocation::REGISTER, static_cast<u32>(storage->dbx_register_number));
 	else if (const ccc::StackStorage* storage = std::get_if<ccc::StackStorage>(&local_variable.storage))
-		node->location = SymbolTreeLocation(SymbolTreeLocation::MEMORY, *m_caller_stack_pointer + storage->stack_pointer_offset);
+	{
+		const std::optional<u32> caller_stack_pointer = m_caller_stack_pointer;
+		if (!caller_stack_pointer.has_value())
+			return nullptr;
+		node->location = SymbolTreeLocation(
+			SymbolTreeLocation::MEMORY, *caller_stack_pointer + static_cast<u32>(storage->stack_pointer_offset));
+	}
 	node->size = local_variable.size();
 
 	return node;
@@ -1142,10 +1175,7 @@ void LocalVariableTreeView::onNewButtonPressed()
 // *****************************************************************************
 
 ParameterVariableTreeView::ParameterVariableTreeView(const DebuggerViewParameters& parameters)
-	: SymbolTreeView(
-		  ALLOW_TYPE_ACTIONS,
-		  1,
-		  parameters)
+	: SymbolTreeView({.flags = static_cast<u32>(ALLOW_TYPE_ACTIONS), .symbol_address_alignment = 1}, parameters)
 {
 }
 
@@ -1156,7 +1186,7 @@ bool ParameterVariableTreeView::needsReset() const
 	if (!m_function.valid())
 		return true;
 
-	u32 program_counter = cpu().getPC();
+	const u32 program_counter = cpu().getPC();
 
 	bool left_function = true;
 	cpu().GetSymbolGuardian().Read([&](const ccc::SymbolDatabase& database) {
@@ -1164,8 +1194,8 @@ bool ParameterVariableTreeView::needsReset() const
 		if (!function || !function->address().valid())
 			return;
 
-		u32 begin = function->address().value;
-		u32 end = function->address().value + function->size();
+		const u32 begin = function->address().value;
+		const u32 end = function->address().value + function->size();
 
 		left_function = program_counter < begin || program_counter >= end;
 	});
@@ -1181,7 +1211,7 @@ std::vector<SymbolTreeView::SymbolWork> ParameterVariableTreeView::getSymbols(
 {
 	std::vector<SymbolTreeView::SymbolWork> symbols;
 
-	u32 program_counter = cpu().getPC();
+	const u32 program_counter = cpu().getPC();
 	const ccc::Function* function = database.functions.symbol_overlapping_address(program_counter);
 	if (!function || !function->parameter_variables().has_value())
 	{
@@ -1205,7 +1235,7 @@ std::vector<SymbolTreeView::SymbolWork> ParameterVariableTreeView::getSymbols(
 		if (!testName(name, filter))
 			continue;
 
-		ccc::FunctionHandle function_handle = parameter_variable->function();
+		const ccc::FunctionHandle function_handle = parameter_variable->function();
 		const ccc::Function* function = database.functions.symbol_from_handle(function_handle);
 
 		SymbolWork& work = symbols.emplace_back();
@@ -1235,9 +1265,15 @@ std::unique_ptr<SymbolTreeNode> ParameterVariableTreeView::buildNode(
 	node->symbol = ccc::MultiSymbolHandle(parameter_variable);
 
 	if (const ccc::RegisterStorage* storage = std::get_if<ccc::RegisterStorage>(&parameter_variable.storage))
-		node->location = SymbolTreeLocation(SymbolTreeLocation::REGISTER, storage->dbx_register_number);
+		node->location = SymbolTreeLocation(SymbolTreeLocation::REGISTER, static_cast<u32>(storage->dbx_register_number));
 	else if (const ccc::StackStorage* storage = std::get_if<ccc::StackStorage>(&parameter_variable.storage))
-		node->location = SymbolTreeLocation(SymbolTreeLocation::MEMORY, *m_caller_stack_pointer + storage->stack_pointer_offset);
+	{
+		const std::optional<u32> caller_stack_pointer = m_caller_stack_pointer;
+		if (!caller_stack_pointer.has_value())
+			return nullptr;
+		node->location = SymbolTreeLocation(
+			SymbolTreeLocation::MEMORY, *caller_stack_pointer + static_cast<u32>(storage->stack_pointer_offset));
+	}
 	node->size = parameter_variable.size();
 
 	return node;
@@ -1273,4 +1309,4 @@ static bool testName(const QString& name, const QString& filter)
 	return filter.isEmpty() || name.contains(filter, Qt::CaseInsensitive);
 }
 
-#include "moc_SymbolTreeViews.cpp"
+#include "moc_SymbolTreeViews.cpp" // NOLINT(bugprone-suspicious-include): Qt requires the generated meta-object definitions.

@@ -35,10 +35,13 @@ protected:
 		const ccc::SourceFile* source_file = nullptr;
 	};
 
-	SymbolTreeView(
-		u32 flags,
-		s32 symbol_address_alignment,
-		const DebuggerViewParameters& parameters);
+	struct Options
+	{
+		u32 flags;
+		u32 symbol_address_alignment;
+	};
+
+	SymbolTreeView(Options options, const DebuggerViewParameters& parameters);
 
 	void resizeEvent(QResizeEvent* event) override;
 
@@ -90,20 +93,20 @@ protected:
 
 	void onTreeViewClicked(const QModelIndex& index);
 
-	SymbolTreeNode* currentNode();
+	const SymbolTreeNode* currentNode() const;
 
 	Ui::SymbolTreeView m_ui;
 
 	SymbolTreeModel* m_model = nullptr;
 
-	enum Flags
+	enum Flags : u8
 	{
 		NO_SYMBOL_TREE_FLAGS = 0,
-		ALLOW_GROUPING = 1 << 0,
-		ALLOW_SORTING_BY_IF_TYPE_IS_KNOWN = 1 << 1,
-		ALLOW_TYPE_ACTIONS = 1 << 2,
-		ALLOW_MANGLED_NAME_ACTIONS = 1 << 3,
-		CLICK_TO_GO_TO_IN_DISASSEMBLER = 1 << 4
+		ALLOW_GROUPING = 1u << 0u,
+		ALLOW_SORTING_BY_IF_TYPE_IS_KNOWN = 1u << 1u,
+		ALLOW_TYPE_ACTIONS = 1u << 2u,
+		ALLOW_MANGLED_NAME_ACTIONS = 1u << 3u,
+		CLICK_TO_GO_TO_IN_DISASSEMBLER = 1u << 4u
 	};
 
 	u32 m_flags;

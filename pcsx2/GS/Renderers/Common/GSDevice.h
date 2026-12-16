@@ -19,11 +19,11 @@
 enum class Filter
 {
 	Nearest = 0,
-	Biln    = 1,
+	Biln = 1,
 };
 
 static inline constexpr Filter Nearest = Filter::Nearest;
-static inline constexpr Filter Biln    = Filter::Biln;
+static inline constexpr Filter Biln = Filter::Biln;
 
 static inline constexpr Filter BilnIf(bool biln)
 {
@@ -252,15 +252,15 @@ static inline constexpr ShaderConvert SetDATMShader(SetDATM datm)
 {
 	switch (datm)
 	{
-	case SetDATM::DATM1_RTA_CORRECTION:
-		return ShaderConvert::DATM_1_RTA_CORRECTION;
-	case SetDATM::DATM0_RTA_CORRECTION:
-		return ShaderConvert::DATM_0_RTA_CORRECTION;
-	case SetDATM::DATM1:
-		return ShaderConvert::DATM_1;
-	case SetDATM::DATM0:
-	default:
-		return ShaderConvert::DATM_0;
+		case SetDATM::DATM1_RTA_CORRECTION:
+			return ShaderConvert::DATM_1_RTA_CORRECTION;
+		case SetDATM::DATM0_RTA_CORRECTION:
+			return ShaderConvert::DATM_0_RTA_CORRECTION;
+		case SetDATM::DATM1:
+			return ShaderConvert::DATM_1;
+		case SetDATM::DATM0:
+		default:
+			return ShaderConvert::DATM_0;
 	}
 }
 
@@ -287,8 +287,8 @@ class ShaderConvertSelector
 
 public:
 	constexpr ShaderConvertSelector(ShaderConvert shader = ShaderConvert::COPY, u8 mask = 0xf,
- 		bool depth_out = false, Filter filter = Filter::Nearest)
-		: fields {{ static_cast<u32>(shader) }}
+		bool depth_out = false, Filter filter = Filter::Nearest)
+		: fields{{static_cast<u32>(shader)}}
 	{
 		*this = SetMask(mask).SetDepthOutput(depth_out).SetFilter(filter);
 	}
@@ -447,8 +447,8 @@ public:
 		if (VariableWriteMask() && !fields.depth_out && Nearest())
 			return GetShaderIndexForMask(Shader(), fields.mask) + NUM_REMAPPED_SHADERS;
 		u32 remapped = INDEX_REMAP[(fields.depth_out << 0) +
-		                           (fields.filter    << 1) +
-		                           (fields.shader    << 2)];
+								   (fields.filter << 1) +
+								   (fields.shader << 2)];
 		pxAssert(remapped < NUM_REMAPPED_SHADERS);
 		return remapped;
 	}
@@ -574,27 +574,27 @@ static inline ShaderConvertSelector GetConvertShaderMask(const GSTexture* src, c
 
 enum ChannelFetch
 {
-	ChannelFetch_NONE  = 0,
-	ChannelFetch_RED   = 1,
+	ChannelFetch_NONE = 0,
+	ChannelFetch_RED = 1,
 	ChannelFetch_GREEN = 2,
-	ChannelFetch_BLUE  = 3,
+	ChannelFetch_BLUE = 3,
 	ChannelFetch_ALPHA = 4,
-	ChannelFetch_RGB   = 5,
-	ChannelFetch_GXBY  = 6,
+	ChannelFetch_RGB = 5,
+	ChannelFetch_GXBY = 6,
 };
 
 enum class HWBlendType
 {
-	SRC_ONE_DST_FACTOR      = 1, // Use the dest color as blend factor, Cs is set to 1.
-	SRC_ALPHA_DST_FACTOR    = 2, // Use the dest color as blend factor, Cs is set to (Alpha - 1).
-	SRC_DOUBLE              = 3, // Double source color.
+	SRC_ONE_DST_FACTOR = 1, // Use the dest color as blend factor, Cs is set to 1.
+	SRC_ALPHA_DST_FACTOR = 2, // Use the dest color as blend factor, Cs is set to (Alpha - 1).
+	SRC_DOUBLE = 3, // Double source color.
 	SRC_HALF_ONE_DST_FACTOR = 4, // Use the dest color as blend factor, Cs is set to 0.5, additionally divide As or Af by 2.
-	SRC_INV_DST_BLEND_HALF  = 5, // Halve the alpha then double the final result.
-	INV_SRC_DST_BLEND_HALF  = 6, // Halve the alpha then double the final result.
+	SRC_INV_DST_BLEND_HALF = 5, // Halve the alpha then double the final result.
+	INV_SRC_DST_BLEND_HALF = 6, // Halve the alpha then double the final result.
 
-	BMIX1_ALPHA_HIGH_ONE    = 1, // Blend formula is replaced when alpha is higher than 1.
-	BMIX1_SRC_HALF          = 2, // Impossible blend will always be wrong on hw, divide Cs by 2.
-	BMIX2_OVERFLOW          = 3, // Blending Cs might overflow, try to compensate.
+	BMIX1_ALPHA_HIGH_ONE = 1, // Blend formula is replaced when alpha is higher than 1.
+	BMIX1_SRC_HALF = 2, // Impossible blend will always be wrong on hw, divide Cs by 2.
+	BMIX2_OVERFLOW = 3, // Blending Cs might overflow, try to compensate.
 };
 
 struct alignas(16) DisplayConstantBuffer
@@ -651,22 +651,22 @@ static_assert(sizeof(InterlaceConstantBuffer) == 16, "InterlaceConstantBuffer is
 enum HWBlendFlags
 {
 	// Flags to determine blending behavior
-	BLEND_CD     = 0x1,    // Output is Cd, hw blend can handle it
-	BLEND_HW1    = 0x2,    // Clear color blending (use directly the destination color as blending factor)
-	BLEND_HW2    = 0x4,    // Clear color blending (use directly the destination color as blending factor)
-	BLEND_HW3    = 0x8,    // Multiply Cs by (255/128) to compensate for wrong Ad/255 value, should be Ad/128
-	BLEND_HW4    = 0x10,   // HW rendering is split in 2 passes
-	BLEND_HW5    = 0x20,   // HW rendering is split in 2 passes
-	BLEND_HW6    = 0x40,   // HW rendering is split in 2 passes
-	BLEND_HW7    = 0x80,   // HW rendering is split in 2 passes
-	BLEND_HW8    = 0x100,  // HW rendering is split in 2 passes
-	BLEND_HW9    = 0x200,  // HW rendering is split in 2 passes
-	BLEND_MIX1   = 0x400,  // Mix of hw and sw, do Cs*F or Cs*As in shader
-	BLEND_MIX2   = 0x800,  // Mix of hw and sw, do Cs*(As + 1) or Cs*(F + 1) in shader
-	BLEND_MIX3   = 0x1000, // Mix of hw and sw, do Cs*(1 - As) or Cs*(1 - F) in shader
-	BLEND_ACCU   = 0x2000, // Allow to use a mix of SW and HW blending to keep the best of the 2 worlds
+	BLEND_CD = 0x1, // Output is Cd, hw blend can handle it
+	BLEND_HW1 = 0x2, // Clear color blending (use directly the destination color as blending factor)
+	BLEND_HW2 = 0x4, // Clear color blending (use directly the destination color as blending factor)
+	BLEND_HW3 = 0x8, // Multiply Cs by (255/128) to compensate for wrong Ad/255 value, should be Ad/128
+	BLEND_HW4 = 0x10, // HW rendering is split in 2 passes
+	BLEND_HW5 = 0x20, // HW rendering is split in 2 passes
+	BLEND_HW6 = 0x40, // HW rendering is split in 2 passes
+	BLEND_HW7 = 0x80, // HW rendering is split in 2 passes
+	BLEND_HW8 = 0x100, // HW rendering is split in 2 passes
+	BLEND_HW9 = 0x200, // HW rendering is split in 2 passes
+	BLEND_MIX1 = 0x400, // Mix of hw and sw, do Cs*F or Cs*As in shader
+	BLEND_MIX2 = 0x800, // Mix of hw and sw, do Cs*(As + 1) or Cs*(F + 1) in shader
+	BLEND_MIX3 = 0x1000, // Mix of hw and sw, do Cs*(1 - As) or Cs*(1 - F) in shader
+	BLEND_ACCU = 0x2000, // Allow to use a mix of SW and HW blending to keep the best of the 2 worlds
 	BLEND_NO_REC = 0x4000, // Doesn't require sampling of the RT as a texture
-	BLEND_A_MAX  = 0x8000, // Impossible blending uses coeff bigger than 1
+	BLEND_A_MAX = 0x8000, // Impossible blending uses coeff bigger than 1
 };
 
 // Determines the HW blend function for the video backend
@@ -682,16 +682,16 @@ struct HWBlend
 
 struct alignas(16) GSHWDrawConfig
 {
-	enum class Topology: u8
+	enum class Topology : u8
 	{
 		Point,
 		Line,
 		Triangle,
 	};
 	using VSExpand = GSShader::VSExpand;
-	using PS_ATST  = GSShader::PS_ATST;
+	using PS_ATST = GSShader::PS_ATST;
 	using PS_AFAIL = GSShader::PS_AFAIL;
-	using PS_AA1   = GSShader::PS_AA1;
+	using PS_AA1 = GSShader::PS_AA1;
 	using PS_ROV_DEPTH = GSShader::PS_ROV_DEPTH;
 #pragma pack(push, 1)
 	struct VSSelector
@@ -703,20 +703,26 @@ struct alignas(16) GSHWDrawConfig
 				u8 fst : 1;
 				u8 tme : 1;
 				u8 iip : 1;
-				u8 point_size : 1;		///< Set when points need to be expanded without VS expanding.
+				u8 point_size : 1; ///< Set when points need to be expanded without VS expanding.
 				VSExpand expand : 3;
 				u8 _free : 1;
 			};
 			u8 key;
 		};
-		VSSelector(): key(0) {}
-		VSSelector(u8 k): key(k) {}
+		VSSelector()
+			: key(0)
+		{
+		}
+		VSSelector(u8 k)
+			: key(k)
+		{
+		}
 
 		/// Returns true if the fixed index buffer should be used.
-		__fi bool UseFixedExpandIndexBuffer() const { return (expand == VSExpand::Point || expand == VSExpand::Sprite); }
-		
+		PCSX2_FORCE_INLINE bool UseFixedExpandIndexBuffer() const { return (expand == VSExpand::Point || expand == VSExpand::Sprite); }
+
 		/// Return true if the index buffer should be bound as a vertex shader resource.
-		__fi bool UseVSExpandIndexBuffer() const { return (expand == VSExpand::TriangleAA1); }
+		PCSX2_FORCE_INLINE bool UseVSExpandIndexBuffer() const { return (expand == VSExpand::TriangleAA1); }
 	};
 	static_assert(sizeof(VSSelector) == 1, "VSSelector is a single byte");
 
@@ -730,9 +736,9 @@ struct alignas(16) GSHWDrawConfig
 			struct
 			{
 				// Format
-				u32 aem_fmt   : 2;
-				u32 pal_fmt   : 2;
-				u32 dst_fmt   : 2; // 0 → 32-bit, 1 → 24-bit, 2 → 16-bit
+				u32 aem_fmt : 2;
+				u32 pal_fmt : 2;
+				u32 dst_fmt : 2; // 0 → 32-bit, 1 → 24-bit, 2 → 16-bit
 				u32 depth_fmt : 2; // 0 → None, 1 → 32-bit, 2 → 16-bit, 3 → RGBA
 				// Alpha extension/Correction
 				u32 aem : 1;
@@ -756,32 +762,32 @@ struct alignas(16) GSHWDrawConfig
 				u32 adjt : 1;
 				u32 ltf : 1;
 				// Shuffle and fbmask effect
-				u32 shuffle  : 1;
+				u32 shuffle : 1;
 				u32 shuffle_same : 1;
-				u32 real16src: 1;
+				u32 real16src : 1;
 				u32 process_ba : 2;
 				u32 process_rg : 2;
 				u32 shuffle_across : 1;
 				u32 write_rg : 1;
-				u32 fbmask   : 1;
+				u32 fbmask : 1;
 
 				// Blend and Colclip
-				u32 blend_a        : 2;
-				u32 blend_b        : 2;
-				u32 blend_c        : 2;
-				u32 blend_d        : 2;
-				u32 fixed_one_a    : 1;
-				u32 blend_hw       : 3; /*HWBlendType*/
-				u32 a_masked       : 1;
-				u32 colclip_hw     : 1; // colclip (COLCLAMP off) emulation through HQ textures
+				u32 blend_a : 2;
+				u32 blend_b : 2;
+				u32 blend_c : 2;
+				u32 blend_d : 2;
+				u32 fixed_one_a : 1;
+				u32 blend_hw : 3; /*HWBlendType*/
+				u32 a_masked : 1;
+				u32 colclip_hw : 1; // colclip (COLCLAMP off) emulation through HQ textures
 				u32 rta_correction : 1;
 				u32 rta_source_correction : 1;
-				u32 colclip        : 1; // COLCLAMP off (color blend outputs wrap around 0-255)
-				u32 blend_mix      : 2;
-				u32 round_inv      : 1; // Blending will invert the value, so rounding needs to go the other way
-				u32 pabe           : 1;
-				u32 no_color       : 1; // disables color output entirely (depth only)
-				u32 no_color1      : 1; // disables second color output (when unnecessary)
+				u32 colclip : 1; // COLCLAMP off (color blend outputs wrap around 0-255)
+				u32 blend_mix : 2;
+				u32 round_inv : 1; // Blending will invert the value, so rounding needs to go the other way
+				u32 pabe : 1;
+				u32 no_color : 1; // disables color output entirely (depth only)
+				u32 no_color1 : 1; // disables second color output (when unnecessary)
 
 				// Others ways to fetch the texture
 				u32 channel : 3;
@@ -813,7 +819,7 @@ struct alignas(16) GSHWDrawConfig
 
 				// Anisotropic filtering
 				u32 sw_aniso : 5;
-				
+
 				// ROVs
 				u32 rov_color : 1;
 				PS_ROV_DEPTH rov_depth : 2;
@@ -825,28 +831,32 @@ struct alignas(16) GSHWDrawConfig
 				u64 key_hi;
 			};
 		};
-		__fi PSSelector() : key_lo(0), key_hi(0) {}
+		PCSX2_FORCE_INLINE PSSelector()
+			: key_lo(0)
+			, key_hi(0)
+		{
+		}
 
-		__fi bool operator==(const PSSelector& rhs) const { return (key_lo == rhs.key_lo && key_hi == rhs.key_hi); }
-		__fi bool operator!=(const PSSelector& rhs) const { return (key_lo != rhs.key_lo || key_hi != rhs.key_hi); }
-		__fi bool operator<(const PSSelector& rhs) const { return (key_lo < rhs.key_lo || key_hi < rhs.key_hi); }
+		PCSX2_FORCE_INLINE bool operator==(const PSSelector& rhs) const { return (key_lo == rhs.key_lo && key_hi == rhs.key_hi); }
+		PCSX2_FORCE_INLINE bool operator!=(const PSSelector& rhs) const { return (key_lo != rhs.key_lo || key_hi != rhs.key_hi); }
+		PCSX2_FORCE_INLINE bool operator<(const PSSelector& rhs) const { return (key_lo < rhs.key_lo || key_hi < rhs.key_hi); }
 
-		__fi bool IsSWBlending() const
+		PCSX2_FORCE_INLINE bool IsSWBlending() const
 		{
 			return blend_a || blend_b || blend_d;
 		}
 
-		__fi bool IsZTesting() const
+		PCSX2_FORCE_INLINE bool IsZTesting() const
 		{
 			return ztst == ZTST_GEQUAL || ztst == ZTST_GREATER;
 		}
 
-		__fi bool IsAlphaTesting() const
+		PCSX2_FORCE_INLINE bool IsAlphaTesting() const
 		{
 			return atst != PS_ATST::NONE;
 		}
 
-		__fi bool IsFeedbackLoopRT() const
+		PCSX2_FORCE_INLINE bool IsFeedbackLoopRT() const
 		{
 			const u32 sw_blend_bits = blend_a | blend_b | blend_d;
 			const bool sw_blend_needs_rt = (sw_blend_bits != 0 && ((sw_blend_bits | blend_c) & 1u)) || ((a_masked & blend_c) != 0);
@@ -854,7 +864,7 @@ struct alignas(16) GSHWDrawConfig
 			return tex_is_fb || fbmask || (date >= 5) || sw_blend_needs_rt || afail_needs_rt;
 		}
 
-		__fi bool IsFeedbackLoopDepth() const
+		PCSX2_FORCE_INLINE bool IsFeedbackLoopDepth() const
 		{
 			const bool afail_needs_depth = afail == PS_AFAIL::FB_ONLY || afail == PS_AFAIL::RGB_ONLY_SW_Z;
 			const bool ztst_needs_depth = ztst == ZTST_GEQUAL || ztst == ZTST_GREATER;
@@ -862,13 +872,13 @@ struct alignas(16) GSHWDrawConfig
 			return afail_needs_depth || ztst_needs_depth || aa1_needs_depth;
 		}
 
-		__fi bool HasShaderDiscard() const
+		PCSX2_FORCE_INLINE bool HasShaderDiscard() const
 		{
 			return (IsAlphaTesting() && afail == PS_AFAIL::KEEP) || scanmsk || date || IsZTesting();
 		}
 
 		/// Disables color output from the pixel shader, this is done when all channels are masked.
-		__fi void DisableColorOutput()
+		PCSX2_FORCE_INLINE void DisableColorOutput()
 		{
 			// remove software blending, since this will cause the color to be declared inout with fbfetch.
 			blend_a = blend_b = blend_c = blend_d = 0;
@@ -884,7 +894,7 @@ struct alignas(16) GSHWDrawConfig
 		}
 
 		/// Disables depth output from the pixel shader.
-		__fi void DisableDepthOutput()
+		PCSX2_FORCE_INLINE void DisableDepthOutput()
 		{
 			if (afail == PS_AFAIL::RGB_ONLY_SW_Z)
 			{
@@ -902,27 +912,27 @@ struct alignas(16) GSHWDrawConfig
 			}
 		}
 
-		__fi bool HasColorOutput() const
+		PCSX2_FORCE_INLINE bool HasColorOutput() const
 		{
 			return !no_color;
 		}
 
-		__fi bool HasDepthOutput() const
+		PCSX2_FORCE_INLINE bool HasDepthOutput() const
 		{
 			return zfloor || zclamp || IsFeedbackLoopDepth() || (rov_depth == PS_ROV_DEPTH::READ_WRITE);
 		}
 
-		__fi bool HasColorROV() const
+		PCSX2_FORCE_INLINE bool HasColorROV() const
 		{
 			return rov_color != 0;
 		}
 
-		__fi bool HasDepthROV() const
+		PCSX2_FORCE_INLINE bool HasDepthROV() const
 		{
 			return rov_depth != PS_ROV_DEPTH::NONE;
 		}
 
-		__fi bool HasDepthROVWrite() const
+		PCSX2_FORCE_INLINE bool HasDepthROVWrite() const
 		{
 			return rov_depth == PS_ROV_DEPTH::READ_WRITE;
 		}
@@ -945,16 +955,22 @@ struct alignas(16) GSHWDrawConfig
 		{
 			struct
 			{
-				u8 tau      : 1;
-				u8 tav      : 1;
-				u8 biln     : 1;
-				u8 triln    : 3;
+				u8 tau : 1;
+				u8 tav : 1;
+				u8 biln : 1;
+				u8 triln : 3;
 				u8 lodclamp : 1;
 			};
 			u8 key;
 		};
-		SamplerSelector(): key(0) {}
-		SamplerSelector(u8 k): key(k) {}
+		SamplerSelector()
+			: key(0)
+		{
+		}
+		SamplerSelector(u8 k)
+			: key(k)
+		{
+		}
 		static SamplerSelector Point() { return SamplerSelector(); }
 		static SamplerSelector Linear()
 		{
@@ -964,7 +980,7 @@ struct alignas(16) GSHWDrawConfig
 		}
 
 		/// Returns true if the effective minification filter is linear.
-		__fi bool IsMinFilterLinear() const
+		PCSX2_FORCE_INLINE bool IsMinFilterLinear() const
 		{
 			if (triln < static_cast<u8>(GS_MIN_FILTER::Nearest_Mipmap_Nearest))
 			{
@@ -979,21 +995,21 @@ struct alignas(16) GSHWDrawConfig
 		}
 
 		/// Returns true if the effective magnification filter is linear.
-		__fi bool IsMagFilterLinear() const
+		PCSX2_FORCE_INLINE bool IsMagFilterLinear() const
 		{
 			// magnification uses biln regardless of mip mode (they're only used for minification)
 			return biln;
 		}
 
 		/// Returns true if the effective mipmap filter is linear.
-		__fi bool IsMipFilterLinear() const
+		PCSX2_FORCE_INLINE bool IsMipFilterLinear() const
 		{
 			return (triln == static_cast<u8>(GS_MIN_FILTER::Nearest_Mipmap_Linear) ||
 					triln == static_cast<u8>(GS_MIN_FILTER::Linear_Mipmap_Linear));
 		}
 
 		/// Returns true if mipmaps should be used when filtering (i.e. LOD not clamped to zero).
-		__fi bool UseMipmapFiltering() const
+		PCSX2_FORCE_INLINE bool UseMipmapFiltering() const
 		{
 			return (triln >= static_cast<u8>(GS_MIN_FILTER::Nearest_Mipmap_Nearest));
 		}
@@ -1005,7 +1021,7 @@ struct alignas(16) GSHWDrawConfig
 			struct
 			{
 				u8 ztst : 2;
-				u8 zwe  : 1;
+				u8 zwe : 1;
 				u8 date : 1;
 				u8 date_one : 1;
 
@@ -1013,8 +1029,14 @@ struct alignas(16) GSHWDrawConfig
 			};
 			u8 key;
 		};
-		constexpr DepthStencilSelector(): key(0) {}
-		constexpr DepthStencilSelector(u8 k): key(k) {}
+		constexpr DepthStencilSelector()
+			: key(0)
+		{
+		}
+		constexpr DepthStencilSelector(u8 k)
+			: key(k)
+		{
+		}
 		static constexpr DepthStencilSelector NoDepth()
 		{
 			DepthStencilSelector out;
@@ -1041,8 +1063,15 @@ struct alignas(16) GSHWDrawConfig
 			};
 			u8 key;
 		};
-		constexpr ColorMaskSelector(): key(0xF) {}
-		constexpr ColorMaskSelector(u8 c): key(0) { wrgba = c; }
+		constexpr ColorMaskSelector()
+			: key(0xF)
+		{
+		}
+		constexpr ColorMaskSelector(u8 c)
+			: key(0)
+		{
+			wrgba = c;
+		}
 	};
 
 #pragma pack(pop)
@@ -1055,28 +1084,28 @@ struct alignas(16) GSHWDrawConfig
 		GSVector2 point_size;
 		u32 max_depth;
 		float line_aa1_width;
-		__fi VSConstantBuffer()
+		PCSX2_FORCE_INLINE VSConstantBuffer()
 		{
 			memset(static_cast<void*>(this), 0, sizeof(*this));
 		}
-		__fi VSConstantBuffer(const VSConstantBuffer& other)
+		PCSX2_FORCE_INLINE VSConstantBuffer(const VSConstantBuffer& other)
 		{
 			memcpy(static_cast<void*>(this), static_cast<const void*>(&other), sizeof(*this));
 		}
-		__fi VSConstantBuffer& operator=(const VSConstantBuffer& other)
+		PCSX2_FORCE_INLINE VSConstantBuffer& operator=(const VSConstantBuffer& other)
 		{
 			new (this) VSConstantBuffer(other);
 			return *this;
 		}
-		__fi bool operator==(const VSConstantBuffer& other) const
+		PCSX2_FORCE_INLINE bool operator==(const VSConstantBuffer& other) const
 		{
 			return BitEqual(*this, other);
 		}
-		__fi bool operator!=(const VSConstantBuffer& other) const
+		PCSX2_FORCE_INLINE bool operator!=(const VSConstantBuffer& other) const
 		{
 			return !(*this == other);
 		}
-		__fi bool Update(const VSConstantBuffer& other)
+		PCSX2_FORCE_INLINE bool Update(const VSConstantBuffer& other)
 		{
 			if (*this == other)
 				return false;
@@ -1093,28 +1122,28 @@ struct alignas(16) GSHWDrawConfig
 		u32 _pad0;
 		u32 _pad1;
 
-		__fi VSPushConstants()
+		PCSX2_FORCE_INLINE VSPushConstants()
 		{
 			memset(static_cast<void*>(this), 0, sizeof(*this));
 		}
-		__fi VSPushConstants(const VSPushConstants& other)
+		PCSX2_FORCE_INLINE VSPushConstants(const VSPushConstants& other)
 		{
 			memcpy(static_cast<void*>(this), static_cast<const void*>(&other), sizeof(*this));
 		}
-		__fi VSPushConstants& operator=(const VSPushConstants& other)
+		PCSX2_FORCE_INLINE VSPushConstants& operator=(const VSPushConstants& other)
 		{
 			new (this) VSPushConstants(other);
 			return *this;
 		}
-		__fi bool operator==(const VSPushConstants& other) const
+		PCSX2_FORCE_INLINE bool operator==(const VSPushConstants& other) const
 		{
 			return BitEqual(*this, other);
 		}
-		__fi bool operator!=(const VSPushConstants& other) const
+		PCSX2_FORCE_INLINE bool operator!=(const VSPushConstants& other) const
 		{
 			return !(*this == other);
 		}
-		__fi bool Update(const VSPushConstants& other)
+		PCSX2_FORCE_INLINE bool Update(const VSPushConstants& other)
 		{
 			if (*this == other)
 				return false;
@@ -1149,28 +1178,28 @@ struct alignas(16) GSHWDrawConfig
 		float _pad1;
 		float _pad2;
 
-		__fi PSConstantBuffer()
+		PCSX2_FORCE_INLINE PSConstantBuffer()
 		{
 			memset(static_cast<void*>(this), 0, sizeof(*this));
 		}
-		__fi PSConstantBuffer(const PSConstantBuffer& other)
+		PCSX2_FORCE_INLINE PSConstantBuffer(const PSConstantBuffer& other)
 		{
 			memcpy(static_cast<void*>(this), static_cast<const void*>(&other), sizeof(*this));
 		}
-		__fi PSConstantBuffer& operator=(const PSConstantBuffer& other)
+		PCSX2_FORCE_INLINE PSConstantBuffer& operator=(const PSConstantBuffer& other)
 		{
 			new (this) PSConstantBuffer(other);
 			return *this;
 		}
-		__fi bool operator==(const PSConstantBuffer& other) const
+		PCSX2_FORCE_INLINE bool operator==(const PSConstantBuffer& other) const
 		{
 			return BitEqual(*this, other);
 		}
-		__fi bool operator!=(const PSConstantBuffer& other) const
+		PCSX2_FORCE_INLINE bool operator!=(const PSConstantBuffer& other) const
 		{
 			return !(*this == other);
 		}
-		__fi bool Update(const PSConstantBuffer& other)
+		PCSX2_FORCE_INLINE bool Update(const PSConstantBuffer& other)
 		{
 			if (*this == other)
 				return false;
@@ -1200,7 +1229,10 @@ struct alignas(16) GSHWDrawConfig
 			};
 			u32 key;
 		};
-		constexpr BlendState(): key(0) {}
+		constexpr BlendState()
+			: key(0)
+		{
+		}
 		constexpr BlendState(bool enable_, BlendFactor src_factor_, BlendFactor dst_factor_, BlendOp op_,
 			BlendFactor src_alpha_factor_, BlendFactor dst_alpha_factor_, bool constant_enable_, u8 constant_)
 			: key(0)
@@ -1241,11 +1273,11 @@ struct alignas(16) GSHWDrawConfig
 
 	enum class DestinationAlphaMode : u8
 	{
-		Off,            ///< No destination alpha test
-		Stencil,        ///< Emulate using read-only stencil
-		StencilOne,     ///< Emulate using read-write stencil (first write wins)
+		Off, ///< No destination alpha test
+		Stencil, ///< Emulate using read-only stencil
+		StencilOne, ///< Emulate using read-write stencil (first write wins)
 		PrimIDTracking, ///< Emulate by tracking the primitive ID of the last pixel allowed through
-		Full,           ///< Full emulation (using barriers / ROV)
+		Full, ///< Full emulation (using barriers / ROV)
 	};
 
 	enum class ColClipMode : u8
@@ -1257,21 +1289,21 @@ struct alignas(16) GSHWDrawConfig
 		EarlyResolve = 4
 	};
 
-	GSTexture* rt;         ///< Render target
-	GSTexture* ds;         ///< Depth stencil
-	GSTexture* tex;        ///< Source texture
-	GSTexture* pal;        ///< Palette texture
+	GSTexture* rt; ///< Render target
+	GSTexture* ds; ///< Depth stencil
+	GSTexture* tex; ///< Source texture
+	GSTexture* pal; ///< Palette texture
 	const GSVertex* verts; ///< Vertices to draw
-	const u16* indices;    ///< Indices to draw
-	u32 nverts;            ///< Number of vertices
-	u32 nindices;          ///< Number of indices
-	u32 indices_per_prim;  ///< Number of indices that make up one primitive
-	const std::vector<size_t>* drawlist;          ///< For reducing barriers on sprites
+	const u16* indices; ///< Indices to draw
+	u32 nverts; ///< Number of vertices
+	u32 nindices; ///< Number of indices
+	u32 indices_per_prim; ///< Number of indices that make up one primitive
+	const std::vector<size_t>* drawlist; ///< For reducing barriers on sprites
 	const std::vector<GSVector4i>* drawlist_bbox; ///< For RT copy when barriers not available.
 	GSVector4i scissor; ///< Scissor rect
 	GSVector4i drawarea; ///< Area in the framebuffer which will be modified.
 	GSVector4i samplearea; ///< Area in the texture which will be sampled.
-	Topology topology;  ///< Draw topology
+	Topology topology; ///< Draw topology
 
 	alignas(8) PSSelector ps;
 	VSSelector vs;
@@ -1281,7 +1313,7 @@ struct alignas(16) GSHWDrawConfig
 	ColorMaskSelector colormask;
 	DepthStencilSelector depth;
 
-	bool require_one_barrier;  ///< Require texture barrier before draw (also used to requst an rt copy if texture barrier isn't supported)
+	bool require_one_barrier; ///< Require texture barrier before draw (also used to requst an rt copy if texture barrier isn't supported)
 	bool require_full_barrier; ///< Require texture barrier between all prims
 
 	enum : u32
@@ -1325,22 +1357,22 @@ struct alignas(16) GSHWDrawConfig
 
 	VSConstantBuffer cb_vs;
 	PSConstantBuffer cb_ps;
-	
+
 	// These are here as they need to be preserved between draws, and the state clear only does up to the constant buffers.
 	ColClipMode colclip_mode;
 	GIFRegFRAME colclip_frame;
 	GSVector4i colclip_update_area; ///< Area in the framebuffer which colclip will modify;
 
-	__fi bool IsFeedbackLoopRT(const PSSelector& ps) const
+	PCSX2_FORCE_INLINE bool IsFeedbackLoopRT(const PSSelector& ps) const
 	{
 		return ps.IsFeedbackLoopRT() || (tex_hazard == TEX_HAZARD_RT);
 	}
 
-	__fi bool IsFeedbackLoopDepth(const PSSelector& ps) const
+	PCSX2_FORCE_INLINE bool IsFeedbackLoopDepth(const PSSelector& ps) const
 	{
 		return ps.IsFeedbackLoopDepth() || (tex_hazard == TEX_HAZARD_DEPTH);
 	}
-	
+
 	bool IsBlending()
 	{
 		return blend.enable || blend_multi_pass.enable || ps.IsSWBlending();
@@ -1482,7 +1514,7 @@ private:
 	std::array<FastList<GSTexture*>, 2> m_pool; // [texture, target]
 	u64 m_pool_memory_usage = 0;
 
-	static const std::array<HWBlend, 3*3*3*3> m_blendMap;
+	static const std::array<HWBlend, 3 * 3 * 3 * 3> m_blendMap;
 
 protected:
 	static constexpr int NUM_INTERLACE_SHADERS = 5;
@@ -1503,6 +1535,9 @@ protected:
 	GSTexture* m_weavebob = nullptr;
 	GSTexture* m_blend = nullptr;
 	GSTexture* m_mad = nullptr;
+	GSVector2i m_mad_output_size{0, 0};
+	int m_mad_index = 0;
+	int m_mad_fields = 0;
 	GSTexture* m_target_tmp = nullptr;
 	GSTexture* m_current = nullptr;
 	GSTexture* m_cas = nullptr;
@@ -1519,6 +1554,8 @@ protected:
 	virtual GSTexture* CreateSurface(GSTexture::Usage usage, int width, int height, int levels, GSTexture::Format format) = 0;
 
 	virtual void DoMerge(GSTexture* sTex[3], GSVector4* sRect, GSTexture* dTex, GSVector4* dRect, const GSRegPMODE& PMODE, const GSRegEXTBUF& EXTBUF, u32 c, const Filter filter) = 0;
+	virtual bool DoMergeDisplayField(GSTexture* source, const GSVector4& src, const GSVector4& dst, GSTexture* history,
+		const GSVector2i& size, int index, u32 background) { return false; }
 	virtual void DoInterlace(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect, ShaderInterlace shader, Filter filter, const InterlaceConstantBuffer& cb) = 0;
 	virtual void DoFXAA(GSTexture* sTex, GSTexture* dTex) = 0;
 	virtual void DoShadeBoost(GSTexture* sTex, GSTexture* dTex, const float params[4]) = 0;
@@ -1544,8 +1581,9 @@ protected:
 	{
 		pxFailRel("Not implemented");
 	}
-	void DoStretchRectWithAssertions(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect, 
+	void DoStretchRectWithAssertions(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
 		ShaderConvertSelector shader, Filter filter);
+
 public:
 	GSDevice();
 	virtual ~GSDevice();
@@ -1554,7 +1592,7 @@ public:
 	const std::string& GetName() const { return m_name; }
 
 	GSTexture* GetColorClipTexture() const { return m_colclip_rt; }
-		
+
 	void SetColorClipTexture(GSTexture* tex) { m_colclip_rt = tex; }
 
 	bool IsDSAsRTActive() const { return m_ds_as_rt; }
@@ -1584,22 +1622,29 @@ public:
 	/// Returns the maximum number of mipmap levels for a given texture size.
 	static int GetMipmapLevelsForSize(int width, int height);
 
-	__fi u64 GetPoolMemoryUsage() const { return m_pool_memory_usage; }
+	struct LocalMemoryBudget
+	{
+		u64 usage;
+		u64 budget;
+	};
+	virtual std::optional<LocalMemoryBudget> GetLocalMemoryBudget() const { return std::nullopt; }
 
-	__fi FeatureSupport Features() const { return m_features; }
-	__fi u32 GetMaxTextureSize() const { return m_max_texture_size; }
+	PCSX2_FORCE_INLINE u64 GetPoolMemoryUsage() const { return m_pool_memory_usage; }
 
-	__fi const WindowInfo& GetWindowInfo() const { return m_window_info; }
-	__fi s32 GetWindowWidth() const { return static_cast<s32>(m_window_info.surface_width); }
-	__fi s32 GetWindowHeight() const { return static_cast<s32>(m_window_info.surface_height); }
-	__fi GSVector2i GetWindowSize() const { return GSVector2i(static_cast<s32>(m_window_info.surface_width), static_cast<s32>(m_window_info.surface_height)); }
-	__fi float GetWindowScale() const { return m_window_info.surface_scale; }
-	__fi GSVSyncMode GetVSyncMode() const { return m_vsync_mode; }
-	__fi bool IsPresentThrottleAllowed() const { return m_allow_present_throttle; }
+	PCSX2_FORCE_INLINE FeatureSupport Features() const { return m_features; }
+	PCSX2_FORCE_INLINE u32 GetMaxTextureSize() const { return m_max_texture_size; }
 
-	__fi GSTexture* GetCurrent() const { return m_current; }
-	__fi GSTexture* GetMAD() const { return m_mad; }
-	
+	PCSX2_FORCE_INLINE const WindowInfo& GetWindowInfo() const { return m_window_info; }
+	PCSX2_FORCE_INLINE s32 GetWindowWidth() const { return static_cast<s32>(m_window_info.surface_width); }
+	PCSX2_FORCE_INLINE s32 GetWindowHeight() const { return static_cast<s32>(m_window_info.surface_height); }
+	PCSX2_FORCE_INLINE GSVector2i GetWindowSize() const { return GSVector2i(static_cast<s32>(m_window_info.surface_width), static_cast<s32>(m_window_info.surface_height)); }
+	PCSX2_FORCE_INLINE float GetWindowScale() const { return m_window_info.surface_scale; }
+	PCSX2_FORCE_INLINE GSVSyncMode GetVSyncMode() const { return m_vsync_mode; }
+	PCSX2_FORCE_INLINE bool IsPresentThrottleAllowed() const { return m_allow_present_throttle; }
+
+	PCSX2_FORCE_INLINE GSTexture* GetCurrent() const { return m_current; }
+	void ClearMADHistory();
+
 	void Recycle(GSTexture* t);
 
 	/// Returns true if it's an OpenGL-based renderer.
@@ -1695,7 +1740,7 @@ public:
 	void StretchRect(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect, ShaderConvertSelector shader, Filter filter);
 	void StretchRect(GSTexture* sTex, GSTexture* dTex, const GSVector4& dRect, ShaderConvertSelector shader, Filter filter);
 	void StretchRect(GSTexture* sTex, GSTexture* dTex, ShaderConvertSelector shader, Filter filter);
-	
+
 	// StretchRect - infer shader based on formats
 	void StretchRectAuto(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect, Filter filter,
 		u32 src_bpp = 32, u32 dst_bpp = 32);
@@ -1724,8 +1769,8 @@ public:
 	/// The provided list should be sorted by texture, the implementations only check if it's the same as the last.
 	virtual void DrawMultiStretchRects(const MultiStretchRect* rects, u32 num_rects, GSTexture* dTex, ShaderConvertSelector shader = ShaderConvert::COPY);
 
-	/// Sorts a MultiStretchRect list for optimal batching.
-	static void SortMultiStretchRects(MultiStretchRect* rects, u32 num_rects);
+	/// Batch disjoint copies by source and filter. A preload must precede any overlays.
+	static void SortMultiStretchRects(MultiStretchRect* rects, u32 num_rects, GSTexture* preload);
 
 	/// Updates a GPU CLUT texture from a source texture.
 	virtual void UpdateCLUTTexture(GSTexture* sTex, float sScale, u32 offsetX, u32 offsetY, GSTexture* dTex, u32 dOffset, u32 dSize) = 0;
@@ -1741,8 +1786,15 @@ public:
 	virtual void ClearSamplerCache() = 0;
 
 	void ClearCurrent();
-	void Merge(GSTexture* sTex[3], GSVector4* sRect, GSVector4* dRect, const GSVector2i& fs, const GSRegPMODE& PMODE, const GSRegEXTBUF& EXTBUF, u32 c);
-	void Interlace(const GSVector2i& ds, int field, int mode, float yoffset);
+	struct InterlaceOptions
+	{
+		int field;
+		int mode;
+		float yoffset;
+		int native_height;
+	};
+	void Merge(GSTexture* sTex[3], GSVector4* sRect, GSVector4* dRect, const GSVector2i& fs,
+		const GSRegPMODE& PMODE, const GSRegEXTBUF& EXTBUF, u32 c, std::optional<InterlaceOptions> interlace);
 	void FXAA();
 	void ShadeBoost();
 	void Resize(int width, int height);
@@ -1755,22 +1807,24 @@ public:
 	void AgePool();
 	void PurgePool();
 
-	__fi static constexpr bool IsDualSourceBlendFactor(u8 factor)
+	PCSX2_FORCE_INLINE static constexpr bool IsDualSourceBlendFactor(u8 factor)
 	{
 		return (factor == SRC1_ALPHA || factor == INV_SRC1_ALPHA || factor == SRC1_COLOR || factor == INV_SRC1_COLOR);
 	}
-	__fi static constexpr bool IsConstantBlendFactor(u16 factor)
+	PCSX2_FORCE_INLINE static constexpr bool IsConstantBlendFactor(u16 factor)
 	{
 		return (factor == CONST_COLOR || factor == INV_CONST_COLOR);
 	}
 
 	// Convert the GS blend equations to HW blend factors/ops
 	// Index is computed as ((((A * 3 + B) * 3) + C) * 3) + D. A, B, C, D taken from ALPHA register.
-	__ri static HWBlend GetBlend(u32 index) { return m_blendMap[index]; }
-	__ri static u16 GetBlendFlags(u32 index) { return m_blendMap[index].flags; }
+	PCSX2_RELEASE_INLINE static HWBlend GetBlend(u32 index) { return m_blendMap[index]; }
+	PCSX2_RELEASE_INLINE static u16 GetBlendFlags(u32 index) { return m_blendMap[index].flags; }
 };
 
 template <>
-struct std::hash<GSHWDrawConfig::PSSelector> : public GSHWDrawConfig::PSSelectorHash {};
+struct std::hash<GSHWDrawConfig::PSSelector> : public GSHWDrawConfig::PSSelectorHash
+{
+};
 
 extern std::unique_ptr<GSDevice> g_gs_device;

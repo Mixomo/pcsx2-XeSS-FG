@@ -13,7 +13,7 @@ ColorPickerButton::ColorPickerButton(QWidget* parent)
 	updateBackgroundColor();
 }
 
-u32 ColorPickerButton::color()
+u32 ColorPickerButton::color() const
 {
 	return m_color;
 }
@@ -34,9 +34,9 @@ void ColorPickerButton::updateBackgroundColor()
 
 void ColorPickerButton::onClicked()
 {
-	const u32 red = (m_color >> 16) & 0xff;
-	const u32 green = (m_color >> 8) & 0xff;
-	const u32 blue = m_color & 0xff;
+	const int red = static_cast<int>((m_color >> 16u) & 0xffu);
+	const int green = static_cast<int>((m_color >> 8u) & 0xffu);
+	const int blue = static_cast<int>(m_color & 0xffu);
 
 	const QColor initial(QColor::fromRgb(red, green, blue));
 	const QColor selected(QColorDialog::getColor(initial, QtUtils::GetRootWidget(this), tr("Select LED Color")));
@@ -46,10 +46,10 @@ void ColorPickerButton::onClicked()
 		return;
 
 	const u32 new_rgb =
-		(static_cast<u32>(selected.red()) << 16) | (static_cast<u32>(selected.green()) << 8) | static_cast<u32>(selected.blue());
+		(static_cast<u32>(selected.red()) << 16u) | (static_cast<u32>(selected.green()) << 8u) | static_cast<u32>(selected.blue());
 	m_color = new_rgb;
 	updateBackgroundColor();
 	emit colorChanged(new_rgb);
 }
 
-#include "moc_ColorPickerButton.cpp"
+#include "moc_ColorPickerButton.cpp" // NOLINT(bugprone-suspicious-include): Qt requires the generated meta-object definitions.

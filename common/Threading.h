@@ -12,6 +12,7 @@
 #endif
 
 #include <atomic>
+#include <bit>
 #include <functional>
 
 namespace Threading
@@ -104,8 +105,8 @@ namespace Threading
 		ThreadHandle& operator=(Thread&& thread);
 		ThreadHandle& operator=(const Thread& handle) = delete;
 
-		__fi bool Joinable() const { return (m_native_handle != nullptr); }
-		__fi u32 GetStackSize() const { return m_stack_size; }
+		PCSX2_FORCE_INLINE bool Joinable() const { return (m_native_handle != nullptr); }
+		PCSX2_FORCE_INLINE u32 GetStackSize() const { return m_stack_size; }
 
 		/// Sets the stack size for the thread. Do not call if the thread has already been started.
 		void SetStackSize(u32 size);
@@ -159,15 +160,15 @@ namespace Threading
 
 		// Expected call frequency is NotifyOfWork > WaitForWork > WaitForEmpty
 		// So optimize states for fast NotifyOfWork
-		enum
+		enum : s8
 		{
 			/* Any <-2 state: STATE_DEAD: Thread has crashed and is awaiting revival */
 			STATE_SPINNING = -2, ///< Worker thread is spinning waiting for work
 			STATE_SLEEPING = -1, ///< Worker thread is sleeping on m_sema
 			STATE_RUNNING_0 = 0, ///< Worker thread is processing work, but no work has been added since it last checked for new work
 			/* Any >0 state: STATE_RUNNING_N: Worker thread is processing work, and work has been added since it last checked for new work */
-			STATE_FLAG_WAITING_EMPTY = 1 << 30, ///< Flag to indicate that a thread is sleeping on m_empty_sema (can be applied to any STATE_RUNNING)
 		};
+		static constexpr u32 STATE_FLAG_WAITING_EMPTY = 1U << 30U; ///< Flag to indicate that a thread is sleeping on m_empty_sema (can be applied to any STATE_RUNNING)
 
 		bool IsDead(s32 state)
 		{
@@ -176,14 +177,14 @@ namespace Threading
 
 		bool IsReadyForSleep(s32 state)
 		{
-			s32 waiting_empty_cleared = state & (STATE_FLAG_WAITING_EMPTY - 1);
+			const u32 waiting_empty_cleared = std::bit_cast<u32>(state) & (STATE_FLAG_WAITING_EMPTY - 1U);
 			return waiting_empty_cleared == STATE_RUNNING_0;
 		}
 
 		s32 NextStateWaitForWork(s32 current)
 		{
-			s32 new_state = IsReadyForSleep(current) ? STATE_SLEEPING : STATE_RUNNING_0;
-			return new_state | (current & STATE_FLAG_WAITING_EMPTY); // Preserve waiting empty flag for RUNNING_N → RUNNING_0
+			const s32 new_state = IsReadyForSleep(current) ? STATE_SLEEPING : STATE_RUNNING_0;
+			return std::bit_cast<s32>(std::bit_cast<u32>(new_state) | (std::bit_cast<u32>(current) & STATE_FLAG_WAITING_EMPTY)); // Preserve waiting empty flag for RUNNING_N → RUNNING_0
 		}
 
 	public:
@@ -196,9 +197,11 @@ namespace Threading
 			// SLEEPING: Change state to RUNNING and wake worker.  Thread will wake up and process the new data.
 			// RUNNING_0: Change state to RUNNING_N.
 			// RUNNING_N: Stay in RUNNING_N
-			s32 old = m_state.fetch_add(2, std::memory_order_release);
+			const s32 old = m_state.fetch_add(2, std::memory_order_release);
 			if (old == STATE_SLEEPING)
+			{
 				m_sema.Post();
+			}
 		}
 
 		/// Checks if there's any work in the queue
@@ -234,20 +237,25 @@ namespace Threading
 		void Post()
 		{
 			if (m_counter.fetch_add(1, std::memory_order_release) < 0)
+			{
 				m_sema.Post();
+			}
 		}
 
 		void Wait()
 		{
 			if (m_counter.fetch_sub(1, std::memory_order_acquire) <= 0)
+			{
 				m_sema.Wait();
+			}
 		}
 
 		bool TryWait()
 		{
 			int32_t counter = m_counter.load(std::memory_order_relaxed);
 			while (counter > 0 && !m_counter.compare_exchange_weak(counter, counter - 1, std::memory_order_acquire, std::memory_order_relaxed))
-				;
+			{
+			}
 			return counter > 0;
 		}
 	};

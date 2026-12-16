@@ -36,12 +36,12 @@ namespace x86Emitter
 
 #if 0
 	// ------------------------------------------------------------------------
-	template< typename T > __noinline void operator()( const xDirectOrIndirect<T>& to, u8 imm ) const
+	template< typename T > PCSX2_NOINLINE void operator()( const xDirectOrIndirect<T>& to, u8 imm ) const
 	{
 		_DoI_helpermess( *this, to, imm );
 	}
 
-	template< typename T > __noinline void operator()( const xDirectOrIndirect<T>& to, const xRegisterCL& from ) const
+	template< typename T > PCSX2_NOINLINE void operator()( const xDirectOrIndirect<T>& to, const xRegisterCL& from ) const
 	{
 		_DoI_helpermess( *this, to, from );
 	}

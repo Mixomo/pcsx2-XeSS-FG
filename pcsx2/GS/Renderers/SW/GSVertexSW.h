@@ -22,10 +22,10 @@ struct alignas(32) GSVertexSW
 
 	GSVector4 p, _pad, t, c;
 
-	__forceinline GSVertexSW() {}
-	__forceinline GSVertexSW(const GSVertexSW& v) { *this = v; }
+	PCSX2_FORCE_INLINE GSVertexSW() {}
+	PCSX2_FORCE_INLINE GSVertexSW(const GSVertexSW& v) { *this = v; }
 
-	__forceinline static GSVertexSW zero()
+	PCSX2_FORCE_INLINE static GSVertexSW zero()
 	{
 		GSVertexSW v;
 
@@ -35,14 +35,14 @@ struct alignas(32) GSVertexSW
 
 		return v;
 	}
-	__forceinline void operator=(const GSVertexSW& v)
+	PCSX2_FORCE_INLINE void operator=(const GSVertexSW& v)
 	{
 		p = v.p;
 		t = v.t;
 		c = v.c;
 	}
 
-	__forceinline void operator+=(const GSVertexSW& v)
+	PCSX2_FORCE_INLINE void operator+=(const GSVertexSW& v)
 	{
 		GSVector4::storel(&p, GSVector4::loadl(&p) + GSVector4::loadl(&v.p));
 		p.F64[1] += v.p.F64[1];
@@ -50,7 +50,7 @@ struct alignas(32) GSVertexSW
 		c += v.c;
 	}
 
-	__forceinline friend GSVertexSW operator+(const GSVertexSW& a, const GSVertexSW& b)
+	PCSX2_FORCE_INLINE friend GSVertexSW operator+(const GSVertexSW& a, const GSVertexSW& b)
 	{
 		GSVertexSW v;
 
@@ -62,7 +62,7 @@ struct alignas(32) GSVertexSW
 		return v;
 	}
 
-	__forceinline friend GSVertexSW operator-(const GSVertexSW& a, const GSVertexSW& b)
+	PCSX2_FORCE_INLINE friend GSVertexSW operator-(const GSVertexSW& a, const GSVertexSW& b)
 	{
 		GSVertexSW v;
 
@@ -74,7 +74,7 @@ struct alignas(32) GSVertexSW
 		return v;
 	}
 
-	__forceinline friend GSVertexSW operator*(const GSVertexSW& a, const GSVector4& b)
+	PCSX2_FORCE_INLINE friend GSVertexSW operator*(const GSVertexSW& a, const GSVector4& b)
 	{
 		GSVertexSW v;
 
@@ -86,7 +86,7 @@ struct alignas(32) GSVertexSW
 		return v;
 	}
 
-	__forceinline friend GSVertexSW operator/(const GSVertexSW& a, const GSVector4& b)
+	PCSX2_FORCE_INLINE friend GSVertexSW operator/(const GSVertexSW& a, const GSVector4& b)
 	{
 		GSVertexSW v;
 
@@ -248,16 +248,16 @@ struct alignas(32) GSVertexSW2
 	GSVector4 p, _pad;
 	GSVector8 tc;
 
-	__forceinline GSVertexSW2() {}
-	__forceinline GSVertexSW2(const GSVertexSW2& v) { *this = v; }
+	PCSX2_FORCE_INLINE GSVertexSW2() {}
+	PCSX2_FORCE_INLINE GSVertexSW2(const GSVertexSW2& v) { *this = v; }
 
-	__forceinline void operator=(const GSVertexSW2& v)
+	PCSX2_FORCE_INLINE void operator=(const GSVertexSW2& v)
 	{
 		p = v.p;
 		tc = v.tc;
 	}
 
-	__forceinline friend GSVertexSW2 operator-(const GSVertexSW2& a, const GSVertexSW2& b)
+	PCSX2_FORCE_INLINE friend GSVertexSW2 operator-(const GSVertexSW2& a, const GSVertexSW2& b)
 	{
 		GSVertexSW2 v;
 
@@ -268,7 +268,7 @@ struct alignas(32) GSVertexSW2
 		return v;
 	}
 
-	__forceinline friend GSVertexSW2 operator*(const GSVertexSW2& a, const GSVector8& b)
+	PCSX2_FORCE_INLINE friend GSVertexSW2 operator*(const GSVertexSW2& a, const GSVector8& b)
 	{
 		GSVertexSW2 v;
 

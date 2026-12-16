@@ -17,6 +17,8 @@
 #include "SIO/Pad/Pad.h"
 #include "USB/USB.h"
 
+#include <algorithm>
+
 #include "fmt/format.h"
 #ifdef _WIN32
 #include "common/RedtapeWindows.h"
@@ -26,19 +28,19 @@
 
 // This macro is actually useful for about any and every possible application of C++ equality operators.
 // Stuck here because of legacy code, new code shouldn't rely on it, it's difficult to read.
-#define OpEqu(field) (field == right.field)
+#define OpEqu(field) ((field) == right.field)
 
 // Default EE/VU control registers have exceptions off, DaZ/FTZ, and the rounding mode set to Chop/Zero.
 static constexpr FPControlRegister DEFAULT_FPU_FP_CONTROL_REGISTER = FPControlRegister::GetDefault()
-																		 .DisableExceptions()
-																		 .SetDenormalsAreZero(true)
-																		 .SetFlushToZero(true)
-																		 .SetRoundMode(FPRoundMode::ChopZero);
+                                                                         .DisableExceptions()
+                                                                         .SetDenormalsAreZero(true)
+                                                                         .SetFlushToZero(true)
+                                                                         .SetRoundMode(FPRoundMode::ChopZero);
 static constexpr FPControlRegister DEFAULT_VU_FP_CONTROL_REGISTER = FPControlRegister::GetDefault()
-																		.DisableExceptions()
-																		.SetDenormalsAreZero(true)
-																		.SetFlushToZero(true)
-																		.SetRoundMode(FPRoundMode::ChopZero);
+                                                                        .DisableExceptions()
+                                                                        .SetDenormalsAreZero(true)
+                                                                        .SetFlushToZero(true)
+                                                                        .SetRoundMode(FPRoundMode::ChopZero);
 
 Pcsx2Config EmuConfig;
 
@@ -337,7 +339,9 @@ std::optional<SpeedHack> Pcsx2Config::SpeedhackOptions::ParseSpeedHackName(const
 	for (u32 i = 0; i < std::size(s_speed_hack_names); i++)
 	{
 		if (name == s_speed_hack_names[i])
+		{
 			return static_cast<SpeedHack>(i);
+		}
 	}
 
 	return std::nullopt;
@@ -359,7 +363,7 @@ void Pcsx2Config::SpeedhackOptions::Set(SpeedHack id, int value)
 			vuThread = (value != 0);
 			break;
 		case SpeedHack::EECycleRate:
-			EECycleRate = static_cast<int>(std::clamp<int>(value, MIN_EE_CYCLE_RATE, MAX_EE_CYCLE_RATE));
+			EECycleRate = static_cast<s8>(std::clamp<int>(value, MIN_EE_CYCLE_RATE, MAX_EE_CYCLE_RATE));
 			break;
 			jNO_DEFAULT
 	}
@@ -367,7 +371,8 @@ void Pcsx2Config::SpeedhackOptions::Set(SpeedHack id, int value)
 
 bool Pcsx2Config::SpeedhackOptions::operator==(const SpeedhackOptions& right) const
 {
-	return OpEqu(bitset) && OpEqu(EECycleRate) && OpEqu(EECycleSkip);
+	return OpEqu(bitset) && OpEqu(EECycleRate) && OpEqu(EECycleSkip) && OpEqu(IOPClockRate) &&
+	       OpEqu(VU0ClockRate) && OpEqu(VU1ClockRate) && OpEqu(DiscReadRate) && OpEqu(DiscSeekRate) && OpEqu(DiscWorkerDelay);
 }
 
 bool Pcsx2Config::SpeedhackOptions::operator!=(const SpeedhackOptions& right) const
@@ -378,6 +383,7 @@ bool Pcsx2Config::SpeedhackOptions::operator!=(const SpeedhackOptions& right) co
 Pcsx2Config::SpeedhackOptions::SpeedhackOptions()
 {
 	DisableAll();
+	DiscWorkerDelay = DEFAULT_DISC_WORKER_DELAY;
 
 	// Set recommended speedhacks to enabled by default. They'll still be off globally on resets.
 	WaitLoop = true;
@@ -391,6 +397,12 @@ Pcsx2Config::SpeedhackOptions& Pcsx2Config::SpeedhackOptions::DisableAll()
 	bitset = 0;
 	EECycleRate = 0;
 	EECycleSkip = 0;
+	IOPClockRate = 0;
+	VU0ClockRate = 0;
+	VU1ClockRate = 0;
+	DiscReadRate = 0;
+	DiscSeekRate = 0;
+	DiscWorkerDelay = 0;
 
 	return *this;
 }
@@ -401,7 +413,34 @@ void Pcsx2Config::SpeedhackOptions::LoadSave(SettingsWrapper& wrap)
 
 	SettingsWrapBitfield(EECycleRate);
 	SettingsWrapBitfield(EECycleSkip);
+	SettingsWrapBitfield(IOPClockRate);
+	SettingsWrapBitfield(VU0ClockRate);
+	SettingsWrapBitfield(VU1ClockRate);
+	int read_rate = DiscReadRate;
+	int seek_rate = DiscSeekRate;
+	int worker_delay = DiscWorkerDelay;
+	SettingsWrapEntryEx(read_rate, "DiscReadRate");
+	SettingsWrapEntryEx(seek_rate, "DiscSeekRate");
+	SettingsWrapEntryEx(worker_delay, "DiscWorkerDelay");
+	DiscWorkerDelay = (worker_delay >= 0 && worker_delay < static_cast<int>(DISC_WORKER_DELAYS_US.size())) ?
+	                      static_cast<u8>(worker_delay) :
+	                      DEFAULT_DISC_WORKER_DELAY;
+	DiscReadRate = (read_rate >= 0 && read_rate <= DISC_RATE_MAX) ? static_cast<u8>(read_rate) : 0;
+	DiscSeekRate = (seek_rate >= 0 && seek_rate <= DISC_RATE_MAX) ? static_cast<u8>(seek_rate) : 0;
+	if (VU0ClockRate > 4)
+	{
+		VU0ClockRate = 0;
+	}
+	if (VU1ClockRate > 3)
+	{
+		VU1ClockRate = 0;
+	}
+	if (IOPClockRate > 3)
+	{
+		IOPClockRate = 0;
+	}
 	SettingsWrapBitBool(fastCDVD);
+	SettingsWrapBitBool(FastGraphicsDMA);
 	SettingsWrapBitBool(IntcStat);
 	SettingsWrapBitBool(WaitLoop);
 	SettingsWrapBitBool(vuFlagHack);
@@ -475,10 +514,14 @@ void Pcsx2Config::RecompilerOptions::ApplySanityCheck()
 	bool fpuIsRight = true;
 
 	if (fpuExtraOverflow)
+	{
 		fpuIsRight = fpuOverflow;
+	}
 
 	if (fpuFullMode)
+	{
 		fpuIsRight = fpuOverflow && fpuExtraOverflow;
+	}
 
 	if (!fpuIsRight)
 	{
@@ -491,9 +534,13 @@ void Pcsx2Config::RecompilerOptions::ApplySanityCheck()
 	bool vuIsOk = true;
 
 	if (vu0ExtraOverflow)
+	{
 		vuIsOk = vuIsOk && vu0Overflow;
+	}
 	if (vu0SignOverflow)
+	{
 		vuIsOk = vuIsOk && vu0ExtraOverflow;
+	}
 
 	if (!vuIsOk)
 	{
@@ -507,9 +554,13 @@ void Pcsx2Config::RecompilerOptions::ApplySanityCheck()
 	vuIsOk = true;
 
 	if (vu1ExtraOverflow)
+	{
 		vuIsOk = vuIsOk && vu1Overflow;
+	}
 	if (vu1SignOverflow)
+	{
 		vuIsOk = vuIsOk && vu1ExtraOverflow;
+	}
 
 	if (!vuIsOk)
 	{
@@ -603,6 +654,7 @@ Pcsx2Config::CpuOptions::CpuOptions()
 	VU0FPCR = DEFAULT_VU_FP_CONTROL_REGISTER;
 	VU1FPCR = DEFAULT_VU_FP_CONTROL_REGISTER;
 	ExtraMemory = false;
+	EnhancedHardware = false;
 }
 
 void Pcsx2Config::CpuOptions::ApplySanityCheck()
@@ -632,11 +684,12 @@ void Pcsx2Config::CpuOptions::LoadSave(SettingsWrapper& wrap)
 	read_fpcr(VU1FPCR, "VU1");
 
 	SettingsWrapBitBool(ExtraMemory);
+	SettingsWrapBitBool(EnhancedHardware);
 
 	Recompiler.LoadSave(wrap);
 }
 
-const char* Pcsx2Config::GSOptions::AspectRatioNames[(size_t)AspectRatioType::MaxCount + 1] = {
+const char* Pcsx2Config::GSOptions::AspectRatioNames[NUM_ASPECT_RATIOS + 1u] = {
 	"Stretch",
 	"Auto 4:3/3:2",
 	"4:3",
@@ -757,6 +810,9 @@ Pcsx2Config::GSOptions::GSOptions()
 	Mipmap = true;
 	HWMipmap = true;
 	HWAccurateAlphaTest = false;
+	HWOrderedAlphaTest = false;
+	HWAdaptiveTextureCache = false;
+	HWDirectDisplayField = false;
 	HWAA1 = false;
 	UseDebugBlend = false;
 	HWROV = false;
@@ -813,6 +869,7 @@ bool Pcsx2Config::GSOptions::OptionsAreEqual(const GSOptions& right) const
 	return (
 		OpEqu(bitsets[0]) &&
 		OpEqu(bitsets[1]) &&
+		OpEqu(GuestTexturePort) &&
 
 		OpEqu(InterlaceMode) &&
 		OpEqu(LinearPresent) &&
@@ -1073,6 +1130,9 @@ void Pcsx2Config::GSOptions::LoadSave(SettingsWrapper& wrap)
 
 	SettingsWrapBitBoolEx(HWMipmap, "hw_mipmap");
 	SettingsWrapBitBool(HWAccurateAlphaTest);
+	SettingsWrapBitBool(HWOrderedAlphaTest);
+	SettingsWrapBitBool(HWAdaptiveTextureCache);
+	SettingsWrapBitBool(HWDirectDisplayField);
 	SettingsWrapBitBool(HWAA1);
 	SettingsWrapBitBool(UseDebugBlend);
 	SettingsWrapBitBool(HWROV);
@@ -1151,10 +1211,14 @@ void Pcsx2Config::GSOptions::LoadSave(SettingsWrapper& wrap)
 	SettingsWrapEntry(Adapter);
 	SettingsWrapEntry(HWDumpDirectory);
 	if (!HWDumpDirectory.empty() && !Path::IsAbsolute(HWDumpDirectory))
+	{
 		HWDumpDirectory = Path::Combine(EmuFolders::DataRoot, HWDumpDirectory);
+	}
 	SettingsWrapEntry(SWDumpDirectory);
 	if (!SWDumpDirectory.empty() && !Path::IsAbsolute(SWDumpDirectory))
+	{
 		SWDumpDirectory = Path::Combine(EmuFolders::DataRoot, SWDumpDirectory);
+	}
 
 	// Sanity check: don't dump a bunch of crap in the current working directory.
 	if (DumpGSData && (HWDumpDirectory.empty() || SWDumpDirectory.empty()))
@@ -1167,7 +1231,9 @@ void Pcsx2Config::GSOptions::LoadSave(SettingsWrapper& wrap)
 void Pcsx2Config::GSOptions::MaskUserHacks()
 {
 	if (ManualUserHacks)
+	{
 		return;
+	}
 
 	UserHacks_AlignSpriteX = false;
 	UserHacks_MergePPSprite = false;
@@ -1205,7 +1271,9 @@ void Pcsx2Config::GSOptions::MaskUserHacks()
 void Pcsx2Config::GSOptions::MaskUpscalingHacks()
 {
 	if (UpscaleMultiplier > 1.0f)
+	{
 		return;
+	}
 
 	UserHacks_AlignSpriteX = false;
 	UserHacks_MergePPSprite = false;
@@ -1226,11 +1294,11 @@ bool Pcsx2Config::GSOptions::UseHardwareRenderer() const
 
 bool Pcsx2Config::GSOptions::ShouldDump(u64 draw, int frame) const
 {
-	int drawOffset = static_cast<int>(draw - static_cast<u64>(SaveDrawStart));
-	int frameOffset = frame - SaveFrameStart;
+	int const drawOffset = static_cast<int>(draw - static_cast<u64>(SaveDrawStart));
+	int const frameOffset = frame - SaveFrameStart;
 	return DumpGSData &&
-		   (drawOffset >= 0) && ((SaveDrawCount < 0) || (drawOffset < SaveDrawCount)) && (drawOffset % SaveDrawBy == 0) &&
-		   (frameOffset >= 0) && ((SaveFrameCount < 0) || (frameOffset < SaveFrameCount)) && (frameOffset % SaveFrameBy == 0);
+	       (drawOffset >= 0) && ((SaveDrawCount < 0) || (drawOffset < SaveDrawCount)) && (drawOffset % SaveDrawBy == 0) &&
+	       (frameOffset >= 0) && ((SaveFrameCount < 0) || (frameOffset < SaveFrameCount)) && (frameOffset % SaveFrameBy == 0);
 }
 
 static constexpr const std::array s_spu2_sync_mode_names = {
@@ -1250,8 +1318,8 @@ const char* Pcsx2Config::SPU2Options::GetSyncModeName(SPU2SyncMode mode)
 const char* Pcsx2Config::SPU2Options::GetSyncModeDisplayName(SPU2SyncMode mode)
 {
 	return (static_cast<size_t>(mode) < s_spu2_sync_mode_display_names.size()) ?
-			   Host::TranslateToCString("Pcsx2Config", s_spu2_sync_mode_display_names[static_cast<size_t>(mode)]) :
-			   "";
+	           Host::TranslateToCString("Pcsx2Config", s_spu2_sync_mode_display_names[static_cast<size_t>(mode)]) :
+	           "";
 }
 
 std::optional<Pcsx2Config::SPU2Options::SPU2SyncMode> Pcsx2Config::SPU2Options::ParseSyncMode(const char* name)
@@ -1259,7 +1327,9 @@ std::optional<Pcsx2Config::SPU2Options::SPU2SyncMode> Pcsx2Config::SPU2Options::
 	for (u8 i = 0; i < static_cast<u8>(SPU2SyncMode::Count); i++)
 	{
 		if (std::strcmp(name, s_spu2_sync_mode_names[i]) == 0)
+		{
 			return static_cast<SPU2SyncMode>(i);
+		}
 	}
 
 	return std::nullopt;
@@ -1331,13 +1401,13 @@ bool Pcsx2Config::SPU2Options::operator!=(const SPU2Options& right) const
 bool Pcsx2Config::SPU2Options::operator==(const SPU2Options& right) const
 {
 	return OpEqu(bitset) &&
-		   OpEqu(StandardVolume) &&
-		   OpEqu(FastForwardVolume) &&
-		   OpEqu(OutputMuted) &&
-		   OpEqu(Backend) &&
-		   OpEqu(StreamParameters) &&
-		   OpEqu(DriverName) &&
-		   OpEqu(DeviceName);
+	       OpEqu(StandardVolume) &&
+	       OpEqu(FastForwardVolume) &&
+	       OpEqu(OutputMuted) &&
+	       OpEqu(Backend) &&
+	       OpEqu(StreamParameters) &&
+	       OpEqu(DriverName) &&
+	       OpEqu(DeviceName);
 }
 
 const char* Pcsx2Config::DEV9Options::NetApiNames[] = {
@@ -1405,7 +1475,9 @@ void Pcsx2Config::DEV9Options::LoadSave(SettingsWrapper& wrap)
 	}
 
 	if (wrap.IsLoading())
+	{
 		EthHosts.clear();
+	}
 
 	int hostCount = static_cast<int>(EthHosts.size());
 	{
@@ -1415,22 +1487,28 @@ void Pcsx2Config::DEV9Options::LoadSave(SettingsWrapper& wrap)
 
 	for (int i = 0; i < hostCount; i++)
 	{
-		std::string section = "DEV9/Eth/Hosts/Host" + std::to_string(i);
+		std::string const section = "DEV9/Eth/Hosts/Host" + std::to_string(i);
 		SettingsWrapSection(section.c_str());
 
 		HostEntry entry;
 		if (wrap.IsSaving())
+		{
 			entry = EthHosts[i];
+		}
 
 		SettingsWrapEntryEx(entry.Url, "Url");
 		SettingsWrapEntryEx(entry.Desc, "Desc");
 
 		std::string addrStr = "0.0.0.0";
 		if (wrap.IsSaving())
+		{
 			addrStr = SaveIPHelper(entry.Address);
+		}
 		SettingsWrapEntryEx(addrStr, "Address");
 		if (wrap.IsLoading())
+		{
 			LoadIPHelper(entry.Address, addrStr);
+		}
 
 		SettingsWrapEntryEx(entry.Enabled, "Enabled");
 
@@ -1439,7 +1517,9 @@ void Pcsx2Config::DEV9Options::LoadSave(SettingsWrapper& wrap)
 			EthHosts.push_back(entry);
 
 			if (EthLogDNS && entry.Enabled)
+			{
 				Console.WriteLn("DEV9: Host entry %i: url %s mapped to %s", i, entry.Url.c_str(), addrStr.c_str());
+			}
 		}
 	}
 
@@ -1458,32 +1538,34 @@ bool Pcsx2Config::DEV9Options::operator!=(const DEV9Options& right) const
 bool Pcsx2Config::DEV9Options::operator==(const DEV9Options& right) const
 {
 	return OpEqu(EthEnable) &&
-		   OpEqu(EthApi) &&
-		   OpEqu(EthDevice) &&
-		   OpEqu(EthLogDHCP) &&
-		   OpEqu(EthLogDNS) &&
+	       OpEqu(EthApi) &&
+	       OpEqu(EthDevice) &&
+	       OpEqu(EthLogDHCP) &&
+	       OpEqu(EthLogDNS) &&
 
-		   OpEqu(InterceptDHCP) &&
-		   (*(int*)PS2IP == *(int*)right.PS2IP) &&
-		   (*(int*)Gateway == *(int*)right.Gateway) &&
-		   (*(int*)DNS1 == *(int*)right.DNS1) &&
-		   (*(int*)DNS2 == *(int*)right.DNS2) &&
+	       OpEqu(InterceptDHCP) &&
+	       std::ranges::equal(PS2IP, right.PS2IP) &&
+	       std::ranges::equal(Gateway, right.Gateway) &&
+	       std::ranges::equal(DNS1, right.DNS1) &&
+	       std::ranges::equal(DNS2, right.DNS2) &&
 
-		   OpEqu(AutoMask) &&
-		   OpEqu(AutoGateway) &&
-		   OpEqu(ModeDNS1) &&
-		   OpEqu(ModeDNS2) &&
+	       OpEqu(AutoMask) &&
+	       OpEqu(AutoGateway) &&
+	       OpEqu(ModeDNS1) &&
+	       OpEqu(ModeDNS2) &&
 
-		   OpEqu(EthHosts) &&
+	       OpEqu(EthHosts) &&
 
-		   OpEqu(HddEnable) &&
-		   OpEqu(HddFile);
+	       OpEqu(HddEnable) &&
+	       OpEqu(HddFile);
 }
 
 void Pcsx2Config::DEV9Options::LoadIPHelper(u8* field, const std::string& setting)
 {
 	if (4 == sscanf(setting.c_str(), "%hhu.%hhu.%hhu.%hhu", &field[0], &field[1], &field[2], &field[3]))
+	{
 		return;
+	}
 	Console.Error("Invalid IP address in settings file");
 	std::fill(field, field + 4, 0);
 }
@@ -1495,9 +1577,9 @@ std::string Pcsx2Config::DEV9Options::SaveIPHelper(u8* field)
 bool Pcsx2Config::DEV9Options::HostEntry::operator==(const HostEntry& right) const
 {
 	return OpEqu(Url) &&
-		   OpEqu(Desc) &&
-		   (*(int*)Address == *(int*)right.Address) &&
-		   OpEqu(Enabled);
+	       OpEqu(Desc) &&
+	       std::ranges::equal(Address, right.Address) &&
+	       OpEqu(Enabled);
 }
 
 bool Pcsx2Config::DEV9Options::HostEntry::operator!=(const HostEntry& right) const
@@ -1679,18 +1761,22 @@ void Pcsx2Config::DebugAnalysisOptions::LoadSave(SettingsWrapper& wrap)
 
 	for (int i = 0; i < symbolSourceCount; i++)
 	{
-		std::string section = "Debugger/Analysis/SymbolSources/" + std::to_string(i);
+		std::string const section = "Debugger/Analysis/SymbolSources/" + std::to_string(i);
 		SettingsWrapSection(section.c_str());
 
 		DebugSymbolSource Source;
 		if (wrap.IsSaving())
+		{
 			Source = SymbolSources[i];
+		}
 
 		SettingsWrapEntryEx(Source.Name, "Name");
 		SettingsWrapBitBoolEx(Source.ClearDuringAnalysis, "ClearDuringAnalysis");
 
 		if (wrap.IsLoading())
+		{
 			SymbolSources.emplace_back(std::move(Source));
+		}
 	}
 
 	int extraSymbolFileCount = static_cast<int>(ExtraSymbolFiles.size());
@@ -1701,19 +1787,23 @@ void Pcsx2Config::DebugAnalysisOptions::LoadSave(SettingsWrapper& wrap)
 
 	for (int i = 0; i < extraSymbolFileCount; i++)
 	{
-		std::string section = "Debugger/Analysis/ExtraSymbolFiles/" + std::to_string(i);
+		std::string const section = "Debugger/Analysis/ExtraSymbolFiles/" + std::to_string(i);
 		SettingsWrapSection(section.c_str());
 
 		DebugExtraSymbolFile file;
 		if (wrap.IsSaving())
+		{
 			file = ExtraSymbolFiles[i];
+		}
 
 		SettingsWrapEntryEx(file.Path, "Path");
 		SettingsWrapEntryEx(file.BaseAddress, "BaseAddress");
 		SettingsWrapEntryEx(file.Condition, "Condition");
 
 		if (wrap.IsLoading())
+		{
 			ExtraSymbolFiles.emplace_back(std::move(file));
+		}
 	}
 }
 
@@ -1813,13 +1903,15 @@ void Pcsx2Config::USBOptions::LoadSave(SettingsWrapper& wrap)
 {
 	for (u32 i = 0; i < static_cast<u32>(Ports.size()); i++)
 	{
-		const std::string section(USB::GetConfigSection(i));
+		const std::string section(USB::GetConfigSection(static_cast<int>(i)));
 
 		std::string device = USB::DeviceTypeIndexToName(Ports[i].DeviceType);
 		wrap.Entry(section.c_str(), "Type", device, device);
 
 		if (wrap.IsLoading())
+		{
 			Ports[i].DeviceType = USB::DeviceTypeNameToIndex(device);
+		}
 
 		if (Ports[i].DeviceType >= 0)
 		{
@@ -1844,7 +1936,9 @@ bool Pcsx2Config::USBOptions::operator==(const USBOptions& right) const
 	for (u32 i = 0; i < static_cast<u32>(Ports.size()); i++)
 	{
 		if (!OpEqu(Ports[i]))
+		{
 			return false;
+		}
 	}
 
 	return true;
@@ -1872,7 +1966,7 @@ void Pcsx2Config::PadOptions::LoadSave(SettingsWrapper& wrap)
 	{
 		Port& port = Ports[i];
 
-		std::string section = Pad::GetConfigSection(i);
+		std::string const section = Pad::GetConfigSection(i);
 		std::string type_name = Pad::GetControllerInfo(port.Type)->name;
 		wrap.Entry(section.c_str(), "Type", type_name, type_name);
 
@@ -1902,7 +1996,9 @@ bool Pcsx2Config::PadOptions::operator==(const PadOptions& right) const
 	for (u32 i = 0; i < static_cast<u32>(Ports.size()); i++)
 	{
 		if (!OpEqu(Ports[i]))
+		{
 			return false;
+		}
 	}
 
 	return true;
@@ -1977,7 +2073,7 @@ void Pcsx2Config::AchievementsOptions::LoadSave(SettingsWrapper& wrap)
 bool Pcsx2Config::AchievementsOptions::operator==(const AchievementsOptions& right) const
 {
 	return OpEqu(bitset) && OpEqu(NotificationsDuration) && OpEqu(LeaderboardsDuration) &&
-		   OpEqu(OverlayPosition) && OpEqu(NotificationPosition);
+	       OpEqu(OverlayPosition) && OpEqu(NotificationPosition);
 }
 
 bool Pcsx2Config::AchievementsOptions::operator!=(const AchievementsOptions& right) const
@@ -2027,6 +2123,7 @@ void Pcsx2Config::LoadSaveCore(SettingsWrapper& wrap)
 	SettingsWrapBitBool(CdvdVerboseReads);
 	SettingsWrapBitBool(CdvdDumpBlocks);
 	SettingsWrapBitBool(CdvdPrecache);
+	SettingsWrapBitBool(CdvdBackgroundPrecache);
 	SettingsWrapBitBool(EnablePatches);
 	SettingsWrapBitBool(EnableCheats);
 	SettingsWrapBitBool(EnablePINE);
@@ -2113,8 +2210,8 @@ void Pcsx2Config::LoadSaveMemcards(SettingsWrapper& wrap)
 
 	for (uint slot = 2; slot < 8; ++slot)
 	{
-		int mtport = FileMcd_GetMtapPort(slot) + 1;
-		int mtslot = FileMcd_GetMtapSlot(slot) + 1;
+		uint const mtport = FileMcd_GetMtapPort(slot) + 1;
+		uint const mtslot = FileMcd_GetMtapSlot(slot) + 1;
 
 		wrap.Entry("MemoryCards", StringUtil::StdStringFromFormat("Multitap%u_Slot%u_Enable", mtport, mtslot).c_str(),
 			Mcd[slot].Enabled, Mcd[slot].Enabled);
@@ -2127,7 +2224,9 @@ std::string Pcsx2Config::FullpathToBios() const
 {
 	std::string ret;
 	if (!BaseFilenames.Bios.empty())
+	{
 		ret = Path::Combine(EmuFolders::Bios, BaseFilenames.Bios);
+	}
 	return ret;
 }
 
@@ -2153,7 +2252,7 @@ void Pcsx2Config::CopyRuntimeConfig(Pcsx2Config& cfg)
 
 void Pcsx2Config::CopyConfiguration(SettingsInterface* dest_si, SettingsInterface& src_si)
 {
-	FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
+	FPControlRegisterBackup const fpcr_backup(FPControlRegister::GetDefault());
 
 	Pcsx2Config temp;
 	{
@@ -2168,7 +2267,7 @@ void Pcsx2Config::CopyConfiguration(SettingsInterface* dest_si, SettingsInterfac
 
 void Pcsx2Config::ClearConfiguration(SettingsInterface* dest_si)
 {
-	FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
+	FPControlRegisterBackup const fpcr_backup(FPControlRegister::GetDefault());
 
 	Pcsx2Config temp;
 	SettingsClearWrapper wrapper(*dest_si);
@@ -2212,9 +2311,13 @@ bool EmuFolders::SetResourcesDirectory()
 #else
 	// On macOS, this is in the bundle resources directory.
 	if (auto resources = CocoaTools::GetResourcePath())
+	{
 		Resources = *resources;
+	}
 	else
+	{
 		Resources = Path::Combine(AppRoot, "resources");
+	}
 #endif
 
 	Console.WriteLnFmt("Resources Directory: {}", Resources);
@@ -2264,7 +2367,9 @@ bool EmuFolders::SetDataDirectory(Error* error)
 			if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, NULL, &documents_directory)))
 			{
 				if (std::wcslen(documents_directory) > 0)
+				{
 					DataRoot = Path::Combine(StringUtil::WideStringToUTF8String(documents_directory), "PCSX2");
+				}
 				CoTaskMemFree(documents_directory);
 			}
 #elif defined(__linux__) || defined(__FreeBSD__)
@@ -2283,7 +2388,9 @@ bool EmuFolders::SetDataDirectory(Error* error)
 					// ~/.config should exist, but just in case it doesn't and this is a fresh profile..
 					const std::string config_dir(Path::Combine(home_dir, ".config"));
 					if (!FileSystem::DirectoryExists(config_dir.c_str()))
+					{
 						FileSystem::CreateDirectoryPath(config_dir.c_str(), false);
+					}
 
 					DataRoot = Path::RealPath(Path::Combine(config_dir, "PCSX2"));
 				}
@@ -2292,12 +2399,16 @@ bool EmuFolders::SetDataDirectory(Error* error)
 			static constexpr char MAC_DATA_DIR[] = "Library/Application Support/PCSX2";
 			const char* home_dir = getenv("HOME");
 			if (home_dir)
+			{
 				DataRoot = Path::RealPath(Path::Combine(home_dir, MAC_DATA_DIR));
-#endif
 			}
-			else // Otherwise use the custom path provided by the user
-				DataRoot = Path::RealPath(Path::Combine(EmuConfig.CustomDataPath, "PCSX2"));
+#endif
 		}
+		else
+		{ // Otherwise use the custom path provided by the user
+			DataRoot = Path::RealPath(Path::Combine(EmuConfig.CustomDataPath, "PCSX2"));
+		}
+	}
 
 	// Couldn't determine the data directory, or using portable mode? fallback to portable.
 	if (DataRoot.empty())
@@ -2312,7 +2423,9 @@ bool EmuFolders::SetDataDirectory(Error* error)
 			DataRoot = Path::RealPath(Path::Combine(appimage_path, "PCSX2"));
 		}
 		else
+		{
 			DataRoot = Path::Combine(AppRoot, GetPortableModePath());
+		}
 #else
 		DataRoot = Path::Combine(AppRoot, GetPortableModePath());
 #endif
@@ -2345,15 +2458,17 @@ void EmuFolders::SetDefaults(SettingsInterface& si)
 	si.SetStringValue("Folders", "DebuggerSettings", "debuggersettings");
 }
 
-static std::string LoadPathFromSettings(SettingsInterface& si, const std::string& root, const char* name, const char* def)
+static std::string LoadPathFromSettings(SettingsInterface const& si, const std::string& root, const char* name, const char* def)
 {
 	std::string value = si.GetStringValue("Folders", name, def);
 	if (!Path::IsAbsolute(value))
+	{
 		value = Path::Combine(root, value);
+	}
 	return value;
 }
 
-void EmuFolders::LoadConfig(SettingsInterface& si)
+void EmuFolders::LoadConfig(const SettingsInterface& si)
 {
 	Bios = LoadPathFromSettings(si, DataRoot, "Bios", "bios");
 	Snapshots = LoadPathFromSettings(si, DataRoot, "Snapshots", "snaps");
@@ -2416,7 +2531,9 @@ bool EmuFolders::EnsureFoldersExist()
 std::FILE* EmuFolders::OpenLogFile(std::string_view name, const char* mode)
 {
 	if (name.empty())
+	{
 		return nullptr;
+	}
 
 	const std::string path(Path::Combine(Logs, name));
 	return FileSystem::OpenCFile(path.c_str(), mode);
@@ -2428,7 +2545,9 @@ std::string EmuFolders::GetOverridableResourcePath(std::string_view name)
 	if (FileSystem::FileExists(upath.c_str()))
 	{
 		if (UserResources != Resources)
+		{
 			Console.Warning(fmt::format("Using user-provided resource file {}", name));
+		}
 	}
 	else
 	{

@@ -22,7 +22,7 @@ public:
 	static void updateSettings();
 	static void destroy();
 
-	__fi bool isAttachedToMainWindow() const { return m_attached_to_main_window; }
+	PCSX2_FORCE_INLINE bool isAttachedToMainWindow() const { return m_attached_to_main_window; }
 	void reattachToMainWindow();
 
 	void updateWindowTitle();

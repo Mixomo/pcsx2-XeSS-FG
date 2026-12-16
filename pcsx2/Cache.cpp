@@ -46,7 +46,7 @@ namespace
 
 		int flags() const
 		{
-			return rawValue & ALL_FLAGS;
+			return static_cast<int>(rawValue & ALL_FLAGS);
 		}
 
 		bool isValid() const { return rawValue & VALID_FLAG; }
@@ -87,15 +87,19 @@ namespace
 
 		constexpr bool isValidPFN() const
 		{
-			return rawValue & 0x800;
+			return rawValue & uptr{0x800};
 		}
 
 		constexpr void setValidPFN(bool valid)
 		{
 			if (valid)
-				rawValue |= 0x800;
+			{
+				rawValue |= uptr{0x800};
+			}
 			else
-				rawValue &= ~0x800;
+			{
+				rawValue &= ~uptr{0x800};
+			}
 		}
 	};
 
@@ -113,13 +117,17 @@ namespace
 		void writeBackIfNeeded()
 		{
 			if (!tag.isDirtyAndValid())
+			{
 				return;
+			}
 
-			uptr target = addr();
+			const uptr target = addr();
 
 			CACHE_LOG("Write back at %zx", target);
 			if (tag.isValidPFN())
+			{
 				*reinterpret_cast<CacheData*>(target) = data;
+			}
 			tag.clearDirty();
 		}
 
@@ -161,7 +169,7 @@ namespace
 
 		int setIdxFor(u32 vaddr) const
 		{
-			return (vaddr >> 6) & 0x3F;
+			return static_cast<int>((vaddr >> 6u) & 0x3Fu);
 		}
 
 		CacheLine lineAt(int idx, int way)
@@ -191,9 +199,11 @@ void writebackCache()
 
 static bool findInCache(const CacheSet& set, uptr ppf, int* way)
 {
-	auto check = [&](int checkWay) -> bool {
+	const auto check = [&](int checkWay) -> bool {
 		if (!set.tags[checkWay].matches(ppf))
+		{
 			return false;
+		}
 
 		*way = checkWay;
 		return true;
@@ -205,18 +215,22 @@ static bool findInCache(const CacheSet& set, uptr ppf, int* way)
 static int getFreeCache(u32 mem, int* way, bool validPFN)
 {
 	const int setIdx = cache.setIdxFor(mem);
-	CacheSet& set = cache.sets[setIdx];
-	VTLBVirtual vmv = vtlbdata.vmap[mem >> VTLB_PAGE_BITS];
+	const CacheSet& set = cache.sets[setIdx];
+	const VTLBVirtual vmv = vtlbdata.vmap[mem >> VTLB_PAGE_BITS];
 
 	*way = set.tags[0].lrf() ^ set.tags[1].lrf();
 	if (validPFN)
+	{
 		pxAssertMsg(!vmv.isHandler(mem), "Cache currently only supports non-handler addresses!");
+	}
 
-	uptr ppf = vmv.assumePtr(mem);
+	const uptr ppf = vmv.assumePtr(mem);
 
 	[[unlikely]]
-	if ((cpuRegs.CP0.n.Config & 0x10000) == 0)
+	if ((cpuRegs.CP0.n.Config & 0x10000u) == 0)
+	{
 		CACHE_LOG("Cache off!");
+	}
 
 	if (findInCache(set, ppf, way))
 	{
@@ -268,9 +282,11 @@ void* prepareCacheAccess(u32 mem, int* way, int* idx, bool validPFN = true)
 	*idx = getFreeCache(mem, way, validPFN);
 	CacheLine line = cache.lineAt(*idx, *way);
 	if (Write)
+	{
 		line.tag.setDirty();
-	u32 aligned = mem & ~(Bytes - 1);
-	return &line.data.bytes[aligned & 0x3f];
+	}
+	const u32 aligned = mem & ~static_cast<u32>(Bytes - 1);
+	return &line.data.bytes[aligned & 0x3fu];
 }
 
 template <typename Int>
@@ -347,10 +363,10 @@ u64 readCache64(u32 mem, bool validPFN)
 RETURNS_R128 readCache128(u32 mem, bool validPFN)
 {
 	int way, idx;
-	void* addr = prepareCacheAccess<false, sizeof(mem128_t)>(mem, &way, &idx, validPFN);
+	const void* addr = prepareCacheAccess<false, sizeof(mem128_t)>(mem, &way, &idx, validPFN);
 	r128 value = r128_load(addr);
-	u64* vptr = reinterpret_cast<u64*>(&value);
-	CACHE_LOG("readCache128 %8.8x from %d, way %d, lo %llx, hi %llx", mem, idx, way, vptr[0], vptr[1]);
+	CACHE_LOG("readCache128 %8.8x from %d, way %d, lo %llx, hi %llx", mem, idx, way,
+		reinterpret_cast<const u64*>(&value)[0], reinterpret_cast<const u64*>(&value)[1]);
 	return value;
 }
 
@@ -358,9 +374,9 @@ template <typename Op>
 void doCacheHitOp(u32 addr, const char* name, Op op)
 {
 	const int index = cache.setIdxFor(addr);
-	CacheSet& set = cache.sets[index];
-	VTLBVirtual vmv = vtlbdata.vmap[addr >> VTLB_PAGE_BITS];
-	uptr ppf = vmv.assumePtr(addr);
+	const CacheSet& set = cache.sets[index];
+	const VTLBVirtual vmv = vtlbdata.vmap[addr >> VTLB_PAGE_BITS];
+	const uptr ppf = vmv.assumePtr(addr);
 	int way;
 
 	if (!findInCache(set, ppf, &way))
@@ -384,10 +400,10 @@ namespace R5900
 			extern int Dcache;
 			void CACHE()
 			{
-				u32 addr = cpuRegs.GPR.r[_Rs_].UL[0] + _Imm_;
+				const u32 addr = cpuRegs.GPR.r[MIPS_Rs].UL[0] + MIPS_Imm;
 				// CACHE_LOG("cpuRegs.GPR.r[_Rs_].UL[0] = %x, IMM = %x RT = %x", cpuRegs.GPR.r[_Rs_].UL[0], _Imm_, _Rt_);
 
-				switch (_Rt_)
+				switch (MIPS_Rt)
 				{
 					case 0x1a: //DHIN (Data Cache Hit Invalidate)
 						doCacheHitOp(addr, "DHIN", [](CacheLine line) {
@@ -411,7 +427,7 @@ namespace R5900
 					case 0x16: //DXIN (Data Cache Index Invalidate)
 					{
 						const int index = cache.setIdxFor(addr);
-						const int way = addr & 0x1;
+						const int way = static_cast<int>(addr & 0x1u);
 						CacheLine line = cache.lineAt(index, way);
 
 						CACHE_LOG("CACHE DXIN addr %x, index %d, way %d, flag %x", addr, index, way, line.tag.flags());
@@ -423,10 +439,10 @@ namespace R5900
 					case 0x11: //DXLDT (Data Cache Load Data into TagLo)
 					{
 						const int index = cache.setIdxFor(addr);
-						const int way = addr & 0x1;
+						const int way = static_cast<int>(addr & 0x1u);
 						CacheLine line = cache.lineAt(index, way);
 
-						cpuRegs.CP0.n.TagLo = *reinterpret_cast<u32*>(&line.data.bytes[addr & 0x3C]);
+						cpuRegs.CP0.n.TagLo = *reinterpret_cast<u32*>(&line.data.bytes[addr & 0x3Cu]);
 
 						CACHE_LOG("CACHE DXLDT addr %x, index %d, way %d, DATA %x OP %x", addr, index, way, cpuRegs.CP0.n.TagLo, cpuRegs.code);
 						break;
@@ -434,8 +450,8 @@ namespace R5900
 
 					case 0x10: //DXLTG (Data Cache Load Tag into TagLo)
 					{
-						const int index = (addr >> 6) & 0x3F;
-						const int way = addr & 0x1;
+						const int index = cache.setIdxFor(addr);
+						const int way = static_cast<int>(addr & 0x1u);
 						CacheLine line = cache.lineAt(index, way);
 
 						// DXLTG demands that SYNC.L is called before this command, which forces the cache to write back, so presumably games are checking the cache has updated the memory
@@ -452,11 +468,11 @@ namespace R5900
 
 					case 0x13: //DXSDT (Data Cache Store 32bits from TagLo)
 					{
-						const int index = (addr >> 6) & 0x3F;
-						const int way = addr & 0x1;
+						const int index = cache.setIdxFor(addr);
+						const int way = static_cast<int>(addr & 0x1u);
 						CacheLine line = cache.lineAt(index, way);
 
-						*reinterpret_cast<u32*>(&line.data.bytes[addr & 0x3C]) = cpuRegs.CP0.n.TagLo;
+						*reinterpret_cast<u32*>(&line.data.bytes[addr & 0x3Cu]) = cpuRegs.CP0.n.TagLo;
 
 						CACHE_LOG("CACHE DXSDT addr %x, index %d, way %d, DATA %x OP %x", addr, index, way, cpuRegs.CP0.n.TagLo, cpuRegs.code);
 						break;
@@ -464,8 +480,8 @@ namespace R5900
 
 					case 0x12: //DXSTG (Data Cache Store Tag from TagLo)
 					{
-						const int index = (addr >> 6) & 0x3F;
-						const int way = addr & 0x1;
+						const int index = cache.setIdxFor(addr);
+						const int way = static_cast<int>(addr & 0x1u);
 						CacheLine line = cache.lineAt(index, way);
 
 						line.tag.setAddr(cpuRegs.CP0.n.TagLo);
@@ -478,8 +494,8 @@ namespace R5900
 
 					case 0x14: //DXWBIN (Data Cache Index WriteBack Invalidate)
 					{
-						const int index = (addr >> 6) & 0x3F;
-						const int way = addr & 0x1;
+						const int index = cache.setIdxFor(addr);
+						const int way = static_cast<int>(addr & 0x1u);
 						CacheLine line = cache.lineAt(index, way);
 
 						CACHE_LOG("CACHE DXWBIN addr %x, index %d, way %d, flags %x paddr %zx", addr, index, way, line.tag.flags(), line.addr());
@@ -489,19 +505,14 @@ namespace R5900
 					}
 
 					case 0x7: //IXIN (Instruction Cache Index Invalidate)
-					{
-						//Not Implemented as we do not have instruction cache
-						break;
-					}
-
 					case 0xC: //BFH (BTAC Flush)
 					{
-						//Not Implemented as we do not cache Branch Target Addresses.
+						//Not implemented as we do not cache instructions or branch target addresses.
 						break;
 					}
 
 					default:
-						DevCon.Warning("Cache mode %x not implemented", _Rt_);
+						DevCon.Warning("Cache mode %x not implemented", MIPS_Rt);
 						break;
 				}
 			}

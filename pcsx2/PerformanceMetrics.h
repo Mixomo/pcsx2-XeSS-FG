@@ -127,6 +127,8 @@ namespace PerformanceMetrics
 		float gs_thread_time;
 		float gpu_time;
 		float gpu_usage;
+		double total_gpu_ms;
+		u64 rendered_frames;
 	};
 
 	void StartSavingMetrics(u32 seconds);

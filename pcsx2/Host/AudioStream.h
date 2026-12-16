@@ -57,17 +57,17 @@ public:
 	static const char* GetExpansionModeDisplayName(AudioExpansionMode mode);
 	static std::optional<AudioExpansionMode> ParseExpansionMode(const char* name);
 
-	__fi u32 GetSampleRate() const { return m_sample_rate; }
-	__fi u32 GetInternalChannels() const { return m_internal_channels; }
-	__fi u32 GetOutputChannels() const { return m_internal_channels; }
-	__fi u32 GetBufferSize() const { return m_buffer_size; }
-	__fi u32 GetTargetBufferSize() const { return m_target_buffer_size; }
-	__fi u32 GetOutputVolume() const { return m_volume; }
-	__fi float GetNominalTempo() const { return m_nominal_rate; }
-	__fi AudioExpansionMode GetExpansionMode() const { return m_parameters.expansion_mode; }
-	__fi bool IsExpansionEnabled() const { return m_parameters.expansion_mode != AudioExpansionMode::Disabled; }
-	__fi bool IsStretchEnabled() const { return m_stretch_enabled; }
-	__fi bool IsPaused() const { return m_paused; }
+	PCSX2_FORCE_INLINE u32 GetSampleRate() const { return m_sample_rate; }
+	PCSX2_FORCE_INLINE u32 GetInternalChannels() const { return m_internal_channels; }
+	PCSX2_FORCE_INLINE u32 GetOutputChannels() const { return m_internal_channels; }
+	PCSX2_FORCE_INLINE u32 GetBufferSize() const { return m_buffer_size; }
+	PCSX2_FORCE_INLINE u32 GetTargetBufferSize() const { return m_target_buffer_size; }
+	PCSX2_FORCE_INLINE u32 GetOutputVolume() const { return m_volume; }
+	PCSX2_FORCE_INLINE float GetNominalTempo() const { return m_nominal_rate; }
+	PCSX2_FORCE_INLINE AudioExpansionMode GetExpansionMode() const { return m_parameters.expansion_mode; }
+	PCSX2_FORCE_INLINE bool IsExpansionEnabled() const { return m_parameters.expansion_mode != AudioExpansionMode::Disabled; }
+	PCSX2_FORCE_INLINE bool IsStretchEnabled() const { return m_stretch_enabled; }
+	PCSX2_FORCE_INLINE bool IsPaused() const { return m_paused; }
 
 	u32 GetBufferedFramesRelaxed() const;
 
@@ -134,6 +134,14 @@ protected:
 	bool m_paused = false;
 
 private:
+	// Written only by the playback callback and reported after the device closes.
+	u64 m_playbackCallbacks = 0;
+	u64 m_queuedFrameSum = 0;
+	u64 m_playbackFrames = 0;
+	u64 m_missingFrames = 0;
+	u64 m_refillFrames = 0;
+	u64 m_underruns = 0;
+
 	static constexpr u32 AVERAGING_BUFFER_SIZE = 256;
 	static constexpr u32 AVERAGING_WINDOW = 50;
 	static constexpr u32 STRETCH_RESET_THRESHOLD = 5;

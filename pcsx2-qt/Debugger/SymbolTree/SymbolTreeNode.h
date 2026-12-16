@@ -6,6 +6,12 @@
 #include <QtCore/QString>
 #include <QtCore/QVariant>
 
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "common/Pcsx2Types.h"
 #include "SymbolTreeLocation.h"
 
 class DebugInterface;
@@ -15,7 +21,7 @@ class SymbolTreeDisplayOptions;
 class SymbolTreeNode
 {
 public:
-	enum Tag
+	enum Tag : u8
 	{
 		ROOT,
 		UNKNOWN_GROUP,
@@ -46,7 +52,7 @@ public:
 	// Generated from VM state, to be updated regularly.
 	const QVariant& value() const;
 	const QString& display_value() const;
-	std::optional<bool> liveness();
+	std::optional<bool> liveness() const;
 
 	// Read the value from the VM memory, update liveness information, and
 	// generate a display string. Returns true if the data changed.
@@ -68,7 +74,7 @@ public:
 		const ccc::SymbolDatabase& database) const;
 
 	bool writeValueFromVariant(
-		QVariant value,
+		const QVariant& value,
 		const ccc::ast::Node& physical_type,
 		DebugInterface& cpu,
 		const ccc::SymbolDatabase& database) const;
@@ -119,17 +125,22 @@ private:
 class SymbolTreeDisplayOptions
 {
 public:
+	struct IntegerWidth
+	{
+		u32 bits;
+	};
+
 	int integerBase() const;
 	bool setIntegerBase(int base);
 
 	bool showLeadingZeroes() const;
 	bool setShowLeadingZeroes(bool show);
 
-	std::optional<u64> stringToUnsignedInteger(QString string) const;
-	QString unsignedIntegerToString(u64 value, s32 size_bits) const;
+	std::optional<u64> stringToUnsignedInteger(const QString& string) const;
+	QString unsignedIntegerToString(u64 value, IntegerWidth width) const;
 
-	std::optional<s64> stringToSignedInteger(QString string) const;
-	QString signedIntegerToString(s64 value, s32 size_bits) const;
+	std::optional<s64> stringToSignedInteger(const QString& string) const;
+	QString signedIntegerToString(s64 value, IntegerWidth width) const;
 
 private:
 	int m_integer_base = 10;

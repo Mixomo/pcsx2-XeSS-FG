@@ -6,14 +6,14 @@
 
 #include "fmt/format.h"
 
-#include <cstdlib>
-#include <cstring>
+#include <cstring> // IWYU pragma: keep
 #include <cwctype>
 #include <type_traits>
+#include <utility>
 
 // Platform-specific includes
 #if defined(_WIN32)
-#include "RedtapeWindows.h"
+#include "RedtapeWindows.h" // IWYU pragma: keep
 static_assert(std::is_same_v<DWORD, unsigned long>, "DWORD is unsigned long");
 static_assert(std::is_same_v<HRESULT, long>, "HRESULT is long");
 #endif
@@ -28,13 +28,17 @@ Error::~Error() = default;
 
 void Error::Clear()
 {
+	m_type = Type::None;
 	m_description = {};
 }
 
 void Error::Clear(Error* errptr)
 {
-	if (errptr)
-		errptr->Clear();
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->Clear();
 }
 
 void Error::SetErrno(int err)
@@ -49,28 +53,42 @@ void Error::SetErrno(std::string_view prefix, int err)
 #ifdef _MSC_VER
 	char buf[128];
 	if (strerror_s(buf, sizeof(buf), err) == 0)
+	{
 		m_description = fmt::format("{}errno {}: {}", prefix, err, buf);
+	}
 	else
+	{
 		m_description = fmt::format("{}errno {}: <Could not get error message>", prefix, err);
+	}
 #else
 	const char* buf = std::strerror(err);
 	if (buf)
+	{
 		m_description = fmt::format("{}errno {}: {}", prefix, err, buf);
+	}
 	else
+	{
 		m_description = fmt::format("{}errno {}: <Could not get error message>", prefix, err);
+	}
 #endif
 }
 
 void Error::SetErrno(Error* errptr, int err)
 {
-	if (errptr)
-		errptr->SetErrno(err);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetErrno(err);
 }
 
 void Error::SetErrno(Error* errptr, std::string_view prefix, int err)
 {
-	if (errptr)
-		errptr->SetErrno(prefix, err);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetErrno(prefix, err);
 }
 
 void Error::SetString(std::string description)
@@ -87,14 +105,20 @@ void Error::SetStringView(std::string_view description)
 
 void Error::SetString(Error* errptr, std::string description)
 {
-	if (errptr)
-		errptr->SetString(std::move(description));
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetString(std::move(description));
 }
 
 void Error::SetStringView(Error* errptr, std::string_view description)
 {
-	if (errptr)
-		errptr->SetStringView(std::move(description));
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetStringView(description);
 }
 
 #ifdef _WIN32
@@ -112,7 +136,9 @@ void Error::SetWin32(std::string_view prefix, unsigned long err)
 	DWORD r = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, err, LANG_USER_DEFAULT, buf,
 		static_cast<DWORD>(std::size(buf)), nullptr);
 	while (r > 0 && std::iswspace(buf[r - 1]))
+	{
 		r--;
+	}
 
 	if (r > 0)
 	{
@@ -127,14 +153,20 @@ void Error::SetWin32(std::string_view prefix, unsigned long err)
 
 void Error::SetWin32(Error* errptr, unsigned long err)
 {
-	if (errptr)
-		errptr->SetWin32(err);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetWin32(err);
 }
 
 void Error::SetWin32(Error* errptr, std::string_view prefix, unsigned long err)
 {
-	if (errptr)
-		errptr->SetWin32(prefix, err);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetWin32(prefix, err);
 }
 
 void Error::SetHResult(long err)
@@ -150,7 +182,9 @@ void Error::SetHResult(std::string_view prefix, long err)
 	DWORD r = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, err, LANG_USER_DEFAULT, buf,
 		static_cast<DWORD>(std::size(buf)), nullptr);
 	while (r > 0 && std::iswspace(buf[r - 1]))
+	{
 		r--;
+	}
 
 	if (r > 0)
 	{
@@ -166,14 +200,20 @@ void Error::SetHResult(std::string_view prefix, long err)
 
 void Error::SetHResult(Error* errptr, long err)
 {
-	if (errptr)
-		errptr->SetHResult(err);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetHResult(err);
 }
 
 void Error::SetHResult(Error* errptr, std::string_view prefix, long err)
 {
-	if (errptr)
-		errptr->SetHResult(prefix, err);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetHResult(prefix, err);
 }
 
 #endif
@@ -196,14 +236,20 @@ void Error::SetSocket(std::string_view prefix, int err)
 
 void Error::SetSocket(Error* errptr, int err)
 {
-	if (errptr)
-		errptr->SetSocket(err);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetSocket(err);
 }
 
 void Error::SetSocket(Error* errptr, std::string_view prefix, int err)
 {
-	if (errptr)
-		errptr->SetSocket(prefix, err);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->SetSocket(prefix, err);
 }
 
 Error Error::CreateNone()
@@ -261,14 +307,20 @@ void Error::AddSuffix(std::string_view suffix)
 
 void Error::AddPrefix(Error* errptr, std::string_view prefix)
 {
-	if (errptr)
-		errptr->AddPrefix(prefix);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->AddPrefix(prefix);
 }
 
 void Error::AddSuffix(Error* errptr, std::string_view prefix)
 {
-	if (errptr)
-		errptr->AddSuffix(prefix);
+	if (!errptr)
+	{
+		return;
+	}
+	errptr->AddSuffix(prefix);
 }
 
 Error& Error::operator=(const Error& e) = default;

@@ -12,7 +12,7 @@
 //------------------------------------------------------------------
 
 // Test if Vector is +/- Zero
-static __fi void testZero(const xmm& xmmReg, const xmm& xmmTemp, const x32& gprTemp)
+static PCSX2_FORCE_INLINE void testZero(const xmm& xmmReg, const xmm& xmmTemp, const x32& gprTemp)
 {
 	xXOR.PS(xmmTemp, xmmTemp);
 	xCMPEQ.SS(xmmTemp, xmmReg);
@@ -20,13 +20,13 @@ static __fi void testZero(const xmm& xmmReg, const xmm& xmmTemp, const x32& gprT
 }
 
 // Test if Vector is Negative (Set Flags and Makes Positive)
-static __fi void testNeg(mV, const xmm& xmmReg, const x32& gprTemp)
+static PCSX2_FORCE_INLINE void testNeg(mV, const xmm& xmmReg, const x32& gprTemp)
 {
 	xMOVMSKPS(gprTemp, xmmReg);
 	xTEST(gprTemp, 1);
 	xForwardJZ8 skip;
-		xMOV(ptr32[&mVU.divFlag], divI);
-		xAND.PS(xmmReg, ptr128[mVUglob.absclip]);
+	xMOV(ptr32[&mVU.divFlag], divI);
+	xAND.PS(xmmReg, ptr128[mVUglob.absclip]);
 	skip.SetTarget();
 }
 
@@ -36,31 +36,33 @@ mVUop(mVU_DIV)
 	pass2
 	{
 		xmm Ft;
-		if (_Ftf_) Ft = mVU.regAlloc->allocReg(_Ft_, 0, (1 << (3 - _Ftf_)));
-		else       Ft = mVU.regAlloc->allocReg(_Ft_);
+		if (_Ftf_)
+			Ft = mVU.regAlloc->allocReg(_Ft_, 0, (1 << (3 - _Ftf_)));
+		else
+			Ft = mVU.regAlloc->allocReg(_Ft_);
 		const xmm& Fs = mVU.regAlloc->allocReg(_Fs_, 0, (1 << (3 - _Fsf_)));
 		const xmm& t1 = mVU.regAlloc->allocReg();
 
 		testZero(Ft, t1, gprT1); // Test if Ft is zero
 		xForwardJZ8 cjmp; // Skip if not zero
 
-			testZero(Fs, t1, gprT1); // Test if Fs is zero
-			xForwardJZ8 ajmp;
-				xMOV(ptr32[&mVU.divFlag], divI); // Set invalid flag (0/0)
-				xForwardJump8 bjmp;
-			ajmp.SetTarget();
-				xMOV(ptr32[&mVU.divFlag], divD); // Zero divide (only when not 0/0)
-			bjmp.SetTarget();
+		testZero(Fs, t1, gprT1); // Test if Fs is zero
+		xForwardJZ8 ajmp;
+		xMOV(ptr32[&mVU.divFlag], divI); // Set invalid flag (0/0)
+		xForwardJump8 bjmp;
+		ajmp.SetTarget();
+		xMOV(ptr32[&mVU.divFlag], divD); // Zero divide (only when not 0/0)
+		bjmp.SetTarget();
 
-			xXOR.PS(Fs, Ft);
-			xAND.PS(Fs, ptr128[mVUglob.signbit]);
-			xOR.PS (Fs, ptr128[mVUglob.maxvals]); // If division by zero, then xmmFs = +/- fmax
+		xXOR.PS(Fs, Ft);
+		xAND.PS(Fs, ptr128[mVUglob.signbit]);
+		xOR.PS(Fs, ptr128[mVUglob.maxvals]); // If division by zero, then xmmFs = +/- fmax
 
-			xForwardJump8 djmp;
+		xForwardJump8 djmp;
 		cjmp.SetTarget();
-			xMOV(ptr32[&mVU.divFlag], 0); // Clear I/D flags
-			SSE_DIVSS(mVU, Fs, Ft);
-			mVUclamp1(mVU, Fs, t1, 8, true);
+		xMOV(ptr32[&mVU.divFlag], 0); // Clear I/D flags
+		SSE_DIVSS(mVU, Fs, Ft);
+		mVUclamp1(mVU, Fs, t1, 8, true);
 		djmp.SetTarget();
 
 		writeQreg(Fs, mVUinfo.writeQ);
@@ -130,13 +132,13 @@ mVUop(mVU_RSQRT)
 				xOR(ptr32[&mVU.divFlag], divD); // Zero divide flag (only when not 0/0)
 			cjmp.SetTarget();
 
-			xAND.PS(Fs, ptr128[mVUglob.signbit]);
-			xOR.PS(Fs, ptr128[mVUglob.maxvals]); // xmmFs = +/-Max
+		xAND.PS(Fs, ptr128[mVUglob.signbit]);
+		xOR.PS(Fs, ptr128[mVUglob.maxvals]); // xmmFs = +/-Max
 
-			xForwardJump8 djmp;
+		xForwardJump8 djmp;
 		ajmp.SetTarget();
-			SSE_DIVSS(mVU, Fs, Ft);
-			mVUclamp1(mVU, Fs, t1, 8, true);
+		SSE_DIVSS(mVU, Fs, Ft);
+		mVUclamp1(mVU, Fs, t1, 8, true);
 		djmp.SetTarget();
 
 		writeQreg(Fs, mVUinfo.writeQ);
@@ -169,7 +171,7 @@ mVUop(mVU_RSQRT)
 	}
 
 // ToDo: Can Be Optimized Further? (takes approximately (~115 cycles + mem access time) on a c2d)
-static __fi void mVU_EATAN_(mV, const xmm& PQ, const xmm& Fs, const xmm& t1, const xmm& t2)
+static PCSX2_FORCE_INLINE void mVU_EATAN_(mV, const xmm& PQ, const xmm& Fs, const xmm& t1, const xmm& t2)
 {
 	xMOVSS(PQ, Fs);
 	xMUL.SS(PQ, ptr32[mVUglob.T1]);
@@ -202,8 +204,8 @@ mVUop(mVU_EATAN)
 		const xmm& t1 = mVU.regAlloc->allocReg();
 		const xmm& t2 = mVU.regAlloc->allocReg();
 		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
-		xMOVSS (xmmPQ, Fs);
-		xSUB.SS(Fs,    ptr32[mVUglob.one]);
+		xMOVSS(xmmPQ, Fs);
+		xSUB.SS(Fs, ptr32[mVUglob.one]);
 		xADD.SS(xmmPQ, ptr32[mVUglob.one]);
 		SSE_DIVSS(mVU, Fs, xmmPQ);
 		mVU_EATAN_(mVU, xmmPQ, Fs, t1, t2);
@@ -233,10 +235,10 @@ mVUop(mVU_EATANxy)
 		const xmm& t2 = mVU.regAlloc->allocReg();
 		xPSHUF.D(Fs, t1, 0x01);
 		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
-		xMOVSS  (xmmPQ, Fs);
-		SSE_SUBSS (mVU, Fs, t1); // y-x, not y-1? ><
-		SSE_ADDSS (mVU, t1, xmmPQ);
-		SSE_DIVSS (mVU, Fs, t1);
+		xMOVSS(xmmPQ, Fs);
+		SSE_SUBSS(mVU, Fs, t1); // y-x, not y-1? ><
+		SSE_ADDSS(mVU, t1, xmmPQ);
+		SSE_DIVSS(mVU, Fs, t1);
 		mVU_EATAN_(mVU, xmmPQ, Fs, t1, t2);
 		mVU.regAlloc->clearNeeded(Fs);
 		mVU.regAlloc->clearNeeded(t1);
@@ -264,10 +266,10 @@ mVUop(mVU_EATANxz)
 		const xmm& t2 = mVU.regAlloc->allocReg();
 		xPSHUF.D(Fs, t1, 0x02);
 		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
-		xMOVSS  (xmmPQ, Fs);
-		SSE_SUBSS (mVU, Fs, t1);
-		SSE_ADDSS (mVU, t1, xmmPQ);
-		SSE_DIVSS (mVU, Fs, t1);
+		xMOVSS(xmmPQ, Fs);
+		SSE_SUBSS(mVU, Fs, t1);
+		SSE_ADDSS(mVU, t1, xmmPQ);
+		SSE_DIVSS(mVU, Fs, t1);
 		mVU_EATAN_(mVU, xmmPQ, Fs, t1, t2);
 		mVU.regAlloc->clearNeeded(Fs);
 		mVU.regAlloc->clearNeeded(t1);
@@ -302,9 +304,9 @@ mVUop(mVU_EEXP)
 		const xmm& t1 = mVU.regAlloc->allocReg();
 		const xmm& t2 = mVU.regAlloc->allocReg();
 		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
-		xMOVSS  (xmmPQ, Fs);
-		xMUL.SS (xmmPQ, ptr32[mVUglob.E1]);
-		xADD.SS (xmmPQ, ptr32[mVUglob.one]);
+		xMOVSS(xmmPQ, Fs);
+		xMUL.SS(xmmPQ, ptr32[mVUglob.E1]);
+		xADD.SS(xmmPQ, ptr32[mVUglob.one]);
 		xMOVAPS(t1, Fs);
 		SSE_MULSS(mVU, t1, Fs);
 		xMOVAPS(t2, t1);
@@ -331,7 +333,7 @@ mVUop(mVU_EEXP)
 }
 
 // sumXYZ(): PQ.x = x ^ 2 + y ^ 2 + z ^ 2
-static __fi void mVU_sumXYZ(mV, const xmm& PQ, const xmm& Fs)
+static PCSX2_FORCE_INLINE void mVU_sumXYZ(mV, const xmm& PQ, const xmm& Fs)
 {
 	xDP.PS(Fs, Fs, 0x71);
 	xMOVSS(PQ, Fs);
@@ -351,10 +353,10 @@ mVUop(mVU_ELENG)
 	pass2
 	{
 		const xmm& Fs = mVU.regAlloc->allocReg(_Fs_, 0, _X_Y_Z_W);
-		xPSHUF.D       (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
 		mVU_sumXYZ(mVU, xmmPQ, Fs);
-		xSQRT.SS       (xmmPQ, xmmPQ);
-		xPSHUF.D       (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
+		xSQRT.SS(xmmPQ, xmmPQ);
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
 		mVU.regAlloc->clearNeeded(Fs);
 		mVU.profiler.EmitOp(opELENG);
 	}
@@ -375,12 +377,12 @@ mVUop(mVU_ERCPR)
 	pass2
 	{
 		const xmm& Fs = mVU.regAlloc->allocReg(_Fs_, 0, (1 << (3 - _Fsf_)));
-		xPSHUF.D      (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
-		xMOVSS        (xmmPQ, Fs);
-		xMOVSSZX      (Fs, ptr32[mVUglob.one]);
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
+		xMOVSS(xmmPQ, Fs);
+		xMOVSSZX(Fs, ptr32[mVUglob.one]);
 		SSE_DIVSS(mVU, Fs, xmmPQ);
-		xMOVSS        (xmmPQ, Fs);
-		xPSHUF.D      (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
+		xMOVSS(xmmPQ, Fs);
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
 		mVU.regAlloc->clearNeeded(Fs);
 		mVU.profiler.EmitOp(opERCPR);
 	}
@@ -401,13 +403,13 @@ mVUop(mVU_ERLENG)
 	pass2
 	{
 		const xmm& Fs = mVU.regAlloc->allocReg(_Fs_, 0, _X_Y_Z_W);
-		xPSHUF.D       (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
 		mVU_sumXYZ(mVU, xmmPQ, Fs);
-		xSQRT.SS       (xmmPQ, xmmPQ);
-		xMOVSSZX       (Fs, ptr32[mVUglob.one]);
-		SSE_DIVSS (mVU, Fs, xmmPQ);
-		xMOVSS         (xmmPQ, Fs);
-		xPSHUF.D       (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
+		xSQRT.SS(xmmPQ, xmmPQ);
+		xMOVSSZX(Fs, ptr32[mVUglob.one]);
+		SSE_DIVSS(mVU, Fs, xmmPQ);
+		xMOVSS(xmmPQ, Fs);
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
 		mVU.regAlloc->clearNeeded(Fs);
 		mVU.profiler.EmitOp(opERLENG);
 	}
@@ -428,12 +430,12 @@ mVUop(mVU_ERSADD)
 	pass2
 	{
 		const xmm& Fs = mVU.regAlloc->allocReg(_Fs_, 0, _X_Y_Z_W);
-		xPSHUF.D       (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
 		mVU_sumXYZ(mVU, xmmPQ, Fs);
-		xMOVSSZX       (Fs, ptr32[mVUglob.one]);
-		SSE_DIVSS (mVU, Fs, xmmPQ);
-		xMOVSS         (xmmPQ, Fs);
-		xPSHUF.D       (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
+		xMOVSSZX(Fs, ptr32[mVUglob.one]);
+		SSE_DIVSS(mVU, Fs, xmmPQ);
+		xMOVSS(xmmPQ, Fs);
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
 		mVU.regAlloc->clearNeeded(Fs);
 		mVU.profiler.EmitOp(opERSADD);
 	}
@@ -454,13 +456,13 @@ mVUop(mVU_ERSQRT)
 	pass2
 	{
 		const xmm& Fs = mVU.regAlloc->allocReg(_Fs_, 0, (1 << (3 - _Fsf_)));
-		xPSHUF.D      (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
-		xAND.PS       (Fs, ptr128[mVUglob.absclip]);
-		xSQRT.SS      (xmmPQ, Fs);
-		xMOVSSZX      (Fs, ptr32[mVUglob.one]);
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
+		xAND.PS(Fs, ptr128[mVUglob.absclip]);
+		xSQRT.SS(xmmPQ, Fs);
+		xMOVSSZX(Fs, ptr32[mVUglob.one]);
 		SSE_DIVSS(mVU, Fs, xmmPQ);
-		xMOVSS        (xmmPQ, Fs);
-		xPSHUF.D      (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
+		xMOVSS(xmmPQ, Fs);
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
 		mVU.regAlloc->clearNeeded(Fs);
 		mVU.profiler.EmitOp(opERSQRT);
 	}
@@ -506,27 +508,27 @@ mVUop(mVU_ESIN)
 		const xmm& Fs = mVU.regAlloc->allocReg(_Fs_, 0, (1 << (3 - _Fsf_)));
 		const xmm& t1 = mVU.regAlloc->allocReg();
 		const xmm& t2 = mVU.regAlloc->allocReg();
-		xPSHUF.D      (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
-		xMOVSS        (xmmPQ, Fs); // pq = X
-		SSE_MULSS(mVU, Fs, Fs);    // fs = X^2
-		xMOVAPS       (t1, Fs);    // t1 = X^2
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
+		xMOVSS(xmmPQ, Fs); // pq = X
+		SSE_MULSS(mVU, Fs, Fs); // fs = X^2
+		xMOVAPS(t1, Fs); // t1 = X^2
 		SSE_MULSS(mVU, Fs, xmmPQ); // fs = X^3
-		xMOVAPS       (t2, Fs);    // t2 = X^3
-		xMUL.SS       (Fs, ptr32[mVUglob.S2]); // fs = s2 * X^3
+		xMOVAPS(t2, Fs); // t2 = X^3
+		xMUL.SS(Fs, ptr32[mVUglob.S2]); // fs = s2 * X^3
 		SSE_ADDSS(mVU, xmmPQ, Fs); // pq = X + s2 * X^3
 
-		SSE_MULSS(mVU, t2, t1);    // t2 = X^3 * X^2
-		xMUL.SS       (Fs, t2, ptr32[mVUglob.S3]); // ps = s3 * X^5
+		SSE_MULSS(mVU, t2, t1); // t2 = X^3 * X^2
+		xMUL.SS(Fs, t2, ptr32[mVUglob.S3]); // ps = s3 * X^5
 		SSE_ADDSS(mVU, xmmPQ, Fs); // pq = X + s2 * X^3 + s3 * X^5
 
-		SSE_MULSS(mVU, t2, t1);    // t2 = X^5 * X^2
-		xMUL.SS       (Fs, t2, ptr32[mVUglob.S4]); // fs = s4 * X^7
+		SSE_MULSS(mVU, t2, t1); // t2 = X^5 * X^2
+		xMUL.SS(Fs, t2, ptr32[mVUglob.S4]); // fs = s4 * X^7
 		SSE_ADDSS(mVU, xmmPQ, Fs); // pq = X + s2 * X^3 + s3 * X^5 + s4 * X^7
 
-		SSE_MULSS(mVU, t2, t1);    // t2 = X^7 * X^2
-		xMUL.SS       (t2, ptr32[mVUglob.S5]); // t2 = s5 * X^9
+		SSE_MULSS(mVU, t2, t1); // t2 = X^7 * X^2
+		xMUL.SS(t2, ptr32[mVUglob.S5]); // t2 = s5 * X^9
 		SSE_ADDSS(mVU, xmmPQ, t2); // pq = X + s2 * X^3 + s3 * X^5 + s4 * X^7 + s5 * X^9
-		xPSHUF.D      (xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
+		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
 		mVU.regAlloc->clearNeeded(Fs);
 		mVU.regAlloc->clearNeeded(t1);
 		mVU.regAlloc->clearNeeded(t2);
@@ -550,7 +552,7 @@ mVUop(mVU_ESQRT)
 	{
 		const xmm& Fs = mVU.regAlloc->allocReg(_Fs_, 0, (1 << (3 - _Fsf_)));
 		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip xmmPQ to get Valid P instance
-		xAND.PS (Fs, ptr128[mVUglob.absclip]);
+		xAND.PS(Fs, ptr128[mVUglob.absclip]);
 		xSQRT.SS(xmmPQ, Fs);
 		xPSHUF.D(xmmPQ, xmmPQ, mVUinfo.writeP ? 0x27 : 0xC6); // Flip back
 		mVU.regAlloc->clearNeeded(Fs);
@@ -649,7 +651,7 @@ mVUop(mVU_FCOR)
 		const xRegister32& dst = mVU.regAlloc->allocGPR(-1, 1, mVUlow.backupVI);
 		mVUallocCFLAGa(mVU, dst, cFLAG.read);
 		xOR(dst, _Imm24_);
-		xADD(dst, 1);  // If 24 1's will make 25th bit 1, else 0
+		xADD(dst, 1); // If 24 1's will make 25th bit 1, else 0
 		xSHR(dst, 24); // Get the 25th bit (also clears the rest of the garbage in the reg)
 		mVU.regAlloc->clearNeeded(dst);
 		mVU.profiler.EmitOp(opFCOR);
@@ -730,8 +732,10 @@ mVUop(mVU_FSAND)
 	pass1 { mVUanalyzeSflag(mVU, _It_); }
 	pass2
 	{
-		if (_Imm12_ & 0x0c30) DevCon.WriteLn(Color_Green, "mVU_FSAND: Checking I/D/IS/DS Flags");
-		if (_Imm12_ & 0x030c) DevCon.WriteLn(Color_Green, "mVU_FSAND: Checking U/O/US/OS Flags");
+		if (_Imm12_ & 0x0c30)
+			DevCon.WriteLn(Color_Green, "mVU_FSAND: Checking I/D/IS/DS Flags");
+		if (_Imm12_ & 0x030c)
+			DevCon.WriteLn(Color_Green, "mVU_FSAND: Checking U/O/US/OS Flags");
 		const xRegister32& reg = mVU.regAlloc->allocGPR(-1, _It_, mVUlow.backupVI);
 		mVUallocSFLAGc(reg, gprT1, sFLAG.read);
 		xAND(reg, _Imm12_);
@@ -763,20 +767,34 @@ mVUop(mVU_FSEQ)
 	pass2
 	{
 		int imm = 0;
-		if (_Imm12_ & 0x0c30) DevCon.WriteLn(Color_Green, "mVU_FSEQ: Checking I/D/IS/DS Flags");
-		if (_Imm12_ & 0x030c) DevCon.WriteLn(Color_Green, "mVU_FSEQ: Checking U/O/US/OS Flags");
-		if (_Imm12_ & 0x0001) imm |= 0x0000f00; // Z
-		if (_Imm12_ & 0x0002) imm |= 0x000f000; // S
-		if (_Imm12_ & 0x0004) imm |= 0x0010000; // U
-		if (_Imm12_ & 0x0008) imm |= 0x0020000; // O
-		if (_Imm12_ & 0x0010) imm |= 0x0040000; // I
-		if (_Imm12_ & 0x0020) imm |= 0x0080000; // D
-		if (_Imm12_ & 0x0040) imm |= 0x000000f; // ZS
-		if (_Imm12_ & 0x0080) imm |= 0x00000f0; // SS
-		if (_Imm12_ & 0x0100) imm |= 0x0400000; // US
-		if (_Imm12_ & 0x0200) imm |= 0x0800000; // OS
-		if (_Imm12_ & 0x0400) imm |= 0x1000000; // IS
-		if (_Imm12_ & 0x0800) imm |= 0x2000000; // DS
+		if (_Imm12_ & 0x0c30)
+			DevCon.WriteLn(Color_Green, "mVU_FSEQ: Checking I/D/IS/DS Flags");
+		if (_Imm12_ & 0x030c)
+			DevCon.WriteLn(Color_Green, "mVU_FSEQ: Checking U/O/US/OS Flags");
+		if (_Imm12_ & 0x0001)
+			imm |= 0x0000f00; // Z
+		if (_Imm12_ & 0x0002)
+			imm |= 0x000f000; // S
+		if (_Imm12_ & 0x0004)
+			imm |= 0x0010000; // U
+		if (_Imm12_ & 0x0008)
+			imm |= 0x0020000; // O
+		if (_Imm12_ & 0x0010)
+			imm |= 0x0040000; // I
+		if (_Imm12_ & 0x0020)
+			imm |= 0x0080000; // D
+		if (_Imm12_ & 0x0040)
+			imm |= 0x000000f; // ZS
+		if (_Imm12_ & 0x0080)
+			imm |= 0x00000f0; // SS
+		if (_Imm12_ & 0x0100)
+			imm |= 0x0400000; // US
+		if (_Imm12_ & 0x0200)
+			imm |= 0x0800000; // OS
+		if (_Imm12_ & 0x0400)
+			imm |= 0x1000000; // IS
+		if (_Imm12_ & 0x0800)
+			imm |= 0x2000000; // DS
 
 		const xRegister32& reg = mVU.regAlloc->allocGPR(-1, _It_, mVUlow.backupVI);
 		mVUallocSFLAGa(reg, sFLAG.read);
@@ -800,12 +818,18 @@ mVUop(mVU_FSSET)
 	pass2
 	{
 		int imm = 0;
-		if (_Imm12_ & 0x0040) imm |= 0x000000f; // ZS
-		if (_Imm12_ & 0x0080) imm |= 0x00000f0; // SS
-		if (_Imm12_ & 0x0100) imm |= 0x0400000; // US
-		if (_Imm12_ & 0x0200) imm |= 0x0800000; // OS
-		if (_Imm12_ & 0x0400) imm |= 0x1000000; // IS
-		if (_Imm12_ & 0x0800) imm |= 0x2000000; // DS
+		if (_Imm12_ & 0x0040)
+			imm |= 0x000000f; // ZS
+		if (_Imm12_ & 0x0080)
+			imm |= 0x00000f0; // SS
+		if (_Imm12_ & 0x0100)
+			imm |= 0x0400000; // US
+		if (_Imm12_ & 0x0200)
+			imm |= 0x0800000; // OS
+		if (_Imm12_ & 0x0400)
+			imm |= 0x1000000; // IS
+		if (_Imm12_ & 0x0800)
+			imm |= 0x2000000; // DS
 		if (!(sFLAG.doFlag || mVUinfo.doDivFlag))
 		{
 			mVUallocSFLAGa(getFlagReg(sFLAG.write), sFLAG.lastWrite); // Get Prev Status Flag
@@ -1043,7 +1067,7 @@ mVUop(mVU_MFIR)
 			mVUlow.isNOP = true;
 		}
 		analyzeVIreg1(mVU, _Is_, mVUlow.VI_read[0]);
-		analyzeReg2  (mVU, _Ft_, mVUlow.VF_write, 1);
+		analyzeReg2(mVU, _Ft_, mVUlow.VF_write, 1);
 	}
 	pass2
 	{
@@ -1202,7 +1226,7 @@ mVUop(mVU_ILWR)
 		if (_Is_)
 		{
 			mVU.regAlloc->moveVIToGPR(gprT1, _Is_);
-			mVUaddrFix (mVU, gprT1q, gprT2q);
+			mVUaddrFix(mVU, gprT1q, gprT2q);
 
 			const xRegister32& regT = mVU.regAlloc->allocGPR(-1, _It_, mVUlow.backupVI);
 			xMOVZX(regT, ptr16[xComplexAddress(gprT2q, ptr, gprT1q)]);
@@ -1256,10 +1280,14 @@ mVUop(mVU_ISW)
 		// If regT is dirty, the high bits might not be zero.
 		const xRegister32& regT = mVU.regAlloc->allocGPR(_It_, -1, false, true);
 		const xAddressVoid ptr(optaddr.has_value() ? optaddr.value() : xComplexAddress(gprT2q, mVU.regs().Mem, gprT1q));
-		if (_X) xMOV(ptr32[ptr], regT);
-		if (_Y) xMOV(ptr32[ptr + 4], regT);
-		if (_Z) xMOV(ptr32[ptr + 8], regT);
-		if (_W) xMOV(ptr32[ptr + 12], regT);
+		if (_X)
+			xMOV(ptr32[ptr], regT);
+		if (_Y)
+			xMOV(ptr32[ptr + 4], regT);
+		if (_Z)
+			xMOV(ptr32[ptr + 8], regT);
+		if (_W)
+			xMOV(ptr32[ptr + 12], regT);
 		mVU.regAlloc->clearNeeded(regT);
 		mVU.profiler.EmitOp(opISW);
 	}
@@ -1296,24 +1324,36 @@ mVUop(mVU_ISWR)
 				}
 				xMOV(ptr32[gprT2q + is + (offset - register_offset)], regT);
 			};
-			if (_X) writeBackAt(0);
-			if (_Y) writeBackAt(4);
-			if (_Z) writeBackAt(8);
-			if (_W) writeBackAt(12);
+			if (_X)
+				writeBackAt(0);
+			if (_Y)
+				writeBackAt(4);
+			if (_Z)
+				writeBackAt(8);
+			if (_W)
+				writeBackAt(12);
 		}
 		else if (is.IsEmpty())
 		{
-			if (_X) xMOV(ptr32[(void*)((uptr)base)], regT);
-			if (_Y) xMOV(ptr32[(void*)((uptr)base + 4)], regT);
-			if (_Z) xMOV(ptr32[(void*)((uptr)base + 8)], regT);
-			if (_W) xMOV(ptr32[(void*)((uptr)base + 12)], regT);
+			if (_X)
+				xMOV(ptr32[(void*)((uptr)base)], regT);
+			if (_Y)
+				xMOV(ptr32[(void*)((uptr)base + 4)], regT);
+			if (_Z)
+				xMOV(ptr32[(void*)((uptr)base + 8)], regT);
+			if (_W)
+				xMOV(ptr32[(void*)((uptr)base + 12)], regT);
 		}
 		else
 		{
-			if (_X) xMOV(ptr32[base + is], regT);
-			if (_Y) xMOV(ptr32[base + is + 4], regT);
-			if (_Z) xMOV(ptr32[base + is + 8], regT);
-			if (_W) xMOV(ptr32[base + is + 12], regT);
+			if (_X)
+				xMOV(ptr32[base + is], regT);
+			if (_Y)
+				xMOV(ptr32[base + is + 4], regT);
+			if (_Z)
+				xMOV(ptr32[base + is + 8], regT);
+			if (_W)
+				xMOV(ptr32[base + is + 12], regT);
 		}
 		mVU.regAlloc->clearNeeded(regT);
 
@@ -1534,7 +1574,7 @@ mVUop(mVU_RINIT)
 			const xmm& Fs = mVU.regAlloc->allocReg(_Fs_, 0, (1 << (3 - _Fsf_)));
 			xMOVD(gprT1, Fs);
 			xAND(gprT1, 0x007fffff);
-			xOR (gprT1, 0x3f800000);
+			xOR(gprT1, 0x3f800000);
 			xMOV(ptr32[Rmem], gprT1);
 			mVU.regAlloc->clearNeeded(Fs);
 		}
@@ -1545,7 +1585,7 @@ mVUop(mVU_RINIT)
 	pass3 { mVUlog("RINIT R, vf%02d%s", _Fs_, _Fsf_String); }
 }
 
-static __fi void mVU_RGET_(mV, const x32& Rreg)
+static PCSX2_FORCE_INLINE void mVU_RGET_(mV, const x32& Rreg)
 {
 	if (!mVUlow.noWriteVF)
 	{
@@ -1589,7 +1629,7 @@ mVUop(mVU_RNEXT)
 		xXOR(gprT1, gprT2);
 		xXOR(temp3, gprT1);
 		xAND(temp3, 0x007fffff);
-		xOR (temp3, 0x3f800000);
+		xOR(temp3, 0x3f800000);
 		xMOV(ptr32[Rmem], temp3);
 		mVU_RGET_(mVU, temp3);
 		mVU.regAlloc->clearNeeded(temp3);
@@ -1699,7 +1739,7 @@ void mVU_XGKICK_(u32 addr)
 {
 	addr = (addr & 0x3ff) * 16;
 	u32 diff = 0x4000 - addr;
-	u32 size = gifUnit.GetGSPacketSize(GIF_PATH_1, vuRegs[1].Mem, addr, ~0u, true);
+	u32 size = gifUnit.GetGSPacketSize(GIF_PATH_1, vuRegs[1].Mem, {.offset = addr}, true);
 
 	if (size > diff)
 	{
@@ -1722,7 +1762,7 @@ void _vuXGKICKTransfermVU(bool flush)
 		if (VU1.xgkicksizeremaining == 0)
 		{
 			//VUM_LOG("XGKICK reading new tag from %x", VU1.xgkickaddr);
-			u32 size = gifUnit.GetGSPacketSize(GIF_PATH_1, vuRegs[1].Mem, VU1.xgkickaddr, ~0u, flush);
+			u32 size = gifUnit.GetGSPacketSize(GIF_PATH_1, vuRegs[1].Mem, {.offset = VU1.xgkickaddr}, flush);
 			VU1.xgkicksizeremaining = size & 0xFFFF;
 			VU1.xgkickendpacket = size >> 31;
 			VU1.xgkickdiff = 0x4000 - VU1.xgkickaddr;
@@ -1734,7 +1774,7 @@ void _vuXGKICKTransfermVU(bool flush)
 				break;
 			}
 			//else
-				//VUM_LOG("XGKICK New tag size %d bytes EOP %d", VU1.xgkicksizeremaining, VU1.xgkickendpacket);
+			//VUM_LOG("XGKICK New tag size %d bytes EOP %d", VU1.xgkicksizeremaining, VU1.xgkickendpacket);
 		}
 
 		if (!flush)
@@ -1785,7 +1825,7 @@ void _vuXGKICKTransfermVU(bool flush)
 	//VUM_LOG("XGKick run complete Enabled %d", VU1.xgkickenable);
 }
 
-static __fi void mVU_XGKICK_SYNC(mV, bool flush)
+static PCSX2_FORCE_INLINE void mVU_XGKICK_SYNC(mV, bool flush)
 {
 	mVU.regAlloc->flushCallerSavedRegisters();
 
@@ -1794,7 +1834,7 @@ static __fi void mVU_XGKICK_SYNC(mV, bool flush)
 	// but that's VERY close..
 	xTEST(ptr32[&VU1.xgkickenable], 0x1);
 	xForwardJZ32 skipxgkick;
-	xADD(ptr32[&VU1.xgkickcyclecount], mVUlow.kickcycles-1);
+	xADD(ptr32[&VU1.xgkickcyclecount], mVUlow.kickcycles - 1);
 	xCMP(ptr32[&VU1.xgkickcyclecount], 2);
 	xForwardJL32 needcycles;
 	mVUbackupRegs(mVU, true, true);
@@ -1805,7 +1845,7 @@ static __fi void mVU_XGKICK_SYNC(mV, bool flush)
 	skipxgkick.SetTarget();
 }
 
-static __fi void mVU_XGKICK_DELAY(mV)
+static PCSX2_FORCE_INLINE void mVU_XGKICK_DELAY(mV)
 {
 	mVU.regAlloc->flushCallerSavedRegisters();
 
@@ -1830,7 +1870,7 @@ mVUop(mVU_XGKICK)
 		}
 		mVUanalyzeXGkick(mVU, _Is_, 1);
 	}
-		pass2
+	pass2
 	{
 		if (CHECK_XGKICKHACK)
 		{
@@ -1891,12 +1931,26 @@ void setBranchA(mP, int x, int _x_)
 			mVUlow.isNOP = true;
 			return;
 		}
-		mVUbranch     = x;
+		mVUbranch = x;
 		mVUlow.branch = x;
 	}
-	pass2 { if (_Imm11_ == 1 && !_x_ && !isBranchDelaySlot) { return; } mVUbranch = x; }
+	pass2
+	{
+		if (_Imm11_ == 1 && !_x_ && !isBranchDelaySlot)
+		{
+			return;
+		}
+		mVUbranch = x;
+	}
 	pass3 { mVUbranch = x; }
-	pass4 { if (_Imm11_ == 1 && !_x_ && !isBranchDelaySlot) { return; } mVUbranch = x; }
+	pass4
+	{
+		if (_Imm11_ == 1 && !_x_ && !isBranchDelaySlot)
+		{
+			return;
+		}
+		mVUbranch = x;
+	}
 }
 
 void condEvilBranch(mV, int JMPcc)
@@ -1908,9 +1962,9 @@ void condEvilBranch(mV, int JMPcc)
 
 		xCMP(gprT1b, 0);
 		xForwardJump8 cJMP((JccComparisonType)JMPcc);
-			incPC(4); // Branch Not Taken Addr
-			xMOV(ptr32[&mVU.badBranch], xPC);
-			incPC(-4);
+		incPC(4); // Branch Not Taken Addr
+		xMOV(ptr32[&mVU.badBranch], xPC);
+		incPC(-4);
 		cJMP.SetTarget();
 		return;
 	}
@@ -1946,8 +2000,17 @@ mVUop(mVU_B)
 	pass1 { mVUanalyzeNormBranch(mVU, 0, false); }
 	pass2
 	{
-		if (mVUlow.badBranch)  { xMOV(ptr32[&mVU.badBranch],  branchAddr(mVU)); }
-		if (mVUlow.evilBranch) { if (isEvilBlock) xMOV(ptr32[&mVU.evilevilBranch], branchAddr(mVU)); else xMOV(ptr32[&mVU.evilBranch], branchAddr(mVU)); }
+		if (mVUlow.badBranch)
+		{
+			xMOV(ptr32[&mVU.badBranch], branchAddr(mVU));
+		}
+		if (mVUlow.evilBranch)
+		{
+			if (isEvilBlock)
+				xMOV(ptr32[&mVU.evilevilBranch], branchAddr(mVU));
+			else
+				xMOV(ptr32[&mVU.evilBranch], branchAddr(mVU));
+		}
 		mVU.profiler.EmitOp(opB);
 	}
 	pass3 { mVUlog("B [<a href=\"#addr%04x\">%04x</a>]", branchAddr(mVU), branchAddr(mVU)); }
@@ -1982,8 +2045,17 @@ mVUop(mVU_BAL)
 			mVU.regAlloc->clearNeeded(regT);
 		}
 
-		if (mVUlow.badBranch)  { xMOV(ptr32[&mVU.badBranch],  branchAddr(mVU)); }
-		if (mVUlow.evilBranch) { if (isEvilBlock) xMOV(ptr32[&mVU.evilevilBranch], branchAddr(mVU)); else xMOV(ptr32[&mVU.evilBranch], branchAddr(mVU)); }
+		if (mVUlow.badBranch)
+		{
+			xMOV(ptr32[&mVU.badBranch], branchAddr(mVU));
+		}
+		if (mVUlow.evilBranch)
+		{
+			if (isEvilBlock)
+				xMOV(ptr32[&mVU.evilevilBranch], branchAddr(mVU));
+			else
+				xMOV(ptr32[&mVU.evilBranch], branchAddr(mVU));
+		}
 		mVU.profiler.EmitOp(opBAL);
 	}
 	pass3 { mVUlog("BAL vi%02d [<a href=\"#addr%04x\">%04x</a>]", _Ft_, branchAddr(mVU), branchAddr(mVU)); }
@@ -2137,7 +2209,7 @@ void normJumpPass2(mV)
 		}
 		else
 		{
-			if(isEvilBlock)
+			if (isEvilBlock)
 				xMOV(ptr32[&mVU.evilevilBranch], gprT1);
 			else
 				xMOV(ptr32[&mVU.evilBranch], gprT1);

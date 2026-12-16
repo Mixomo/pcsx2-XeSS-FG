@@ -64,7 +64,7 @@ bool SaveStateBase::vif1Freeze()
 // Vif0/Vif1 Write32
 //------------------------------------------------------------------
 
-__fi void vif0FBRST(u32 value)
+PCSX2_FORCE_INLINE void vif0FBRST(u32 value)
 {
 	VIF_LOG("VIF0_FBRST write32 0x%8.8x", value);
 	/* Fixme: Forcebreaks are pretty unknown for operation, presumption is it just stops it what its doing
@@ -139,7 +139,7 @@ __fi void vif0FBRST(u32 value)
 	}
 }
 
-__fi void vif1FBRST(u32 value)
+PCSX2_FORCE_INLINE void vif1FBRST(u32 value)
 {
 	VIF_LOG("VIF1_FBRST write32 0x%8.8x", value);
 
@@ -186,20 +186,20 @@ __fi void vif1FBRST(u32 value)
 			// loop necessary for spiderman
 			switch (dmacRegs.ctrl.MFD)
 			{
-			case MFD_VIF1:
-				//Console.WriteLn("MFIFO Stall");
-				//MFIFO active and not empty
-				if (vif1ch.chcr.STR && !vif1Regs.stat.test(VIF1_STAT_FDR))
-					CPU_INT(DMAC_MFIFO_VIF, 0);
-				break;
+				case MFD_VIF1:
+					//Console.WriteLn("MFIFO Stall");
+					//MFIFO active and not empty
+					if (vif1ch.chcr.STR && !vif1Regs.stat.test(VIF1_STAT_FDR))
+						CPU_INT(DMAC_MFIFO_VIF, 0);
+					break;
 
-			case NO_MFD:
-			case MFD_RESERVED:
-			case MFD_GIF: // Wonder if this should be with VIF?
-				// Gets the timing right - Flatout
-				if (vif1ch.chcr.STR && !vif1Regs.stat.test(VIF1_STAT_FDR))
-					CPU_INT(DMAC_VIF1, 0);
-				break;
+				case NO_MFD:
+				case MFD_RESERVED:
+				case MFD_GIF: // Wonder if this should be with VIF?
+					// Gets the timing right - Flatout
+					if (vif1ch.chcr.STR && !vif1Regs.stat.test(VIF1_STAT_FDR))
+						CPU_INT(DMAC_VIF1, 0);
+					break;
 			}
 
 			//vif1ch.chcr.STR = true;
@@ -235,7 +235,7 @@ __fi void vif1FBRST(u32 value)
 	}
 }
 
-__fi void vif1STAT(u32 value)
+PCSX2_FORCE_INLINE void vif1STAT(u32 value)
 {
 	VIF_LOG("VIF1_STAT write32 0x%8.8x", value);
 
@@ -294,7 +294,7 @@ __fi void vif1STAT(u32 value)
 
 #define caseVif(x) (idx ? VIF1_##x : VIF0_##x)
 
-_vifT __fi u32 vifRead32(u32 mem)
+_vifT PCSX2_FORCE_INLINE u32 vifRead32(u32 mem)
 {
 	vifStruct& vif = MTVU_VifX;
 	bool wait = idx && THREAD_VU1;
@@ -341,7 +341,7 @@ _vifT __fi u32 vifRead32(u32 mem)
 
 // returns FALSE if no writeback is needed (or writeback is handled internally)
 // returns TRUE if the caller should writeback the value to the eeHw register map.
-_vifT __fi bool vifWrite32(u32 mem, u32 value)
+_vifT PCSX2_FORCE_INLINE bool vifWrite32(u32 mem, u32 value)
 {
 	vifStruct& vif = GetVifX;
 

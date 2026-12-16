@@ -7,10 +7,14 @@
 #include "common/FileSystem.h"
 #include "common/Console.h"
 #include "common/StringUtil.h"
+#include "common/ScopedGuard.h"
+
+#include <cerrno>
+#include <cstdio>
 
 #include <algorithm>
-#include <iterator>
 #include <mutex>
+#include <string>
 
 #ifdef _WIN32
 #include <io.h> // _mktemp_s
@@ -23,68 +27,170 @@
 // we only allow one ini to be parsed at any point in time.
 static std::mutex s_ini_load_save_mutex;
 
-static std::FILE* GetTemporaryFile(std::string* temporary_filename, const std::string& original_filename,
-	const char* mode, Error* error)
+struct SettingsTemporaryFile
 {
-	temporary_filename->clear();
-	temporary_filename->reserve(original_filename.length() + 8);
-	temporary_filename->append(original_filename);
+	std::string filename;
+#ifdef _WIN32
+	std::wstring native_filename;
+	bool uses_native_path = false;
+#endif
+	FileSystem::ManagedCFilePtr stream;
+};
+
+static SettingsTemporaryFile GetTemporaryFile(const std::string& original_filename, const char* const mode, Error* const error)
+{
+	SettingsTemporaryFile temporary;
+	temporary.filename.reserve(original_filename.length() + 8);
+	temporary.filename.append(original_filename);
 
 #ifdef _WIN32
-	temporary_filename->append(".XXXXXXX");
-	const errno_t err = _mktemp_s(temporary_filename->data(), temporary_filename->length() + 1);
+	temporary.filename.append(".XXXXXXX");
+	const errno_t err = _mktemp_s(temporary.filename.data(), temporary.filename.length() + 1);
 	if (err != 0)
 	{
 		Error::SetErrno(error, "_mktemp_s() failed: ", err);
-		return nullptr;
+		return temporary;
 	}
 
-	return FileSystem::OpenCFile(temporary_filename->c_str(), mode, error);
+	temporary.native_filename = FileSystem::GetWin32Path(temporary.filename);
+	const std::wstring native_mode = StringUtil::UTF8StringToWideString(mode);
+	temporary.uses_native_path = !temporary.native_filename.empty() && !native_mode.empty();
+	std::FILE* stream = nullptr;
+	const errno_t open_error = temporary.uses_native_path ?
+	                               _wfopen_s(&stream, temporary.native_filename.c_str(), native_mode.c_str()) :
+	                               fopen_s(&stream, temporary.filename.c_str(), mode);
+	if (open_error != 0)
+	{
+		Error::SetErrno(error, open_error);
+		return temporary;
+	}
+	temporary.stream.reset(stream);
 #else
-	temporary_filename->append(".XXXXXX");
-	const int fd = mkstemp(temporary_filename->data());
+	temporary.filename.append(".XXXXXX");
+	const int fd = mkstemp(temporary.filename.data());
 	if (fd < 0)
 	{
 		Error::SetErrno(error, "mkstemp() failed: ", errno);
-		return nullptr;
+		return temporary;
 	}
 
-	std::FILE* fp = fdopen(fd, mode);
-	if (!fp)
+	temporary.stream.reset(fdopen(fd, mode));
+	if (!temporary.stream)
 	{
-		Error::SetErrno(error, "mkstemp() failed: ", errno);
+		const int open_error = errno;
 		close(fd);
-		return nullptr;
+		if (unlink(temporary.filename.c_str()) != 0)
+		{
+			std::fprintf(stderr, "Failed to remove settings temporary file '%s'.\n", temporary.filename.c_str());
+		}
+		Error::SetErrno(error, "fdopen() failed: ", open_error);
 	}
-
-	return fp;
 #endif
+
+	return temporary;
 }
 
 INISettingsInterface::INISettingsInterface(std::string filename)
+	: INISettingsInterface(std::move(filename), SavePolicy::SaveOnDestruction)
+{
+}
+
+INISettingsInterface::INISettingsInterface(std::string filename, const SavePolicy save_policy)
 	: m_filename(std::move(filename))
 	, m_ini(true, true)
+	, m_save_policy(save_policy)
 {
 }
 
 INISettingsInterface::~INISettingsInterface()
 {
-	if (m_dirty)
-		Save();
+	switch (m_save_policy)
+	{
+		case SavePolicy::SaveOnDestruction:
+		{
+			if (!m_dirty)
+			{
+				return;
+			}
+			Save();
+			return;
+		}
+		case SavePolicy::Explicit:
+		{
+			return;
+		}
+		default:
+		{
+			Console.Error("Invalid INI save policy.");
+			return;
+		}
+	}
 }
 
 bool INISettingsInterface::Load()
 {
+	switch (LoadWithStatus())
+	{
+		case LoadStatus::Loaded:
+		{
+			return true;
+		}
+		case LoadStatus::Missing:
+		case LoadStatus::Failed:
+		{
+			return false;
+		}
+		default:
+		{
+			Console.Error("Invalid INI load status.");
+			return false;
+		}
+	}
+}
+
+INISettingsInterface::LoadStatus INISettingsInterface::LoadWithStatus(Error* const error)
+{
 	if (m_filename.empty())
-		return false;
+	{
+		Error::SetStringView(error, "Filename is not set.");
+		return LoadStatus::Failed;
+	}
 
-	std::unique_lock lock(s_ini_load_save_mutex);
-	SI_Error err = SI_FAIL;
-	auto fp = FileSystem::OpenManagedCFile(m_filename.c_str(), "rb");
-	if (fp)
-		err = m_ini.LoadFile(fp.get());
+	const std::unique_lock<std::mutex> lock(s_ini_load_save_mutex);
+	FileSystem::ManagedCFilePtr fp = FileSystem::OpenManagedCFile(m_filename.c_str(), "rb");
+	if (!fp)
+	{
+		const int open_error = errno;
+		if (open_error == ENOENT)
+		{
+			return LoadStatus::Missing;
+		}
+		Error::SetErrno(error, "INI open failed: ", open_error);
+		return LoadStatus::Failed;
+	}
 
-	return (err == SI_OK);
+	const SI_Error result = m_ini.LoadFile(fp.get());
+	const bool read_failed = (std::ferror(fp.get()) != 0);
+	const int close_result = std::fclose(fp.release());
+	const int close_error = errno;
+	if (result != SI_OK)
+	{
+		Error::SetStringFmt(error, "INI LoadFile() failed: {}", result);
+		return LoadStatus::Failed;
+	}
+	if (read_failed)
+	{
+		Error::SetStringView(error, "INI stream read failed.");
+		return LoadStatus::Failed;
+	}
+
+	if (close_result != 0)
+	{
+		Error::SetErrno(error, "INI read close failed: ", close_error);
+		return LoadStatus::Failed;
+	}
+
+	return LoadStatus::Loaded;
 }
 
 bool INISettingsInterface::Save(Error* error)
@@ -95,36 +201,66 @@ bool INISettingsInterface::Save(Error* error)
 		return false;
 	}
 
-	std::unique_lock lock(s_ini_load_save_mutex);
-	std::string temp_filename;
-	std::FILE* fp = GetTemporaryFile(&temp_filename, m_filename, "wb", error);
-	SI_Error err = SI_FAIL;
-	if (fp)
-	{
-		err = m_ini.SaveFile(fp, false);
-		std::fclose(fp);
-
-		if (err != SI_OK)
-		{
-			Error::SetStringFmt(error, "INI SaveFile() failed: {}", static_cast<int>(err));
-
-			// remove temporary file
-			FileSystem::DeleteFilePath(temp_filename.c_str());
-		}
-		else if (!FileSystem::RenamePath(temp_filename.c_str(), m_filename.c_str(), error))
-		{
-			Console.Error("Failed to rename '%s' to '%s'", temp_filename.c_str(), m_filename.c_str());
-			FileSystem::DeleteFilePath(temp_filename.c_str());
-			return false;
-		}
-	}
-
-	if (err != SI_OK)
+	const std::unique_lock<std::mutex> lock(s_ini_load_save_mutex);
+	SettingsTemporaryFile temporary = GetTemporaryFile(m_filename, "wb", error);
+	if (!temporary.stream)
 	{
 		Console.Warning("Failed to save settings to '%s'.", m_filename.c_str());
 		return false;
 	}
 
+	ScopedGuard remove_temporary([&temporary]() noexcept {
+		temporary.stream.reset();
+#ifdef _WIN32
+		const bool removed = temporary.uses_native_path ?
+		                         (DeleteFileW(temporary.native_filename.c_str()) != 0) :
+		                         (std::remove(temporary.filename.c_str()) == 0);
+#else
+		const bool removed = (unlink(temporary.filename.c_str()) == 0);
+#endif
+		if (!removed)
+		{
+			std::fprintf(stderr, "Failed to remove settings temporary file '%s'.\n", temporary.filename.c_str());
+		}
+	});
+
+	const SI_Error result = m_ini.SaveFile(temporary.stream.get(), false);
+	const bool write_failed = (std::ferror(temporary.stream.get()) != 0);
+	const int flush_result = std::fflush(temporary.stream.get());
+	const int flush_error = errno;
+	const int close_result = std::fclose(temporary.stream.release());
+	const int close_error = errno;
+	if (result != SI_OK)
+	{
+		Error::SetStringFmt(error, "INI SaveFile() failed: {}", static_cast<int>(result));
+		Console.Warning("Failed to save settings to '%s'.", m_filename.c_str());
+		return false;
+	}
+	if (write_failed)
+	{
+		Error::SetStringView(error, "INI stream write failed.");
+		Console.Warning("Failed to write settings to '%s'.", m_filename.c_str());
+		return false;
+	}
+	if (flush_result != 0)
+	{
+		Error::SetErrno(error, "INI flush failed: ", flush_error);
+		Console.Warning("Failed to flush settings to '%s'.", m_filename.c_str());
+		return false;
+	}
+	if (close_result != 0)
+	{
+		Error::SetErrno(error, "INI close failed: ", close_error);
+		Console.Warning("Failed to close settings temporary file for '%s'.", m_filename.c_str());
+		return false;
+	}
+	if (!FileSystem::RenamePath(temporary.filename.c_str(), m_filename.c_str(), error))
+	{
+		Console.Error("Failed to rename '%s' to '%s'", temporary.filename.c_str(), m_filename.c_str());
+		return false;
+	}
+
+	remove_temporary.Cancel();
 	m_dirty = false;
 	return true;
 }
@@ -143,11 +279,15 @@ bool INISettingsInterface::GetIntValue(const char* section, const char* key, int
 {
 	const char* str_value = m_ini.GetValue(section, key);
 	if (!str_value)
+	{
 		return false;
+	}
 
 	std::optional<int> parsed_value = StringUtil::FromChars<int>(str_value, 10);
 	if (!parsed_value.has_value())
+	{
 		return false;
+	}
 
 	*value = parsed_value.value();
 	return true;
@@ -157,11 +297,15 @@ bool INISettingsInterface::GetUIntValue(const char* section, const char* key, ui
 {
 	const char* str_value = m_ini.GetValue(section, key);
 	if (!str_value)
+	{
 		return false;
+	}
 
 	std::optional<uint> parsed_value = StringUtil::FromChars<uint>(str_value, 10);
 	if (!parsed_value.has_value())
+	{
 		return false;
+	}
 
 	*value = parsed_value.value();
 	return true;
@@ -171,11 +315,15 @@ bool INISettingsInterface::GetFloatValue(const char* section, const char* key, f
 {
 	const char* str_value = m_ini.GetValue(section, key);
 	if (!str_value)
+	{
 		return false;
+	}
 
 	std::optional<float> parsed_value = StringUtil::FromChars<float>(str_value);
 	if (!parsed_value.has_value())
+	{
 		return false;
+	}
 
 	*value = parsed_value.value();
 	return true;
@@ -185,11 +333,15 @@ bool INISettingsInterface::GetDoubleValue(const char* section, const char* key, 
 {
 	const char* str_value = m_ini.GetValue(section, key);
 	if (!str_value)
+	{
 		return false;
+	}
 
 	std::optional<double> parsed_value = StringUtil::FromChars<double>(str_value);
 	if (!parsed_value.has_value())
+	{
 		return false;
+	}
 
 	*value = parsed_value.value();
 	return true;
@@ -199,11 +351,15 @@ bool INISettingsInterface::GetBoolValue(const char* section, const char* key, bo
 {
 	const char* str_value = m_ini.GetValue(section, key);
 	if (!str_value)
+	{
 		return false;
+	}
 
 	std::optional<bool> parsed_value = StringUtil::FromChars<bool>(str_value);
 	if (!parsed_value.has_value())
+	{
 		return false;
+	}
 
 	*value = parsed_value.value();
 	return true;
@@ -213,7 +369,9 @@ bool INISettingsInterface::GetStringValue(const char* section, const char* key, 
 {
 	const char* str_value = m_ini.GetValue(section, key);
 	if (!str_value)
+	{
 		return false;
+	}
 
 	value->assign(str_value);
 	return true;
@@ -223,7 +381,9 @@ bool INISettingsInterface::GetStringValue(const char* section, const char* key, 
 {
 	const char* str_value = m_ini.GetValue(section, key);
 	if (!str_value)
+	{
 		return false;
+	}
 
 	value->assign(str_value);
 	return true;
@@ -286,7 +446,9 @@ void INISettingsInterface::ClearSection(const char* section)
 void INISettingsInterface::RemoveSection(const char* section)
 {
 	if (!m_ini.GetSection(section))
+	{
 		return;
+	}
 
 	m_dirty = true;
 	m_ini.Delete(section, nullptr);
@@ -299,7 +461,9 @@ void INISettingsInterface::RemoveEmptySections()
 	for (const CSimpleIniA::Entry& entry : entries)
 	{
 		if (m_ini.GetSectionSize(entry.pItem) > 0)
+		{
 			continue;
+		}
 
 		m_dirty = true;
 		m_ini.Delete(entry.pItem, nullptr);
@@ -310,12 +474,16 @@ std::vector<std::string> INISettingsInterface::GetStringList(const char* section
 {
 	std::list<CSimpleIniA::Entry> entries;
 	if (!m_ini.GetAllValues(section, key, entries))
+	{
 		return {};
+	}
 
 	std::vector<std::string> ret;
 	ret.reserve(entries.size());
 	for (const CSimpleIniA::Entry& entry : entries)
+	{
 		ret.emplace_back(entry.pItem);
+	}
 	return ret;
 }
 
@@ -325,7 +493,9 @@ void INISettingsInterface::SetStringList(const char* section, const char* key, c
 	m_ini.Delete(section, key);
 
 	for (const std::string& sv : items)
+	{
 		m_ini.SetValue(section, key, sv.c_str(), nullptr, false);
+	}
 }
 
 bool INISettingsInterface::RemoveFromStringList(const char* section, const char* key, const char* item)
@@ -359,7 +529,7 @@ std::vector<std::pair<std::string, std::string>> INISettingsInterface::GetKeyVal
 	if (m_ini.GetAllKeys(section, keys))
 	{
 		std::list<Entry> values;
-		for (Entry& key : keys)
+		for (const Entry& key : keys)
 		{
 			if (!m_ini.GetAllValues(section, key.pItem, values)) // [[unlikely]]
 			{
@@ -367,14 +537,19 @@ std::vector<std::pair<std::string, std::string>> INISettingsInterface::GetKeyVal
 				continue;
 			}
 			for (const Entry& value : values)
+			{
 				entries.emplace_back(key.pItem, value);
+			}
 		}
 	}
 	std::sort(entries.begin(), entries.end(), [](const KVEntry& a, const KVEntry& b) {
 		return a.second.nOrder < b.second.nOrder;
 	});
+	output.reserve(entries.size());
 	for (const KVEntry& entry : entries)
+	{
 		output.emplace_back(entry.first, entry.second.pItem);
+	}
 	return output;
 }
 
@@ -382,5 +557,7 @@ void INISettingsInterface::SetKeyValueList(const char* section, const std::vecto
 {
 	m_ini.Delete(section, nullptr);
 	for (const std::pair<std::string, std::string>& item : items)
+	{
 		m_ini.SetValue(section, item.first.c_str(), item.second.c_str(), nullptr, false);
+	}
 }

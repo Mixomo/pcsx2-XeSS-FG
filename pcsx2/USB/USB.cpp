@@ -402,7 +402,7 @@ bool USB::DoState(StateWrapper& sw)
 				Console.Error("Save state has device type %u, but config has %u. Reattaching device.", state_devtype, EmuConfig.USB.Ports[port].DeviceType);
 				if (s_usb_device[port])
 					usb_reattach(&USB::GetOHCIPort(port).port);
-				
+
 				sw.SkipBytes(state_size);
 				continue;
 			}
@@ -563,11 +563,11 @@ const char* USB::GetDeviceName(const std::string_view device)
 
 const char* USB::GetDeviceIconName(u32 port)
 {
-    pxAssert(port < NUM_PORTS);
-    if (s_usb_device_proxy[port])
-        return s_usb_device_proxy[port]->IconName();
-    else
-        return nullptr;
+	pxAssert(port < NUM_PORTS);
+	if (s_usb_device_proxy[port])
+		return s_usb_device_proxy[port]->IconName();
+	else
+		return nullptr;
 }
 
 const char* USB::GetDeviceTypeIconName(const std::string_view device)

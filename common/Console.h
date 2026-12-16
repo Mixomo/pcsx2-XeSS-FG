@@ -8,11 +8,14 @@
 #include "fmt/base.h"
 
 #include <cstdarg>
+#include <cstdint>
+#include <cstdio>
 #include <string>
+#include <string_view>
 
 // TODO: This whole thing needs to get ripped out.
 
-enum ConsoleColors
+enum ConsoleColors : std::uint8_t
 {
 	Color_Default = 0,
 
@@ -45,7 +48,7 @@ enum ConsoleColors
 	ConsoleColors_Count
 };
 
-enum LOGLEVEL
+enum LOGLEVEL : std::uint8_t
 {
 	LOGLEVEL_NONE, // Silences all log traffic
 	LOGLEVEL_ERROR,
@@ -69,31 +72,31 @@ namespace Log
 	float GetCurrentMessageTime();
 
 	// adds a standard console output
-	bool IsConsoleOutputEnabled();
+	[[nodiscard]] bool IsConsoleOutputEnabled();
 	void SetConsoleOutputLevel(LOGLEVEL level);
 
 	// adds a debug console output
-	bool IsDebugOutputAvailable();
-	bool IsDebugOutputEnabled();
+	[[nodiscard]] bool IsDebugOutputAvailable();
+	[[nodiscard]] bool IsDebugOutputEnabled();
 	void SetDebugOutputLevel(LOGLEVEL level);
 
 	// adds a file output
-	bool IsFileOutputEnabled();
+	[[nodiscard]] bool IsFileOutputEnabled();
 	bool SetFileOutputLevel(LOGLEVEL level, std::string path);
 
-	// returns the log file, this is really dangerous to use if it changes...
-	std::FILE* GetFileLogHandle();
+	// Borrowed FILE*: valid only while the file logging configuration remains unchanged.
+	[[nodiscard]] std::FILE* GetFileLogHandle();
 
 	// adds host output
-	bool IsHostOutputEnabled();
+	[[nodiscard]] bool IsHostOutputEnabled();
 	void SetHostOutputLevel(LOGLEVEL level, HostCallbackType callback);
 
 	// sets logging timestamps
-	bool AreTimestampsEnabled();
+	[[nodiscard]] bool AreTimestampsEnabled();
 	void SetTimestampsEnabled(bool enabled);
 
 	// Returns the current global filtering level.
-	LOGLEVEL GetMaxLevel();
+	[[nodiscard]] LOGLEVEL GetMaxLevel();
 
 	// writes a message to the log
 	void Write(LOGLEVEL level, ConsoleColors color, std::string_view message);
@@ -102,11 +105,15 @@ namespace Log
 	void WriteFmtArgs(LOGLEVEL level, ConsoleColors color, fmt::string_view fmt, fmt::format_args args);
 
 	template <typename... T>
-	__fi static void Write(LOGLEVEL level, ConsoleColors color, fmt::format_string<T...> fmt, T&&... args)
+	PCSX2_FORCE_INLINE static void Write(const LOGLEVEL level, const ConsoleColors color, const fmt::format_string<T...> fmt, T&&... args)
 	{
 		// Avoid arg packing if filtered.
-		if (level <= GetMaxLevel())
-			return WriteFmtArgs(level, color, fmt.get(), fmt::make_format_args(args...));
+		if (level > GetMaxLevel())
+		{
+			return;
+		}
+
+		WriteFmtArgs(level, color, fmt.get(), fmt::make_format_args(args...));
 	}
 } // namespace Log
 
@@ -114,13 +121,13 @@ namespace Log
 template <LOGLEVEL level>
 struct ConsoleLogWriter
 {
-	__fi static void Error(std::string_view str) { Log::Write(level, Color_StrongRed, str); }
-	__fi static void Warning(std::string_view str) { Log::Write(level, Color_StrongOrange, str); }
-	__fi static void WriteLn(std::string_view str) { Log::Write(level, Color_Default, str); }
-	__fi static void WriteLn(ConsoleColors color, std::string_view str) { Log::Write(level, color, str); }
-	__fi static void WriteLn() { Log::Write(level, Color_Default, std::string_view()); }
-	__fi static void FormatV(const char* format, va_list ap) { Log::Writev(level, Color_Default, format, ap); }
-	__fi static void FormatV(ConsoleColors color, const char* format, va_list ap) { Log::Writev(level, color, format, ap); }
+	PCSX2_FORCE_INLINE static void Error(const std::string_view str) { Log::Write(level, Color_StrongRed, str); }
+	PCSX2_FORCE_INLINE static void Warning(const std::string_view str) { Log::Write(level, Color_StrongOrange, str); }
+	PCSX2_FORCE_INLINE static void WriteLn(const std::string_view str) { Log::Write(level, Color_Default, str); }
+	PCSX2_FORCE_INLINE static void WriteLn(const ConsoleColors color, const std::string_view str) { Log::Write(level, color, str); }
+	PCSX2_FORCE_INLINE static void WriteLn() { Log::Write(level, Color_Default, std::string_view()); }
+	PCSX2_FORCE_INLINE static void FormatV(const char* const format, va_list ap) { Log::Writev(level, Color_Default, format, ap); }
+	PCSX2_FORCE_INLINE static void FormatV(const ConsoleColors color, const char* const format, va_list ap) { Log::Writev(level, color, format, ap); }
 
 #define MAKE_PRINTF_CONSOLE_WRITER(color) \
 	do \
@@ -143,15 +150,17 @@ struct ConsoleLogWriter
 #define MAKE_FMT_CONSOLE_WRITER(color) do \
 	{ \
 		if (level <= Log::GetMaxLevel()) \
+		{ \
 			Log::WriteFmtArgs(level, color, fmt.get(), fmt::make_format_args(args...)); \
+		} \
 } \
 	while (0)
 
 	// clang-format off
-	template<typename... T> __fi static void ErrorFmt(fmt::format_string<T...> fmt, T&&... args) { MAKE_FMT_CONSOLE_WRITER(Color_StrongRed); }
-	template<typename... T> __fi static void WarningFmt(fmt::format_string<T...> fmt, T&&... args) { MAKE_FMT_CONSOLE_WRITER(Color_StrongOrange); }
-	template<typename... T> __fi static void WriteLnFmt(fmt::format_string<T...> fmt, T&&... args) { MAKE_FMT_CONSOLE_WRITER(Color_Default); }
-	template<typename... T> __fi static void WriteLnFmt(ConsoleColors color, fmt::format_string<T...> fmt, T&&... args) { MAKE_FMT_CONSOLE_WRITER(color); }
+	template<typename... T> PCSX2_FORCE_INLINE static void ErrorFmt(const fmt::format_string<T...> fmt, T&&... args) { MAKE_FMT_CONSOLE_WRITER(Color_StrongRed); }
+	template<typename... T> PCSX2_FORCE_INLINE static void WarningFmt(const fmt::format_string<T...> fmt, T&&... args) { MAKE_FMT_CONSOLE_WRITER(Color_StrongOrange); }
+	template<typename... T> PCSX2_FORCE_INLINE static void WriteLnFmt(const fmt::format_string<T...> fmt, T&&... args) { MAKE_FMT_CONSOLE_WRITER(Color_Default); }
+	template<typename... T> PCSX2_FORCE_INLINE static void WriteLnFmt(const ConsoleColors color, const fmt::format_string<T...> fmt, T&&... args) { MAKE_FMT_CONSOLE_WRITER(color); }
 	// clang-format on
 
 #undef MAKE_FMT_CONSOLE_WRITER
@@ -160,21 +169,21 @@ struct ConsoleLogWriter
 struct NullLogWriter
 {
 	// clang-format off
-	__fi static bool Error(std::string_view str) { return false; }
-	__fi static bool Warning(std::string_view str) { return false; }
-	__fi static bool WriteLn(std::string_view str) { return false; }
-	__fi static bool WriteLn(ConsoleColors color, std::string_view str) { return false; }
-	__fi static bool WriteLn() { return false; }
+	PCSX2_FORCE_INLINE static bool Error(const std::string_view str) { return false; }
+	PCSX2_FORCE_INLINE static bool Warning(const std::string_view str) { return false; }
+	PCSX2_FORCE_INLINE static bool WriteLn(const std::string_view str) { return false; }
+	PCSX2_FORCE_INLINE static bool WriteLn(const ConsoleColors color, const std::string_view str) { return false; }
+	PCSX2_FORCE_INLINE static bool WriteLn() { return false; }
 
-	__fi static bool Error(const char* format, ...) { return false; }
-	__fi static bool Warning(const char* format, ...) { return false; }
-	__fi static bool WriteLn(const char* format, ...) { return false; }
-	__fi static bool WriteLn(ConsoleColors color, const char* format, ...) { return false; }
+	PCSX2_FORCE_INLINE static bool Error(const char* const format, ...) { return false; }
+	PCSX2_FORCE_INLINE static bool Warning(const char* const format, ...) { return false; }
+	PCSX2_FORCE_INLINE static bool WriteLn(const char* const format, ...) { return false; }
+	PCSX2_FORCE_INLINE static bool WriteLn(const ConsoleColors color, const char* const format, ...) { return false; }
 
-	template<typename... T> __fi static bool ErrorFmt(fmt::format_string<T...> fmt, T&&... args) { return false; }
-	template<typename... T> __fi static bool WarningFmt(fmt::format_string<T...> fmt, T&&... args) { return false; }
-	template<typename... T> __fi static bool WriteLnFmt(fmt::format_string<T...> fmt, T&&... args) { return false; }
-	template<typename... T> __fi static bool WriteLnFmt(ConsoleColors color, fmt::format_string<T...> fmt, T&&... args) { return false; }
+	template<typename... T> PCSX2_FORCE_INLINE static bool ErrorFmt(const fmt::format_string<T...> fmt, T&&... args) { return false; }
+	template<typename... T> PCSX2_FORCE_INLINE static bool WarningFmt(const fmt::format_string<T...> fmt, T&&... args) { return false; }
+	template<typename... T> PCSX2_FORCE_INLINE static bool WriteLnFmt(const fmt::format_string<T...> fmt, T&&... args) { return false; }
+	template<typename... T> PCSX2_FORCE_INLINE static bool WriteLnFmt(const ConsoleColors color, const fmt::format_string<T...> fmt, T&&... args) { return false; }
 	// clang-format on	
 };
 

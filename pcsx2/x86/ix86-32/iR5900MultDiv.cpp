@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
+#include <bit>
+
 #include "Common.h"
 #include "R5900OpcodeTables.h"
 #include "x86/iR5900.h"
@@ -18,20 +20,20 @@ namespace R5900::Dynarec::OpcodeImpl
 *********************************************************/
 #ifndef MULTDIV_RECOMPILE
 
-REC_FUNC_DEL(MULT, _Rd_);
-REC_FUNC_DEL(MULTU, _Rd_);
-REC_FUNC_DEL(MULT1, _Rd_);
-REC_FUNC_DEL(MULTU1, _Rd_);
+REC_FUNC_DEL(MULT, MIPS_Rd);
+REC_FUNC_DEL(MULTU, MIPS_Rd);
+REC_FUNC_DEL(MULT1, MIPS_Rd);
+REC_FUNC_DEL(MULTU1, MIPS_Rd);
 
 REC_FUNC(DIV);
 REC_FUNC(DIVU);
 REC_FUNC(DIV1);
 REC_FUNC(DIVU1);
 
-REC_FUNC_DEL(MADD, _Rd_);
-REC_FUNC_DEL(MADDU, _Rd_);
-REC_FUNC_DEL(MADD1, _Rd_);
-REC_FUNC_DEL(MADDU1, _Rd_);
+REC_FUNC_DEL(MADD, MIPS_Rd);
+REC_FUNC_DEL(MADDU, MIPS_Rd);
+REC_FUNC_DEL(MADD1, MIPS_Rd);
+REC_FUNC_DEL(MADDU1, MIPS_Rd);
 
 #else
 
@@ -99,22 +101,28 @@ static void recWritebackHILO(int info, bool writed, bool upper)
 	}
 
 	// writeback lo to Rd if present
-	if (writed && _Rd_ && EEINST_LIVETEST(_Rd_))
+	if (writed && MIPS_Rd && EEINST_LIVETEST(MIPS_Rd))
 	{
 		// TODO: This can be made optimal by keeping it in an xmm.
 		// But currently the templates aren't hooked up for that - we'd need a "allow xmm" flag.
-		if (info & PROCESS_EE_D)
+		if (static_cast<u32>(info) & PROCESS_EE_D)
 		{
 			if (eax_sign_extended)
+			{
 				xMOV(xRegister64(EEREC_D), rax);
+			}
 			else
+			{
 				xMOVSX(xRegister64(EEREC_D), eax);
+			}
 		}
 		else
 		{
 			if (!eax_sign_extended)
+			{
 				xCDQE();
-			xMOV(ptr64[&cpuRegs.GPR.r[_Rd_].UD[0]], rax);
+			}
+			xMOV(ptr64[&cpuRegs.GPR.r[MIPS_Rd].UD[0]], rax);
 		}
 	}
 }
@@ -126,7 +134,7 @@ static void recWritebackConstHILO(u64 res, bool writed, int upper)
 	// by any means, it's not something that's going to be hit often enough to worry about a cache.
 	// Except for apparently when it's getting set to all-zeros, but that'll be fine with immediates.
 	const s64 loval = static_cast<s64>(static_cast<s32>(static_cast<u32>(res)));
-	const s64 hival = static_cast<s64>(static_cast<s32>(static_cast<u32>(res >> 32)));
+	const s64 hival = static_cast<s64>(static_cast<s32>(static_cast<u32>(res >> 32u)));
 
 	if (EEINST_LIVETEST(XMMGPR_LO))
 	{
@@ -142,9 +150,13 @@ static void recWritebackConstHILO(u64 res, bool writed, int upper)
 		{
 			const int gprlo = upper ? -1 : (lolive ? _allocX86reg(X86TYPE_GPR, XMMGPR_LO, MODE_WRITE) : _checkX86reg(X86TYPE_GPR, XMMGPR_LO, MODE_WRITE));
 			if (gprlo >= 0)
+			{
 				xImm64Op(xMOV, xRegister64(gprlo), rax, loval);
+			}
 			else
+			{
 				xImm64Op(xMOV, ptr64[&cpuRegs.LO.UD[upper]], rax, loval);
+			}
 		}
 	}
 
@@ -162,29 +174,37 @@ static void recWritebackConstHILO(u64 res, bool writed, int upper)
 		{
 			const int gprhi = upper ? -1 : (hilive ? _allocX86reg(X86TYPE_GPR, XMMGPR_HI, MODE_WRITE) : _checkX86reg(X86TYPE_GPR, XMMGPR_HI, MODE_WRITE));
 			if (gprhi >= 0)
+			{
 				xImm64Op(xMOV, xRegister64(gprhi), rax, hival);
+			}
 			else
+			{
 				xImm64Op(xMOV, ptr64[&cpuRegs.HI.UD[upper]], rax, hival);
+			}
 		}
 	}
 
 	// writeback lo to Rd if present
-	if (writed && _Rd_ && EEINST_LIVETEST(_Rd_))
+	if (writed && MIPS_Rd && EEINST_LIVETEST(MIPS_Rd))
 	{
-		_eeOnWriteReg(_Rd_, 0);
+		_eeOnWriteReg(MIPS_Rd, 0);
 
-		const int regd = _checkX86reg(X86TYPE_GPR, _Rd_, MODE_WRITE);
+		const int regd = _checkX86reg(X86TYPE_GPR, MIPS_Rd, MODE_WRITE);
 		if (regd >= 0)
+		{
 			xImm64Op(xMOV, xRegister64(regd), rax, loval);
+		}
 		else
-			xImm64Op(xMOV, ptr64[&cpuRegs.GPR.r[_Rd_].UD[0]], rax, loval);
+		{
+			xImm64Op(xMOV, ptr64[&cpuRegs.GPR.r[MIPS_Rd].UD[0]], rax, loval);
+		}
 	}
 }
 
 //// MULT
 static void recMULT_const()
 {
-	s64 res = (s64)g_cpuConstRegs[_Rs_].SL[0] * (s64)g_cpuConstRegs[_Rt_].SL[0];
+	s64 const res = (s64)g_cpuConstRegs[MIPS_Rs].SL[0] * (s64)g_cpuConstRegs[MIPS_Rt].SL[0];
 
 	recWritebackConstHILO(res, 1, 0);
 }
@@ -192,34 +212,50 @@ static void recMULT_const()
 static void recMULTsuper(int info, bool sign, bool upper, int process)
 {
 	// TODO(Stenzek): Use MULX where available.
-	if (process & PROCESS_CONSTS)
+	if (static_cast<u32>(process) & static_cast<u32>(PROCESS_CONSTS))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rs_].UL[0]);
-		if (info & PROCESS_EE_T)
+		xMOV(eax, g_cpuConstRegs[MIPS_Rs].UL[0]);
+		if (static_cast<u32>(info) & PROCESS_EE_T)
+		{
 			sign ? xMUL(xRegister32(EEREC_T)) : xUMUL(xRegister32(EEREC_T));
+		}
 		else
-			sign ? xMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]) : xUMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		{
+			sign ? xMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]) : xUMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
+		}
 	}
-	else if (process & PROCESS_CONSTT)
+	else if (static_cast<u32>(process) & static_cast<u32>(PROCESS_CONSTT))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rt_].UL[0]);
-		if (info & PROCESS_EE_S)
+		xMOV(eax, g_cpuConstRegs[MIPS_Rt].UL[0]);
+		if (static_cast<u32>(info) & PROCESS_EE_S)
+		{
 			sign ? xMUL(xRegister32(EEREC_S)) : xUMUL(xRegister32(EEREC_S));
+		}
 		else
-			sign ? xMUL(ptr32[&cpuRegs.GPR.r[_Rs_].UL[0]]) : xUMUL(ptr32[&cpuRegs.GPR.r[_Rs_].UL[0]]);
+		{
+			sign ? xMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]) : xUMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
+		}
 	}
 	else
 	{
 		// S is more likely to be in a register than T (so put T in eax).
-		if (info & PROCESS_EE_T)
+		if (static_cast<u32>(info) & PROCESS_EE_T)
+		{
 			xMOV(eax, xRegister32(EEREC_T));
+		}
 		else
-			xMOV(eax, ptr[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		{
+			xMOV(eax, ptr[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
+		}
 
-		if (info & PROCESS_EE_S)
+		if (static_cast<u32>(info) & PROCESS_EE_S)
+		{
 			sign ? xMUL(xRegister32(EEREC_S)) : xUMUL(xRegister32(EEREC_S));
+		}
 		else
-			sign ? xMUL(ptr32[&cpuRegs.GPR.r[_Rs_].UL[0]]) : xUMUL(ptr32[&cpuRegs.GPR.r[_Rs_].UL[0]]);
+		{
+			sign ? xMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]) : xUMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
+		}
 	}
 
 	recWritebackHILO(info, 1, upper);
@@ -241,12 +277,12 @@ static void recMULT_constt(int info)
 }
 
 // lo/hi allocation are taken care of in recWritebackHILO().
-EERECOMPILE_CODERC0(MULT, XMMINFO_READS | XMMINFO_READT | (_Rd_ ? XMMINFO_WRITED : 0));
+EERECOMPILE_CODERC0(MULT, static_cast<int>(static_cast<u32>(XMMINFO_READS) | static_cast<u32>(XMMINFO_READT) | (MIPS_Rd ? static_cast<u32>(XMMINFO_WRITED) : 0u)));
 
 //// MULTU
 static void recMULTU_const()
 {
-	const u64 res = (u64)g_cpuConstRegs[_Rs_].UL[0] * (u64)g_cpuConstRegs[_Rt_].UL[0];
+	const u64 res = (u64)g_cpuConstRegs[MIPS_Rs].UL[0] * (u64)g_cpuConstRegs[MIPS_Rt].UL[0];
 
 	recWritebackConstHILO(res, 1, 0);
 }
@@ -267,12 +303,12 @@ static void recMULTU_constt(int info)
 }
 
 // don't specify XMMINFO_WRITELO or XMMINFO_WRITEHI, that is taken care of
-EERECOMPILE_CODERC0(MULTU, XMMINFO_READS | XMMINFO_READT | (_Rd_ ? XMMINFO_WRITED : 0));
+EERECOMPILE_CODERC0(MULTU, static_cast<int>(static_cast<u32>(XMMINFO_READS) | static_cast<u32>(XMMINFO_READT) | (MIPS_Rd ? static_cast<u32>(XMMINFO_WRITED) : 0u)));
 
 ////////////////////////////////////////////////////
 static void recMULT1_const()
 {
-	s64 res = (s64)g_cpuConstRegs[_Rs_].SL[0] * (s64)g_cpuConstRegs[_Rt_].SL[0];
+	s64 const res = (s64)g_cpuConstRegs[MIPS_Rs].SL[0] * (s64)g_cpuConstRegs[MIPS_Rt].SL[0];
 
 	recWritebackConstHILO((u64)res, 1, 1);
 }
@@ -292,12 +328,12 @@ static void recMULT1_constt(int info)
 	recMULTsuper(info, true, true, PROCESS_CONSTT);
 }
 
-EERECOMPILE_CODERC0(MULT1, XMMINFO_READS | XMMINFO_READT | (_Rd_ ? XMMINFO_WRITED : 0));
+EERECOMPILE_CODERC0(MULT1, static_cast<int>(static_cast<u32>(XMMINFO_READS) | static_cast<u32>(XMMINFO_READT) | (MIPS_Rd ? static_cast<u32>(XMMINFO_WRITED) : 0u)));
 
 ////////////////////////////////////////////////////
 static void recMULTU1_const()
 {
-	u64 res = (u64)g_cpuConstRegs[_Rs_].UL[0] * (u64)g_cpuConstRegs[_Rt_].UL[0];
+	u64 const res = (u64)g_cpuConstRegs[MIPS_Rs].UL[0] * (u64)g_cpuConstRegs[MIPS_Rt].UL[0];
 
 	recWritebackConstHILO(res, 1, 1);
 }
@@ -317,29 +353,35 @@ static void recMULTU1_constt(int info)
 	recMULTsuper(info, false, true, PROCESS_CONSTT);
 }
 
-EERECOMPILE_CODERC0(MULTU1, XMMINFO_READS | XMMINFO_READT | (_Rd_ ? XMMINFO_WRITED : 0));
+EERECOMPILE_CODERC0(MULTU1, static_cast<int>(static_cast<u32>(XMMINFO_READS) | static_cast<u32>(XMMINFO_READT) | (MIPS_Rd ? static_cast<u32>(XMMINFO_WRITED) : 0u)));
 
 //// DIV
 
 static void recDIVconst(int upper)
 {
-	s32 quot, rem;
-	if (g_cpuConstRegs[_Rs_].UL[0] == 0x80000000 && g_cpuConstRegs[_Rt_].SL[0] == -1)
+	const s32 dividend = g_cpuConstRegs[MIPS_Rs].SL[0];
+	const s32 divisor = g_cpuConstRegs[MIPS_Rt].SL[0];
+	s32 quotient;
+	s32 remainder;
+	if (divisor == -1)
 	{
-		quot = (s32)0x80000000;
-		rem = 0;
+		// Negate in unsigned arithmetic so INT_MIN wraps to itself.
+		quotient = static_cast<s32>(0u - static_cast<u32>(dividend));
+		remainder = 0;
 	}
-	else if (g_cpuConstRegs[_Rt_].SL[0] != 0)
+	else if (divisor == 0)
 	{
-		quot = g_cpuConstRegs[_Rs_].SL[0] / g_cpuConstRegs[_Rt_].SL[0];
-		rem = g_cpuConstRegs[_Rs_].SL[0] % g_cpuConstRegs[_Rt_].SL[0];
+		quotient = (dividend < 0) ? 1 : -1;
+		remainder = dividend;
 	}
 	else
 	{
-		quot = (g_cpuConstRegs[_Rs_].SL[0] < 0) ? 1 : -1;
-		rem = g_cpuConstRegs[_Rs_].SL[0];
+		quotient = dividend / divisor;
+		remainder = dividend % divisor;
 	}
-	recWritebackConstHILO((u64)quot | ((u64)rem << 32), 0, upper);
+	const u32 lo = static_cast<u32>(quotient);
+	const u64 hi = static_cast<u32>(remainder);
+	recWritebackConstHILO((hi << 32u) | lo, false, upper);
 }
 
 static void recDIV_const()
@@ -347,31 +389,61 @@ static void recDIV_const()
 	recDIVconst(0);
 }
 
+static void emitDivideByZero(bool sign)
+{
+	xMOV(edx, eax);
+	if (sign) //set EAX to (EAX < 0)?1:-1
+	{
+		xSAR(eax, 31); //(EAX < 0)?-1:0
+		xSHL(eax, 1); //(EAX < 0)?-2:0
+		xNOT(eax); //(EAX < 0)?1:-1
+	}
+	else
+	{
+		xMOV(eax, 0xffffffff);
+	}
+}
+
+static void emitHostDivide(const xRegister32& divisor, bool sign)
+{
+	if (sign)
+	{
+		xCDQ();
+		xDIV(divisor);
+	}
+	else
+	{
+		xXOR(edx, edx);
+		xUDIV(divisor);
+	}
+}
+
 static void recDIVsuper(int info, bool sign, bool upper, int process)
 {
-	const xRegister32 divisor((info & PROCESS_EE_T) ? EEREC_T : ecx.GetId());
-	if (!(info & PROCESS_EE_T))
+	const xRegister32 divisor((static_cast<u32>(info) & PROCESS_EE_T) ? EEREC_T : ecx.GetId());
+	if (!(static_cast<u32>(info) & PROCESS_EE_T))
 	{
-		if (process & PROCESS_CONSTT)
-			xMOV(divisor, g_cpuConstRegs[_Rt_].UL[0]);
-		else
-			xMOV(divisor, ptr[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		xMOV(divisor, ptr[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
 	}
 
 	// can't use edx, it's part of the dividend
 	pxAssert(divisor.GetId() != edx.GetId());
 
-	if (process & PROCESS_CONSTS)
-		xMOV(eax, g_cpuConstRegs[_Rs_].UL[0]);
+	if (static_cast<u32>(process) & static_cast<u32>(PROCESS_CONSTS))
+	{
+		xMOV(eax, g_cpuConstRegs[MIPS_Rs].UL[0]);
+	}
 	else
-		_eeMoveGPRtoR(rax, _Rs_);
+	{
+		_eeMoveGPRtoR(rax, MIPS_Rs);
+	}
 
 	u8* end1;
 	if (sign) //test for overflow (x86 will just throw an exception)
 	{
-		xCMP(eax, 0x80000000);
+		xCMP(eax, (-2147483647 - 1));
 		u8* cont1 = JNE8(0);
-		xCMP(divisor, 0xffffffff);
+		xCMP(divisor, -1);
 		u8* cont2 = JNE8(0);
 		//overflow case:
 		xXOR(edx, edx); //EAX remains 0x80000000
@@ -383,35 +455,55 @@ static void recDIVsuper(int info, bool sign, bool upper, int process)
 
 	xCMP(divisor, 0);
 	u8* cont3 = JNE8(0);
-	//divide by zero
-	xMOV(edx, eax);
-	if (sign) //set EAX to (EAX < 0)?1:-1
-	{
-		xSAR(eax, 31); //(EAX < 0)?-1:0
-		xSHL(eax, 1); //(EAX < 0)?-2:0
-		xNOT(eax); //(EAX < 0)?1:-1
-	}
-	else
-		xMOV(eax, 0xffffffff);
+	emitDivideByZero(sign);
 	u8* end2 = JMP8(0);
 
 	x86SetJ8(cont3);
-	if (sign)
-	{
-		xCDQ();
-		xDIV(divisor);
-	}
-	else
-	{
-		xXOR(edx, edx);
-		xUDIV(divisor);
-	}
+	emitHostDivide(divisor, sign);
 
 	if (sign)
+	{
 		x86SetJ8(end1);
+	}
 	x86SetJ8(end2);
 
 	// need to execute regardless of bad divide
+	recWritebackHILO(info, false, upper);
+}
+
+// Rt is constant and Rs is live. Resolve exceptional divisors while compiling the block.
+static void recDivideByConstant(int info, bool sign, bool upper)
+{
+	const u32 divisor = g_cpuConstRegs[MIPS_Rt].UL[0];
+	_eeMoveGPRtoR(rax, MIPS_Rs);
+	if (divisor == 0u)
+	{
+		emitDivideByZero(sign);
+	}
+	else if (divisor == 1u || (sign && divisor == 0xffffffffu))
+	{
+		if (divisor != 1u)
+		{
+			xNEG(eax);
+		}
+		xXOR(edx, edx);
+	}
+	else if (!sign && std::has_single_bit(divisor))
+	{
+		xMOV(edx, eax);
+		xAND(edx, std::bit_cast<s32>(divisor - 1u));
+		xSHR(eax, static_cast<u8>(std::countr_zero(divisor)));
+	}
+	else
+	{
+		const xRegister32 divisor_reg((static_cast<u32>(info) & PROCESS_EE_T) ? EEREC_T : ecx.GetId());
+		pxAssert(divisor_reg.GetId() != edx.GetId());
+		if (!(static_cast<u32>(info) & PROCESS_EE_T))
+		{
+			xMOV(divisor_reg, divisor);
+		}
+		emitHostDivide(divisor_reg, sign);
+	}
 	recWritebackHILO(info, false, upper);
 }
 
@@ -427,7 +519,7 @@ static void recDIV_consts(int info)
 
 static void recDIV_constt(int info)
 {
-	recDIVsuper(info, 1, 0, PROCESS_CONSTT);
+	recDivideByConstant(info, true, false);
 }
 
 // We handle S reading in the routine itself, since it needs to go into eax.
@@ -437,18 +529,18 @@ EERECOMPILE_CODERC0(DIV, /*XMMINFO_READS |*/ XMMINFO_READT);
 static void recDIVUconst(int upper)
 {
 	u32 quot, rem;
-	if (g_cpuConstRegs[_Rt_].UL[0] != 0)
+	if (g_cpuConstRegs[MIPS_Rt].UL[0] != 0)
 	{
-		quot = g_cpuConstRegs[_Rs_].UL[0] / g_cpuConstRegs[_Rt_].UL[0];
-		rem = g_cpuConstRegs[_Rs_].UL[0] % g_cpuConstRegs[_Rt_].UL[0];
+		quot = g_cpuConstRegs[MIPS_Rs].UL[0] / g_cpuConstRegs[MIPS_Rt].UL[0];
+		rem = g_cpuConstRegs[MIPS_Rs].UL[0] % g_cpuConstRegs[MIPS_Rt].UL[0];
 	}
 	else
 	{
 		quot = 0xffffffff;
-		rem = g_cpuConstRegs[_Rs_].UL[0];
+		rem = g_cpuConstRegs[MIPS_Rs].UL[0];
 	}
 
-	recWritebackConstHILO((u64)quot | ((u64)rem << 32), 0, upper);
+	recWritebackConstHILO((u64)quot | ((u64)rem << 32u), 0, upper);
 }
 
 static void recDIVU_const()
@@ -468,7 +560,7 @@ static void recDIVU_consts(int info)
 
 static void recDIVU_constt(int info)
 {
-	recDIVsuper(info, false, false, PROCESS_CONSTT);
+	recDivideByConstant(info, false, false);
 }
 
 EERECOMPILE_CODERC0(DIVU, /*XMMINFO_READS |*/ XMMINFO_READT);
@@ -490,7 +582,7 @@ static void recDIV1_consts(int info)
 
 static void recDIV1_constt(int info)
 {
-	recDIVsuper(info, true, true, PROCESS_CONSTT);
+	recDivideByConstant(info, true, true);
 }
 
 EERECOMPILE_CODERC0(DIV1, /*XMMINFO_READS |*/ XMMINFO_READT);
@@ -512,7 +604,7 @@ static void recDIVU1_consts(int info)
 
 static void recDIVU1_constt(int info)
 {
-	recDIVsuper(info, false, true, PROCESS_CONSTT);
+	recDivideByConstant(info, false, true);
 }
 
 EERECOMPILE_CODERC0(DIVU1, /*XMMINFO_READS |*/ XMMINFO_READT);
@@ -523,11 +615,11 @@ static void writeBackMAddToHiLoRd(int hiloID)
 {
 	// eax -> LO, edx -> HI
 	xCDQE();
-	if (_Rd_)
+	if (MIPS_Rd)
 	{
-		_eeOnWriteReg(_Rd_, 1);
-		_deleteEEreg(_Rd_, 0);
-		xMOV(ptr[&cpuRegs.GPR.r[_Rd_].UD[0]], rax);
+		_eeOnWriteReg(MIPS_Rd, 1);
+		_deleteEEreg(MIPS_Rd, 0);
+		xMOV(ptr[&cpuRegs.GPR.r[MIPS_Rd].UD[0]], rax);
 	}
 	xMOV(ptr[&cpuRegs.LO.UD[hiloID]], rax);
 
@@ -535,58 +627,63 @@ static void writeBackMAddToHiLoRd(int hiloID)
 	xMOV(ptr[&cpuRegs.HI.UD[hiloID]], rax);
 }
 
-static void addConstantAndWriteBackToHiLoRd(int hiloID, u64 constant)
+struct MAddConstant
+{
+	u64 value;
+};
+
+static void addConstantAndWriteBackToHiLoRd(int hiloID, MAddConstant addend)
 {
 	const xRegister32& ehi = edx;
 
 	_deleteEEreg(XMMGPR_LO, 1);
 	_deleteEEreg(XMMGPR_HI, 1);
 
-	xMOV(eax, ptr[&cpuRegs.LO.UL[hiloID * 2]]);
-	xMOV(ehi, ptr[&cpuRegs.HI.UL[hiloID * 2]]);
-	xADD(eax, (u32)(constant & 0xffffffff));
-	xADC(ehi, (u32)(constant >> 32));
+	xMOV(eax, ptr[&cpuRegs.LO.UL[static_cast<sptr>(hiloID) * 2]]);
+	xMOV(ehi, ptr[&cpuRegs.HI.UL[static_cast<sptr>(hiloID) * 2]]);
+	xADD(eax, std::bit_cast<s32>(static_cast<u32>(addend.value)));
+	xADC(ehi, std::bit_cast<s32>(static_cast<u32>(addend.value >> 32u)));
 	writeBackMAddToHiLoRd(hiloID);
 }
 
 static void addEaxEdxAndWriteBackToHiLoRd(int hiloID)
 {
-	xADD(eax, ptr[&cpuRegs.LO.UL[hiloID * 2]]);
-	xADC(edx, ptr[&cpuRegs.HI.UL[hiloID * 2]]);
+	xADD(eax, ptr[&cpuRegs.LO.UL[static_cast<sptr>(hiloID) * 2]]);
+	xADC(edx, ptr[&cpuRegs.HI.UL[static_cast<sptr>(hiloID) * 2]]);
 
 	writeBackMAddToHiLoRd(hiloID);
 }
 
 void recMADD()
 {
-	if (GPR_IS_CONST2(_Rs_, _Rt_))
+	if (GPR_IS_CONST2(MIPS_Rs, MIPS_Rt))
 	{
-		u64 result = ((s64)g_cpuConstRegs[_Rs_].SL[0] * (s64)g_cpuConstRegs[_Rt_].SL[0]);
-		addConstantAndWriteBackToHiLoRd(0, result);
+		u64 const result = ((s64)g_cpuConstRegs[MIPS_Rs].SL[0] * (s64)g_cpuConstRegs[MIPS_Rt].SL[0]);
+		addConstantAndWriteBackToHiLoRd(0, MAddConstant{result});
 		return;
 	}
 
 	_deleteEEreg(XMMGPR_LO, 1);
 	_deleteEEreg(XMMGPR_HI, 1);
-	_deleteGPRtoX86reg(_Rs_, DELETE_REG_FLUSH);
-	_deleteGPRtoX86reg(_Rt_, DELETE_REG_FLUSH);
-	_deleteGPRtoXMMreg(_Rs_, DELETE_REG_FLUSH);
-	_deleteGPRtoXMMreg(_Rt_, DELETE_REG_FLUSH);
+	_deleteGPRtoX86reg(MIPS_Rs, DELETE_REG_FLUSH);
+	_deleteGPRtoX86reg(MIPS_Rt, DELETE_REG_FLUSH);
+	_deleteGPRtoXMMreg(MIPS_Rs, DELETE_REG_FLUSH);
+	_deleteGPRtoXMMreg(MIPS_Rt, DELETE_REG_FLUSH);
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rs_].UL[0]);
-		xMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		xMOV(eax, g_cpuConstRegs[MIPS_Rs].UL[0]);
+		xMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
 	}
-	else if (GPR_IS_CONST1(_Rt_))
+	else if (GPR_IS_CONST1(MIPS_Rt))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rt_].UL[0]);
-		xMUL(ptr32[&cpuRegs.GPR.r[_Rs_].UL[0]]);
+		xMOV(eax, g_cpuConstRegs[MIPS_Rt].UL[0]);
+		xMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
 	}
 	else
 	{
-		xMOV(eax, ptr[&cpuRegs.GPR.r[_Rs_].UL[0]]);
-		xMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		xMOV(eax, ptr[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
+		xMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
 	}
 
 	addEaxEdxAndWriteBackToHiLoRd(0);
@@ -594,34 +691,34 @@ void recMADD()
 
 void recMADDU()
 {
-	if (GPR_IS_CONST2(_Rs_, _Rt_))
+	if (GPR_IS_CONST2(MIPS_Rs, MIPS_Rt))
 	{
-		u64 result = ((u64)g_cpuConstRegs[_Rs_].UL[0] * (u64)g_cpuConstRegs[_Rt_].UL[0]);
-		addConstantAndWriteBackToHiLoRd(0, result);
+		u64 const result = ((u64)g_cpuConstRegs[MIPS_Rs].UL[0] * (u64)g_cpuConstRegs[MIPS_Rt].UL[0]);
+		addConstantAndWriteBackToHiLoRd(0, MAddConstant{result});
 		return;
 	}
 
 	_deleteEEreg(XMMGPR_LO, 1);
 	_deleteEEreg(XMMGPR_HI, 1);
-	_deleteGPRtoX86reg(_Rs_, DELETE_REG_FLUSH);
-	_deleteGPRtoX86reg(_Rt_, DELETE_REG_FLUSH);
-	_deleteGPRtoXMMreg(_Rs_, DELETE_REG_FLUSH);
-	_deleteGPRtoXMMreg(_Rt_, DELETE_REG_FLUSH);
+	_deleteGPRtoX86reg(MIPS_Rs, DELETE_REG_FLUSH);
+	_deleteGPRtoX86reg(MIPS_Rt, DELETE_REG_FLUSH);
+	_deleteGPRtoXMMreg(MIPS_Rs, DELETE_REG_FLUSH);
+	_deleteGPRtoXMMreg(MIPS_Rt, DELETE_REG_FLUSH);
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rs_].UL[0]);
-		xUMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		xMOV(eax, g_cpuConstRegs[MIPS_Rs].UL[0]);
+		xUMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
 	}
-	else if (GPR_IS_CONST1(_Rt_))
+	else if (GPR_IS_CONST1(MIPS_Rt))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rt_].UL[0]);
-		xUMUL(ptr32[&cpuRegs.GPR.r[_Rs_].UL[0]]);
+		xMOV(eax, g_cpuConstRegs[MIPS_Rt].UL[0]);
+		xUMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
 	}
 	else
 	{
-		xMOV(eax, ptr[&cpuRegs.GPR.r[_Rs_].UL[0]]);
-		xUMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		xMOV(eax, ptr[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
+		xUMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
 	}
 
 	addEaxEdxAndWriteBackToHiLoRd(0);
@@ -629,34 +726,34 @@ void recMADDU()
 
 void recMADD1()
 {
-	if (GPR_IS_CONST2(_Rs_, _Rt_))
+	if (GPR_IS_CONST2(MIPS_Rs, MIPS_Rt))
 	{
-		u64 result = ((s64)g_cpuConstRegs[_Rs_].SL[0] * (s64)g_cpuConstRegs[_Rt_].SL[0]);
-		addConstantAndWriteBackToHiLoRd(1, result);
+		u64 const result = ((s64)g_cpuConstRegs[MIPS_Rs].SL[0] * (s64)g_cpuConstRegs[MIPS_Rt].SL[0]);
+		addConstantAndWriteBackToHiLoRd(1, MAddConstant{result});
 		return;
 	}
 
 	_deleteEEreg(XMMGPR_LO, 1);
 	_deleteEEreg(XMMGPR_HI, 1);
-	_deleteGPRtoX86reg(_Rs_, DELETE_REG_FLUSH);
-	_deleteGPRtoX86reg(_Rt_, DELETE_REG_FLUSH);
-	_deleteGPRtoXMMreg(_Rs_, DELETE_REG_FLUSH);
-	_deleteGPRtoXMMreg(_Rt_, DELETE_REG_FLUSH);
+	_deleteGPRtoX86reg(MIPS_Rs, DELETE_REG_FLUSH);
+	_deleteGPRtoX86reg(MIPS_Rt, DELETE_REG_FLUSH);
+	_deleteGPRtoXMMreg(MIPS_Rs, DELETE_REG_FLUSH);
+	_deleteGPRtoXMMreg(MIPS_Rt, DELETE_REG_FLUSH);
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rs_].UL[0]);
-		xMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		xMOV(eax, g_cpuConstRegs[MIPS_Rs].UL[0]);
+		xMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
 	}
-	else if (GPR_IS_CONST1(_Rt_))
+	else if (GPR_IS_CONST1(MIPS_Rt))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rt_].UL[0]);
-		xMUL(ptr32[&cpuRegs.GPR.r[_Rs_].UL[0]]);
+		xMOV(eax, g_cpuConstRegs[MIPS_Rt].UL[0]);
+		xMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
 	}
 	else
 	{
-		xMOV(eax, ptr[&cpuRegs.GPR.r[_Rs_].UL[0]]);
-		xMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		xMOV(eax, ptr[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
+		xMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
 	}
 
 	addEaxEdxAndWriteBackToHiLoRd(1);
@@ -664,34 +761,34 @@ void recMADD1()
 
 void recMADDU1()
 {
-	if (GPR_IS_CONST2(_Rs_, _Rt_))
+	if (GPR_IS_CONST2(MIPS_Rs, MIPS_Rt))
 	{
-		u64 result = ((u64)g_cpuConstRegs[_Rs_].UL[0] * (u64)g_cpuConstRegs[_Rt_].UL[0]);
-		addConstantAndWriteBackToHiLoRd(1, result);
+		u64 const result = ((u64)g_cpuConstRegs[MIPS_Rs].UL[0] * (u64)g_cpuConstRegs[MIPS_Rt].UL[0]);
+		addConstantAndWriteBackToHiLoRd(1, MAddConstant{result});
 		return;
 	}
 
 	_deleteEEreg(XMMGPR_LO, 1);
 	_deleteEEreg(XMMGPR_HI, 1);
-	_deleteGPRtoX86reg(_Rs_, DELETE_REG_FLUSH);
-	_deleteGPRtoX86reg(_Rt_, DELETE_REG_FLUSH);
-	_deleteGPRtoXMMreg(_Rs_, DELETE_REG_FLUSH);
-	_deleteGPRtoXMMreg(_Rt_, DELETE_REG_FLUSH);
+	_deleteGPRtoX86reg(MIPS_Rs, DELETE_REG_FLUSH);
+	_deleteGPRtoX86reg(MIPS_Rt, DELETE_REG_FLUSH);
+	_deleteGPRtoXMMreg(MIPS_Rs, DELETE_REG_FLUSH);
+	_deleteGPRtoXMMreg(MIPS_Rt, DELETE_REG_FLUSH);
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rs_].UL[0]);
-		xUMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		xMOV(eax, g_cpuConstRegs[MIPS_Rs].UL[0]);
+		xUMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
 	}
-	else if (GPR_IS_CONST1(_Rt_))
+	else if (GPR_IS_CONST1(MIPS_Rt))
 	{
-		xMOV(eax, g_cpuConstRegs[_Rt_].UL[0]);
-		xUMUL(ptr32[&cpuRegs.GPR.r[_Rs_].UL[0]]);
+		xMOV(eax, g_cpuConstRegs[MIPS_Rt].UL[0]);
+		xUMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
 	}
 	else
 	{
-		xMOV(eax, ptr[&cpuRegs.GPR.r[_Rs_].UL[0]]);
-		xUMUL(ptr32[&cpuRegs.GPR.r[_Rt_].UL[0]]);
+		xMOV(eax, ptr[&cpuRegs.GPR.r[MIPS_Rs].UL[0]]);
+		xUMUL(ptr32[&cpuRegs.GPR.r[MIPS_Rt].UL[0]]);
 	}
 
 	addEaxEdxAndWriteBackToHiLoRd(1);

@@ -17,9 +17,9 @@ class GLStreamBuffer
 public:
 	virtual ~GLStreamBuffer();
 
-	__fi GLuint GetGLBufferId() const { return m_buffer_id; }
-	__fi GLenum GetGLTarget() const { return m_target; }
-	__fi u32 GetSize() const { return m_size; }
+	PCSX2_FORCE_INLINE GLuint GetGLBufferId() const { return m_buffer_id; }
+	PCSX2_FORCE_INLINE GLenum GetGLTarget() const { return m_target; }
+	PCSX2_FORCE_INLINE u32 GetSize() const { return m_size; }
 
 	void Bind();
 	void Unbind();

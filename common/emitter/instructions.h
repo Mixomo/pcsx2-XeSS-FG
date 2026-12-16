@@ -241,106 +241,106 @@ namespace x86Emitter
 	//
 
 	template <typename T>
-	__fi void xJE(T* func)
+	PCSX2_FORCE_INLINE void xJE(T* func)
 	{
 		xJcc(Jcc_Equal, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJZ(T* func)
+	PCSX2_FORCE_INLINE void xJZ(T* func)
 	{
 		xJcc(Jcc_Zero, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJNE(T* func)
+	PCSX2_FORCE_INLINE void xJNE(T* func)
 	{
 		xJcc(Jcc_NotEqual, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJNZ(T* func)
+	PCSX2_FORCE_INLINE void xJNZ(T* func)
 	{
 		xJcc(Jcc_NotZero, (void*)(uptr)func);
 	}
 
 	template <typename T>
-	__fi void xJO(T* func)
+	PCSX2_FORCE_INLINE void xJO(T* func)
 	{
 		xJcc(Jcc_Overflow, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJNO(T* func)
+	PCSX2_FORCE_INLINE void xJNO(T* func)
 	{
 		xJcc(Jcc_NotOverflow, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJC(T* func)
+	PCSX2_FORCE_INLINE void xJC(T* func)
 	{
 		xJcc(Jcc_Carry, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJNC(T* func)
+	PCSX2_FORCE_INLINE void xJNC(T* func)
 	{
 		xJcc(Jcc_NotCarry, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJS(T* func)
+	PCSX2_FORCE_INLINE void xJS(T* func)
 	{
 		xJcc(Jcc_Signed, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJNS(T* func)
+	PCSX2_FORCE_INLINE void xJNS(T* func)
 	{
 		xJcc(Jcc_Unsigned, (void*)(uptr)func);
 	}
 
 	template <typename T>
-	__fi void xJPE(T* func)
+	PCSX2_FORCE_INLINE void xJPE(T* func)
 	{
 		xJcc(Jcc_ParityEven, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJPO(T* func)
+	PCSX2_FORCE_INLINE void xJPO(T* func)
 	{
 		xJcc(Jcc_ParityOdd, (void*)(uptr)func);
 	}
 
 	template <typename T>
-	__fi void xJL(T* func)
+	PCSX2_FORCE_INLINE void xJL(T* func)
 	{
 		xJcc(Jcc_Less, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJLE(T* func)
+	PCSX2_FORCE_INLINE void xJLE(T* func)
 	{
 		xJcc(Jcc_LessOrEqual, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJG(T* func)
+	PCSX2_FORCE_INLINE void xJG(T* func)
 	{
 		xJcc(Jcc_Greater, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJGE(T* func)
+	PCSX2_FORCE_INLINE void xJGE(T* func)
 	{
 		xJcc(Jcc_GreaterOrEqual, (void*)(uptr)func);
 	}
 
 	template <typename T>
-	__fi void xJB(T* func)
+	PCSX2_FORCE_INLINE void xJB(T* func)
 	{
 		xJcc(Jcc_Below, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJBE(T* func)
+	PCSX2_FORCE_INLINE void xJBE(T* func)
 	{
 		xJcc(Jcc_BelowOrEqual, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJA(T* func)
+	PCSX2_FORCE_INLINE void xJA(T* func)
 	{
 		xJcc(Jcc_Above, (void*)(uptr)func);
 	}
 	template <typename T>
-	__fi void xJAE(T* func)
+	PCSX2_FORCE_INLINE void xJAE(T* func)
 	{
 		xJcc(Jcc_AboveOrEqual, (void*)(uptr)func);
 	}
@@ -449,20 +449,20 @@ namespace x86Emitter
 	extern void xFXRSTOR(const xIndirectVoid& src);
 
 	extern void xMOVDZX(const xRegisterSSE& dst, const xRegister32or64& src);
-	extern void xMOVDZX(const xRegisterSSE& dst, const xIndirectVoid&   src);
+	extern void xMOVDZX(const xRegisterSSE& dst, const xIndirectVoid& src);
 
 	extern void xMOVD(const xRegister32or64& dst, const xRegisterSSE& src);
-	extern void xMOVD(const xIndirectVoid&   dst, const xRegisterSSE& src);
+	extern void xMOVD(const xIndirectVoid& dst, const xRegisterSSE& src);
 
 	extern void xMOVQ(const xIndirectVoid& dst, const xRegisterSSE& src);
 
 	extern void xMOVQZX(const xRegisterSSE& dst, const xIndirectVoid& src);
-	extern void xMOVQZX(const xRegisterSSE& dst, const xRegisterSSE&  src);
+	extern void xMOVQZX(const xRegisterSSE& dst, const xRegisterSSE& src);
 
-	extern void xMOVSS(const xRegisterSSE&  dst, const xRegisterSSE& src1, const xRegisterSSE& src2);
+	extern void xMOVSS(const xRegisterSSE& dst, const xRegisterSSE& src1, const xRegisterSSE& src2);
 	static inline void xMOVSS(const xRegisterSSE& dst, const xRegisterSSE& src) { xMOVSS(dst, dst, src); }
 	extern void xMOVSS(const xIndirectVoid& dst, const xRegisterSSE& src);
-	extern void xMOVSD(const xRegisterSSE&  dst, const xRegisterSSE& src1, const xRegisterSSE& src2);
+	extern void xMOVSD(const xRegisterSSE& dst, const xRegisterSSE& src1, const xRegisterSSE& src2);
 	static inline void xMOVSD(const xRegisterSSE& dst, const xRegisterSSE& src) { xMOVSD(dst, dst, src); }
 	extern void xMOVSD(const xIndirectVoid& dst, const xRegisterSSE& src);
 
@@ -506,9 +506,9 @@ namespace x86Emitter
 	extern const xImplSimd_2Arg xMOVSHDUP;
 
 	extern void xINSERTPS(const xRegisterSSE& dst, const xRegisterSSE& src1, const xRegisterSSE& src2, u8 imm8);
-	extern void xINSERTPS(const xRegisterSSE& dst, const xRegisterSSE& src1, const xIndirect32&  src2, u8 imm8);
+	extern void xINSERTPS(const xRegisterSSE& dst, const xRegisterSSE& src1, const xIndirect32& src2, u8 imm8);
 	static inline void xINSERTPS(const xRegisterSSE& dst, const xRegisterSSE& src, u8 imm8) { xINSERTPS(dst, dst, src, imm8); }
-	static inline void xINSERTPS(const xRegisterSSE& dst, const xIndirect32&  src, u8 imm8) { xINSERTPS(dst, dst, src, imm8); }
+	static inline void xINSERTPS(const xRegisterSSE& dst, const xIndirect32& src, u8 imm8) { xINSERTPS(dst, dst, src, imm8); }
 
 	extern void xEXTRACTPS(const xRegister32& dst, const xRegisterSSE& src, u8 imm8);
 	extern void xEXTRACTPS(const xIndirect32& dst, const xRegisterSSE& src, u8 imm8);
@@ -569,18 +569,18 @@ namespace x86Emitter
 	extern void xCVTSI2SS(const xRegisterSSE& dst, const xRegisterSSE& src1, const xRegister32or64& src2);
 	extern void xCVTSI2SS(const xRegisterSSE& dst, const xRegisterSSE& src1, const xIndirect32& src2);
 	extern void xCVTSI2SS(const xRegisterSSE& dst, const xRegisterSSE& src1, const xIndirect64& src2);
-	static inline void xCVTSD2SS(const xRegisterSSE& to, const xRegisterSSE& from)    { xCVTSD2SS(to, to, from); }
-	static inline void xCVTSD2SS(const xRegisterSSE& to, const xIndirect64& from)     { xCVTSD2SS(to, to, from); }
+	static inline void xCVTSD2SS(const xRegisterSSE& to, const xRegisterSSE& from) { xCVTSD2SS(to, to, from); }
+	static inline void xCVTSD2SS(const xRegisterSSE& to, const xIndirect64& from) { xCVTSD2SS(to, to, from); }
 	static inline void xCVTSI2SS(const xRegisterSSE& to, const xRegister32or64& from) { xCVTSI2SS(to, to, from); }
-	static inline void xCVTSI2SS(const xRegisterSSE& to, const xIndirect32& from)     { xCVTSI2SS(to, to, from); }
-	static inline void xCVTSI2SS(const xRegisterSSE& to, const xIndirect64& from)     { xCVTSI2SS(to, to, from); }
+	static inline void xCVTSI2SS(const xRegisterSSE& to, const xIndirect32& from) { xCVTSI2SS(to, to, from); }
+	static inline void xCVTSI2SS(const xRegisterSSE& to, const xIndirect64& from) { xCVTSI2SS(to, to, from); }
 
 	extern void xCVTSS2SI(const xRegister32or64& to, const xRegisterSSE& from);
 	extern void xCVTSS2SI(const xRegister32or64& to, const xIndirect32& from);
 	extern void xCVTSS2SD(const xRegisterSSE& dst, const xRegisterSSE& src1, const xRegisterSSE& src2);
 	extern void xCVTSS2SD(const xRegisterSSE& dst, const xRegisterSSE& src1, const xIndirect32& src2);
 	static inline void xCVTSS2SD(const xRegisterSSE& to, const xRegisterSSE& from) { xCVTSS2SD(to, to, from); }
-	static inline void xCVTSS2SD(const xRegisterSSE& to, const xIndirect32& from)  { xCVTSS2SD(to, to, from); }
+	static inline void xCVTSS2SD(const xRegisterSSE& to, const xIndirect32& from) { xCVTSS2SD(to, to, from); }
 
 	extern void xCVTTPD2DQ(const xRegisterSSE& to, const xRegisterSSE& from);
 	extern void xCVTTPD2DQ(const xRegisterSSE& to, const xIndirect128& from);

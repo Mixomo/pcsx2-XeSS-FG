@@ -4,33 +4,59 @@
 #include "GS/Renderers/Common/GSFunctionMap.h"
 #include "Memory.h"
 
+#include <cstdio>
+#include <cstdlib>
+
 namespace GSCodeReserve
 {
-	static u8* s_memory_base;
-	static u8* s_memory_end;
-	static u8* s_memory_ptr;
-}
+	struct CodeBufferState
+	{
+		u8* base = nullptr;
+		size_t used = 0;
+	};
+
+	static CodeBufferState s_buffer;
+} // namespace GSCodeReserve
 
 void GSCodeReserve::ResetMemory()
 {
-	s_memory_base = SysMemory::GetSWRec();
-	s_memory_end = SysMemory::GetSWRecEnd();
-	s_memory_ptr = s_memory_base;
+	s_buffer = {.base = SysMemory::GetSWRec(), .used = 0};
 }
 
 size_t GSCodeReserve::GetMemoryUsed()
 {
-	return s_memory_ptr - s_memory_base;
+	return s_buffer.used;
 }
 
-u8* GSCodeReserve::ReserveMemory(size_t size)
+u8* GSCodeReserve::ReserveMemory(const size_t size)
 {
-	pxAssert((s_memory_ptr + size) <= s_memory_end);
-	return s_memory_ptr;
+	if (s_buffer.base == nullptr)
+	{
+		std::fputs("GSCodeReserve: failed_input=uninitialized_buffer skipped=reservation severity=fatal\n", stderr);
+		std::abort();
+	}
+
+	const size_t available = HostMemoryMap::SWrecSize - s_buffer.used;
+	if (size > available)
+		return nullptr;
+
+	return s_buffer.base + s_buffer.used;
 }
 
-void GSCodeReserve::CommitMemory(size_t size)
+void GSCodeReserve::CommitMemory(const size_t size)
 {
-	pxAssert((s_memory_ptr + size) <= s_memory_end);
-	s_memory_ptr += size;
+	if (s_buffer.base == nullptr)
+	{
+		std::fputs("GSCodeReserve: failed_input=uninitialized_buffer skipped=commit severity=fatal\n", stderr);
+		std::abort();
+	}
+
+	const size_t available = HostMemoryMap::SWrecSize - s_buffer.used;
+	if (size > available)
+	{
+		std::fprintf(stderr, "GSCodeReserve: failed_input=committed_size requested=%zu remaining=%zu skipped=cursor_advance severity=fatal\n", size, available);
+		std::abort();
+	}
+
+	s_buffer.used += size;
 }

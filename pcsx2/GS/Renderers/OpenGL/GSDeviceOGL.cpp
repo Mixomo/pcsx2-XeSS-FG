@@ -22,11 +22,11 @@
 #include <fstream>
 #include <sstream>
 
-static constexpr u32 g_vs_pc_index        = 4;
-static constexpr u32 g_vs_ib_index        = 3;
-static constexpr u32 g_vs_vb_index        = 2;
-static constexpr u32 g_vs_cb_index        = 1;
-static constexpr u32 g_ps_cb_index        = 0;
+static constexpr u32 g_vs_pc_index = 4;
+static constexpr u32 g_vs_ib_index = 3;
+static constexpr u32 g_vs_vb_index = 2;
+static constexpr u32 g_vs_cb_index = 1;
+static constexpr u32 g_ps_cb_index = 0;
 
 static constexpr u32 VERTEX_BUFFER_SIZE = 32 * 1024 * 1024;
 static constexpr u32 INDEX_BUFFER_SIZE = 16 * 1024 * 1024;
@@ -54,7 +54,6 @@ namespace ReplaceGL
 
 	static void GLAPIENTRY TextureBarrier()
 	{
-
 	}
 
 } // namespace ReplaceGL
@@ -372,7 +371,7 @@ bool GSDeviceOGL::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 
 		glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, nullptr, true);
 		// Useless info message on Nvidia driver
-		static constexpr const GLuint ids[] = { 0x20004 };
+		static constexpr const GLuint ids[] = {0x20004};
 		glDebugMessageControl(GL_DEBUG_SOURCE_API_ARB, GL_DEBUG_TYPE_OTHER_ARB, GL_DONT_CARE, std::size(ids), ids, false);
 
 		// Uncomment synchronous if you want callstacks which match where the error occurred.
@@ -1698,12 +1697,11 @@ GSDepthStencilOGL* GSDeviceOGL::CreateDepthStencil(OMDepthStencilSelector dssel)
 	if (dssel.ztst != ZTST_ALWAYS || dssel.zwe)
 	{
 		static const GLenum ztst[] =
-		{
-			GL_NEVER,
-			GL_ALWAYS,
-			GL_GEQUAL,
-			GL_GREATER
-		};
+			{
+				GL_NEVER,
+				GL_ALWAYS,
+				GL_GEQUAL,
+				GL_GREATER};
 		dss->EnableDepth();
 		dss->SetDepth(ztst[dssel.ztst], dssel.zwe);
 	}
@@ -1836,10 +1834,7 @@ std::string GSDeviceOGL::GetVSSource(VSSelector sel)
 {
 	DevCon.WriteLn("GL: Compiling new vertex shader with selector 0x%" PRIX64, sel.key);
 
-	std::string macro = fmt::format("#define VS_FST {}\n", static_cast<u32>(sel.fst))
-		+ fmt::format("#define VS_IIP {}\n", static_cast<u32>(sel.iip))
-		+ fmt::format("#define VS_POINT_SIZE {}\n", static_cast<u32>(sel.point_size))
-		+ fmt::format("#define VS_EXPAND {}\n", static_cast<int>(sel.expand));
+	std::string macro = fmt::format("#define VS_FST {}\n", static_cast<u32>(sel.fst)) + fmt::format("#define VS_IIP {}\n", static_cast<u32>(sel.iip)) + fmt::format("#define VS_POINT_SIZE {}\n", static_cast<u32>(sel.point_size)) + fmt::format("#define VS_EXPAND {}\n", static_cast<int>(sel.expand));
 
 	std::string src = GenGlslHeader("vs_main", GL_VERTEX_SHADER, macro);
 	src += m_shader_tfx_vgs;
@@ -1850,69 +1845,7 @@ std::string GSDeviceOGL::GetPSSource(const PSSelector& sel)
 {
 	DevCon.WriteLn("GL: Compiling new pixel shader with selector 0x%016" PRIX64 "_%016" PRIX64, sel.key_hi, sel.key_lo);
 
-	std::string macro = fmt::format("#define PS_FST {}\n", sel.fst)
-		+ fmt::format("#define PS_WMS {}\n", sel.wms)
-		+ fmt::format("#define PS_WMT {}\n", sel.wmt)
-		+ fmt::format("#define PS_ADJS {}\n", sel.adjs)
-		+ fmt::format("#define PS_ADJT {}\n", sel.adjt)
-		+ fmt::format("#define PS_AEM_FMT {}\n", sel.aem_fmt)
-		+ fmt::format("#define PS_PAL_FMT {}\n", sel.pal_fmt)
-		+ fmt::format("#define PS_DST_FMT {}\n", sel.dst_fmt)
-		+ fmt::format("#define PS_DEPTH_FMT {}\n", sel.depth_fmt)
-		+ fmt::format("#define PS_CHANNEL_FETCH {}\n", sel.channel)
-		+ fmt::format("#define PS_URBAN_CHAOS_HLE {}\n", sel.urban_chaos_hle)
-		+ fmt::format("#define PS_TALES_OF_ABYSS_HLE {}\n", sel.tales_of_abyss_hle)
-		+ fmt::format("#define PS_TEX_IS_FB {}\n", sel.tex_is_fb)
-		+ fmt::format("#define PS_AEM {}\n", sel.aem)
-		+ fmt::format("#define PS_TFX {}\n", sel.tfx)
-		+ fmt::format("#define PS_TCC {}\n", sel.tcc)
-		+ fmt::format("#define PS_ATST {}\n", static_cast<u32>(sel.atst))
-		+ fmt::format("#define PS_AFAIL {}\n", static_cast<u32>(sel.afail))
-		+ fmt::format("#define PS_FOG {}\n", sel.fog)
-		+ fmt::format("#define PS_BLEND_HW {}\n", sel.blend_hw)
-		+ fmt::format("#define PS_A_MASKED {}\n", sel.a_masked)
-		+ fmt::format("#define PS_FBA {}\n", sel.fba)
-		+ fmt::format("#define PS_LTF {}\n", sel.ltf)
-		+ fmt::format("#define PS_AUTOMATIC_LOD {}\n", sel.automatic_lod)
-		+ fmt::format("#define PS_MANUAL_LOD {}\n", sel.manual_lod)
-		+ fmt::format("#define PS_COLCLIP {}\n", sel.colclip)
-		+ fmt::format("#define PS_DATE {}\n", sel.date)
-		+ fmt::format("#define PS_TCOFFSETHACK {}\n", sel.tcoffsethack)
-		+ fmt::format("#define PS_REGION_RECT {}\n", sel.region_rect)
-		+ fmt::format("#define PS_BLEND_A {}\n", sel.blend_a)
-		+ fmt::format("#define PS_BLEND_B {}\n", sel.blend_b)
-		+ fmt::format("#define PS_BLEND_C {}\n", sel.blend_c)
-		+ fmt::format("#define PS_BLEND_D {}\n", sel.blend_d)
-		+ fmt::format("#define PS_IIP {}\n", sel.iip)
-		+ fmt::format("#define PS_SHUFFLE {}\n", sel.shuffle)
-		+ fmt::format("#define PS_SHUFFLE_SAME {}\n", sel.shuffle_same)
-		+ fmt::format("#define PS_PROCESS_BA {}\n", sel.process_ba)
-		+ fmt::format("#define PS_PROCESS_RG {}\n", sel.process_rg)
-		+ fmt::format("#define PS_SHUFFLE_ACROSS {}\n", sel.shuffle_across)
-		+ fmt::format("#define PS_READ16_SRC {}\n", sel.real16src)
-		+ fmt::format("#define PS_WRITE_RG {}\n", sel.write_rg)
-		+ fmt::format("#define PS_FBMASK {}\n", sel.fbmask)
-		+ fmt::format("#define PS_COLCLIP_HW {}\n", sel.colclip_hw)
-		+ fmt::format("#define PS_RTA_CORRECTION {}\n", sel.rta_correction)
-		+ fmt::format("#define PS_RTA_SRC_CORRECTION {}\n", sel.rta_source_correction)
-		+ fmt::format("#define PS_DITHER {}\n", sel.dither)
-		+ fmt::format("#define PS_DITHER_ADJUST {}\n", sel.dither_adjust)
-		+ fmt::format("#define PS_ZCLAMP {}\n", sel.zclamp)
-		+ fmt::format("#define PS_ZFLOOR {}\n", sel.zfloor)
-		+ fmt::format("#define PS_BLEND_MIX {}\n", sel.blend_mix)
-		+ fmt::format("#define PS_ROUND_INV {}\n", sel.round_inv)
-		+ fmt::format("#define PS_FIXED_ONE_A {}\n", sel.fixed_one_a)
-		+ fmt::format("#define PS_PABE {}\n", sel.pabe)
-		+ fmt::format("#define PS_SCANMSK {}\n", sel.scanmsk)
-		+ fmt::format("#define PS_NO_COLOR {}\n", sel.no_color)
-		+ fmt::format("#define PS_NO_COLOR1 {}\n", sel.no_color1)
-		+ fmt::format("#define PS_ZTST {}\n", sel.ztst)
-		+ fmt::format("#define PS_AA1 {}\n", static_cast<u32>(sel.aa1))
-		+ fmt::format("#define PS_ABE {}\n", sel.abe)
-		+ fmt::format("#define PS_ANISOTROPIC_FILTERING {}\n", sel.sw_aniso)
-		+ fmt::format("#define PS_ROV_COLOR {}\n", 0)
-		+ fmt::format("#define PS_ROV_DEPTH {}\n", 0)
-	;
+	std::string macro = fmt::format("#define PS_FST {}\n", sel.fst) + fmt::format("#define PS_WMS {}\n", sel.wms) + fmt::format("#define PS_WMT {}\n", sel.wmt) + fmt::format("#define PS_ADJS {}\n", sel.adjs) + fmt::format("#define PS_ADJT {}\n", sel.adjt) + fmt::format("#define PS_AEM_FMT {}\n", sel.aem_fmt) + fmt::format("#define PS_PAL_FMT {}\n", sel.pal_fmt) + fmt::format("#define PS_DST_FMT {}\n", sel.dst_fmt) + fmt::format("#define PS_DEPTH_FMT {}\n", sel.depth_fmt) + fmt::format("#define PS_CHANNEL_FETCH {}\n", sel.channel) + fmt::format("#define PS_URBAN_CHAOS_HLE {}\n", sel.urban_chaos_hle) + fmt::format("#define PS_TALES_OF_ABYSS_HLE {}\n", sel.tales_of_abyss_hle) + fmt::format("#define PS_TEX_IS_FB {}\n", sel.tex_is_fb) + fmt::format("#define PS_AEM {}\n", sel.aem) + fmt::format("#define PS_TFX {}\n", sel.tfx) + fmt::format("#define PS_TCC {}\n", sel.tcc) + fmt::format("#define PS_ATST {}\n", static_cast<u32>(sel.atst)) + fmt::format("#define PS_AFAIL {}\n", static_cast<u32>(sel.afail)) + fmt::format("#define PS_FOG {}\n", sel.fog) + fmt::format("#define PS_BLEND_HW {}\n", sel.blend_hw) + fmt::format("#define PS_A_MASKED {}\n", sel.a_masked) + fmt::format("#define PS_FBA {}\n", sel.fba) + fmt::format("#define PS_LTF {}\n", sel.ltf) + fmt::format("#define PS_AUTOMATIC_LOD {}\n", sel.automatic_lod) + fmt::format("#define PS_MANUAL_LOD {}\n", sel.manual_lod) + fmt::format("#define PS_COLCLIP {}\n", sel.colclip) + fmt::format("#define PS_DATE {}\n", sel.date) + fmt::format("#define PS_TCOFFSETHACK {}\n", sel.tcoffsethack) + fmt::format("#define PS_REGION_RECT {}\n", sel.region_rect) + fmt::format("#define PS_BLEND_A {}\n", sel.blend_a) + fmt::format("#define PS_BLEND_B {}\n", sel.blend_b) + fmt::format("#define PS_BLEND_C {}\n", sel.blend_c) + fmt::format("#define PS_BLEND_D {}\n", sel.blend_d) + fmt::format("#define PS_IIP {}\n", sel.iip) + fmt::format("#define PS_SHUFFLE {}\n", sel.shuffle) + fmt::format("#define PS_SHUFFLE_SAME {}\n", sel.shuffle_same) + fmt::format("#define PS_PROCESS_BA {}\n", sel.process_ba) + fmt::format("#define PS_PROCESS_RG {}\n", sel.process_rg) + fmt::format("#define PS_SHUFFLE_ACROSS {}\n", sel.shuffle_across) + fmt::format("#define PS_READ16_SRC {}\n", sel.real16src) + fmt::format("#define PS_WRITE_RG {}\n", sel.write_rg) + fmt::format("#define PS_FBMASK {}\n", sel.fbmask) + fmt::format("#define PS_COLCLIP_HW {}\n", sel.colclip_hw) + fmt::format("#define PS_RTA_CORRECTION {}\n", sel.rta_correction) + fmt::format("#define PS_RTA_SRC_CORRECTION {}\n", sel.rta_source_correction) + fmt::format("#define PS_DITHER {}\n", sel.dither) + fmt::format("#define PS_DITHER_ADJUST {}\n", sel.dither_adjust) + fmt::format("#define PS_ZCLAMP {}\n", sel.zclamp) + fmt::format("#define PS_ZFLOOR {}\n", sel.zfloor) + fmt::format("#define PS_BLEND_MIX {}\n", sel.blend_mix) + fmt::format("#define PS_ROUND_INV {}\n", sel.round_inv) + fmt::format("#define PS_FIXED_ONE_A {}\n", sel.fixed_one_a) + fmt::format("#define PS_PABE {}\n", sel.pabe) + fmt::format("#define PS_SCANMSK {}\n", sel.scanmsk) + fmt::format("#define PS_NO_COLOR {}\n", sel.no_color) + fmt::format("#define PS_NO_COLOR1 {}\n", sel.no_color1) + fmt::format("#define PS_ZTST {}\n", sel.ztst) + fmt::format("#define PS_AA1 {}\n", static_cast<u32>(sel.aa1)) + fmt::format("#define PS_ABE {}\n", sel.abe) + fmt::format("#define PS_ANISOTROPIC_FILTERING {}\n", sel.sw_aniso) + fmt::format("#define PS_ROV_COLOR {}\n", 0) + fmt::format("#define PS_ROV_DEPTH {}\n", 0);
 
 	std::string src = GenGlslHeader("ps_main", GL_FRAGMENT_SHADER, macro);
 	src += m_shader_tfx_fs;
@@ -2198,11 +2131,11 @@ void GSDeviceOGL::DrawStretchRect(const GSVector4& sRect, const GSVector4& dRect
 	const float bottom = -1.0f + dRect.w * inv_y;
 
 	const GSVertexPT1 vertices[] =
-	{
-		{GSVector4(left  , top   , 0.0f, 0.0f) , GSVector2(sRect.x , sRect.y)} ,
-		{GSVector4(right , top   , 0.0f, 0.0f) , GSVector2(sRect.z , sRect.y)} ,
-		{GSVector4(left  , bottom, 0.0f, 0.0f) , GSVector2(sRect.x , sRect.w)} ,
-		{GSVector4(right , bottom, 0.0f, 0.0f) , GSVector2(sRect.z , sRect.w)} ,
+		{
+			{GSVector4(left, top, 0.0f, 0.0f), GSVector2(sRect.x, sRect.y)},
+			{GSVector4(right, top, 0.0f, 0.0f), GSVector2(sRect.z, sRect.y)},
+			{GSVector4(left, bottom, 0.0f, 0.0f), GSVector2(sRect.x, sRect.w)},
+			{GSVector4(right, bottom, 0.0f, 0.0f), GSVector2(sRect.z, sRect.w)},
 	};
 
 	IASetVAO(m_vao);
@@ -2284,10 +2217,10 @@ void GSDeviceOGL::DoMultiStretchRects(const MultiStretchRect* rects, u32 num_rec
 		const float bottom = -1.0f + dRect.w * inv_y;
 
 		const u32 vstart = vcount;
-		verts[vcount++] = { GSVector4(left  , top   , 0.0f, 0.0f) , GSVector2(sRect.x , sRect.y) };
-		verts[vcount++] = { GSVector4(right , top   , 0.0f, 0.0f) , GSVector2(sRect.z , sRect.y) };
-		verts[vcount++] = { GSVector4(left  , bottom, 0.0f, 0.0f) , GSVector2(sRect.x , sRect.w) };
-		verts[vcount++] = { GSVector4(right , bottom, 0.0f, 0.0f) , GSVector2(sRect.z , sRect.w) };
+		verts[vcount++] = {GSVector4(left, top, 0.0f, 0.0f), GSVector2(sRect.x, sRect.y)};
+		verts[vcount++] = {GSVector4(right, top, 0.0f, 0.0f), GSVector2(sRect.z, sRect.y)};
+		verts[vcount++] = {GSVector4(left, bottom, 0.0f, 0.0f), GSVector2(sRect.x, sRect.w)};
+		verts[vcount++] = {GSVector4(right, bottom, 0.0f, 0.0f), GSVector2(sRect.z, sRect.w)};
 
 		if (i > 0)
 			idx[icount++] = vstart;
@@ -2482,11 +2415,11 @@ void GSDeviceOGL::SetupDATE(GSTexture* rt, GSTexture* ds, SetDATM datm, const GS
 	const GSVector4 dst = src * 2.f - 1.f;
 
 	const GSVertexPT1 vertices[] =
-	{
-		{GSVector4(dst.x, dst.y, 0.0f, 0.0f), GSVector2(src.x, src.y)},
-		{GSVector4(dst.z, dst.y, 0.0f, 0.0f), GSVector2(src.z, src.y)},
-		{GSVector4(dst.x, dst.w, 0.0f, 0.0f), GSVector2(src.x, src.w)},
-		{GSVector4(dst.z, dst.w, 0.0f, 0.0f), GSVector2(src.z, src.w)},
+		{
+			{GSVector4(dst.x, dst.y, 0.0f, 0.0f), GSVector2(src.x, src.y)},
+			{GSVector4(dst.z, dst.y, 0.0f, 0.0f), GSVector2(src.z, src.y)},
+			{GSVector4(dst.x, dst.w, 0.0f, 0.0f), GSVector2(src.x, src.w)},
+			{GSVector4(dst.z, dst.w, 0.0f, 0.0f), GSVector2(src.z, src.w)},
 	};
 
 	IASetVAO(m_vao);
@@ -2501,7 +2434,7 @@ void GSDeviceOGL::SetupDATE(GSTexture* rt, GSTexture* ds, SetDATM datm, const GS
 	DrawPrimitive();
 }
 
-__fi static void WriteToStreamBuffer(GLStreamBuffer* sb, u32 index, u32 align, const void* data, u32 size)
+PCSX2_FORCE_INLINE static void WriteToStreamBuffer(GLStreamBuffer* sb, u32 index, u32 align, const void* data, u32 size)
 {
 	const auto res = sb->Map(align, size);
 	std::memcpy(res.pointer, data, size);
@@ -2583,7 +2516,7 @@ void GSDeviceOGL::PSSetShaderResource(int i, GSTexture* sr)
 {
 	pxAssert(i < static_cast<int>(std::size(GLState::tex_unit)));
 
-	const GLuint id = sr ?  static_cast<GSTextureOGL*>(sr)->GetID() : 0;
+	const GLuint id = sr ? static_cast<GSTextureOGL*>(sr)->GetID() : 0;
 	if (GLState::tex_unit[i] != id)
 	{
 		GLState::tex_unit[i] = id;
@@ -2925,7 +2858,7 @@ void GSDeviceOGL::OMSetRenderTargets(GSTexture* rt, GSTexture* ds_as_rt, GSTextu
 {
 	const bool rt_changed = (rt != GLState::current_rt);
 	const bool ds_as_rt_changed = (ds_as_rt != GLState::current_ds_as_rt) ||
-		(ds_as_rt && ds_as_rt->GetState() == GSTexture::State::Cleared); // See note about clearing below.
+	                              (ds_as_rt && ds_as_rt->GetState() == GSTexture::State::Cleared); // See note about clearing below.
 	const bool ds_changed = (ds != GLState::current_ds);
 	const u32 draw_buffers = GLState::draw_buffers;
 
@@ -2983,7 +2916,7 @@ void GSDeviceOGL::OMSetRenderTargets(GSTexture* rt, GSTexture* ds_as_rt, GSTextu
 	if (draw_buffers != GLState::UpdateDrawBuffers())
 	{
 		// Always write to the first and second buffer
-		static constexpr GLenum target[2] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1 };
+		static constexpr GLenum target[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
 		glDrawBuffers(GLState::draw_buffers, target);
 	}
 }
@@ -3176,9 +3109,15 @@ void GSDeviceOGL::RenderHW(GSHWDrawConfig& config)
 	GLenum topology = 0;
 	switch (config.topology)
 	{
-		case GSHWDrawConfig::Topology::Point:    topology = GL_POINTS;    break;
-		case GSHWDrawConfig::Topology::Line:     topology = GL_LINES;     break;
-		case GSHWDrawConfig::Topology::Triangle: topology = GL_TRIANGLES; break;
+		case GSHWDrawConfig::Topology::Point:
+			topology = GL_POINTS;
+			break;
+		case GSHWDrawConfig::Topology::Line:
+			topology = GL_LINES;
+			break;
+		case GSHWDrawConfig::Topology::Triangle:
+			topology = GL_TRIANGLES;
+			break;
 	}
 	IASetPrimitiveTopology(topology);
 
@@ -3283,7 +3222,7 @@ void GSDeviceOGL::RenderHW(GSHWDrawConfig& config)
 
 	// Clear texture binding when it's bound to RT or DS.
 	if (!config.tex && ((draw_rt && static_cast<GSTextureOGL*>(draw_rt)->GetID() == GLState::tex_unit[0]) ||
-		(draw_ds && static_cast<GSTextureOGL*>(draw_ds)->GetID() == GLState::tex_unit[0])))
+						   (draw_ds && static_cast<GSTextureOGL*>(draw_ds)->GetID() == GLState::tex_unit[0])))
 		PSSetShaderResource(TEXTURE_TEXTURE, nullptr);
 
 	// Avoid changing framebuffer just to switch from rt+depth to rt and vice versa.
@@ -3310,8 +3249,7 @@ void GSDeviceOGL::RenderHW(GSHWDrawConfig& config)
 
 	const bool rt_feedbackloop_pass1 = config.IsFeedbackLoopRT(config.ps);
 	const bool rt_feedbackloop_pass2 = config.IsFeedbackLoopRT(config.alpha_second_pass.ps);
-	if (draw_rt && !m_features.texture_barrier && (((config.require_one_barrier || (config.require_full_barrier && m_features.multidraw_fb_copy)) &&
-		(rt_feedbackloop_pass1 || rt_feedbackloop_pass2))))
+	if (draw_rt && !m_features.texture_barrier && (((config.require_one_barrier || (config.require_full_barrier && m_features.multidraw_fb_copy)) && (rt_feedbackloop_pass1 || rt_feedbackloop_pass2))))
 	{
 		// Requires a copy of the RT.
 		draw_rt_clone = CreateTexture(rtsize.x, rtsize.y, 1, draw_rt->GetFormat(), true);
@@ -3443,7 +3381,7 @@ void GSDeviceOGL::FeedbackCopyAndBind(const GSHWDrawConfig& config,
 		const GSVector4i union_rect = config.drawarea.runion(config.samplearea);
 		const u32 size_union = union_rect.width() * union_rect.height();
 		const u32 size_indiv = config.drawarea.width() * config.drawarea.height() +
-			config.samplearea.width() * config.samplearea.height();
+		                       config.samplearea.width() * config.samplearea.height();
 
 		// Do an individual copy if the union is larger than the sum of individual areas.
 		if (size_union > size_indiv)
@@ -3475,7 +3413,7 @@ void GSDeviceOGL::SendHWDraw(const GSHWDrawConfig& config,
 	if (full_barrier)
 	{
 		pxAssert(config.drawlist && !config.drawlist->empty());
-		
+
 		const u32 indices_per_prim = config.indices_per_prim;
 		const u32 draw_list_size = static_cast<u32>(config.drawlist->size());
 
@@ -3532,21 +3470,43 @@ void GSDeviceOGL::DebugMessageCallback(GLenum gl_source, GLenum gl_type, GLuint 
 	std::string type, severity, source;
 	switch (gl_type)
 	{
-		case GL_DEBUG_TYPE_ERROR_ARB               : type = "Error"; break;
-		case GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR_ARB : type = "Deprecated bhv"; break;
-		case GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR_ARB  : type = "Undefined bhv"; break;
-		case GL_DEBUG_TYPE_PORTABILITY_ARB         : type = "Portability"; break;
-		case GL_DEBUG_TYPE_PERFORMANCE_ARB         : type = "Perf"; break;
-		case GL_DEBUG_TYPE_OTHER_ARB               : type = "Oth"; break;
-		case GL_DEBUG_TYPE_PUSH_GROUP              : return; // Don't print message injected by myself
-		case GL_DEBUG_TYPE_POP_GROUP               : return; // Don't print message injected by myself
-		default                                    : type = "TTT"; break;
+		case GL_DEBUG_TYPE_ERROR_ARB:
+			type = "Error";
+			break;
+		case GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR_ARB:
+			type = "Deprecated bhv";
+			break;
+		case GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR_ARB:
+			type = "Undefined bhv";
+			break;
+		case GL_DEBUG_TYPE_PORTABILITY_ARB:
+			type = "Portability";
+			break;
+		case GL_DEBUG_TYPE_PERFORMANCE_ARB:
+			type = "Perf";
+			break;
+		case GL_DEBUG_TYPE_OTHER_ARB:
+			type = "Oth";
+			break;
+		case GL_DEBUG_TYPE_PUSH_GROUP:
+			return; // Don't print message injected by myself
+		case GL_DEBUG_TYPE_POP_GROUP:
+			return; // Don't print message injected by myself
+		default:
+			type = "TTT";
+			break;
 	}
 	switch (gl_severity)
 	{
-		case GL_DEBUG_SEVERITY_HIGH_ARB   : severity = "High"; break;
-		case GL_DEBUG_SEVERITY_MEDIUM_ARB : severity = "Mid"; break;
-		case GL_DEBUG_SEVERITY_LOW_ARB    : severity = "Low"; break;
+		case GL_DEBUG_SEVERITY_HIGH_ARB:
+			severity = "High";
+			break;
+		case GL_DEBUG_SEVERITY_MEDIUM_ARB:
+			severity = "Mid";
+			break;
+		case GL_DEBUG_SEVERITY_LOW_ARB:
+			severity = "Low";
+			break;
 		default:
 			if (id == 0xFEAD)
 				severity = "Cache";
@@ -3558,13 +3518,27 @@ void GSDeviceOGL::DebugMessageCallback(GLenum gl_source, GLenum gl_type, GLuint 
 	}
 	switch (gl_source)
 	{
-		case GL_DEBUG_SOURCE_API_ARB             : source = "API"; break;
-		case GL_DEBUG_SOURCE_WINDOW_SYSTEM_ARB   : source = "WINDOW"; break;
-		case GL_DEBUG_SOURCE_SHADER_COMPILER_ARB : source = "COMPILER"; break;
-		case GL_DEBUG_SOURCE_THIRD_PARTY_ARB     : source = "3rdparty"; break;
-		case GL_DEBUG_SOURCE_APPLICATION_ARB     : source = "Application"; break;
-		case GL_DEBUG_SOURCE_OTHER_ARB           : source = "Others"; break;
-		default                                  : source = "???"; break;
+		case GL_DEBUG_SOURCE_API_ARB:
+			source = "API";
+			break;
+		case GL_DEBUG_SOURCE_WINDOW_SYSTEM_ARB:
+			source = "WINDOW";
+			break;
+		case GL_DEBUG_SOURCE_SHADER_COMPILER_ARB:
+			source = "COMPILER";
+			break;
+		case GL_DEBUG_SOURCE_THIRD_PARTY_ARB:
+			source = "3rdparty";
+			break;
+		case GL_DEBUG_SOURCE_APPLICATION_ARB:
+			source = "Application";
+			break;
+		case GL_DEBUG_SOURCE_OTHER_ARB:
+			source = "Others";
+			break;
+		default:
+			source = "???";
+			break;
 	}
 
 	// Don't spam noisy information on the terminal
@@ -3619,32 +3593,32 @@ void GSDeviceOGL::InsertDebugMessage(DebugMessageCategory category, const char* 
 	GLenum type, id, severity;
 	switch (category)
 	{
-	case GSDevice::DebugMessageCategory::Cache:
+		case GSDevice::DebugMessageCategory::Cache:
 			type = GL_DEBUG_TYPE_OTHER;
 			id = 0xFEAD;
 			severity = GL_DEBUG_SEVERITY_NOTIFICATION;
-		break;
-	case GSDevice::DebugMessageCategory::Reg:
-		type = GL_DEBUG_TYPE_OTHER;
-		id = 0xB0B0;
-		severity = GL_DEBUG_SEVERITY_NOTIFICATION;
-		break;
-	case GSDevice::DebugMessageCategory::Debug:
-		type = GL_DEBUG_TYPE_OTHER;
-		id = 0xD0D0;
-		severity = GL_DEBUG_SEVERITY_NOTIFICATION;
-		break;
-	case GSDevice::DebugMessageCategory::Message:
-		type = GL_DEBUG_TYPE_ERROR;
-		id = 0xDEAD;
-		severity = GL_DEBUG_SEVERITY_MEDIUM;
-		break;
-	case GSDevice::DebugMessageCategory::Performance:
-	default:
-		type = GL_DEBUG_TYPE_PERFORMANCE;
-		id = 0xFEE1;
-		severity = GL_DEBUG_SEVERITY_NOTIFICATION;
-		break;
+			break;
+		case GSDevice::DebugMessageCategory::Reg:
+			type = GL_DEBUG_TYPE_OTHER;
+			id = 0xB0B0;
+			severity = GL_DEBUG_SEVERITY_NOTIFICATION;
+			break;
+		case GSDevice::DebugMessageCategory::Debug:
+			type = GL_DEBUG_TYPE_OTHER;
+			id = 0xD0D0;
+			severity = GL_DEBUG_SEVERITY_NOTIFICATION;
+			break;
+		case GSDevice::DebugMessageCategory::Message:
+			type = GL_DEBUG_TYPE_ERROR;
+			id = 0xDEAD;
+			severity = GL_DEBUG_SEVERITY_MEDIUM;
+			break;
+		case GSDevice::DebugMessageCategory::Performance:
+		default:
+			type = GL_DEBUG_TYPE_PERFORMANCE;
+			id = 0xFEE1;
+			severity = GL_DEBUG_SEVERITY_NOTIFICATION;
+			break;
 	}
 
 	std::va_list ap;

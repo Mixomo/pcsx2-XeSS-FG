@@ -9,12 +9,12 @@
 // Legacy Helper Macros and Functions (depreciated)
 //------------------------------------------------------------------
 
-#define emitterT __fi
+#define emitterT PCSX2_FORCE_INLINE
 
-using x86Emitter::xWrite8;
 using x86Emitter::xWrite16;
 using x86Emitter::xWrite32;
 using x86Emitter::xWrite64;
+using x86Emitter::xWrite8;
 
 #include "common/emitter/legacy_types.h"
 #include "common/emitter/legacy_instructions.h"

@@ -26,9 +26,18 @@ class alignas(16) GSVector4
 public:
 	union
 	{
-		struct { float x, y, z, w; };
-		struct { float r, g, b, a; };
-		struct { float left, top, right, bottom; };
+		struct
+		{
+			float x, y, z, w;
+		};
+		struct
+		{
+			float r, g, b, a;
+		};
+		struct
+		{
+			float left, top, right, bottom;
+		};
 		float v[4];
 		float F32[4];
 		double F64[2];
@@ -77,87 +86,87 @@ public:
 		return GSVector4(cxpr_init, x, x);
 	}
 
-	__forceinline GSVector4(float x, float y, float z, float w)
+	PCSX2_FORCE_INLINE GSVector4(float x, float y, float z, float w)
 	{
-		const float arr[4] = { x, y, z, w };
+		const float arr[4] = {x, y, z, w};
 		v4s = vld1q_f32(arr);
 	}
 
-	__forceinline GSVector4(float x, float y)
+	PCSX2_FORCE_INLINE GSVector4(float x, float y)
 	{
 		v4s = vzip1q_f32(vsetq_lane_f32(x, vdupq_n_f32(0.0f), 0), vsetq_lane_f32(y, vdupq_n_f32(0.0f), 0));
 	}
 
-	__forceinline GSVector4(int x, int y, int z, int w)
+	PCSX2_FORCE_INLINE GSVector4(int x, int y, int z, int w)
 	{
-		const int arr[4] = { x, y, z, w };
+		const int arr[4] = {x, y, z, w};
 		v4s = vcvtq_f32_s32(vld1q_s32(arr));
 	}
 
-	__forceinline GSVector4(int x, int y)
+	PCSX2_FORCE_INLINE GSVector4(int x, int y)
 	{
 		v4s = vcvtq_f32_s32(vzip1q_s32(vsetq_lane_s32(x, vdupq_n_s32(0), 0), vsetq_lane_s32(y, vdupq_n_s32(0), 0)));
 	}
 
-	__forceinline explicit GSVector4(const GSVector2& v)
+	PCSX2_FORCE_INLINE explicit GSVector4(const GSVector2& v)
 	{
 		v4s = vcombine_f32(vld1_f32(v.v), vcreate_f32(0));
 	}
 
-	__forceinline explicit GSVector4(const GSVector2i& v)
+	PCSX2_FORCE_INLINE explicit GSVector4(const GSVector2i& v)
 	{
 		v4s = vcvtq_f32_s32(vcombine_s32(vld1_s32(v.v), vcreate_s32(0)));
 	}
 
-	__forceinline constexpr explicit GSVector4(float32x4_t m)
+	PCSX2_FORCE_INLINE constexpr explicit GSVector4(float32x4_t m)
 		: v4s(m)
 	{
 	}
 
-	__forceinline explicit GSVector4(float f)
+	PCSX2_FORCE_INLINE explicit GSVector4(float f)
 	{
 		v4s = vdupq_n_f32(f);
 	}
 
-	__forceinline explicit GSVector4(int i)
+	PCSX2_FORCE_INLINE explicit GSVector4(int i)
 	{
 		v4s = vcvtq_f32_s32(vdupq_n_s32(i));
 	}
 
-	__forceinline explicit GSVector4(u32 u)
+	PCSX2_FORCE_INLINE explicit GSVector4(u32 u)
 	{
 		GSVector4i v((int)u);
 
 		*this = GSVector4(v) + (m_x4f800000 & GSVector4::cast(v.sra32<31>()));
 	}
 
-	__forceinline explicit GSVector4(const GSVector4i& v);
+	PCSX2_FORCE_INLINE explicit GSVector4(const GSVector4i& v);
 
-	__forceinline static GSVector4 cast(const GSVector4i& v);
+	PCSX2_FORCE_INLINE static GSVector4 cast(const GSVector4i& v);
 
-	__forceinline static GSVector4 f64(double x, double y)
+	PCSX2_FORCE_INLINE static GSVector4 f64(double x, double y)
 	{
 		return GSVector4(vreinterpretq_f32_f64(vsetq_lane_f64(y, vdupq_n_f64(x), 1)));
 	}
 
-	__forceinline void operator=(float f)
+	PCSX2_FORCE_INLINE void operator=(float f)
 	{
 		v4s = vdupq_n_f32(f);
 	}
 
-	__forceinline void operator=(float32x4_t m)
+	PCSX2_FORCE_INLINE void operator=(float32x4_t m)
 	{
 		v4s = m;
 	}
 
-	__forceinline operator float32x4_t() const
+	PCSX2_FORCE_INLINE operator float32x4_t() const
 	{
 		return v4s;
 	}
 
 	/// Makes Clang think that the whole vector is needed, preventing it from changing shuffles around because it thinks we don't need the whole vector
 	/// Useful for e.g. preventing clang from optimizing shuffles that remove possibly-denormal garbage data from vectors before computing with them
-	__forceinline GSVector4 noopt()
+	PCSX2_FORCE_INLINE GSVector4 noopt()
 	{
 		// Note: Clang is currently the only compiler that attempts to optimize vector intrinsics, if that changes in the future the implementation should be updated
 #ifdef __clang__
@@ -166,42 +175,42 @@ public:
 		return *this;
 	}
 
-	__forceinline u32 rgba32() const
+	PCSX2_FORCE_INLINE u32 rgba32() const
 	{
 		return GSVector4i(*this).rgba32();
 	}
 
-	__forceinline static GSVector4 rgba32(u32 rgba)
+	PCSX2_FORCE_INLINE static GSVector4 rgba32(u32 rgba)
 	{
 		return GSVector4(GSVector4i::load((int)rgba).u8to32());
 	}
 
-	__forceinline static GSVector4 rgba32(u32 rgba, int shift)
+	PCSX2_FORCE_INLINE static GSVector4 rgba32(u32 rgba, int shift)
 	{
 		return GSVector4(GSVector4i::load((int)rgba).u8to32() << shift);
 	}
 
-	__forceinline static GSVector4 unorm8(u32 rgba)
+	PCSX2_FORCE_INLINE static GSVector4 unorm8(u32 rgba)
 	{
 		return rgba32(rgba) * GSVector4::cxpr(1.0f / 255.0f);
 	}
 
-	__forceinline GSVector4 abs() const
+	PCSX2_FORCE_INLINE GSVector4 abs() const
 	{
 		return GSVector4(vabsq_f32(v4s));
 	}
 
-	__forceinline GSVector4 neg() const
+	PCSX2_FORCE_INLINE GSVector4 neg() const
 	{
 		return GSVector4(vnegq_f32(v4s));
 	}
 
-	__forceinline GSVector4 rcp() const
+	PCSX2_FORCE_INLINE GSVector4 rcp() const
 	{
 		return GSVector4(vrecpeq_f32(v4s));
 	}
 
-	__forceinline GSVector4 rcpnr() const
+	PCSX2_FORCE_INLINE GSVector4 rcpnr() const
 	{
 		float32x4_t recip = vrecpeq_f32(v4s);
 		recip = vmulq_f32(recip, vrecpsq_f32(recip, v4s));
@@ -209,7 +218,7 @@ public:
 	}
 
 	template <int mode>
-	__forceinline GSVector4 round() const
+	PCSX2_FORCE_INLINE GSVector4 round() const
 	{
 		if constexpr (mode == Round_NegInf)
 			return floor();
@@ -217,16 +226,16 @@ public:
 			return ceil();
 		else if constexpr (mode == Round_NearestInt)
 			return GSVector4(vrndnq_f32(v4s));
-    else
-      return GSVector4(vrndq_f32(v4s));
+		else
+			return GSVector4(vrndq_f32(v4s));
 	}
 
-	__forceinline GSVector4 floor() const
+	PCSX2_FORCE_INLINE GSVector4 floor() const
 	{
 		return GSVector4(vrndmq_f32(v4s));
 	}
 
-	__forceinline GSVector4 ceil() const
+	PCSX2_FORCE_INLINE GSVector4 ceil() const
 	{
 		return GSVector4(vrndpq_f32(v4s));
 	}
@@ -240,7 +249,7 @@ public:
 #define LOG_POLY4(x, c0, c1, c2, c3, c4) (LOG_POLY3(x, c1, c2, c3, c4).madd(x, GSVector4(c0)))
 #define LOG_POLY5(x, c0, c1, c2, c3, c4, c5) (LOG_POLY4(x, c1, c2, c3, c4, c5).madd(x, GSVector4(c0)))
 
-	__forceinline GSVector4 log2(int precision = 5) const
+	PCSX2_FORCE_INLINE GSVector4 log2(int precision = 5) const
 	{
 		// NOTE: sign bit ignored, safe to pass negative numbers
 
@@ -282,201 +291,201 @@ public:
 		return p + e;
 	}
 
-	__forceinline GSVector4 madd(const GSVector4& a, const GSVector4& b) const
+	PCSX2_FORCE_INLINE GSVector4 madd(const GSVector4& a, const GSVector4& b) const
 	{
 		return *this * a + b;
 	}
 
-	__forceinline GSVector4 msub(const GSVector4& a, const GSVector4& b) const
+	PCSX2_FORCE_INLINE GSVector4 msub(const GSVector4& a, const GSVector4& b) const
 	{
 		return *this * a - b;
 	}
 
-	__forceinline GSVector4 nmadd(const GSVector4& a, const GSVector4& b) const
+	PCSX2_FORCE_INLINE GSVector4 nmadd(const GSVector4& a, const GSVector4& b) const
 	{
 		return b - *this * a;
 	}
 
-	__forceinline GSVector4 nmsub(const GSVector4& a, const GSVector4& b) const
+	PCSX2_FORCE_INLINE GSVector4 nmsub(const GSVector4& a, const GSVector4& b) const
 	{
 		return -b - *this * a;
 	}
 
-	__forceinline GSVector4 addm(const GSVector4& a, const GSVector4& b) const
+	PCSX2_FORCE_INLINE GSVector4 addm(const GSVector4& a, const GSVector4& b) const
 	{
 		return a.madd(b, *this); // *this + a * b
 	}
 
-	__forceinline GSVector4 subm(const GSVector4& a, const GSVector4& b) const
+	PCSX2_FORCE_INLINE GSVector4 subm(const GSVector4& a, const GSVector4& b) const
 	{
 		return a.nmadd(b, *this); // *this - a * b
 	}
 
-	__forceinline GSVector4 hadd() const
+	PCSX2_FORCE_INLINE GSVector4 hadd() const
 	{
 		return GSVector4(vpaddq_f32(v4s, v4s));
 	}
 
-	__forceinline GSVector4 hadd(const GSVector4& v) const
+	PCSX2_FORCE_INLINE GSVector4 hadd(const GSVector4& v) const
 	{
 		return GSVector4(vpaddq_f32(v4s, v.v4s));
 	}
 
-	__forceinline GSVector4 hsub() const
+	PCSX2_FORCE_INLINE GSVector4 hsub() const
 	{
 		return GSVector4(vsubq_f32(vuzp1q_f32(v4s, v4s), vuzp2q_f32(v4s, v4s)));
 	}
 
-	__forceinline GSVector4 hsub(const GSVector4& v) const
+	PCSX2_FORCE_INLINE GSVector4 hsub(const GSVector4& v) const
 	{
 		return GSVector4(vsubq_f32(vuzp1q_f32(v4s, v.v4s), vuzp2q_f32(v4s, v.v4s)));
 	}
 
-	__forceinline GSVector4 sat(const GSVector4& a, const GSVector4& b) const
+	PCSX2_FORCE_INLINE GSVector4 sat(const GSVector4& a, const GSVector4& b) const
 	{
 		return max(a).min(b);
 	}
 
-	__forceinline GSVector4 sat(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 sat(const GSVector4& a) const
 	{
 		const GSVector4 minv(vreinterpretq_f32_f64(vdupq_laneq_f64(vreinterpretq_f64_f32(a.v4s), 0)));
 		const GSVector4 maxv(vreinterpretq_f32_f64(vdupq_laneq_f64(vreinterpretq_f64_f32(a.v4s), 1)));
 		return sat(minv, maxv);
 	}
 
-	__forceinline GSVector4 sat(const float scale = 255) const
+	PCSX2_FORCE_INLINE GSVector4 sat(const float scale = 255) const
 	{
 		return sat(zero(), GSVector4(scale));
 	}
 
-	__forceinline GSVector4 clamp(const float scale = 255) const
+	PCSX2_FORCE_INLINE GSVector4 clamp(const float scale = 255) const
 	{
 		return min(GSVector4(scale));
 	}
 
-	__forceinline GSVector4 min(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 min(const GSVector4& a) const
 	{
 		return GSVector4(vminq_f32(v4s, a.v4s));
 	}
 
-	__forceinline GSVector4 max(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 max(const GSVector4& a) const
 	{
-    return GSVector4(vmaxq_f32(v4s, a.v4s));
+		return GSVector4(vmaxq_f32(v4s, a.v4s));
 	}
 
 	template <int mask>
-	__forceinline GSVector4 blend32(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 blend32(const GSVector4& a) const
 	{
 		return GSVector4(__builtin_shufflevector(v4s, a.v4s, (mask & 1) ? 4 : 0, (mask & 2) ? 5 : 1, (mask & 4) ? 6 : 2, (mask & 8) ? 7 : 3));
 	}
 
-	__forceinline GSVector4 blend32(const GSVector4& a, const GSVector4& mask) const
+	PCSX2_FORCE_INLINE GSVector4 blend32(const GSVector4& a, const GSVector4& mask) const
 	{
 		// duplicate sign bit across and bit select
 		const uint32x4_t bitmask = vreinterpretq_u32_s32(vshrq_n_s32(vreinterpretq_s32_f32(mask.v4s), 31));
 		return GSVector4(vbslq_f32(bitmask, a.v4s, v4s));
 	}
 
-	__forceinline GSVector4 upl(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 upl(const GSVector4& a) const
 	{
 		return GSVector4(vzip1q_f32(v4s, a.v4s));
 	}
 
-	__forceinline GSVector4 uph(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 uph(const GSVector4& a) const
 	{
 		return GSVector4(vzip2q_f32(v4s, a.v4s));
 	}
 
-	__forceinline GSVector4 upld(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 upld(const GSVector4& a) const
 	{
 		return GSVector4(vreinterpretq_f32_f64(vzip1q_f64(vreinterpretq_f64_f32(v4s), vreinterpretq_f64_f32(a.v4s))));
 	}
 
-	__forceinline GSVector4 uphd(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 uphd(const GSVector4& a) const
 	{
 		return GSVector4(vreinterpretq_f32_f64(vzip2q_f64(vreinterpretq_f64_f32(v4s), vreinterpretq_f64_f32(a.v4s))));
 	}
 
-	__forceinline GSVector4 l2h(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 l2h(const GSVector4& a) const
 	{
 		return GSVector4(vcombine_f32(vget_low_f32(v4s), vget_low_f32(a.v4s)));
 	}
 
-	__forceinline GSVector4 h2l(const GSVector4& a) const
+	PCSX2_FORCE_INLINE GSVector4 h2l(const GSVector4& a) const
 	{
 		return GSVector4(vcombine_f32(vget_high_f32(v4s), vget_high_f32(a.v4s)));
 	}
 
-	__forceinline GSVector4 andnot(const GSVector4& v) const
+	PCSX2_FORCE_INLINE GSVector4 andnot(const GSVector4& v) const
 	{
 		return GSVector4(vreinterpretq_f32_s32(vbicq_s32(vreinterpretq_s32_f32(v4s), vreinterpretq_s32_f32(v.v4s))));
 	}
 
-	__forceinline int mask() const
+	PCSX2_FORCE_INLINE int mask() const
 	{
-    static const int32_t shifts[] = { 0, 1, 2, 3 };
-    return static_cast<int>(vaddvq_u32(vshlq_u32(vshrq_n_u32(vreinterpretq_u32_f32(v4s), 31), vld1q_s32(shifts))));
+		static const int32_t shifts[] = {0, 1, 2, 3};
+		return static_cast<int>(vaddvq_u32(vshlq_u32(vshrq_n_u32(vreinterpretq_u32_f32(v4s), 31), vld1q_s32(shifts))));
 	}
 
-	__forceinline bool alltrue() const
+	PCSX2_FORCE_INLINE bool alltrue() const
 	{
 		// return mask() == 0xf;
 		return ~(vgetq_lane_u64(vreinterpretq_u64_f32(v4s), 0) & vgetq_lane_u64(vreinterpretq_u64_f32(v4s), 1)) == 0;
 	}
 
-	__forceinline bool allfalse() const
+	PCSX2_FORCE_INLINE bool allfalse() const
 	{
 		return (vgetq_lane_u64(vreinterpretq_u64_f32(v4s), 0) | vgetq_lane_u64(vreinterpretq_u64_f32(v4s), 1)) == 0;
 	}
 
-	__forceinline GSVector4 replace_nan(const GSVector4& v) const
+	PCSX2_FORCE_INLINE GSVector4 replace_nan(const GSVector4& v) const
 	{
 		return v.blend32(*this, *this == *this);
 	}
 
 	template <int src, int dst>
-	__forceinline GSVector4 insert32(const GSVector4& v) const
+	PCSX2_FORCE_INLINE GSVector4 insert32(const GSVector4& v) const
 	{
 		return GSVector4(vcopyq_laneq_f32(v4s, dst, v.v4s, src));
 	}
 
 	template <int i>
-	__forceinline int extract32() const
+	PCSX2_FORCE_INLINE int extract32() const
 	{
 		return vgetq_lane_s32(vreinterpretq_s32_f32(v4s), i);
 	}
 
-	__forceinline static GSVector4 zero()
+	PCSX2_FORCE_INLINE static GSVector4 zero()
 	{
 		return GSVector4(vdupq_n_f32(0.0f));
 	}
 
-	__forceinline static GSVector4 xffffffff()
+	PCSX2_FORCE_INLINE static GSVector4 xffffffff()
 	{
 		return GSVector4(vreinterpretq_f32_u32(vdupq_n_u32(0xFFFFFFFFu)));
 	}
 
-	__forceinline static GSVector4 ps0123()
+	PCSX2_FORCE_INLINE static GSVector4 ps0123()
 	{
 		return GSVector4(m_ps0123);
 	}
 
-	__forceinline static GSVector4 ps4567()
+	PCSX2_FORCE_INLINE static GSVector4 ps4567()
 	{
 		return GSVector4(m_ps4567);
 	}
 
-	__forceinline static GSVector4 loadl(const void* p)
+	PCSX2_FORCE_INLINE static GSVector4 loadl(const void* p)
 	{
 		return GSVector4(vcombine_f32(vld1_f32((const float*)p), vcreate_f32(0)));
 	}
 
-	__forceinline static GSVector4 load(float f)
+	PCSX2_FORCE_INLINE static GSVector4 load(float f)
 	{
 		return GSVector4(vsetq_lane_f32(f, vmovq_n_f32(0.0f), 0));
 	}
 
-	__forceinline static GSVector4 load(u32 u)
+	PCSX2_FORCE_INLINE static GSVector4 load(u32 u)
 	{
 		GSVector4i v = GSVector4i::load((int)u);
 
@@ -484,38 +493,38 @@ public:
 	}
 
 	template <bool aligned>
-	__forceinline static GSVector4 load(const void* p)
+	PCSX2_FORCE_INLINE static GSVector4 load(const void* p)
 	{
 		return GSVector4(vld1q_f32((const float*)p));
 	}
 
-	__forceinline static void storent(void* p, const GSVector4& v)
+	PCSX2_FORCE_INLINE static void storent(void* p, const GSVector4& v)
 	{
-    vst1q_f32((float*)p, v.v4s);
+		vst1q_f32((float*)p, v.v4s);
 	}
 
-	__forceinline static void storel(void* p, const GSVector4& v)
+	PCSX2_FORCE_INLINE static void storel(void* p, const GSVector4& v)
 	{
 		vst1_f64((double*)p, vget_low_f64(vreinterpretq_f64_f32(v.v4s)));
 	}
 
-	__forceinline static void storeh(void* p, const GSVector4& v)
+	PCSX2_FORCE_INLINE static void storeh(void* p, const GSVector4& v)
 	{
 		vst1_f64((double*)p, vget_high_f64(vreinterpretq_f64_f32(v.v4s)));
 	}
 
 	template <bool aligned>
-	__forceinline static void store(void* p, const GSVector4& v)
+	PCSX2_FORCE_INLINE static void store(void* p, const GSVector4& v)
 	{
 		vst1q_f32((float*)p, v.v4s);
 	}
 
-	__forceinline static void store(float* p, const GSVector4& v)
+	PCSX2_FORCE_INLINE static void store(float* p, const GSVector4& v)
 	{
 		vst1q_lane_f32(p, v.v4s, 0);
 	}
 
-	__forceinline static void expand(const GSVector4i& v, GSVector4& a, GSVector4& b, GSVector4& c, GSVector4& d)
+	PCSX2_FORCE_INLINE static void expand(const GSVector4i& v, GSVector4& a, GSVector4& b, GSVector4& c, GSVector4& d)
 	{
 		GSVector4i mask = GSVector4i::x000000ff();
 
@@ -525,7 +534,7 @@ public:
 		d = GSVector4((v >> 24));
 	}
 
-	__forceinline static void transpose(GSVector4& a, GSVector4& b, GSVector4& c, GSVector4& d)
+	PCSX2_FORCE_INLINE static void transpose(GSVector4& a, GSVector4& b, GSVector4& c, GSVector4& d)
 	{
 		GSVector4 v0 = a.xyxy(b);
 		GSVector4 v1 = c.xyxy(d);
@@ -545,178 +554,178 @@ public:
 		d = h;
 	}
 
-	__forceinline GSVector4 operator-() const
+	PCSX2_FORCE_INLINE GSVector4 operator-() const
 	{
 		return neg();
 	}
 
-	__forceinline void operator+=(const GSVector4& v)
+	PCSX2_FORCE_INLINE void operator+=(const GSVector4& v)
 	{
 		v4s = vaddq_f32(v4s, v.v4s);
 	}
 
-	__forceinline void operator-=(const GSVector4& v)
+	PCSX2_FORCE_INLINE void operator-=(const GSVector4& v)
 	{
 		v4s = vsubq_f32(v4s, v.v4s);
 	}
 
-	__forceinline void operator*=(const GSVector4& v)
+	PCSX2_FORCE_INLINE void operator*=(const GSVector4& v)
 	{
 		v4s = vmulq_f32(v4s, v.v4s);
 	}
 
-	__forceinline void operator/=(const GSVector4& v)
+	PCSX2_FORCE_INLINE void operator/=(const GSVector4& v)
 	{
 		v4s = vdivq_f32(v4s, v.v4s);
 	}
 
-	__forceinline void operator+=(float f)
+	PCSX2_FORCE_INLINE void operator+=(float f)
 	{
 		*this += GSVector4(f);
 	}
 
-	__forceinline void operator-=(float f)
+	PCSX2_FORCE_INLINE void operator-=(float f)
 	{
 		*this -= GSVector4(f);
 	}
 
-	__forceinline void operator*=(float f)
+	PCSX2_FORCE_INLINE void operator*=(float f)
 	{
 		*this *= GSVector4(f);
 	}
 
-	__forceinline void operator/=(float f)
+	PCSX2_FORCE_INLINE void operator/=(float f)
 	{
 		*this /= GSVector4(f);
 	}
 
-	__forceinline void operator&=(const GSVector4& v)
+	PCSX2_FORCE_INLINE void operator&=(const GSVector4& v)
 	{
 		v4s = vreinterpretq_f32_u32(vandq_u32(vreinterpretq_u32_f32(v4s), vreinterpretq_u32_f32(v.v4s)));
 	}
 
-	__forceinline void operator|=(const GSVector4& v)
+	PCSX2_FORCE_INLINE void operator|=(const GSVector4& v)
 	{
 		v4s = vreinterpretq_f32_u32(vorrq_u32(vreinterpretq_u32_f32(v4s), vreinterpretq_u32_f32(v.v4s)));
 	}
 
-	__forceinline void operator^=(const GSVector4& v)
+	PCSX2_FORCE_INLINE void operator^=(const GSVector4& v)
 	{
 		v4s = vreinterpretq_f32_u32(veorq_u32(vreinterpretq_u32_f32(v4s), vreinterpretq_u32_f32(v.v4s)));
 	}
 
-	__forceinline friend GSVector4 operator+(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator+(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vaddq_f32(v1.v4s, v2.v4s));
 	}
 
-	__forceinline friend GSVector4 operator-(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator-(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vsubq_f32(v1.v4s, v2.v4s));
 	}
 
-	__forceinline friend GSVector4 operator*(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator*(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vmulq_f32(v1.v4s, v2.v4s));
 	}
 
-	__forceinline friend GSVector4 operator/(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator/(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vdivq_f32(v1.v4s, v2.v4s));
 	}
 
-	__forceinline friend GSVector4 operator+(const GSVector4& v, float f)
+	PCSX2_FORCE_INLINE friend GSVector4 operator+(const GSVector4& v, float f)
 	{
 		return v + GSVector4(f);
 	}
 
-	__forceinline friend GSVector4 operator-(const GSVector4& v, float f)
+	PCSX2_FORCE_INLINE friend GSVector4 operator-(const GSVector4& v, float f)
 	{
 		return v - GSVector4(f);
 	}
 
-	__forceinline friend GSVector4 operator*(const GSVector4& v, float f)
+	PCSX2_FORCE_INLINE friend GSVector4 operator*(const GSVector4& v, float f)
 	{
 		return v * GSVector4(f);
 	}
 
-	__forceinline friend GSVector4 operator/(const GSVector4& v, float f)
+	PCSX2_FORCE_INLINE friend GSVector4 operator/(const GSVector4& v, float f)
 	{
 		return v / GSVector4(f);
 	}
 
-	__forceinline friend GSVector4 operator&(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator&(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vreinterpretq_f32_u32(vandq_u32(vreinterpretq_u32_f32(v1.v4s), vreinterpretq_u32_f32(v2.v4s))));
 	}
 
-	__forceinline friend GSVector4 operator|(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator|(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vreinterpretq_f32_u32(vorrq_u32(vreinterpretq_u32_f32(v1.v4s), vreinterpretq_u32_f32(v2.v4s))));
 	}
 
-	__forceinline friend GSVector4 operator^(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator^(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vreinterpretq_f32_u32(veorq_u32(vreinterpretq_u32_f32(v1.v4s), vreinterpretq_u32_f32(v2.v4s))));
 	}
 
-	__forceinline friend GSVector4 operator==(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator==(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vreinterpretq_f32_u32(vceqq_f32(v1.v4s, v2.v4s)));
 	}
 
-	__forceinline friend GSVector4 operator!=(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator!=(const GSVector4& v1, const GSVector4& v2)
 	{
 		// NEON has no !=
 		return GSVector4(vreinterpretq_f32_u32(vmvnq_u32(vceqq_f32(v1.v4s, v2.v4s))));
 	}
 
-	__forceinline friend GSVector4 operator>(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator>(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vreinterpretq_f32_u32(vcgtq_f32(v1.v4s, v2.v4s)));
 	}
 
-	__forceinline friend GSVector4 operator<(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator<(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vreinterpretq_f32_u32(vcltq_f32(v1.v4s, v2.v4s)));
 	}
 
-	__forceinline friend GSVector4 operator>=(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator>=(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vreinterpretq_f32_u32(vcgeq_f32(v1.v4s, v2.v4s)));
 	}
 
-	__forceinline friend GSVector4 operator<=(const GSVector4& v1, const GSVector4& v2)
+	PCSX2_FORCE_INLINE friend GSVector4 operator<=(const GSVector4& v1, const GSVector4& v2)
 	{
 		return GSVector4(vreinterpretq_f32_u32(vcleq_f32(v1.v4s, v2.v4s)));
 	}
 
-	__forceinline GSVector4 mul64(const GSVector4& v) const
+	PCSX2_FORCE_INLINE GSVector4 mul64(const GSVector4& v) const
 	{
 		return GSVector4(vreinterpretq_f32_f64(vmulq_f64(vreinterpretq_f64_f32(v4s), vreinterpretq_f64_f32(v.v4s))));
 	}
 
-	__forceinline GSVector4 add64(const GSVector4& v) const
+	PCSX2_FORCE_INLINE GSVector4 add64(const GSVector4& v) const
 	{
 		return GSVector4(vreinterpretq_f32_f64(vaddq_f64(vreinterpretq_f64_f32(v4s), vreinterpretq_f64_f32(v.v4s))));
 	}
 
-	__forceinline GSVector4 sub64(const GSVector4& v) const
+	PCSX2_FORCE_INLINE GSVector4 sub64(const GSVector4& v) const
 	{
 		return GSVector4(vreinterpretq_f32_f64(vsubq_f64(vreinterpretq_f64_f32(v4s), vreinterpretq_f64_f32(v.v4s))));
 	}
 
-	__forceinline static GSVector4 f32to64(const GSVector4& v)
+	PCSX2_FORCE_INLINE static GSVector4 f32to64(const GSVector4& v)
 	{
 		return GSVector4(vreinterpretq_f32_f64(vcvt_f64_f32(vget_low_f32(v.v4s))));
 	}
 
-	__forceinline static GSVector4 f32to64(const void* p)
+	PCSX2_FORCE_INLINE static GSVector4 f32to64(const void* p)
 	{
 		return GSVector4(vreinterpretq_f32_f64(vcvt_f64_f32(vld1_f32(static_cast<const float*>(p)))));
 	}
 
-	__forceinline GSVector4i f64toi32(bool truncate = true) const
+	PCSX2_FORCE_INLINE GSVector4i f64toi32(bool truncate = true) const
 	{
 		const int64x2_t r = truncate ? vcvtq_s64_f64(vreinterpretq_f64_f32(v4s)) : vcvtnq_s64_f64(vreinterpretq_f64_f32(v4s));
 		return GSVector4i(vcombine_s32(vmovn_s64(r), vdup_n_s32(0)));
@@ -725,8 +734,8 @@ public:
 	// clang-format off
 
 	#define VECTOR4_SHUFFLE_4(xs, xn, ys, yn, zs, zn, ws, wn) \
-		__forceinline GSVector4 xs##ys##zs##ws() const { return GSVector4(__builtin_shufflevector(v4s, v4s, xn, yn, zn, wn)); } \
-		__forceinline GSVector4 xs##ys##zs##ws(const GSVector4& v) const { return GSVector4(__builtin_shufflevector(v4s, v.v4s, xn, yn, 4 + zn, 4 + wn)); }
+		PCSX2_FORCE_INLINE GSVector4 xs##ys##zs##ws() const { return GSVector4(__builtin_shufflevector(v4s, v4s, xn, yn, zn, wn)); } \
+		PCSX2_FORCE_INLINE GSVector4 xs##ys##zs##ws(const GSVector4& v) const { return GSVector4(__builtin_shufflevector(v4s, v.v4s, xn, yn, 4 + zn, 4 + wn)); }
 
 	#define VECTOR4_SHUFFLE_3(xs, xn, ys, yn, zs, zn) \
 		VECTOR4_SHUFFLE_4(xs, xn, ys, yn, zs, zn, x, 0) \
@@ -753,22 +762,22 @@ public:
 
 	// clang-format on
 
-	__forceinline GSVector4 broadcast32() const
+	PCSX2_FORCE_INLINE GSVector4 broadcast32() const
 	{
 		return GSVector4(vdupq_laneq_f32(v4s, 0));
 	}
 
-	__forceinline static GSVector4 broadcast32(const GSVector4& v)
+	PCSX2_FORCE_INLINE static GSVector4 broadcast32(const GSVector4& v)
 	{
 		return GSVector4(vdupq_laneq_f32(v.v4s, 0));
 	}
 
-	__forceinline static GSVector4 broadcast32(const void* f)
+	PCSX2_FORCE_INLINE static GSVector4 broadcast32(const void* f)
 	{
 		return GSVector4(vld1q_dup_f32((const float*)f));
 	}
 
-	__forceinline static GSVector4 broadcast64(const void* f)
+	PCSX2_FORCE_INLINE static GSVector4 broadcast64(const void* f)
 	{
 		return GSVector4(vreinterpretq_f32_f64(vld1q_dup_f64((const double*)f)));
 	}

@@ -11,11 +11,11 @@
 
 enum class TextureUsage : u8
 {
-	Texture      = 0,
+	Texture = 0,
 	DepthStencil = 1,
 	RenderTarget = 2,
-	Feedback     = 4,
-	ShaderWrite  = 8,
+	Feedback = 4,
+	ShaderWrite = 8,
 };
 
 MARK_ENUM_AS_FLAGS(TextureUsage);
@@ -47,21 +47,21 @@ public:
 
 	enum class Format : u8
 	{
-		Invalid = 0,  ///< Used for initialization
-		Color,        ///< Standard (RGBA8) color texture (used to store most of PS2's textures)
-		ColorHQ,      ///< High quality (RGB10A2) color texture (no proper alpha)
-		ColorHDR,     ///< High dynamic range (RGBA16F) color texture
-		ColorClip,    ///< Color texture with more bits for colclip (wrap) emulation, given that blending requires 9bpc (RGBA16Unorm)
+		Invalid = 0, ///< Used for initialization
+		Color, ///< Standard (RGBA8) color texture (used to store most of PS2's textures)
+		ColorHQ, ///< High quality (RGB10A2) color texture (no proper alpha)
+		ColorHDR, ///< High dynamic range (RGBA16F) color texture
+		ColorClip, ///< Color texture with more bits for colclip (wrap) emulation, given that blending requires 9bpc (RGBA16Unorm)
 		DepthStencil, ///< Depth stencil texture
-		DepthColor,   ///< For treating depth texture as RT
-		UNorm8,       ///< A8UNorm texture for paletted textures and the OSD font
-		UInt16,       ///< UInt16 texture for reading back 16-bit depth
-		UInt32,       ///< UInt32 texture for reading back 24 and 32-bit depth
-		PrimID,       ///< Prim ID tracking texture for date emulation
-		BC1,          ///< BC1, aka DXT1 compressed texture for replacements
-		BC2,          ///< BC2, aka DXT2/3 compressed texture for replacements
-		BC3,          ///< BC3, aka DXT4/5 compressed texture for replacements
-		BC7,          ///< BC7, aka BPTC compressed texture for replacements
+		DepthColor, ///< For treating depth texture as RT
+		UNorm8, ///< A8UNorm texture for paletted textures and the OSD font
+		UInt16, ///< UInt16 texture for reading back 16-bit depth
+		UInt32, ///< UInt32 texture for reading back 24 and 32-bit depth
+		PrimID, ///< Prim ID tracking texture for date emulation
+		BC1, ///< BC1, aka DXT1 compressed texture for replacements
+		BC2, ///< BC2, aka DXT2/3 compressed texture for replacements
+		BC3, ///< BC3, aka DXT4/5 compressed texture for replacements
+		BC7, ///< BC7, aka BPTC compressed texture for replacements
 		Last = BC7,
 	};
 
@@ -116,17 +116,17 @@ public:
 
 	bool Save(const std::string& fn);
 
-	__fi int GetWidth() const { return m_size.x; }
-	__fi int GetHeight() const { return m_size.y; }
-	__fi const GSVector2i& GetSize() const { return m_size; }
-	__fi GSVector4i GetRect() const { return GSVector4i::loadh(m_size); }
+	PCSX2_FORCE_INLINE int GetWidth() const { return m_size.x; }
+	PCSX2_FORCE_INLINE int GetHeight() const { return m_size.y; }
+	PCSX2_FORCE_INLINE const GSVector2i& GetSize() const { return m_size; }
+	PCSX2_FORCE_INLINE GSVector4i GetRect() const { return GSVector4i::loadh(m_size); }
 
-	__fi int GetMipmapLevels() const { return m_mipmap_levels; }
-	__fi bool IsMipmap() const { return m_mipmap_levels > 1; }
+	PCSX2_FORCE_INLINE int GetMipmapLevels() const { return m_mipmap_levels; }
+	PCSX2_FORCE_INLINE bool IsMipmap() const { return m_mipmap_levels > 1; }
 
-	__fi Usage GetUsage() const { return m_usage; }
-	__fi Format GetFormat() const { return m_format; }
-	__fi bool IsCompressedFormat() const { return IsCompressedFormat(m_format); }
+	PCSX2_FORCE_INLINE Usage GetUsage() const { return m_usage; }
+	PCSX2_FORCE_INLINE Format GetFormat() const { return m_format; }
+	PCSX2_FORCE_INLINE bool IsCompressedFormat() const { return IsCompressedFormat(m_format); }
 
 	static const char* GetFormatName(Format format);
 	static bool IsBlockCompressedFormat(Format format);
@@ -144,19 +144,19 @@ public:
 	u32 CalcUploadRowLengthFromPitch(u32 pitch) const;
 	u32 CalcUploadSize(u32 height, u32 pitch) const;
 
-	static __fi bool IsRenderTarget(Usage usage)
+	static PCSX2_FORCE_INLINE bool IsRenderTarget(Usage usage)
 	{
 		return (usage & RenderTarget);
 	}
-	static __fi bool IsDepthStencil(Usage usage)
+	static PCSX2_FORCE_INLINE bool IsDepthStencil(Usage usage)
 	{
 		return (usage & DepthStencil);
 	}
-	static __fi bool IsRenderTargetOrDepthStencil(Usage usage)
+	static PCSX2_FORCE_INLINE bool IsRenderTargetOrDepthStencil(Usage usage)
 	{
 		return IsRenderTarget(usage) || IsDepthStencil(usage);
 	}
-	static __fi bool IsDepthColor(Usage usage, Format format)
+	static PCSX2_FORCE_INLINE bool IsDepthColor(Usage usage, Format format)
 	{
 		return IsRenderTarget(usage) && (format == Format::DepthColor);
 	}
@@ -168,37 +168,37 @@ public:
 	{
 		return usage == Texture;
 	}
-	static __fi bool IsDepthLike(Usage usage, Format format)
+	static PCSX2_FORCE_INLINE bool IsDepthLike(Usage usage, Format format)
 	{
 		return IsDepthStencil(usage) || IsDepthColor(usage, format);
 	}
-	static __fi bool IsFeedback(Usage usage)
+	static PCSX2_FORCE_INLINE bool IsFeedback(Usage usage)
 	{
 		return (usage & Feedback);
 	}
-	static __fi bool IsShaderWrite(Usage usage)
+	static PCSX2_FORCE_INLINE bool IsShaderWrite(Usage usage)
 	{
 		return (usage & ShaderWrite);
 	}
-	static __fi bool IsFeedbackOrShaderWrite(Usage usage)
+	static PCSX2_FORCE_INLINE bool IsFeedbackOrShaderWrite(Usage usage)
 	{
 		return IsFeedback(usage) || IsShaderWrite(usage);
 	}
 
 
-	__fi bool IsRenderTargetOrDepthStencil() const
+	PCSX2_FORCE_INLINE bool IsRenderTargetOrDepthStencil() const
 	{
 		return IsRenderTargetOrDepthStencil(m_usage);
 	}
-	__fi bool IsRenderTarget() const
+	PCSX2_FORCE_INLINE bool IsRenderTarget() const
 	{
 		return IsRenderTarget(m_usage);
 	}
-	__fi bool IsDepthStencil() const
+	PCSX2_FORCE_INLINE bool IsDepthStencil() const
 	{
 		return IsDepthStencil(m_usage);
 	}
-	__fi bool IsDepthColor() const
+	PCSX2_FORCE_INLINE bool IsDepthColor() const
 	{
 		return IsDepthColor(m_usage, m_format);
 	}
@@ -210,19 +210,19 @@ public:
 	{
 		return IsTexture(m_usage);
 	}
-	__fi bool IsDepthLike() const
+	PCSX2_FORCE_INLINE bool IsDepthLike() const
 	{
 		return IsDepthLike(m_usage, m_format);
 	}
-	__fi bool IsFeedback() const
+	PCSX2_FORCE_INLINE bool IsFeedback() const
 	{
 		return IsFeedback(m_usage);
 	}
-	__fi bool IsShaderWrite() const
+	PCSX2_FORCE_INLINE bool IsShaderWrite() const
 	{
 		return IsShaderWrite(m_usage);
 	}
-	__fi bool IsFeedbackOrShaderWrite() const
+	PCSX2_FORCE_INLINE bool IsFeedbackOrShaderWrite() const
 	{
 		return IsFeedbackOrShaderWrite(m_usage);
 	}
@@ -233,10 +233,10 @@ public:
 		return IsShaderWrite();
 	}
 
-	__fi State GetState() const { return m_state; }
-	__fi void SetState(State state) { m_state = state; }
+	PCSX2_FORCE_INLINE State GetState() const { return m_state; }
+	PCSX2_FORCE_INLINE void SetState(State state) { m_state = state; }
 
-	__fi u32 GetLastFrameUsed() const { return m_last_frame_used; }
+	PCSX2_FORCE_INLINE u32 GetLastFrameUsed() const { return m_last_frame_used; }
 	void SetLastFrameUsed(u32 frame) { m_last_frame_used = frame; }
 
 	__fi u32 GetClearColor() const { return m_clear_value.color; }
@@ -253,12 +253,12 @@ public:
 			: GetUNormClearColor();
 	}
 
-	__fi void SetClearColor(u32 color)
+	PCSX2_FORCE_INLINE void SetClearColor(u32 color)
 	{
 		m_state = State::Cleared;
 		m_clear_value.color = color;
 	}
-	__fi void SetClearDepth(float depth)
+	PCSX2_FORCE_INLINE void SetClearDepth(float depth)
 	{
 		m_state = State::Cleared;
 		m_clear_value.depth = depth;
@@ -268,7 +268,9 @@ public:
 	void ClearMipmapGenerationFlag() { m_needs_mipmaps_generated = false; }
 
 	// Typical size of a RGBA texture
-	u32 GetMemUsage() const { return m_size.x * m_size.y * (m_format == Format::UNorm8 ? 1 : 4); }
+	// Logical image bytes. Backend tiling and allocation alignment are driver-specific.
+	static u64 EstimateMemoryUsage(Format format, u32 width, u32 height, int levels);
+	u64 GetMemUsage() const { return EstimateMemoryUsage(m_format, m_size.x, m_size.y, m_mipmap_levels); }
 
 	// Helper routines for formats/types
 	static bool IsCompressedFormat(Format format) { return (format >= Format::BC1 && format <= Format::BC7); }
@@ -281,13 +283,13 @@ public:
 	virtual ~GSDownloadTexture();
 
 	/// Basically, this has dimensions only because of DX11.
-	__fi u32 GetWidth() const { return m_width; }
-	__fi u32 GetHeight() const { return m_height; }
-	__fi GSTexture::Format GetFormat() const { return m_format; }
-	__fi bool NeedsFlush() const { return m_needs_flush; }
-	__fi bool IsMapped() const { return (m_map_pointer != nullptr); }
-	__fi const u8* GetMapPointer() const { return m_map_pointer; }
-	__fi u32 GetMapPitch() const { return m_current_pitch; }
+	PCSX2_FORCE_INLINE u32 GetWidth() const { return m_width; }
+	PCSX2_FORCE_INLINE u32 GetHeight() const { return m_height; }
+	PCSX2_FORCE_INLINE GSTexture::Format GetFormat() const { return m_format; }
+	PCSX2_FORCE_INLINE bool NeedsFlush() const { return m_needs_flush; }
+	PCSX2_FORCE_INLINE bool IsMapped() const { return (m_map_pointer != nullptr); }
+	PCSX2_FORCE_INLINE const u8* GetMapPointer() const { return m_map_pointer; }
+	PCSX2_FORCE_INLINE u32 GetMapPitch() const { return m_current_pitch; }
 
 	/// Calculates the pitch of a transfer.
 	u32 GetTransferPitch(u32 width, u32 pitch_align) const;

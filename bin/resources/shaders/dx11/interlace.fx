@@ -21,7 +21,7 @@ float4 ps_main0(PS_INPUT input) : SV_Target0
 {
 	const int idx   = int(ZrH.x);     // buffer index passed from CPU
 	const int field = idx & 1;        // current field
-	const int vpos  = int(input.p.y); // vertical position of destination texture
+	const int vpos  = int(input.p.y * (ZrH.z * ZrH.y)); // native scanline at the pixel center
 
 	if ((vpos & 1) == field)
 		return Texture.SampleLevel(Sampler, input.t, 0);
@@ -131,8 +131,18 @@ float4 ps_main4(PS_INPUT input) : SV_Target0
 	// calculating motion, only relevant for missing lines where the "center line" is pointed by p_t1
 
 	float4 hn = Texture.SampleLevel(Sampler, p_t0 - lofs, 0); // new high pixel
-	float4 cn = Texture.SampleLevel(Sampler, p_t1, 0);        // new center pixel
 	float4 ln = Texture.SampleLevel(Sampler, p_t0 + lofs, 0); // new low pixel
+	if (sensitivity < 0.0f)
+	{
+		if ((vpos & 1) == field)
+			return Texture.SampleLevel(Sampler, p_t0, 0);
+		if (vpos == 0)
+			return ln;
+		if (vpos == int(ZrH.z) - 1)
+			return hn;
+		return (hn + ln) * 0.5f;
+	}
+	float4 cn = Texture.SampleLevel(Sampler, p_t1, 0);        // new center pixel
 
 	float4 ho = Texture.SampleLevel(Sampler, p_t2 - lofs, 0); // old high pixel
 	float4 co = Texture.SampleLevel(Sampler, p_t3, 0);        // old center pixel

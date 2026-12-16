@@ -6,157 +6,168 @@
 #include "Assertions.h"
 
 #if RYML_VERSION_MAJOR > 0 || RYML_VERSION_MINOR >= 11
-#include "c4/yml/error.def.hpp" // for ryml::err_basic_format etc
+#include "c4/yml/error.def.hpp"
+#else
+#include <cstddef>
 #endif
 
 #include <csetjmp>
+#include <cstdint>
+#include <exception>
+#include <memory>
+#include <string>
+#include <utility>
 
-struct RapidYAMLContext
+namespace
 {
-	std::jmp_buf env;
-	Error* error = nullptr;
-};
-
-std::optional<ryml::Tree> ParseYAMLFromString(ryml::csubstr yaml, ryml::csubstr file_name, Error* error, bool resolve_anchors)
-{
-	RapidYAMLContext context;
-	context.error = error;
-
-	ryml::Callbacks callbacks;
-
-#if RYML_VERSION_MAJOR > 0 || RYML_VERSION_MINOR >= 11
-	callbacks.set_user_data(static_cast<void*>(&context));
-
-	callbacks.set_error_basic([](ryml::csubstr msg, const ryml::ErrorDataBasic& errdata, void* user_data) {
-		RapidYAMLContext* context = static_cast<RapidYAMLContext*>(user_data);
-		// This scope needs to stay, so all objects destruct before std::longjump
-		{
-			std::string description;
-			auto callback = [&description](ryml::csubstr string) {
-				description.append(string.str, string.len);
-			};
-			ryml::err_basic_format(std::move(callback), msg, errdata);
-
-			if (context != nullptr)
-			{
-				Error::SetString(context->error, std::move(description));
-			}
-			else
-			{
-				pxFailRel(description.c_str());
-			}
-		}
-
-		if (context != nullptr)
-		{
-			std::longjmp(context->env, 1);
-		}
-		else
-		{
-			std::terminate();
-		}
-	});
-
-	callbacks.set_error_parse([](ryml::csubstr msg, const ryml::ErrorDataParse& errdata, void* user_data) {
-		RapidYAMLContext* context = static_cast<RapidYAMLContext*>(user_data);
-		// This scope needs to stay, so all objects destruct before std::longjump
-		{
-			std::string description;
-			auto callback = [&description](ryml::csubstr string) {
-				description.append(string.str, string.len);
-			};
-			ryml::err_parse_format(std::move(callback), msg, errdata);
-
-			if (context != nullptr)
-			{
-				Error::SetString(context->error, std::move(description));
-			}
-			else
-			{
-				pxFailRel(description.c_str());
-			}
-		}
-
-		if (context != nullptr)
-		{
-			std::longjmp(context->env, 2);
-		}
-		else
-		{
-			std::terminate();
-		}
-	});
-
-	callbacks.set_error_visit([](ryml::csubstr msg, const ryml::ErrorDataVisit& errdata, void* user_data) {
-		RapidYAMLContext* context = static_cast<RapidYAMLContext*>(user_data);
-		// This scope needs to stay, so all objects destruct before std::longjump
-		{
-			std::string description;
-			auto callback = [&description](ryml::csubstr string) {
-				description.append(string.str, string.len);
-			};
-			ryml::err_visit_format(std::move(callback), msg, errdata);
-
-			if (context != nullptr)
-			{
-				Error::SetString(context->error, std::move(description));
-			}
-			else
-			{
-				pxFailRel(description.c_str());
-			}
-		}
-
-		if (context != nullptr)
-		{
-			std::longjmp(context->env, 3);
-		}
-		else
-		{
-			std::terminate();
-		}
-	});
-#else
-	callbacks.m_user_data = static_cast<void*>(&context);
-	callbacks.m_error = [](const char* msg, size_t msg_len, ryml::Location location, void* user_data) {
-		if (RapidYAMLContext* context = static_cast<RapidYAMLContext*>(user_data))
-		{
-			Error::SetString(context->error, std::string(msg, msg_len));
-			std::longjmp(context->env, 1);
-		}
-		else
-		{
-			std::string description(msg, msg_len);
-			pxFailRel(description.c_str());
-		}
-	};
-#endif
-
-	ryml::EventHandlerTree event_handler(callbacks);
-	ryml::Parser parser(&event_handler);
-
-	ryml::Tree tree(callbacks);
-
-	// The only options RapidYAML provides for recovering from errors are
-	// throwing an exception or using setjmp/longjmp. Since we have exceptions
-	// disabled we have to use the latter option.
-	if (setjmp(context.env) != 0)
-		return std::nullopt;
-
-	ryml::parse_in_arena(&parser, file_name, yaml, &tree);
-	if (resolve_anchors)
+	enum class RapidYAMLFailure : std::uint8_t
 	{
-		tree.resolve();
+		Basic = 1,
+		Parse = 2,
+		Visit = 3
+	};
+
+	struct RapidYAMLContext
+	{
+		std::jmp_buf env = {};
+		Error* const error;
+		bool recovery_ready = false;
+	};
+
+	struct YAMLDocumentSource
+	{
+		ryml::csubstr text;
+		ryml::csubstr name;
+	};
+
+	[[noreturn]] void FailYAML(const std::string& description)
+	{
+		pxFailRel(description.c_str());
+		std::terminate();
 	}
 
-	// Callbacks passed to ryml::Tree are used for value parsing errors later,
-	// so we need to clear the context before it goes out of scope.
-#if RYML_VERSION_MAJOR > 0 || RYML_VERSION_MINOR >= 11
-	callbacks.set_user_data(nullptr);
-#else
-	callbacks.m_user_data = nullptr;
-#endif
-	tree.callbacks(callbacks);
+	void StoreYAMLError(const RapidYAMLContext* const context, std::string description)
+	{
+		if (context == nullptr)
+			FailYAML(description);
+		if (!context->recovery_ready)
+			FailYAML(description);
 
-	return tree;
+		Error::SetString(context->error, std::move(description));
+	}
+
+#if RYML_VERSION_MAJOR > 0 || RYML_VERSION_MINOR >= 11
+	[[nodiscard]] std::string FormatYAMLError(const ryml::csubstr msg, const ryml::ErrorDataBasic& errdata)
+	{
+		std::string description;
+		const auto callback = [&description](const ryml::csubstr part) {
+			description.append(part.str, part.len);
+		};
+		ryml::err_basic_format(callback, msg, errdata);
+		return description;
+	}
+
+	[[nodiscard]] std::string FormatYAMLError(const ryml::csubstr msg, const ryml::ErrorDataParse& errdata)
+	{
+		std::string description;
+		const auto callback = [&description](const ryml::csubstr part) {
+			description.append(part.str, part.len);
+		};
+		ryml::err_parse_format(callback, msg, errdata);
+		return description;
+	}
+
+	[[nodiscard]] std::string FormatYAMLError(const ryml::csubstr msg, const ryml::ErrorDataVisit& errdata)
+	{
+		std::string description;
+		const auto callback = [&description](const ryml::csubstr part) {
+			description.append(part.str, part.len);
+		};
+		ryml::err_visit_format(callback, msg, errdata);
+		return description;
+	}
+#endif
+
+	[[nodiscard]] ryml::Callbacks MakeYAMLCallbacks(RapidYAMLContext* const context)
+	{
+		ryml::Callbacks callbacks;
+#if RYML_VERSION_MAJOR > 0 || RYML_VERSION_MINOR >= 11
+		callbacks.set_user_data(context);
+		callbacks.set_error_basic([](const ryml::csubstr msg, const ryml::ErrorDataBasic& errdata, void* const user_data) {
+			RapidYAMLContext* const context = static_cast<RapidYAMLContext*>(user_data);
+			StoreYAMLError(context, FormatYAMLError(msg, errdata));
+			std::longjmp(context->env, static_cast<int>(RapidYAMLFailure::Basic));
+		});
+		callbacks.set_error_parse([](const ryml::csubstr msg, const ryml::ErrorDataParse& errdata, void* const user_data) {
+			RapidYAMLContext* const context = static_cast<RapidYAMLContext*>(user_data);
+			StoreYAMLError(context, FormatYAMLError(msg, errdata));
+			std::longjmp(context->env, static_cast<int>(RapidYAMLFailure::Parse));
+		});
+		callbacks.set_error_visit([](const ryml::csubstr msg, const ryml::ErrorDataVisit& errdata, void* const user_data) {
+			RapidYAMLContext* const context = static_cast<RapidYAMLContext*>(user_data);
+			StoreYAMLError(context, FormatYAMLError(msg, errdata));
+			std::longjmp(context->env, static_cast<int>(RapidYAMLFailure::Visit));
+		});
+#else
+		callbacks.m_user_data = context;
+		callbacks.m_error = [](const char* const msg, const std::size_t msg_len, ryml::Location, void* const user_data) {
+			RapidYAMLContext* const context = static_cast<RapidYAMLContext*>(user_data);
+			StoreYAMLError(context, std::string(msg, msg_len));
+			std::longjmp(context->env, static_cast<int>(RapidYAMLFailure::Basic));
+		};
+#endif
+		return callbacks;
+	}
+
+	struct RapidYAMLParseState
+	{
+		RapidYAMLContext context;
+		ryml::Callbacks callbacks;
+		ryml::EventHandlerTree event_handler;
+		ryml::Parser parser;
+		ryml::Tree tree;
+
+		explicit RapidYAMLParseState(Error* const error)
+			: context{.error = error}
+			, callbacks(MakeYAMLCallbacks(&context))
+			, event_handler(callbacks)
+			, parser(&event_handler)
+			, tree(callbacks)
+		{
+		}
+
+		RapidYAMLParseState(const RapidYAMLParseState&) = delete;
+		RapidYAMLParseState(RapidYAMLParseState&&) = delete;
+		RapidYAMLParseState& operator=(const RapidYAMLParseState&) = delete;
+		RapidYAMLParseState& operator=(RapidYAMLParseState&&) = delete;
+	};
+
+	[[nodiscard]] std::optional<ryml::Tree> ParseYAMLDocument(const YAMLDocumentSource& source, Error* const error, const bool resolve_anchors)
+	{
+		const std::unique_ptr<RapidYAMLParseState> state = std::make_unique<RapidYAMLParseState>(error);
+		if (setjmp(state->context.env) != 0)
+		{
+			state->context.recovery_ready = false;
+			return std::nullopt;
+		}
+
+		state->context.recovery_ready = true;
+		ryml::parse_in_arena(&state->parser, source.name, source.text, &state->tree);
+		if (resolve_anchors)
+			state->tree.resolve();
+
+#if RYML_VERSION_MAJOR > 0 || RYML_VERSION_MINOR >= 11
+		state->callbacks.set_user_data(nullptr);
+#else
+		state->callbacks.m_user_data = nullptr;
+#endif
+		state->tree.callbacks(state->callbacks);
+		state->context.recovery_ready = false;
+		return std::move(state->tree);
+	}
+} // namespace
+
+std::optional<ryml::Tree> ParseYAMLFromString(const ryml::csubstr yaml, const ryml::csubstr file_name, Error* const error, const bool resolve_anchors)
+{
+	return ParseYAMLDocument(YAMLDocumentSource{.text = yaml, .name = file_name}, error, resolve_anchors);
 }

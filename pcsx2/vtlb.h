@@ -3,39 +3,92 @@
 
 #pragma once
 
+#include <bit>
+
 #include "MemoryTypes.h"
 
 #include "common/HostSys.h"
 #include "common/SingleRegisterTypes.h"
 
-static const uptr VTLB_AllocUpperBounds = _1gb * 2;
+static const uptr VTLB_AllocUpperBounds = Size1GiB * 2;
 
 // Specialized function pointers for each read type
-typedef  mem8_t vtlbMemR8FP(u32 addr);
-typedef  mem16_t vtlbMemR16FP(u32 addr);
-typedef  mem32_t vtlbMemR32FP(u32 addr);
-typedef  mem64_t vtlbMemR64FP(u32 addr);
-typedef  RETURNS_R128 vtlbMemR128FP(u32 addr);
+typedef mem8_t vtlbMemR8FP(u32 addr);
+typedef mem16_t vtlbMemR16FP(u32 addr);
+typedef mem32_t vtlbMemR32FP(u32 addr);
+typedef mem64_t vtlbMemR64FP(u32 addr);
+typedef RETURNS_R128 vtlbMemR128FP(u32 addr);
 
 // Specialized function pointers for each write type
-typedef  void vtlbMemW8FP(u32 addr,mem8_t data);
-typedef  void vtlbMemW16FP(u32 addr,mem16_t data);
-typedef  void vtlbMemW32FP(u32 addr,mem32_t data);
-typedef  void vtlbMemW64FP(u32 addr,mem64_t data);
-typedef  void TAKES_R128 vtlbMemW128FP(u32 addr,r128 data);
+typedef void vtlbMemW8FP(u32 addr, mem8_t data);
+typedef void vtlbMemW16FP(u32 addr, mem16_t data);
+typedef void vtlbMemW32FP(u32 addr, mem32_t data);
+typedef void vtlbMemW64FP(u32 addr, mem64_t data);
+typedef void TAKES_R128 vtlbMemW128FP(u32 addr, r128 data);
 
-template <size_t Width, bool Write> struct vtlbMemFP;
+template <size_t Width, bool Write>
+struct vtlbMemFP;
 
-template<> struct vtlbMemFP<  8, false> { typedef vtlbMemR8FP   fn; static const uptr Index = 0; };
-template<> struct vtlbMemFP< 16, false> { typedef vtlbMemR16FP  fn; static const uptr Index = 1; };
-template<> struct vtlbMemFP< 32, false> { typedef vtlbMemR32FP  fn; static const uptr Index = 2; };
-template<> struct vtlbMemFP< 64, false> { typedef vtlbMemR64FP  fn; static const uptr Index = 3; };
-template<> struct vtlbMemFP<128, false> { typedef vtlbMemR128FP fn; static const uptr Index = 4; };
-template<> struct vtlbMemFP<  8,  true> { typedef vtlbMemW8FP   fn; static const uptr Index = 0; };
-template<> struct vtlbMemFP< 16,  true> { typedef vtlbMemW16FP  fn; static const uptr Index = 1; };
-template<> struct vtlbMemFP< 32,  true> { typedef vtlbMemW32FP  fn; static const uptr Index = 2; };
-template<> struct vtlbMemFP< 64,  true> { typedef vtlbMemW64FP  fn; static const uptr Index = 3; };
-template<> struct vtlbMemFP<128,  true> { typedef vtlbMemW128FP fn; static const uptr Index = 4; };
+template <>
+struct vtlbMemFP<8, false>
+{
+	typedef vtlbMemR8FP fn;
+	static const uptr Index = 0;
+};
+template <>
+struct vtlbMemFP<16, false>
+{
+	typedef vtlbMemR16FP fn;
+	static const uptr Index = 1;
+};
+template <>
+struct vtlbMemFP<32, false>
+{
+	typedef vtlbMemR32FP fn;
+	static const uptr Index = 2;
+};
+template <>
+struct vtlbMemFP<64, false>
+{
+	typedef vtlbMemR64FP fn;
+	static const uptr Index = 3;
+};
+template <>
+struct vtlbMemFP<128, false>
+{
+	typedef vtlbMemR128FP fn;
+	static const uptr Index = 4;
+};
+template <>
+struct vtlbMemFP<8, true>
+{
+	typedef vtlbMemW8FP fn;
+	static const uptr Index = 0;
+};
+template <>
+struct vtlbMemFP<16, true>
+{
+	typedef vtlbMemW16FP fn;
+	static const uptr Index = 1;
+};
+template <>
+struct vtlbMemFP<32, true>
+{
+	typedef vtlbMemW32FP fn;
+	static const uptr Index = 2;
+};
+template <>
+struct vtlbMemFP<64, true>
+{
+	typedef vtlbMemW64FP fn;
+	static const uptr Index = 3;
+};
+template <>
+struct vtlbMemFP<128, true>
+{
+	typedef vtlbMemW128FP fn;
+	static const uptr Index = 4;
+};
 
 typedef u32 vtlbHandler;
 
@@ -50,27 +103,25 @@ extern void vtlb_ResetFastmem();
 extern vtlbHandler vtlb_NewHandler();
 
 extern vtlbHandler vtlb_RegisterHandler(
-	vtlbMemR8FP* r8,vtlbMemR16FP* r16,vtlbMemR32FP* r32,vtlbMemR64FP* r64,vtlbMemR128FP* r128,
-	vtlbMemW8FP* w8,vtlbMemW16FP* w16,vtlbMemW32FP* w32,vtlbMemW64FP* w64,vtlbMemW128FP* w128
-);
+	vtlbMemR8FP* r8, vtlbMemR16FP* r16, vtlbMemR32FP* r32, vtlbMemR64FP* r64, vtlbMemR128FP* r128,
+	vtlbMemW8FP* w8, vtlbMemW16FP* w16, vtlbMemW32FP* w32, vtlbMemW64FP* w64, vtlbMemW128FP* w128);
 
-extern void vtlb_ReassignHandler( vtlbHandler rv,
-	vtlbMemR8FP* r8,vtlbMemR16FP* r16,vtlbMemR32FP* r32,vtlbMemR64FP* r64,vtlbMemR128FP* r128,
-	vtlbMemW8FP* w8,vtlbMemW16FP* w16,vtlbMemW32FP* w32,vtlbMemW64FP* w64,vtlbMemW128FP* w128
-);
+extern void vtlb_ReassignHandler(vtlbHandler rv,
+	vtlbMemR8FP* r8, vtlbMemR16FP* r16, vtlbMemR32FP* r32, vtlbMemR64FP* r64, vtlbMemR128FP* r128,
+	vtlbMemW8FP* w8, vtlbMemW16FP* w16, vtlbMemW32FP* w32, vtlbMemW64FP* w64, vtlbMemW128FP* w128);
 
 
-extern void vtlb_MapHandler(vtlbHandler handler,u32 start,u32 size);
-extern void vtlb_MapBlock(void* base,u32 start,u32 size,u32 blocksize=0);
+extern void vtlb_MapHandler(vtlbHandler handler, u32 start, u32 size);
+extern void vtlb_MapBlock(void* base, u32 start, u32 size, u32 blocksize = 0);
 extern void* vtlb_GetPhyPtr(u32 paddr);
 //extern void vtlb_Mirror(u32 new_region,u32 start,u32 size); // -> not working yet :(
-extern u32  vtlb_V2P(u32 vaddr);
+extern u32 vtlb_V2P(u32 vaddr);
 extern void vtlb_DynV2P();
 
 //virtual mappings
-extern void vtlb_VMap(u32 vaddr,u32 paddr,u32 sz);
-extern void vtlb_VMapBuffer(u32 vaddr,void* buffer,u32 sz);
-extern void vtlb_VMapUnmap(u32 vaddr,u32 sz);
+extern void vtlb_VMap(u32 vaddr, u32 paddr, u32 sz);
+extern void vtlb_VMapBuffer(u32 vaddr, void* buffer, u32 sz);
+extern void vtlb_VMapUnmap(u32 vaddr, u32 sz);
 extern bool vtlb_ResolveFastmemMapping(uptr* addr);
 extern bool vtlb_GetGuestAddress(uptr host_addr, u32* guest_addr);
 extern void vtlb_UpdateFastmemProtection(u32 paddr, u32 size, PageProtectionMode prot);
@@ -83,11 +134,11 @@ extern bool vtlb_IsFaultingPC(u32 guest_pc);
 
 //Memory functions
 
-template< typename DataType >
+template <typename DataType>
 extern DataType vtlb_memRead(u32 mem);
 extern RETURNS_R128 vtlb_memRead128(u32 mem);
 
-template< typename DataType >
+template <typename DataType>
 extern void vtlb_memWrite(u32 mem, DataType value);
 extern void TAKES_R128 vtlb_memWrite128(u32 mem, r128 value);
 
@@ -101,10 +152,11 @@ extern bool vtlb_ramWrite(u32 mem, const DataType& value);
 
 // NOTE: Does not call MMIO handlers.
 extern int vtlb_memSafeCmpBytes(u32 mem, const void* src, u32 size);
+extern bool vtlb_IsDirectMapped(u32 address);
 extern bool vtlb_memSafeReadBytes(u32 mem, void* dst, u32 size);
 extern bool vtlb_memSafeWriteBytes(u32 mem, const void* src, u32 size);
 
-using vtlb_ReadRegAllocCallback = int(*)();
+using vtlb_ReadRegAllocCallback = int (*)();
 extern int vtlb_DynGenReadNonQuad(u32 bits, bool sign, bool xmm, int addr_reg, vtlb_ReadRegAllocCallback dest_reg_alloc = nullptr);
 extern int vtlb_DynGenReadNonQuad_Const(u32 bits, bool sign, bool xmm, u32 addr_const, vtlb_ReadRegAllocCallback dest_reg_alloc = nullptr);
 extern int vtlb_DynGenReadQuad(u32 bits, int addr_reg, vtlb_ReadRegAllocCallback dest_reg_alloc = nullptr);
@@ -121,9 +173,9 @@ namespace vtlb_private
 	static const uint VTLB_PAGE_MASK = 4095;
 	static const uint VTLB_PAGE_SIZE = 4096;
 
-	static const uint VTLB_PMAP_SZ		= _1mb * 512;
-	static const uint VTLB_PMAP_ITEMS	= VTLB_PMAP_SZ / VTLB_PAGE_SIZE;
-	static const uint VTLB_VMAP_ITEMS	= _4gb / VTLB_PAGE_SIZE;
+	static const uint VTLB_PMAP_SZ = Size1MiB * 512;
+	static const uint VTLB_PMAP_ITEMS = VTLB_PMAP_SZ / VTLB_PAGE_SIZE;
+	static const uint VTLB_VMAP_ITEMS = Size4GiB / VTLB_PAGE_SIZE;
 
 	static const uint VTLB_HANDLER_ITEMS = 128;
 
@@ -133,11 +185,18 @@ namespace vtlb_private
 	{
 	private:
 		sptr value;
-		explicit VTLBPhysical(sptr value): value(value) { }
+		explicit VTLBPhysical(sptr value)
+			: value(value)
+		{
+		}
+
 	public:
-		VTLBPhysical(): value(0) {}
+		VTLBPhysical()
+			: value(0)
+		{
+		}
 		/// Create from a pointer to raw memory
-		static VTLBPhysical fromPointer(void *ptr) { return fromPointer((sptr)ptr); }
+		static VTLBPhysical fromPointer(void* ptr) { return fromPointer((sptr)ptr); }
 		/// Create from an integer representing a pointer to raw memory
 		static VTLBPhysical fromPointer(sptr ptr);
 		/// Create from a handler and address
@@ -157,12 +216,20 @@ namespace vtlb_private
 	{
 	private:
 		uptr value;
-		explicit VTLBVirtual(uptr value): value(value) { }
+		explicit VTLBVirtual(uptr value)
+			: value(value)
+		{
+		}
+
 	public:
-		VTLBVirtual(): value(0) {}
+		VTLBVirtual()
+			: value(0)
+		{
+		}
 		VTLBVirtual(VTLBPhysical phys, u32 paddr, u32 vaddr);
-		static VTLBVirtual fromPointer(uptr ptr, u32 vaddr) {
-			return VTLBVirtual(VTLBPhysical::fromPointer(ptr), 0, vaddr);
+		static VTLBVirtual fromPointer(uptr ptr, u32 vaddr)
+		{
+			return VTLBVirtual(VTLBPhysical::fromPointer(std::bit_cast<sptr>(ptr)), 0, vaddr);
 		}
 
 		/// Get the raw value held by the entry
@@ -176,10 +243,10 @@ namespace vtlb_private
 		/// Assumes the entry is a handler, and gets the physical address
 		u32 assumeHandlerGetPAddr(u32 vaddr) const { return static_cast<u32>((value + vaddr - assumeHandlerGetID()) & ~POINTER_SIGN_BIT); }
 		/// Assumes the entry is a handler, returning it as a void*
-		void *assumeHandlerGetRaw(int index, bool write) const;
+		void* assumeHandlerGetRaw(int index, bool write) const;
 		/// Assumes the entry is a handler, returning it
 		template <size_t Width, bool Write>
-		typename vtlbMemFP<Width, Write>::fn *assumeHandler() const;
+		typename vtlbMemFP<Width, Write>::fn* assumeHandler() const;
 	};
 
 	struct MapData
@@ -191,9 +258,9 @@ namespace vtlb_private
 
 		VTLBPhysical pmap[VTLB_PMAP_ITEMS]; //512KB // PS2 physical to x86 physical
 
-		VTLBVirtual* vmap;                //4MB (allocated by vtlb_init) // PS2 virtual to x86 physical
+		VTLBVirtual* vmap; //4MB (allocated by vtlb_init) // PS2 virtual to x86 physical
 
-		u32* ppmap;               //4MB (allocated by vtlb_init) // PS2 virtual to PS2 physical
+		u32* ppmap; //4MB (allocated by vtlb_init) // PS2 virtual to PS2 physical
 
 		uptr fastmem_base;
 
@@ -207,20 +274,20 @@ namespace vtlb_private
 
 	alignas(64) extern MapData vtlbdata;
 
-	inline void *VTLBVirtual::assumeHandlerGetRaw(int index, bool write) const
+	inline void* VTLBVirtual::assumeHandlerGetRaw(int index, bool write) const
 	{
 		return vtlbdata.RWFT[index][write][assumeHandlerGetID()];
 	}
 
 	template <size_t Width, bool Write>
-	typename vtlbMemFP<Width, Write>::fn *VTLBVirtual::assumeHandler() const
+	typename vtlbMemFP<Width, Write>::fn* VTLBVirtual::assumeHandler() const
 	{
 		using FP = vtlbMemFP<Width, Write>;
-		return (typename FP::fn *)assumeHandlerGetRaw(FP::Index, Write);
+		return (typename FP::fn*)assumeHandlerGetRaw(FP::Index, Write);
 	}
-}
+} // namespace vtlb_private
 
-enum vtlb_ProtectionMode
+enum vtlb_ProtectionMode : u8
 {
 	ProtMode_None = 0, // page is 'unaccounted' -- neither protected nor unprotected
 	ProtMode_Write, // page is under write protection (exception handler)
@@ -235,7 +302,8 @@ extern void mmap_ResetBlockTracking();
 // --------------------------------------------------------------------------------------
 //  Goemon game fix
 // --------------------------------------------------------------------------------------
-struct GoemonTlb {
+struct GoemonTlb
+{
 	u32 valid;
 	u32 unk1; // could be physical address also
 	u32 unk2;

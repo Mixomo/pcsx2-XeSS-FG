@@ -53,7 +53,7 @@ public:
 	QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 	QVariant headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override;
 
-	__fi const QString& getColumnDisplayName(int column) { return m_column_display_names[column]; }
+	PCSX2_FORCE_INLINE const QString& getColumnDisplayName(int column) { return m_column_display_names[column]; }
 
 	void refresh();
 	void refreshDecorations(const std::string& path);

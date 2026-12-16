@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
+#include <bit>
 #include <time.h>
 #include <cmath>
 
@@ -33,8 +34,8 @@ Counter counters[4];
 SyncCounter hsyncCounter;
 SyncCounter vsyncCounter;
 
-u64 nextStartCounter;	// records the cpuRegs.cycle value of the last call to rcntUpdate()
-s32 nextDeltaCounter;	// delta from nextsCounter, in cycles, until the next rcntUpdate()
+u64 nextStartCounter; // records the cpuRegs.cycle value of the last call to rcntUpdate()
+s32 nextDeltaCounter; // delta from nextsCounter, in cycles, until the next rcntUpdate()
 
 // Forward declarations needed because C/C++ both are wimpy single-pass compilers.
 
@@ -55,7 +56,7 @@ static bool IsProgressiveVideoMode()
 {
 	// The FIELD register only flips if the CMOD field in SMODE1 is set to anything but 0 and Front Porch bottom bit in SYNCV is set.
 	// Also see "isReallyInterlaced()" in GSState.cpp
-	return !(*(u32*)PS2GS_BASE(GS_SYNCV) & 0x1) || !(*(u32*)PS2GS_BASE(GS_SMODE1) & 0x6000);
+	return !(*(u32*)PS2GS_BASE(static_cast<u32>(GS_SYNCV)) & 0x1u) || !(*(u32*)PS2GS_BASE(static_cast<u32>(GS_SMODE1)) & 0x6000u);
 }
 
 void rcntReset(int index)
@@ -67,7 +68,7 @@ void rcntReset(int index)
 // Updates the state of the nextCounter value (if needed) to serve
 // any pending events for the given counter.
 // Call this method after any modifications to the state of a counter.
-static __fi void _rcntSet(int cntidx)
+static PCSX2_FORCE_INLINE void rcntSet(int cntidx)
 {
 	s32 c;
 	pxAssume(cntidx <= 4); // rcntSet isn't valid for h/vsync counters.
@@ -76,10 +77,14 @@ static __fi void _rcntSet(int cntidx)
 
 	// Stopped or special hsync gate?
 	if (!rcntCanCount(cntidx) || (counter.mode.ClockSource == 0x3))
+	{
 		return;
+	}
 
 	if (!counter.mode.TargetInterrupt && !counter.mode.OverflowInterrupt && !counter.mode.ZeroReturn)
+	{
 		return;
+	}
 	// check for special cases where the overflow or target has just passed
 	// (we probably missed it because we're doing/checking other things)
 	if (counter.count > 0x10000 || counter.count > counter.target)
@@ -93,8 +98,9 @@ static __fi void _rcntSet(int cntidx)
 	// that into account.  Adding the difference from that cycle count to the current one
 	// will do the trick!
 
-	c = ((0x10000 - counter.count) * counter.rate) - (cpuRegs.cycle - counter.startCycle);
-	c += cpuRegs.cycle - nextStartCounter; // adjust for time passed since last rcntUpdate();
+	const u32 overflowCycles = (0x10000u - counter.count) * counter.rate;
+	c = std::bit_cast<s32>(overflowCycles - static_cast<u32>(cpuRegs.cycle - counter.startCycle));
+	c = std::bit_cast<s32>(std::bit_cast<u32>(c) + static_cast<u32>(cpuRegs.cycle - nextStartCounter)); // adjust for time passed since last rcntUpdate();
 
 	if (c < nextDeltaCounter)
 	{
@@ -114,8 +120,9 @@ static __fi void _rcntSet(int cntidx)
 	else
 	{
 
-		c = ((counter.target - counter.count) * counter.rate) - (cpuRegs.cycle - counter.startCycle);
-		c += cpuRegs.cycle - nextStartCounter; // adjust for time passed since last rcntUpdate();
+		const u32 targetCycles = (counter.target - counter.count) * counter.rate;
+		c = std::bit_cast<s32>(targetCycles - static_cast<u32>(cpuRegs.cycle - counter.startCycle));
+		c = std::bit_cast<s32>(std::bit_cast<u32>(c) + static_cast<u32>(cpuRegs.cycle - nextStartCounter)); // adjust for time passed since last rcntUpdate();
 
 		if (c < nextDeltaCounter)
 		{
@@ -126,25 +133,31 @@ static __fi void _rcntSet(int cntidx)
 }
 
 
-static __fi void cpuRcntSet()
+static PCSX2_FORCE_INLINE void cpuRcntSet()
 {
 	int i;
 
 	// Default to next VBlank
 	nextStartCounter = cpuRegs.cycle;
-	nextDeltaCounter = vsyncCounter.deltaCycles - (cpuRegs.cycle - vsyncCounter.startCycle);
+	nextDeltaCounter = std::bit_cast<s32>(static_cast<u32>(vsyncCounter.deltaCycles) - static_cast<u32>(cpuRegs.cycle - vsyncCounter.startCycle));
 
 	// Also check next HSync
-	s32 nextHsync = hsyncCounter.deltaCycles - (cpuRegs.cycle - hsyncCounter.startCycle);
+	s32 const nextHsync = std::bit_cast<s32>(static_cast<u32>(hsyncCounter.deltaCycles) - static_cast<u32>(cpuRegs.cycle - hsyncCounter.startCycle));
 	if (nextHsync < nextDeltaCounter)
+	{
 		nextDeltaCounter = nextHsync;
+	}
 
 	for (i = 0; i < 4; i++)
-		_rcntSet(i);
+	{
+		rcntSet(i);
+	}
 
 	// sanity check!
 	if (nextDeltaCounter < 0)
+	{
 		nextDeltaCounter = 0;
+	}
 
 	cpuSetNextEvent(nextStartCounter, nextDeltaCounter); // Need to update on counter resets/target changes
 }
@@ -152,16 +165,16 @@ static __fi void cpuRcntSet()
 
 struct vSyncTimingInfo
 {
-	double Framerate;       // frames per second (8 bit fixed)
-	GS_VideoMode VideoMode; // used to detect change (interlaced/progressive)
-	u32 Render;             // time from vblank end to vblank start (cycles)
-	u32 Blank;              // time from vblank start to vblank end (cycles)
+	double Framerate; // frames per second (8 bit fixed)
+	s32 VideoMode; // used to detect change (interlaced/progressive)
+	u32 Render; // time from vblank end to vblank start (cycles)
+	u32 Blank; // time from vblank start to vblank end (cycles)
 
-	u32 GSBlank;            // GS CSR is swapped roughly 3.5 hblank's after vblank start
+	u32 GSBlank; // GS CSR is swapped roughly 3.5 hblank's after vblank start
 
-	u32 hSyncError;         // rounding error after the duration of a rendered frame (cycles)
-	u32 hRender;            // time from hblank end to hblank start (cycles)
-	u32 hBlank;             // time from hblank start to hblank end (cycles)
+	u32 hSyncError; // rounding error after the duration of a rendered frame (cycles)
+	u32 hRender; // time from hblank end to hblank start (cycles)
+	u32 hBlank; // time from hblank start to hblank end (cycles)
 	u32 hScanlinesPerFrame; // number of scanlines per frame (525/625 for NTSC/PAL)
 };
 
@@ -192,21 +205,23 @@ void rcntInit()
 
 	hsyncCounter.Mode = MODE_HRENDER;
 	hsyncCounter.startCycle = cpuRegs.cycle;
-	hsyncCounter.deltaCycles = vSyncInfo.hRender;
+	hsyncCounter.deltaCycles = std::bit_cast<s32>(vSyncInfo.hRender);
 	vsyncCounter.Mode = MODE_VRENDER;
-	vsyncCounter.deltaCycles = vSyncInfo.Render;
+	vsyncCounter.deltaCycles = std::bit_cast<s32>(vSyncInfo.Render);
 	vsyncCounter.startCycle = cpuRegs.cycle;
 
 	for (i = 0; i < 4; i++)
+	{
 		rcntReset(i);
+	}
 	cpuRcntSet();
 }
 
-static void vSyncInfoCalc(vSyncTimingInfo* info, double framesPerSecond, u32 scansPerFrame)
+static void vSyncInfoCalc(double framesPerSecond, vSyncTimingInfo* info, u32 scansPerFrame)
 {
 	constexpr double clock = static_cast<double>(PS2CLK);
 
-	const u64 Frame = clock * 10000ULL / framesPerSecond;
+	const u64 Frame = static_cast<u64>(clock * 10000ULL / framesPerSecond);
 	const u64 Scanline = Frame / scansPerFrame;
 
 	// There are two renders and blanks per frame. This matches the PS2 test results.
@@ -220,16 +235,16 @@ static void vSyncInfoCalc(vSyncTimingInfo* info, double framesPerSecond, u32 sca
 	const bool ntsc_hblank = gsVideoMode != GS_VideoMode::PAL && gsVideoMode != GS_VideoMode::DVD_PAL && (gsVideoMode != GS_VideoMode::Uninitialized || framesPerSecond != (Pcsx2Config::GSOptions::DEFAULT_FRAME_RATE_PAL / 2));
 	const u64 HalfFrame = Frame / 2;
 	const float extra_scanlines = static_cast<float>(IsProgressiveVideoMode()) * (ntsc_hblank ? 0.5f : 1.5f);
-	const u64 Blank = Scanline * ((ntsc_hblank ? 22.5f : 24.5f) + extra_scanlines);
+	const u64 Blank = static_cast<u64>(static_cast<float>(Scanline) * ((ntsc_hblank ? 22.5f : 24.5f) + extra_scanlines));
 	const u64 Render = HalfFrame - Blank;
-	const u64 GSBlank = Scanline * ((ntsc_hblank ? 3.5 : 3) + extra_scanlines); // GS VBlank/CSR Swap happens roughly 3.5(NTSC) and 3(PAL) Scanlines after VBlank Start
+	const u64 GSBlank = static_cast<u64>(static_cast<double>(Scanline) * ((ntsc_hblank ? 3.5 : 3) + extra_scanlines)); // GS VBlank/CSR Swap happens roughly 3.5(NTSC) and 3(PAL) Scanlines after VBlank Start
 
 	// Important!  The hRender/hBlank timer ratio below is set according to PS2 tests.
 	// in EE Cycles taken from PAL system:
 	// 18876 cycles for hsync
 	// 15796 cycles for hsync are low (render)
 	// Ratio: 83.68298368298368
-	u64 hRender = Scanline * 0.8368298368298368f;
+	u64 hRender = static_cast<u64>(static_cast<float>(Scanline) * 0.8368298368298368f);
 	u64 hBlank = Scanline - hRender;
 
 	if (!IsInterlacedVideoMode())
@@ -265,24 +280,35 @@ const char* ReportVideoMode()
 {
 	switch (gsVideoMode)
 	{
-	case GS_VideoMode::PAL:          return "PAL";
-	case GS_VideoMode::NTSC:         return "NTSC";
-	case GS_VideoMode::DVD_NTSC:     return "DVD NTSC";
-	case GS_VideoMode::DVD_PAL:      return "DVD PAL";
-	case GS_VideoMode::VESA:         return "VESA";
-	case GS_VideoMode::SDTV_480P:    return "SDTV 480p";
-	case GS_VideoMode::SDTV_576P:    return "SDTV 576p";
-	case GS_VideoMode::HDTV_720P:    return "HDTV 720p";
-	case GS_VideoMode::HDTV_1080I:   return "HDTV 1080i";
-	case GS_VideoMode::HDTV_1080P:   return "HDTV 1080p";
-	default:                         return "Unknown";
+		case GS_VideoMode::PAL:
+			return "PAL";
+		case GS_VideoMode::NTSC:
+			return "NTSC";
+		case GS_VideoMode::DVD_NTSC:
+			return "DVD NTSC";
+		case GS_VideoMode::DVD_PAL:
+			return "DVD PAL";
+		case GS_VideoMode::VESA:
+			return "VESA";
+		case GS_VideoMode::SDTV_480P:
+			return "SDTV 480p";
+		case GS_VideoMode::SDTV_576P:
+			return "SDTV 576p";
+		case GS_VideoMode::HDTV_720P:
+			return "HDTV 720p";
+		case GS_VideoMode::HDTV_1080I:
+			return "HDTV 1080i";
+		case GS_VideoMode::HDTV_1080P:
+			return "HDTV 1080p";
+		default:
+			return "Unknown";
 	}
 }
 
 const char* ReportInterlaceMode()
 {
-	const u64& smode2 = *(u64*)PS2GS_BASE(GS_SMODE2);
-	return !IsProgressiveVideoMode() ? ((smode2 & 2) ? "Interlaced (Frame)" : "Interlaced (Field)") : "Progressive";
+	const u64& smode2 = *(u64*)PS2GS_BASE(static_cast<u32>(GS_SMODE2));
+	return !IsProgressiveVideoMode() ? ((smode2 & 2u) ? "Interlaced (Frame)" : "Interlaced (Field)") : "Progressive";
 }
 
 double GetVerticalFrequency()
@@ -309,7 +335,7 @@ double GetVerticalFrequency()
 	// https://web.archive.org/web/20120629231826fw_/http://ntsc-tv.com/index.html
 	// https://web.archive.org/web/20200831051302/https://www.hdretrovision.com/240p/
 
-	std::string cur_region = VMManager::Internal::GetCurrentRegion();
+	std::string const cur_region = VMManager::Internal::GetCurrentRegion();
 
 	switch (gsVideoMode)
 	{
@@ -356,25 +382,37 @@ void UpdateVSyncRate(bool force)
 		{
 			case GS_VideoMode::Uninitialized: // SYSCALL instruction hasn't executed yet, give some temporary values.
 				if (gsIsInterlaced)
+				{
 					total_scanlines = (vertical_frequency == Pcsx2Config::GSOptions::DEFAULT_FRAME_RATE_PAL) ? SCANLINES_TOTAL_PAL_I : SCANLINES_TOTAL_NTSC_I;
+				}
 				else
+				{
 					total_scanlines = (vertical_frequency == Pcsx2Config::GSOptions::DEFAULT_FRAME_RATE_PAL) ? SCANLINES_TOTAL_PAL_NI : SCANLINES_TOTAL_NTSC_NI;
+				}
 				break;
 			case GS_VideoMode::PAL:
 			case GS_VideoMode::DVD_PAL:
 				custom = (EmuConfig.GS.FrameratePAL != Pcsx2Config::GSOptions::DEFAULT_FRAME_RATE_PAL);
 				if (gsIsInterlaced)
+				{
 					total_scanlines = SCANLINES_TOTAL_PAL_I;
+				}
 				else
+				{
 					total_scanlines = SCANLINES_TOTAL_PAL_NI;
+				}
 				break;
 			case GS_VideoMode::NTSC:
 			case GS_VideoMode::DVD_NTSC:
 				custom = (EmuConfig.GS.FramerateNTSC != Pcsx2Config::GSOptions::DEFAULT_FRAME_RATE_NTSC);
 				if (gsIsInterlaced)
+				{
 					total_scanlines = SCANLINES_TOTAL_NTSC_I;
+				}
 				else
+				{
 					total_scanlines = SCANLINES_TOTAL_NTSC_NI;
+				}
 				break;
 			case GS_VideoMode::SDTV_480P:
 			case GS_VideoMode::SDTV_576P:
@@ -389,9 +427,13 @@ void UpdateVSyncRate(bool force)
 			case GS_VideoMode::Unknown:
 			default:
 				if (gsIsInterlaced)
+				{
 					total_scanlines = SCANLINES_TOTAL_NTSC_I;
+				}
 				else
+				{
 					total_scanlines = SCANLINES_TOTAL_NTSC_NI;
+				}
 				Console.Error("PCSX2-Counters: Unknown video mode detected");
 				pxAssertMsg(false, "Unknown video mode detected via SetGsCrt");
 		}
@@ -400,24 +442,30 @@ void UpdateVSyncRate(bool force)
 
 		// NBA Jam 2004 PAL will fail to display 3D on the menu if this value isn't correct on reset.
 		if (video_mode_initialized && vSyncInfo.VideoMode != gsVideoMode)
+		{
 			CSRreg.FIELD = 1;
+		}
 
 		vSyncInfo.VideoMode = gsVideoMode;
 
-		vSyncInfoCalc(&vSyncInfo, frames_per_second, total_scanlines);
+		vSyncInfoCalc(frames_per_second, &vSyncInfo, total_scanlines);
 
 		if (video_mode_initialized)
+		{
 			Console.WriteLn(Color_Green, "UpdateVSyncRate: Mode Changed to %s.", ReportVideoMode());
+		}
 
 		if (custom && video_mode_initialized)
+		{
 			Console.WriteLn(Color_StrongGreen, "  ... with user configured refresh rate: %.02f Hz", vertical_frequency);
+		}
 
-		s32 hdiff = hsyncCounter.deltaCycles;
-		s32 vdiff = vsyncCounter.deltaCycles;
-		hsyncCounter.deltaCycles = (hsyncCounter.Mode == MODE_HBLANK) ? vSyncInfo.hBlank : vSyncInfo.hRender;
-		vsyncCounter.deltaCycles = (vsyncCounter.Mode == MODE_GSBLANK) ?
-		                               vSyncInfo.GSBlank :
-		                               ((vsyncCounter.Mode == MODE_VBLANK) ? vSyncInfo.Blank : vSyncInfo.Render);
+		s32 const hdiff = hsyncCounter.deltaCycles;
+		s32 const vdiff = vsyncCounter.deltaCycles;
+		hsyncCounter.deltaCycles = std::bit_cast<s32>((hsyncCounter.Mode == MODE_HBLANK) ? vSyncInfo.hBlank : vSyncInfo.hRender);
+		vsyncCounter.deltaCycles = std::bit_cast<s32>((vsyncCounter.Mode == MODE_GSBLANK) ?
+														  vSyncInfo.GSBlank :
+														  ((vsyncCounter.Mode == MODE_VBLANK) ? vSyncInfo.Blank : vSyncInfo.Render));
 
 		hsyncCounter.startCycle += hdiff - hsyncCounter.deltaCycles;
 		vsyncCounter.startCycle += vdiff - vsyncCounter.deltaCycles;
@@ -435,7 +483,7 @@ extern bool EnableFMV;
 
 static bool s_last_fmv_state = false;
 
-static __fi void DoFMVSwitch()
+static PCSX2_FORCE_INLINE void DoFMVSwitch()
 {
 	bool new_fmv_state = s_last_fmv_state;
 	if (EnableFMV)
@@ -446,7 +494,7 @@ static __fi void DoFMVSwitch()
 	}
 	else if (FMVstarted)
 	{
-		const int diff = cpuRegs.cycle - eecount_on_last_vdec;
+		const int diff = std::bit_cast<s32>(static_cast<u32>(cpuRegs.cycle - eecount_on_last_vdec));
 		if (diff > 60000000)
 		{
 			DevCon.WriteLn("FMV ended");
@@ -456,7 +504,9 @@ static __fi void DoFMVSwitch()
 	}
 
 	if (new_fmv_state == s_last_fmv_state)
+	{
 		return;
+	}
 
 	s_last_fmv_state = new_fmv_state;
 
@@ -488,7 +538,7 @@ static __fi void DoFMVSwitch()
 	}
 }
 
-static __fi void VSyncStart(u64 sCycle)
+static PCSX2_FORCE_INLINE void VSyncStart(u64 sCycle)
 {
 	// End-of-frame tasks.
 	DoFMVSwitch();
@@ -496,11 +546,18 @@ static __fi void VSyncStart(u64 sCycle)
 
 	// Don't bother throttling if we're going to pause.
 	if (!VMManager::Internal::IsExecutionInterrupted())
+	{
 		VMManager::Internal::Throttle(true);
+	}
 
 	if (!EmuConfig.GS.AdvancedFrameDisplay)
 	{
 		gsPostVsyncStart(); // MUST be after framelimit; doing so before causes funk with frame times!
+	}
+
+	if (DmaProfile::enabled)
+	{
+		DmaProfile::Vsync(g_FrameCount);
 	}
 
 	// Poll input after MTGS frame push, just in case it has to stall to catch up.
@@ -550,29 +607,39 @@ static __fi void VSyncStart(u64 sCycle)
 	// Bail out before the next frame starts if we're paused, or the CPU has changed.
 	// Need to re-check this, because we might've paused during the sleep time.
 	if (VMManager::Internal::IsExecutionInterrupted())
+	{
 		Cpu->ExitExecution();
+	}
 }
 
-static __fi void GSVSync()
+static PCSX2_FORCE_INLINE void GSVSync()
 {
 	// CSR is swapped and GS vBlank IRQ is triggered roughly 3.5 hblanks after VSync Start
 	if (GSSMODE1reg.SINT)
+	{
 		return;
+	}
 
 	if (IsProgressiveVideoMode())
+	{
 		CSRreg.SetField();
+	}
 	else
+	{
 		CSRreg.SwapField();
+	}
 
 	if (!CSRreg.VSINT)
 	{
 		CSRreg.VSINT = true;
 		if (!GSIMR.VSMSK)
+		{
 			gsIrq();
+		}
 	}
 }
 
-static __fi void VSyncEnd(u64 sCycle)
+static PCSX2_FORCE_INLINE void VSyncEnd(u64 sCycle)
 {
 	EECNT_LOG("    ================  EE COUNTER VSYNC END (frame: %d)  ================", g_FrameCount);
 	VMManager::Internal::Throttle(false);
@@ -601,15 +668,17 @@ static u32 hsc = 0;
 static int vblankinc = 0;
 #endif
 
-__fi void rcntUpdate_vSync()
+PCSX2_FORCE_INLINE void rcntUpdate_vSync()
 {
 	if (!cpuTestCycle(vsyncCounter.startCycle, vsyncCounter.deltaCycles))
+	{
 		return;
+	}
 
 	if (vsyncCounter.Mode == MODE_VBLANK)
 	{
 		vsyncCounter.startCycle += vSyncInfo.Blank;
-		vsyncCounter.deltaCycles = vSyncInfo.Render;
+		vsyncCounter.deltaCycles = std::bit_cast<s32>(vSyncInfo.Render);
 
 		VSyncEnd(vsyncCounter.startCycle);
 
@@ -621,26 +690,28 @@ __fi void rcntUpdate_vSync()
 
 		vsyncCounter.Mode = MODE_VBLANK;
 		// Don't set the start cycle, makes it easier to calculate the correct Vsync End time
-		vsyncCounter.deltaCycles = vSyncInfo.Blank;
+		vsyncCounter.deltaCycles = std::bit_cast<s32>(vSyncInfo.Blank);
 	}
 	else // VSYNC Start
 	{
 		vsyncCounter.startCycle += vSyncInfo.Render;
-		vsyncCounter.deltaCycles = vSyncInfo.GSBlank;
+		vsyncCounter.deltaCycles = std::bit_cast<s32>(vSyncInfo.GSBlank);
 
 		VSyncStart(vsyncCounter.startCycle);
 
 		vsyncCounter.Mode = MODE_GSBLANK;
 
 		// Accumulate hsync rounding errors:
-		hsyncCounter.deltaCycles += vSyncInfo.hSyncError;
+		hsyncCounter.deltaCycles = std::bit_cast<s32>(static_cast<u32>(hsyncCounter.deltaCycles) + vSyncInfo.hSyncError);
 
 #ifdef VSYNC_DEBUG
 		vblankinc++;
 		if (vblankinc > 1)
 		{
 			if (hsc != vSyncInfo.hScanlinesPerFrame)
+			{
 				Console.WriteLn(" ** vSync > Abnormal Scanline Count: %d", hsc);
+			}
 			hsc = 0;
 			vblankinc = 0;
 		}
@@ -648,10 +719,12 @@ __fi void rcntUpdate_vSync()
 	}
 }
 
-__fi void rcntUpdate_hScanline()
+PCSX2_FORCE_INLINE void rcntUpdate_hScanline()
 {
 	if (!cpuTestCycle(hsyncCounter.startCycle, hsyncCounter.deltaCycles))
+	{
 		return;
+	}
 
 	//iopEventAction = 1;
 	if (hsyncCounter.Mode == MODE_HBLANK)
@@ -659,7 +732,7 @@ __fi void rcntUpdate_hScanline()
 
 		// Setup the hRender's start and end cycle information:
 		hsyncCounter.startCycle += vSyncInfo.hBlank; // start  (absolute cycle value)
-		hsyncCounter.deltaCycles = vSyncInfo.hRender; // endpoint (delta from start value)
+		hsyncCounter.deltaCycles = std::bit_cast<s32>(vSyncInfo.hRender); // endpoint (delta from start value)
 		if (!GSSMODE1reg.SINT)
 		{
 			rcntEndGate(false, hsyncCounter.startCycle);
@@ -673,14 +746,16 @@ __fi void rcntUpdate_hScanline()
 
 		// set up the hblank's start and end cycle information:
 		hsyncCounter.startCycle += vSyncInfo.hRender; // start (absolute cycle value)
-		hsyncCounter.deltaCycles = vSyncInfo.hBlank;  // endpoint (delta from start value)
+		hsyncCounter.deltaCycles = std::bit_cast<s32>(vSyncInfo.hBlank); // endpoint (delta from start value)
 		if (!GSSMODE1reg.SINT)
 		{
 			if (!CSRreg.HSINT)
 			{
 				CSRreg.HSINT = true;
 				if (!GSIMR.HSMSK)
+				{
 					gsIrq();
+				}
 			}
 
 			rcntStartGate(false, hsyncCounter.startCycle);
@@ -695,10 +770,12 @@ __fi void rcntUpdate_hScanline()
 	}
 }
 
-static __fi void _cpuTestTarget(int i)
+static PCSX2_FORCE_INLINE void cpuTestTarget(int i)
 {
 	if (counters[i].count < counters[i].target)
+	{
 		return;
+	}
 
 	if (counters[i].mode.TargetInterrupt)
 	{
@@ -706,20 +783,26 @@ static __fi void _cpuTestTarget(int i)
 		if (!counters[i].mode.TargetReached)
 		{
 			counters[i].mode.TargetReached = 1;
-			hwIntcIrq(counters[i].interrupt);
+			hwIntcIrq(std::bit_cast<s32>(counters[i].interrupt));
 		}
 	}
 
 	if (counters[i].mode.ZeroReturn)
+	{
 		counters[i].count -= counters[i].target; // Reset on target
+	}
 	else
+	{
 		counters[i].target |= EECNT_FUTURE_TARGET; // OR with future target to prevent a retrigger
+	}
 }
 
-static __fi void _cpuTestOverflow(int i)
+static PCSX2_FORCE_INLINE void cpuTestOverflow(int i)
 {
 	if (counters[i].count <= 0xffff)
+	{
 		return;
+	}
 
 	if (counters[i].mode.OverflowInterrupt)
 	{
@@ -727,49 +810,58 @@ static __fi void _cpuTestOverflow(int i)
 		if (!counters[i].mode.OverflowReached)
 		{
 			counters[i].mode.OverflowReached = 1;
-			hwIntcIrq(counters[i].interrupt);
+			hwIntcIrq(std::bit_cast<s32>(counters[i].interrupt));
 		}
 	}
 
 	// wrap counter back around zero, and enable the future target:
 	counters[i].count -= 0x10000;
-	counters[i].target &= 0xffff;
+	counters[i].target &= 0xffffu;
 }
 
 
-__fi bool rcntCanCount(int i)
+PCSX2_FORCE_INLINE bool rcntCanCount(int i)
 {
 	if (!counters[i].mode.IsCounting)
+	{
 		return false;
+	}
 
 	if (!counters[i].mode.EnableGate)
+	{
 		return true;
+	}
 
 	// If we're in gate mode, we can only count if it's not both gated and counting on HBLANK or GateMode is not 0 (Count only when low) or the signal is low.
 	return ((counters[i].mode.GateSource == 0 && counters[i].mode.ClockSource != 3 && (hsyncCounter.Mode == MODE_HRENDER || counters[i].mode.GateMode != 0)) ||
 			(counters[i].mode.GateSource == 1 && (vsyncCounter.Mode == MODE_VRENDER || counters[i].mode.GateMode != 0)));
 }
 
-__fi void rcntSyncCounter(int i)
+PCSX2_FORCE_INLINE void rcntSyncCounter(int i)
 {
 	if (counters[i].mode.ClockSource != 0x3) // don't count hblank sources
 	{
 		const u32 change = (cpuRegs.cycle - counters[i].startCycle) / counters[i].rate;
-		counters[i].startCycle += change * counters[i].rate;
+		const u32 elapsedCycles = change * counters[i].rate;
+		counters[i].startCycle += elapsedCycles;
 
 		counters[i].startCycle &= ~((u64)counters[i].rate - 1);
 
 		if (rcntCanCount(i))
+		{
 			counters[i].count += change;
+		}
 	}
 	else
+	{
 		counters[i].startCycle = cpuRegs.cycle;
+	}
 }
 
 // forceinline note: this method is called from two locations, but one
 // of them is the interpreter, which doesn't count. ;)  So might as
 // well forceinline it!
-__fi void rcntUpdate()
+PCSX2_FORCE_INLINE void rcntUpdate()
 {
 	rcntUpdate_vSync();
 	// HBlank after as VSync can do error compensation
@@ -781,32 +873,38 @@ __fi void rcntUpdate()
 	{
 		rcntSyncCounter(i);
 
-		if (counters[i].mode.ClockSource == 0x3 || !rcntCanCount(i)) // don't count hblank sources
+		if (counters[i].mode.ClockSource == 0x3 || !rcntCanCount(i))
+		{ // don't count hblank sources
 			continue;
+		}
 
-		_cpuTestOverflow(i);
-		_cpuTestTarget(i);
+		cpuTestOverflow(i);
+		cpuTestTarget(i);
 	}
 
 	cpuRcntSet();
 }
 
-static __fi void _rcntSetGate(int index)
+static PCSX2_FORCE_INLINE void rcntSetGate(int index)
 {
 	if (counters[index].mode.EnableGate)
 	{
 		// If the Gate Source is hblank and the clock selection is also hblank
 		// the timer completely turns off (HW Tested).
 		if (!(counters[index].mode.GateSource == 0 && counters[index].mode.ClockSource == 3))
+		{
 			EECNT_LOG("EE Counter[%d] Using Gate!  Source=%s, Mode=%d.",
 				index, counters[index].mode.GateSource ? "vblank" : "hblank", counters[index].mode.GateMode);
+		}
 		else
+		{
 			EECNT_LOG("EE Counter[%d] GATE DISABLED because of hblank source.", index);
+		}
 	}
 }
 
 // mode - 0 means hblank source, 8 means vblank source.
-static __fi void rcntStartGate(bool isVblank, u64 sCycle)
+static PCSX2_FORCE_INLINE void rcntStartGate(bool isVblank, u64 sCycle)
 {
 	for (int i = 0; i < 4; i++)
 	{
@@ -818,15 +916,19 @@ static __fi void rcntStartGate(bool isVblank, u64 sCycle)
 			// Note: Target and overflow tests must be done here since they won't be done
 			// currectly by rcntUpdate (since it's not being scheduled for these counters)
 			counters[i].count += HBLANK_COUNTER_SPEED;
-			_cpuTestOverflow(i);
-			_cpuTestTarget(i);
+			cpuTestOverflow(i);
+			cpuTestTarget(i);
 		}
 
 		if (!counters[i].mode.EnableGate)
+		{
 			continue;
+		}
 
 		if ((!!counters[i].mode.GateSource) != isVblank)
+		{
 			continue;
+		}
 
 		switch (counters[i].mode.GateMode)
 		{
@@ -846,10 +948,12 @@ static __fi void rcntStartGate(bool isVblank, u64 sCycle)
 			case 0x3: // Reset on Vsync start and end
 				rcntSyncCounter(i);
 				counters[i].count = 0;
-				counters[i].target &= 0xffff;
+				counters[i].target &= 0xffffu;
 				counters[i].startCycle = sCycle & ~((u64)counters[i].rate - 1);
 				EECNT_LOG("EE Counter[%d] %s StartGate Type%d, count = %x", i,
 					isVblank ? "vblank" : "hblank", counters[i].mode.GateMode, counters[i].count);
+				break;
+			default:
 				break;
 		}
 	}
@@ -863,15 +967,19 @@ static __fi void rcntStartGate(bool isVblank, u64 sCycle)
 }
 
 // mode - 0 means hblank signal, 8 means vblank signal.
-static __fi void rcntEndGate(bool isVblank, u64 sCycle)
+static PCSX2_FORCE_INLINE void rcntEndGate(bool isVblank, u64 sCycle)
 {
 	for (int i = 0; i < 4; i++)
 	{
 		if (!counters[i].mode.EnableGate)
+		{
 			continue;
+		}
 
 		if ((!!counters[i].mode.GateSource) != isVblank)
+		{
 			continue;
+		}
 
 		switch (counters[i].mode.GateMode)
 		{
@@ -892,8 +1000,10 @@ static __fi void rcntEndGate(bool isVblank, u64 sCycle)
 				EECNT_LOG("EE Counter[%d]  %s EndGate Type%d, count = %x", i,
 					isVblank ? "vblank" : "hblank", counters[i].mode.GateMode, counters[i].count);
 				counters[i].count = 0;
-				counters[i].target &= 0xffff;
+				counters[i].target &= 0xffffu;
 				counters[i].startCycle = sCycle & ~(static_cast<u64>(counters[i].rate - 1));
+				break;
+			default:
 				break;
 		}
 	}
@@ -901,53 +1011,66 @@ static __fi void rcntEndGate(bool isVblank, u64 sCycle)
 	// rcntUpdate, since we're being called from there anyway.
 }
 
-static __fi void rcntWmode(int index, u32 value)
+static PCSX2_FORCE_INLINE void rcntWmode(int index, u32 value)
 {
 	rcntSyncCounter(index);
 
 	// Clear OverflowReached and TargetReached flags (0xc00 mask), but *only* if they are set to 1 in the
 	// given value.  (yes, the bits are cleared when written with '1's).
 
-	counters[index].modeval &= ~(value & 0xc00);
-	counters[index].modeval = (counters[index].modeval & 0xc00) | (value & 0x3ff);
+	counters[index].modeval &= ~(value & 0xc00u);
+	counters[index].modeval = (counters[index].modeval & 0xc00u) | (value & 0x3ffu);
 	EECNT_LOG("EE Counter[%d] writeMode = %x passed value=%x", index, counters[index].modeval, value);
 
-	switch (counters[index].mode.ClockSource) { //Clock rate divisers *2, they use BUSCLK speed not PS2CLK
-		case 0: counters[index].rate = 2; break;
-		case 1: counters[index].rate = 32; break;
-		case 2: counters[index].rate = 512; break;
-		case 3: counters[index].rate = vSyncInfo.hBlank+vSyncInfo.hRender; break;
+	switch (counters[index].mode.ClockSource)
+	{ //Clock rate divisers *2, they use BUSCLK speed not PS2CLK
+		case 0:
+			counters[index].rate = 2;
+			break;
+		case 1:
+			counters[index].rate = 32;
+			break;
+		case 2:
+			counters[index].rate = 512;
+			break;
+		case 3:
+			counters[index].rate = vSyncInfo.hBlank + vSyncInfo.hRender;
+			break;
+		default:
+			break;
 	}
 
 	// In case the rate has changed we need to set the start cycle to the previous tick.
 	counters[index].startCycle = cpuRegs.cycle & ~((u64)counters[index].rate - 1);
-	_rcntSetGate(index);
-	_rcntSet(index);
+	rcntSetGate(index);
+	rcntSet(index);
 }
 
-static __fi void rcntWcount(int index, u32 value)
+static PCSX2_FORCE_INLINE void rcntWcount(int index, u32 value)
 {
 	EECNT_LOG("EE Counter[%d] writeCount = %x,   oldcount=%x, target=%x", index, value, counters[index].count, counters[index].target);
 
 	// re-calculate the start cycle of the counter based on elapsed time since the last counter update:
 	rcntSyncCounter(index);
 
-	counters[index].count = value & 0xffff;
+	counters[index].count = value & 0xffffu;
 
 	// reset the target, and make sure we don't get a premature target.
-	counters[index].target &= 0xffff;
+	counters[index].target &= 0xffffu;
 
 	if (counters[index].count >= counters[index].target)
+	{
 		counters[index].target |= EECNT_FUTURE_TARGET;
+	}
 
-	_rcntSet(index);
+	rcntSet(index);
 }
 
-static __fi void rcntWtarget(int index, u32 value)
+static PCSX2_FORCE_INLINE void rcntWtarget(int index, u32 value)
 {
 	EECNT_LOG("EE Counter[%d] writeTarget = %x", index, value);
 
-	counters[index].target = value & 0xffff;
+	counters[index].target = value & 0xffffu;
 
 	// guard against premature (instant) targeting.
 	// If the target is behind the current count, set it up so that the counter must
@@ -956,18 +1079,20 @@ static __fi void rcntWtarget(int index, u32 value)
 	rcntSyncCounter(index);
 
 	if (counters[index].target <= counters[index].count)
+	{
 		counters[index].target |= EECNT_FUTURE_TARGET;
+	}
 
-	_rcntSet(index);
+	rcntSet(index);
 }
 
-static __fi void rcntWhold(int index, u32 value)
+static PCSX2_FORCE_INLINE void rcntWhold(int index, u32 value)
 {
 	EECNT_LOG("EE Counter[%d] Hold Write = %x", index, value);
 	counters[index].hold = value;
 }
 
-__fi u32 rcntRcount(int index)
+PCSX2_FORCE_INLINE u32 rcntRcount(int index)
 {
 	u32 ret;
 
@@ -981,39 +1106,55 @@ __fi u32 rcntRcount(int index)
 }
 
 template <uint page>
-__fi u16 rcntRead32(u32 mem)
+PCSX2_FORCE_INLINE u16 rcntRead32(u32 mem)
 {
 	// Important DevNote:
 	// Yes this uses a u16 return value on purpose!  The upper bits 16 of the counter registers
 	// are all fixed to 0, so we always truncate everything in these two pages using a u16
 	// return value! --air
 
-	switch( mem )
+	switch (mem)
 	{
-		case(RCNT0_COUNT):	return (u16)rcntRcount(0);
-		case(RCNT0_MODE):	return (u16)counters[0].modeval;
-		case(RCNT0_TARGET):	return (u16)counters[0].target;
-		case(RCNT0_HOLD):	return (u16)counters[0].hold;
+		case (RCNT0_COUNT):
+			return (u16)rcntRcount(0);
+		case (RCNT0_MODE):
+			return (u16)counters[0].modeval;
+		case (RCNT0_TARGET):
+			return (u16)counters[0].target;
+		case (RCNT0_HOLD):
+			return (u16)counters[0].hold;
 
-		case(RCNT1_COUNT):	return (u16)rcntRcount(1);
-		case(RCNT1_MODE):	return (u16)counters[1].modeval;
-		case(RCNT1_TARGET):	return (u16)counters[1].target;
-		case(RCNT1_HOLD):	return (u16)counters[1].hold;
+		case (RCNT1_COUNT):
+			return (u16)rcntRcount(1);
+		case (RCNT1_MODE):
+			return (u16)counters[1].modeval;
+		case (RCNT1_TARGET):
+			return (u16)counters[1].target;
+		case (RCNT1_HOLD):
+			return (u16)counters[1].hold;
 
-		case(RCNT2_COUNT):	return (u16)rcntRcount(2);
-		case(RCNT2_MODE):	return (u16)counters[2].modeval;
-		case(RCNT2_TARGET):	return (u16)counters[2].target;
+		case (RCNT2_COUNT):
+			return (u16)rcntRcount(2);
+		case (RCNT2_MODE):
+			return (u16)counters[2].modeval;
+		case (RCNT2_TARGET):
+			return (u16)counters[2].target;
 
-		case(RCNT3_COUNT):	return (u16)rcntRcount(3);
-		case(RCNT3_MODE):	return (u16)counters[3].modeval;
-		case(RCNT3_TARGET):	return (u16)counters[3].target;
+		case (RCNT3_COUNT):
+			return (u16)rcntRcount(3);
+		case (RCNT3_MODE):
+			return (u16)counters[3].modeval;
+		case (RCNT3_TARGET):
+			return (u16)counters[3].target;
+		default:
+			break;
 	}
 
 	return psHu16(mem);
 }
 
 template <uint page>
-__fi bool rcntWrite32(u32 mem, mem32_t& value)
+PCSX2_FORCE_INLINE bool rcntWrite32(u32 mem, mem32_t& value)
 {
 	pxAssume(mem >= RCNT0_COUNT && mem < 0x10002000);
 
@@ -1021,25 +1162,41 @@ __fi bool rcntWrite32(u32 mem, mem32_t& value)
 	// count, mode, target, and hold. This will allow for a simplified handler for register
 	// reads.
 
-	switch( mem )
+	switch (mem)
 	{
-		case(RCNT0_COUNT):	return rcntWcount(0, value),	false;
-		case(RCNT0_MODE):	return rcntWmode(0, value),		false;
-		case(RCNT0_TARGET):	return rcntWtarget(0, value),	false;
-		case(RCNT0_HOLD):	return rcntWhold(0, value),		false;
+		case (RCNT0_COUNT):
+			return rcntWcount(0, value), false;
+		case (RCNT0_MODE):
+			return rcntWmode(0, value), false;
+		case (RCNT0_TARGET):
+			return rcntWtarget(0, value), false;
+		case (RCNT0_HOLD):
+			return rcntWhold(0, value), false;
 
-		case(RCNT1_COUNT):	return rcntWcount(1, value),	false;
-		case(RCNT1_MODE):	return rcntWmode(1, value),		false;
-		case(RCNT1_TARGET):	return rcntWtarget(1, value),	false;
-		case(RCNT1_HOLD):	return rcntWhold(1, value),		false;
+		case (RCNT1_COUNT):
+			return rcntWcount(1, value), false;
+		case (RCNT1_MODE):
+			return rcntWmode(1, value), false;
+		case (RCNT1_TARGET):
+			return rcntWtarget(1, value), false;
+		case (RCNT1_HOLD):
+			return rcntWhold(1, value), false;
 
-		case(RCNT2_COUNT):	return rcntWcount(2, value),	false;
-		case(RCNT2_MODE):	return rcntWmode(2, value),		false;
-		case(RCNT2_TARGET):	return rcntWtarget(2, value),	false;
+		case (RCNT2_COUNT):
+			return rcntWcount(2, value), false;
+		case (RCNT2_MODE):
+			return rcntWmode(2, value), false;
+		case (RCNT2_TARGET):
+			return rcntWtarget(2, value), false;
 
-		case(RCNT3_COUNT):	return rcntWcount(3, value),	false;
-		case(RCNT3_MODE):	return rcntWmode(3, value),		false;
-		case(RCNT3_TARGET):	return rcntWtarget(3, value),	false;
+		case (RCNT3_COUNT):
+			return rcntWcount(3, value), false;
+		case (RCNT3_MODE):
+			return rcntWmode(3, value), false;
+		case (RCNT3_TARGET):
+			return rcntWtarget(3, value), false;
+		default:
+			break;
 	}
 
 	// unhandled .. do memory writeback.
@@ -1064,7 +1221,9 @@ bool SaveStateBase::rcntFreeze()
 	Freeze(gsIsInterlaced);
 
 	if (IsLoading())
+	{
 		cpuRcntSet();
+	}
 
 	return IsOkay();
 }

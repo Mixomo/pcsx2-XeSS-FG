@@ -23,7 +23,7 @@ namespace
 		void CloseDevice();
 
 	protected:
-		__fi bool IsOpen() const { return (m_stream != nullptr); }
+		PCSX2_FORCE_INLINE bool IsOpen() const { return (m_stream != nullptr); }
 
 		static void AudioCallback(void* userdata, SDL_AudioStream* stream, int additional_amount, int total_amount);
 

@@ -15,42 +15,48 @@
 ////////////////////////////////////////////////////////////////////////////////
 // Shared Register allocation flags (apply to X86, XMM, MMX, etc).
 
-#define MODE_READ        1
-#define MODE_WRITE       2
-#define MODE_CALLEESAVED  0x20 // can't flush reg to mem
-#define MODE_COP2 0x40 // don't allow using reserved VU registers
+constexpr u32 GprConstMask(u32 reg)
+{
+	return reg < 32u ? (1u << reg) : 0u;
+}
 
-#define PROCESS_EE_XMM 0x02
+#define MODE_READ 1u
+#define MODE_WRITE 2u
+#define MODE_CALLEESAVED 0x20u // can't flush reg to mem
+#define MODE_COP2 0x40u // don't allow using reserved VU registers
 
-#define PROCESS_EE_S 0x04 // S is valid, otherwise take from mem
-#define PROCESS_EE_T 0x08 // T is valid, otherwise take from mem
-#define PROCESS_EE_D 0x10 // D is valid, otherwise take from mem
+#define PROCESS_EE_XMM 0x02u
 
-#define PROCESS_EE_LO         0x40 // lo reg is valid
-#define PROCESS_EE_HI         0x80 // hi reg is valid
-#define PROCESS_EE_ACC        0x40 // acc reg is valid
+#define PROCESS_EE_S 0x04u // S is valid, otherwise take from mem
+#define PROCESS_EE_T 0x08u // T is valid, otherwise take from mem
+#define PROCESS_EE_D 0x10u // D is valid, otherwise take from mem
 
-#define EEREC_S    (((info) >>  8) & 0xf)
-#define EEREC_T    (((info) >> 12) & 0xf)
-#define EEREC_D    (((info) >> 16) & 0xf)
-#define EEREC_LO   (((info) >> 20) & 0xf)
-#define EEREC_HI   (((info) >> 24) & 0xf)
-#define EEREC_ACC  (((info) >> 20) & 0xf)
+#define PROCESS_EE_LO 0x40u // lo reg is valid
+#define PROCESS_EE_HI 0x80u // hi reg is valid
+#define PROCESS_EE_ACC 0x40u // acc reg is valid
 
-#define PROCESS_EE_SET_S(reg)   (((reg) <<  8) | PROCESS_EE_S)
-#define PROCESS_EE_SET_T(reg)   (((reg) << 12) | PROCESS_EE_T)
-#define PROCESS_EE_SET_D(reg)   (((reg) << 16) | PROCESS_EE_D)
-#define PROCESS_EE_SET_LO(reg)  (((reg) << 20) | PROCESS_EE_LO)
-#define PROCESS_EE_SET_HI(reg)  (((reg) << 24) | PROCESS_EE_HI)
-#define PROCESS_EE_SET_ACC(reg) (((reg) << 20) | PROCESS_EE_ACC)
+#define EEREC_S static_cast<int>((static_cast<u32>(info) >> 8u) & 0xfu)
+#define EEREC_T static_cast<int>((static_cast<u32>(info) >> 12u) & 0xfu)
+#define EEREC_D static_cast<int>((static_cast<u32>(info) >> 16u) & 0xfu)
+#define EEREC_LO static_cast<int>((static_cast<u32>(info) >> 20u) & 0xfu)
+#define EEREC_HI static_cast<int>((static_cast<u32>(info) >> 24u) & 0xfu)
+#define EEREC_ACC static_cast<int>((static_cast<u32>(info) >> 20u) & 0xfu)
+
+#define PROCESS_EE_SET_S(reg) ((static_cast<u32>(reg) << 8u) | PROCESS_EE_S)
+#define PROCESS_EE_SET_T(reg) ((static_cast<u32>(reg) << 12u) | PROCESS_EE_T)
+#define PROCESS_EE_SET_D(reg) ((static_cast<u32>(reg) << 16u) | PROCESS_EE_D)
+#define PROCESS_EE_SET_LO(reg) ((static_cast<u32>(reg) << 20u) | PROCESS_EE_LO)
+#define PROCESS_EE_SET_HI(reg) ((static_cast<u32>(reg) << 24u) | PROCESS_EE_HI)
+#define PROCESS_EE_SET_ACC(reg) ((static_cast<u32>(reg) << 20u) | PROCESS_EE_ACC)
 
 // special info not related to above flags
 #define PROCESS_CONSTS 1
 #define PROCESS_CONSTT 2
 
 // XMM caching helpers
-enum xmminfo : u16 
+enum xmminfo : u16
 {
+	XMMINFO_NONE = 0,
 	XMMINFO_READLO = 0x001,
 	XMMINFO_READHI = 0x002,
 	XMMINFO_WRITELO = 0x004,
@@ -69,10 +75,15 @@ enum xmminfo : u16
 	XMMINFO_NORENAME = 0x8000 // disables renaming of Rs to Rt in Rt = Rs op imm
 };
 
+constexpr xmminfo operator|(xmminfo lhs, xmminfo rhs)
+{
+	return static_cast<xmminfo>(static_cast<u32>(lhs) | static_cast<u32>(rhs));
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 //   X86 (32-bit) Register Allocation Tools
 
-enum x86type : u8 
+enum x86type : u8
 {
 	X86TYPE_TEMP = 0,
 	X86TYPE_GPR = 1,
@@ -120,15 +131,15 @@ bool mVUIsReservedCOP2(int hostreg);
 ////////////////////////////////////////////////////////////////////////////////
 //   XMM (128-bit) Register Allocation Tools
 
-#define XMMTYPE_TEMP   0 // has to be 0
+#define XMMTYPE_TEMP 0 // has to be 0
 #define XMMTYPE_GPRREG X86TYPE_GPR
-#define XMMTYPE_FPREG  6
-#define XMMTYPE_FPACC  7
-#define XMMTYPE_VFREG  8
+#define XMMTYPE_FPREG 6
+#define XMMTYPE_FPACC 7
+#define XMMTYPE_VFREG 8
 
 // lo and hi regs
-#define XMMGPR_LO  33
-#define XMMGPR_HI  32
+#define XMMGPR_LO 33
+#define XMMGPR_HI 32
 #define XMMFPU_ACC 32
 
 enum : int
@@ -192,19 +203,19 @@ void _flushXMMregs();
 // 3/ EEINST_LIVE* is cleared when register is written. And set again when register is read.
 // My guess: the purpose is to detect the usage hole in the flow
 
-#define EEINST_LIVE     1 // if var is ever used (read or write)
-#define EEINST_LASTUSE   8 // if var isn't written/read anymore
-#define EEINST_XMM    0x20 // var will be used in xmm ops
-#define EEINST_USED   0x40
+#define EEINST_LIVE 1U // if var is ever used (read or write)
+#define EEINST_LASTUSE 8U // if var isn't written/read anymore
+#define EEINST_XMM 0x20U // var will be used in xmm ops
+#define EEINST_USED 0x40U
 
-#define EEINST_COP2_DENORMALIZE_STATUS_FLAG 0x100
-#define EEINST_COP2_NORMALIZE_STATUS_FLAG 0x200
-#define EEINST_COP2_STATUS_FLAG 0x400
-#define EEINST_COP2_MAC_FLAG 0x800
-#define EEINST_COP2_CLIP_FLAG 0x1000
-#define EEINST_COP2_SYNC_VU0 0x2000
-#define EEINST_COP2_FINISH_VU0 0x4000
-#define EEINST_COP2_FLUSH_VU0_REGISTERS 0x8000
+#define EEINST_COP2_DENORMALIZE_STATUS_FLAG 0x100U
+#define EEINST_COP2_NORMALIZE_STATUS_FLAG 0x200U
+#define EEINST_COP2_STATUS_FLAG 0x400U
+#define EEINST_COP2_MAC_FLAG 0x800U
+#define EEINST_COP2_CLIP_FLAG 0x1000U
+#define EEINST_COP2_SYNC_VU0 0x2000U
+#define EEINST_COP2_FINISH_VU0 0x4000U
+#define EEINST_COP2_FLUSH_VU0_REGISTERS 0x8000U
 
 struct EEINST
 {
@@ -233,67 +244,67 @@ extern void _recFillRegister(EEINST& pinst, int type, int reg, int write);
 
 /// Returns true if the register is used later in the block, and this isn't the last instruction to use it.
 /// In other words, the register is worth keeping in a host register/caching it.
-static __fi bool EEINST_USEDTEST(u32 reg)
+static PCSX2_FORCE_INLINE bool EEINST_USEDTEST(u32 reg)
 {
 	return (g_pCurInstInfo->regs[reg] & (EEINST_USED | EEINST_LASTUSE)) == EEINST_USED;
 }
 
 /// Returns true if the register is used later in the block as an XMM/128-bit value.
-static __fi bool EEINST_XMMUSEDTEST(u32 reg)
+static PCSX2_FORCE_INLINE bool EEINST_XMMUSEDTEST(u32 reg)
 {
 	return (g_pCurInstInfo->regs[reg] & (EEINST_USED | EEINST_XMM | EEINST_LASTUSE)) == (EEINST_USED | EEINST_XMM);
 }
 
 /// Returns true if the specified VF register is used later in the block.
-static __fi bool EEINST_VFUSEDTEST(u32 reg)
+static PCSX2_FORCE_INLINE bool EEINST_VFUSEDTEST(u32 reg)
 {
 	return (g_pCurInstInfo->vfregs[reg] & (EEINST_USED | EEINST_LASTUSE)) == EEINST_USED;
 }
 
 /// Returns true if the specified VI register is used later in the block.
-static __fi bool EEINST_VIUSEDTEST(u32 reg)
+static PCSX2_FORCE_INLINE bool EEINST_VIUSEDTEST(u32 reg)
 {
 	return (g_pCurInstInfo->viregs[reg] & (EEINST_USED | EEINST_LASTUSE)) == EEINST_USED;
 }
 
 /// Returns true if the value should be computed/written back.
 /// Basically, this means it's either used before it's overwritten, or not overwritten by the end of the block.
-static __fi bool EEINST_LIVETEST(u32 reg)
+static PCSX2_FORCE_INLINE bool EEINST_LIVETEST(u32 reg)
 {
 	return EE_WRITE_DEAD_VALUES || ((g_pCurInstInfo->regs[reg] & EEINST_LIVE) != 0);
 }
 
 /// Returns true if the register can be renamed into another.
-static __fi bool EEINST_RENAMETEST(u32 reg)
+static PCSX2_FORCE_INLINE bool EEINST_RENAMETEST(u32 reg)
 {
 	return (reg == 0 || !EEINST_USEDTEST(reg) || !EEINST_LIVETEST(reg));
 }
 
-static __fi bool FPUINST_ISLIVE(u32 reg)   { return !!(g_pCurInstInfo->fpuregs[reg] & EEINST_LIVE); }
-static __fi bool FPUINST_LASTUSE(u32 reg)  { return !!(g_pCurInstInfo->fpuregs[reg] & EEINST_LASTUSE); }
+static PCSX2_FORCE_INLINE bool FPUINST_ISLIVE(u32 reg) { return !!(g_pCurInstInfo->fpuregs[reg] & EEINST_LIVE); }
+static PCSX2_FORCE_INLINE bool FPUINST_LASTUSE(u32 reg) { return !!(g_pCurInstInfo->fpuregs[reg] & EEINST_LASTUSE); }
 
 /// Returns true if the register is used later in the block, and this isn't the last instruction to use it.
 /// In other words, the register is worth keeping in a host register/caching it.
-static __fi bool FPUINST_USEDTEST(u32 reg)
+static PCSX2_FORCE_INLINE bool FPUINST_USEDTEST(u32 reg)
 {
 	return (g_pCurInstInfo->fpuregs[reg] & (EEINST_USED | EEINST_LASTUSE)) == EEINST_USED;
 }
 
 /// Returns true if the value should be computed/written back.
-static __fi bool FPUINST_LIVETEST(u32 reg)
+static PCSX2_FORCE_INLINE bool FPUINST_LIVETEST(u32 reg)
 {
 	return EE_WRITE_DEAD_VALUES || FPUINST_ISLIVE(reg);
 }
 
 /// Returns true if the register can be renamed into another.
-static __fi bool FPUINST_RENAMETEST(u32 reg)
+static PCSX2_FORCE_INLINE bool FPUINST_RENAMETEST(u32 reg)
 {
 	return (!EEINST_USEDTEST(reg) || !EEINST_LIVETEST(reg));
 }
 
 extern _xmmregs xmmregs[iREGCNT_XMM], s_saveXMMregs[iREGCNT_XMM];
 
-extern thread_local u8* j8Ptr[32];   // depreciated item.  use local u8* vars instead.
+extern thread_local u8* j8Ptr[32]; // depreciated item.  use local u8* vars instead.
 extern thread_local u32* j32Ptr[32]; // depreciated item.  use local u32* vars instead.
 
 extern u16 g_x86AllocCounter;
@@ -308,23 +319,22 @@ int _allocIfUsedFPUtoXMM(int fpureg, int mode);
 //////////////////////////////////////////////////////////////////////////
 // iFlushCall / _psxFlushCall Parameters
 
-#define FLUSH_NONE             0x000 // frees caller saved registers
-#define FLUSH_CONSTANT_REGS    0x001
-#define FLUSH_FLUSH_XMM        0x002
-#define FLUSH_FREE_XMM         0x004 // both flushes and frees
-#define FLUSH_ALL_X86          0x020 // flush x86
-#define FLUSH_FREE_TEMP_X86    0x040 // flush and free temporary x86 regs
+#define FLUSH_NONE 0x000 // frees caller saved registers
+#define FLUSH_CONSTANT_REGS 0x001
+#define FLUSH_FLUSH_XMM 0x002
+#define FLUSH_FREE_XMM 0x004 // both flushes and frees
+#define FLUSH_ALL_X86 0x020 // flush x86
+#define FLUSH_FREE_TEMP_X86 0x040 // flush and free temporary x86 regs
 #define FLUSH_FREE_NONTEMP_X86 0x080 // free all x86 regs, except temporary
-#define FLUSH_FREE_VU0         0x100 // free all vu0 related regs
-#define FLUSH_PC               0x200 // program counter
+#define FLUSH_FREE_VU0 0x100 // free all vu0 related regs
+#define FLUSH_PC 0x200 // program counter
 //#define FLUSH_CAUSE            0x000 // disabled for now: cause register, only the branch delay bit
-#define FLUSH_CODE             0x800 // opcode for interpreter
+#define FLUSH_CODE 0x800 // opcode for interpreter
 
-#define FLUSH_EVERYTHING   0x1ff
+#define FLUSH_EVERYTHING 0x1ff
 //#define FLUSH_EXCEPTION		0x1ff   // will probably do this totally differently actually
-#define FLUSH_INTERPRETER  0xfff
+#define FLUSH_INTERPRETER 0xfff
 #define FLUSH_FULLVTLB 0x000
 
 // no freeing, used when callee won't destroy xmm regs
 #define FLUSH_NODESTROY (FLUSH_CONSTANT_REGS | FLUSH_FLUSH_XMM | FLUSH_ALL_X86)
-

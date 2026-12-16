@@ -155,7 +155,7 @@ namespace ImGuiManager
 	static void DrawIndicatorsOverlay(float& position_y, float scale, float margin, float spacing);
 } // namespace ImGuiManager
 
-__ri void ImGuiManager::FormatProcessorStat(SmallStringBase& text, double usage, double time)
+PCSX2_RELEASE_INLINE void ImGuiManager::FormatProcessorStat(SmallStringBase& text, double usage, double time)
 {
 	// Some values, such as GPU (and even CPU to some extent) can be out of phase with the wall clock,
 	// which the processor time is divided by to get a utilization percentage. Let's clamp it at 100%,
@@ -166,13 +166,13 @@ __ri void ImGuiManager::FormatProcessorStat(SmallStringBase& text, double usage,
 		text.append_format("{:.1f}% ({:.2f}ms)", usage, time);
 }
 
-__ri void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, float margin, float spacing)
+PCSX2_RELEASE_INLINE void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, float margin, float spacing)
 {
 	const float shadow_offset = std::ceil(scale);
 
 	ImFont* const osd_font = ImGuiManager::GetOSDFont();
 	const float font_size = ImGuiManager::GetFontSizeStandard();
-	const float line_height = ImGuiFullscreen::GetLineHeight({ osd_font, font_size });
+	const float line_height = ImGuiFullscreen::GetLineHeight({osd_font, font_size});
 
 	ImDrawList* dl = ImGui::GetBackgroundDrawList();
 	ImVec2 text_size;
@@ -210,8 +210,7 @@ __ri void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, f
 		const bool __bold_osd = GSConfig.OsdBoldText; \
 		dl->AddText(font, size, ImVec2(text_pos.x + shadow_offset, text_pos.y + shadow_offset), IM_COL32(0, 0, 0, 100), (text)); \
 		dl->AddText(font, size, text_pos, color, (text)); \
-		const auto __is_all_digits = [](const char* __begin, const char* __end) -> bool \
-		{ \
+		const auto __is_all_digits = [](const char* __begin, const char* __end) -> bool { \
 			for (const char* __c = __begin; __c < __end; __c++) \
 			{ \
 				if (!std::isdigit(static_cast<unsigned char>(*__c))) \
@@ -219,8 +218,7 @@ __ri void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, f
 			} \
 			return true; \
 		}; \
-		const auto __is_all_alpha = [](const char* __begin, const char* __end) -> bool \
-		{ \
+		const auto __is_all_alpha = [](const char* __begin, const char* __end) -> bool { \
 			for (const char* __c = __begin; __c < __end; __c++) \
 			{ \
 				if (!std::isalpha(static_cast<unsigned char>(*__c))) \
@@ -264,7 +262,7 @@ __ri void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, f
 							__x++; \
 						const bool __has_resolution_prefix = \
 							(__x > __p && (__x + 1) < __first_space && \
-							__is_all_digits(__p, __x) && __is_all_digits(__x + 1, __first_space)); \
+								__is_all_digits(__p, __x) && __is_all_digits(__x + 1, __first_space)); \
 						if (__has_resolution_prefix && (__first_space + 1) < __seg_end) \
 						{ \
 							__label_begin = __first_space + 1; \
@@ -824,7 +822,7 @@ __ri void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, f
 #undef DRAW_LINE
 }
 
-__ri void ImGuiManager::DrawShaderCompileIndicator(float scale, float margin, float spacing)
+PCSX2_RELEASE_INLINE void ImGuiManager::DrawShaderCompileIndicator(float scale, float margin, float spacing)
 {
 	static bool s_indicator_was_visible = false;
 	static double s_indicator_fade_in_start = 0.0;
@@ -899,7 +897,7 @@ __ri void ImGuiManager::DrawShaderCompileIndicator(float scale, float margin, fl
 	dl->PathStroke(text_col, thickness, false);
 }
 
-__ri void ImGuiManager::DrawSettingsOverlay(float scale, float margin, float spacing)
+PCSX2_RELEASE_INLINE void ImGuiManager::DrawSettingsOverlay(float scale, float margin, float spacing)
 {
 	if (!GSConfig.OsdShowSettings ||
 		FullscreenUI::HasActiveWindow())
@@ -1066,7 +1064,7 @@ __ri void ImGuiManager::DrawSettingsOverlay(float scale, float margin, float spa
 	}
 }
 
-__ri void ImGuiManager::DrawInputsOverlay(float scale, float margin, float spacing)
+PCSX2_RELEASE_INLINE void ImGuiManager::DrawInputsOverlay(float scale, float margin, float spacing)
 {
 	// Technically this is racing the CPU thread.. but it doesn't really matter, at worst, the inputs get displayed onscreen late.
 	if (!GSConfig.OsdShowInputs ||
@@ -1076,7 +1074,7 @@ __ri void ImGuiManager::DrawInputsOverlay(float scale, float margin, float spaci
 	const float shadow_offset = std::ceil(scale);
 	ImFont* const font = ImGuiManager::GetStandardFont();
 	const float font_size = ImGuiManager::GetFontSizeStandard();
-	const float line_height = ImGuiFullscreen::GetLineHeight({ font, font_size });
+	const float line_height = ImGuiFullscreen::GetLineHeight({font, font_size});
 
 	static constexpr u32 text_color = IM_COL32(0xff, 0xff, 0xff, 255);
 	static constexpr u32 shadow_color = IM_COL32(0x00, 0x00, 0x00, 100);
@@ -1228,7 +1226,7 @@ __ri void ImGuiManager::DrawInputsOverlay(float scale, float margin, float spaci
 	}
 }
 
-__ri void ImGuiManager::DrawInputRecordingOverlay(float& position_y, float scale, float margin, float spacing)
+PCSX2_RELEASE_INLINE void ImGuiManager::DrawInputRecordingOverlay(float& position_y, float scale, float margin, float spacing)
 {
 	if (!GSConfig.OsdShowInputRec ||
 		!g_InputRecording.isActive() ||
@@ -1274,7 +1272,7 @@ __ri void ImGuiManager::DrawInputRecordingOverlay(float& position_y, float scale
 #undef DRAW_LINE
 }
 
-__ri void ImGuiManager::DrawVideoCaptureOverlay(float& position_y, float scale, float margin, float spacing)
+PCSX2_RELEASE_INLINE void ImGuiManager::DrawVideoCaptureOverlay(float& position_y, float scale, float margin, float spacing)
 {
 	if (!GSConfig.OsdShowVideoCapture ||
 		!GSCapture::IsCapturing() ||
@@ -1311,7 +1309,7 @@ __ri void ImGuiManager::DrawVideoCaptureOverlay(float& position_y, float scale, 
 	position_y += std::max(icon_size.y, text_size.y) + spacing;
 }
 
-__ri void ImGuiManager::DrawTextureReplacementsOverlay(float& position_y, float scale, float margin, float spacing)
+PCSX2_RELEASE_INLINE void ImGuiManager::DrawTextureReplacementsOverlay(float& position_y, float scale, float margin, float spacing)
 {
 	if (!GSConfig.OsdShowTextureReplacements ||
 		FullscreenUI::HasActiveWindow())
@@ -1351,7 +1349,7 @@ __ri void ImGuiManager::DrawTextureReplacementsOverlay(float& position_y, float 
 	position_y += text_size.y + spacing;
 }
 
-__ri void ImGuiManager::DrawIndicatorsOverlay(float& position_y, float scale, float margin, float spacing)
+PCSX2_RELEASE_INLINE void ImGuiManager::DrawIndicatorsOverlay(float& position_y, float scale, float margin, float spacing)
 {
 	if (!GSConfig.OsdShowIndicators ||
 		FullscreenUI::HasActiveWindow())
@@ -1367,42 +1365,42 @@ __ri void ImGuiManager::DrawIndicatorsOverlay(float& position_y, float scale, fl
 	ImVec2 text_size;
 
 	text.reserve(64);
-	#define DRAW_LINE(font, size, text, color) \
-		do \
-		{ \
-			text_size = font->CalcTextSizeA(size, std::numeric_limits<float>::max(), -1.0f, (text), nullptr, nullptr); \
-			dl->AddText(font, size, \
-				ImVec2(GetWindowWidth() - margin - text_size.x + shadow_offset, position_y + shadow_offset), \
-				IM_COL32(0, 0, 0, 100), (text)); \
-			dl->AddText(font, size, ImVec2(GetWindowWidth() - margin - text_size.x, position_y), color, (text)); \
-			position_y += text_size.y + spacing; \
-		} while (0)
+#define DRAW_LINE(font, size, text, color) \
+	do \
+	{ \
+		text_size = font->CalcTextSizeA(size, std::numeric_limits<float>::max(), -1.0f, (text), nullptr, nullptr); \
+		dl->AddText(font, size, \
+			ImVec2(GetWindowWidth() - margin - text_size.x + shadow_offset, position_y + shadow_offset), \
+			IM_COL32(0, 0, 0, 100), (text)); \
+		dl->AddText(font, size, ImVec2(GetWindowWidth() - margin - text_size.x, position_y), color, (text)); \
+		position_y += text_size.y + spacing; \
+	} while (0)
 
-		if (VMManager::GetState() != VMState::Paused)
+	if (VMManager::GetState() != VMState::Paused)
+	{
+		// Draw Speed indicator
+		const float target_speed = VMManager::GetTargetSpeed();
+		const bool is_normal_speed = (target_speed == EmuConfig.EmulationSpeed.NominalScalar ||
+									  VMManager::IsTargetSpeedAdjustedToHost());
+		if (!is_normal_speed)
 		{
-			// Draw Speed indicator
-			const float target_speed = VMManager::GetTargetSpeed();
-			const bool is_normal_speed = (target_speed == EmuConfig.EmulationSpeed.NominalScalar ||
-										  VMManager::IsTargetSpeedAdjustedToHost());
-			if (!is_normal_speed)
-			{
-				if (target_speed == EmuConfig.EmulationSpeed.SlomoScalar) // Slow-Motion
-					s_speed_icon = ICON_PF_SLOW_MOTION;
-				else if (target_speed == EmuConfig.EmulationSpeed.TurboScalar) // Turbo
-					s_speed_icon = ICON_FA_FORWARD_FAST;
-				else // Unlimited
-					s_speed_icon = ICON_FA_FORWARD;
+			if (target_speed == EmuConfig.EmulationSpeed.SlomoScalar) // Slow-Motion
+				s_speed_icon = ICON_PF_SLOW_MOTION;
+			else if (target_speed == EmuConfig.EmulationSpeed.TurboScalar) // Turbo
+				s_speed_icon = ICON_FA_FORWARD_FAST;
+			else // Unlimited
+				s_speed_icon = ICON_FA_FORWARD;
 
-				DRAW_LINE(osd_font, font_size, s_speed_icon, white_color);
-			}
+			DRAW_LINE(osd_font, font_size, s_speed_icon, white_color);
 		}
-		else
-		{
-			// Draw Pause indicator
-			const TinyString pause_msg = TinyString::from_format(TRANSLATE_FS("ImGuiOverlays", "{} Paused"), ICON_FA_PAUSE);
-			DRAW_LINE(osd_font, font_size, pause_msg, white_color);
-		}
-		#undef DRAW_LINE
+	}
+	else
+	{
+		// Draw Pause indicator
+		const TinyString pause_msg = TinyString::from_format(TRANSLATE_FS("ImGuiOverlays", "{} Paused"), ICON_FA_PAUSE);
+		DRAW_LINE(osd_font, font_size, pause_msg, white_color);
+	}
+#undef DRAW_LINE
 }
 
 namespace SaveStateSelectorUI
@@ -1612,14 +1610,16 @@ void SaveStateSelectorUI::InitializeListEntry(const std::string& serial, u32 crc
 	li->summary = GetSaveStateTimestampSummary(sd.ModificationTime);
 	li->filename = Path::GetFileName(path);
 
-	u32 screenshot_width, screenshot_height;
-	std::vector<u32> screenshot_pixels;
-	if (SaveState_ReadScreenshot(path, &screenshot_width, &screenshot_height, &screenshot_pixels))
+	const std::optional<SaveStateScreenshotData> screenshot = SaveState_ReadScreenshot(path);
+	if (screenshot.has_value())
 	{
+		const int screenshot_width = static_cast<int>(screenshot->width);
+		const int screenshot_height = static_cast<int>(screenshot->height);
+		const int screenshot_pitch = static_cast<int>(sizeof(u32) * static_cast<size_t>(screenshot->width));
 		li->preview_texture =
 			std::unique_ptr<GSTexture>(g_gs_device->CreateTexture(screenshot_width, screenshot_height, 1, GSTexture::Format::Color));
 		if (!li->preview_texture || !li->preview_texture->Update(GSVector4i(0, 0, screenshot_width, screenshot_height),
-										screenshot_pixels.data(), sizeof(u32) * screenshot_width))
+										screenshot->pixels.data(), screenshot_pitch))
 		{
 			Console.Error("Failed to upload save state image to GPU");
 			if (li->preview_texture)

@@ -23,14 +23,14 @@
 // the LOCK prefix.  The prefix works on single core CPUs fine (but is slow), but not
 // having the LOCK prefix is very bad indeed.
 
-__forceinline void Threading::Timeslice()
+PCSX2_FORCE_INLINE void Threading::Timeslice()
 {
 	sched_yield();
 }
 
 // For use in spin/wait loops, acts as a hint to Intel CPUs and should, in theory
 // improve performance and reduce cpu power consumption.
-__forceinline void Threading::SpinWait()
+PCSX2_FORCE_INLINE void Threading::SpinWait()
 {
 	// If this doesn't compile you can just comment it out (it only serves as a
 	// performance hint and isn't required).
@@ -41,13 +41,13 @@ __forceinline void Threading::SpinWait()
 #endif
 }
 
-__forceinline void Threading::EnableHiresScheduler()
+PCSX2_FORCE_INLINE void Threading::EnableHiresScheduler()
 {
 	// Darwin has customizable schedulers, see xnu/osfmk/man. Not
 	// implemented yet though (and not sure if useful for pcsx2).
 }
 
-__forceinline void Threading::DisableHiresScheduler()
+PCSX2_FORCE_INLINE void Threading::DisableHiresScheduler()
 {
 	// see EnableHiresScheduler()
 }
@@ -77,9 +77,9 @@ static u64 getthreadtime(thread_port_t thread)
 
 	// add system and user time
 	return (u64)info.user_time.seconds * (u64)1e6 +
-		   (u64)info.user_time.microseconds +
-		   (u64)info.system_time.seconds * (u64)1e6 +
-		   (u64)info.system_time.microseconds;
+	       (u64)info.user_time.microseconds +
+	       (u64)info.system_time.seconds * (u64)1e6 +
+	       (u64)info.system_time.microseconds;
 }
 
 // Returns the current timestamp (not relative to a real world clock) in microseconds

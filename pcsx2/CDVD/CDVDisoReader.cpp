@@ -55,6 +55,25 @@ static bool ISOopen(std::string filename, Error* error)
 	return true;
 }
 
+void CDVDSetImageReadProfiling(bool enabled)
+{
+	if (CDVD == &CDVDapi_Iso && iso.IsOpened())
+	{
+		iso.SetReadProfiling(enabled);
+	}
+}
+
+bool CDVDIsImageSectorCached(u32 sector)
+{
+	return CDVD == &CDVDapi_Iso && iso.IsOpened() && iso.IsSectorCached(sector);
+}
+
+void CDVDStartBackgroundPrecache()
+{
+	if (CDVD == &CDVDapi_Iso && iso.IsOpened())
+		iso.StartBackgroundPrecache();
+}
+
 static bool ISOprecache(ProgressCallback* progress, Error* error)
 {
 	return iso.Precache(progress, error);
@@ -107,11 +126,11 @@ static s32 ISOgetTD(u8 Track, cdvdTD* Buffer)
 	return 0;
 }
 
-static bool testForPrimaryVolumeDescriptor(const std::array<u8, CD_FRAMESIZE_RAW>& buffer)
+static bool testForPrimaryVolumeDescriptor(const std::array<u8, 2048>& buffer)
 {
 	const std::array<u8, 6> identifier = {1, 'C', 'D', '0', '0', '1'};
 
-	return std::equal(identifier.begin(), identifier.end(), buffer.begin() + iso.GetBlockOffset());
+	return std::equal(identifier.begin(), identifier.end(), buffer.begin());
 }
 
 static void FindLayer1Start()
@@ -121,10 +140,13 @@ static void FindLayer1Start()
 
 	layer1searched = true;
 
-	std::array<u8, CD_FRAMESIZE_RAW> buffer;
+	std::array<u8, 2048> buffer;
 
 	// The ISO9660 primary volume descriptor for layer 0 is located at sector 16
-	iso.ReadSync(buffer.data(), 16);
+	if (iso.ReadSector(buffer.data(), 16, CDVD_MODE_2048) < 0)
+	{
+		return;
+	}
 	if (!testForPrimaryVolumeDescriptor(buffer))
 	{
 		Console.Error("isoFile: Invalid layer0 Primary Volume Descriptor");
@@ -133,8 +155,8 @@ static void FindLayer1Start()
 
 	// The volume space size (sector count) is located at bytes 80-87 - 80-83
 	// is the little endian size, 84-87 is the big endian size.
-	const int offset = iso.GetBlockOffset();
-	uint blockresult = buffer[offset + 80] + (buffer[offset + 81] << 8) + (buffer[offset + 82] << 16) + (buffer[offset + 83] << 24);
+	const u32 blockresult = buffer[80] | (static_cast<u32>(buffer[81]) << 8) |
+	                        (static_cast<u32>(buffer[82]) << 16) | (static_cast<u32>(buffer[83]) << 24);
 
 	// If the ISO sector count is larger than the volume size, then we should
 	// have a dual layer DVD. Layer 1 is on a different volume.
@@ -142,7 +164,7 @@ static void FindLayer1Start()
 	{
 		// The layer 1 start LSN contains the primary volume descriptor for layer 1.
 		// The check might be a bit unnecessary though.
-		if (iso.ReadSync(buffer.data(), blockresult) == -1)
+		if (iso.ReadSector(buffer.data(), blockresult, CDVD_MODE_2048) < 0)
 			return;
 
 		if (!testForPrimaryVolumeDescriptor(buffer))
@@ -178,10 +200,10 @@ static s32 ISOgetDiskType()
 	return cdtype;
 }
 
-static s32 ISOgetTOC(void* toc)
+static CdvdTocSize ISOgetTOC(CdvdTocBuffer tocBuff)
 {
+	CdvdTocSize written;
 	u8 type = ISOgetDiskType();
-	u8* tocBuff = (u8*)toc;
 
 	//CDVD_LOG("CDVDgetTOC\n");
 
@@ -189,7 +211,8 @@ static s32 ISOgetTOC(void* toc)
 	{
 		// get dvd structure format
 		// scsi command 0x43
-		memset(tocBuff, 0, 2048);
+		std::memset(tocBuff.data(), 0, tocBuff.size());
+		written = CdvdTocSize::Dvd;
 
 		FindLayer1Start();
 
@@ -227,7 +250,6 @@ static s32 ISOgetTOC(void* toc)
 			tocBuff[21] = (maxlsn >> 16) & 0xff;
 			tocBuff[22] = (maxlsn >> 8) & 0xff;
 			tocBuff[23] = (maxlsn >> 0) & 0xff;
-			return 0;
 		}
 		else
 		{
@@ -267,7 +289,8 @@ static s32 ISOgetTOC(void* toc)
 		s32 i, err;
 		cdvdTN diskInfo;
 		cdvdTD trackInfo;
-		memset(tocBuff, 0, 1024);
+		std::memset(tocBuff.data(), 0, static_cast<size_t>(CdvdTocSize::Cd));
+		written = CdvdTocSize::Cd;
 		if (ISOgetTN(&diskInfo) == -1)
 		{
 			diskInfo.etrack = 0;
@@ -307,60 +330,23 @@ static s32 ISOgetTOC(void* toc)
 		}
 	}
 	else
-		return -1;
-
-	return 0;
+	{
+		return CdvdTocSize::None;
+	}
+	return written;
 }
 
 static s32 ISOreadSector(u8* tempbuffer, u32 lsn, int mode)
 {
-	static u8 cdbuffer[CD_FRAMESIZE_RAW] = {0};
-
-	int _lsn = lsn;
-
-	if (_lsn < 0)
-		lsn = iso.GetBlockCount() + _lsn;
+	if (static_cast<s32>(lsn) < 0)
+	{
+		lsn += iso.GetBlockCount();
+	}
 	if (lsn >= iso.GetBlockCount())
+	{
 		return -1;
-
-	if (mode == CDVD_MODE_2352)
-	{
-		iso.ReadSync(tempbuffer, lsn);
-		return 0;
 	}
-
-	iso.ReadSync(cdbuffer, lsn);
-
-
-	u8* pbuffer = cdbuffer;
-	int psize = 0;
-
-	switch (mode)
-	{
-			//case CDVD_MODE_2352:
-			// Unreachable due to shortcut above.
-			//	pxAssume(false);
-			//	break;
-
-		case CDVD_MODE_2340:
-			pbuffer += 12;
-			psize = 2340;
-			break;
-		case CDVD_MODE_2328:
-			pbuffer += 24;
-			psize = 2328;
-			break;
-		case CDVD_MODE_2048:
-			pbuffer += 24;
-			psize = 2048;
-			break;
-
-			jNO_DEFAULT
-	}
-
-	memcpy(tempbuffer, pbuffer, psize);
-
-	return 0;
+	return iso.ReadSector(tempbuffer, lsn, static_cast<u32>(mode));
 }
 
 static s32 ISOreadTrack(u32 lsn, int mode)

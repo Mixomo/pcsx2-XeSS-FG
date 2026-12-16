@@ -9,7 +9,7 @@
 /// Contains the information required to create a graphics context in a window.
 struct WindowInfo
 {
-	enum class Type
+	enum class Type : u8
 	{
 		Surfaceless,
 		Win32,
@@ -43,5 +43,5 @@ struct WindowInfo
 	float surface_refresh_rate = 0.0f;
 
 	/// Returns the host's refresh rate for the given window, if available.
-	static std::optional<float> QueryRefreshRateForWindow(const WindowInfo& wi);
+	[[nodiscard]] static std::optional<float> QueryRefreshRateForWindow(const WindowInfo& window_info);
 };

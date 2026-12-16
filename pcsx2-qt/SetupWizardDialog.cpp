@@ -191,13 +191,13 @@ void SetupWizardDialog::setupLanguagePage()
 		InterfaceSettingsWidget::THEME_NAMES, InterfaceSettingsWidget::THEME_VALUES, QtHost::GetDefaultThemeName(), "InterfaceSettingsWidget");
 	connect(m_ui.theme, &QComboBox::currentIndexChanged, this, &SetupWizardDialog::themeChanged);
 
-	for (const std::pair<QString, QString>& it : QtHost::GetAvailableLanguageList())
+	for (const QtHost::AvailableLanguage& it : QtHost::GetAvailableLanguageList())
 	{
-		QIcon flag_icon = QtUtils::GetFlagIconForLanguage(it.second);
+		const QIcon flag_icon = QtUtils::GetFlagIconForLanguage(it.code);
 		if (!flag_icon.isNull())
-			m_ui.language->addItem(flag_icon, it.first, it.second);
+			m_ui.language->addItem(flag_icon, it.display_name, it.code);
 		else
-			m_ui.language->addItem(it.first, it.second);
+			m_ui.language->addItem(it.display_name, it.code);
 	}
 	SettingWidgetBinder::BindWidgetToStringSetting(
 		nullptr, m_ui.language, "UI", "Language", QtHost::GetDefaultLanguage());
@@ -239,8 +239,11 @@ void SetupWizardDialog::refreshBiosList()
 	BIOSSettingsWidget::populateList(m_ui.biosList, m_ui.biosSearchDirectory->text().toStdString());
 }
 
-void SetupWizardDialog::biosListItemChanged(const QTreeWidgetItem* current, const QTreeWidgetItem* previous)
+void SetupWizardDialog::biosListItemChanged(const QTreeWidgetItem* current, const QTreeWidgetItem*)
 {
+	if (!current)
+		return;
+
 	Host::SetBaseStringSettingValue("Filenames", "BIOS", current->text(0).toUtf8().constData());
 	Host::CommitBaseSettingChanges();
 	g_emu_thread->applySettings();
@@ -290,12 +293,12 @@ void SetupWizardDialog::onDirectoryListSelectionChanged()
 
 void SetupWizardDialog::onAddSearchDirectoryButtonClicked()
 {
-	QString dir = QDir::toNativeSeparators(QFileDialog::getExistingDirectory(this, tr("Select Search Directory")));
+	const QString dir = QDir::toNativeSeparators(QFileDialog::getExistingDirectory(this, tr("Select Search Directory")));
 
 	if (dir.isEmpty())
 		return;
 
-	QMessageBox::StandardButton selection = QMessageBox::question(this, tr("Scan Recursively?"),
+	const QMessageBox::StandardButton selection = QMessageBox::question(this, tr("Scan Recursively?"),
 		tr("Would you like to scan the directory \"%1\" recursively?\n\nScanning recursively takes "
 		   "more time, but will identify files in subdirectories.")
 			.arg(dir),
@@ -314,7 +317,7 @@ void SetupWizardDialog::onAddSearchDirectoryButtonClicked()
 void SetupWizardDialog::onRemoveSearchDirectoryButtonClicked()
 {
 	const int row = m_ui.searchDirectoryList->currentRow();
-	std::unique_ptr<QTableWidgetItem> item((row >= 0) ? m_ui.searchDirectoryList->takeItem(row, 0) : nullptr);
+	const std::unique_ptr<QTableWidgetItem> item((row >= 0) ? m_ui.searchDirectoryList->takeItem(row, 0) : nullptr);
 	if (!item)
 		return;
 
@@ -336,7 +339,7 @@ void SetupWizardDialog::addPathToTable(const std::string& path, bool recursive)
 
 	QTableWidgetItem* item = new QTableWidgetItem();
 	item->setText(QString::fromStdString(path));
-	item->setFlags(item->flags() & ~(Qt::ItemIsEditable));
+	item->setFlags(item->flags() & ~Qt::ItemFlags(Qt::ItemIsEditable));
 	m_ui.searchDirectoryList->setItem(row, 0, item);
 
 	QCheckBox* cb = new QCheckBox(m_ui.searchDirectoryList);
@@ -361,7 +364,7 @@ void SetupWizardDialog::addPathToTable(const std::string& path, bool recursive)
 
 void SetupWizardDialog::refreshDirectoryList()
 {
-	QSignalBlocker sb(m_ui.searchDirectoryList);
+	const QSignalBlocker sb(m_ui.searchDirectoryList);
 	while (m_ui.searchDirectoryList->rowCount() > 0)
 		m_ui.searchDirectoryList->removeRow(0);
 
@@ -402,8 +405,8 @@ void SetupWizardDialog::setupControllerPage()
 		const std::string section = fmt::format("Pad{}", port + 1);
 		const PadWidgets& w = pad_widgets[port];
 
-		for (const auto& [name, display_name] : Pad::GetControllerTypeNames())
-			w.type_combo->addItem(QString::fromUtf8(display_name), QString::fromUtf8(name));
+		for (const std::pair<const char*, const char*>& controller : Pad::GetControllerTypeNames())
+			w.type_combo->addItem(QString::fromUtf8(controller.second), QString::fromUtf8(controller.first));
 		ControllerSettingWidgetBinder::BindWidgetToInputProfileString(
 			nullptr, w.type_combo, section, "Type", Pad::GetControllerInfo(Pad::GetDefaultPadType(port))->name);
 
@@ -500,13 +503,13 @@ void SetupWizardDialog::onRetroAchievementsLoginLogoutPressed()
 	if (!m_ui.raEnableAchievements->isChecked() &&
 		Host::GetBaseBoolSettingValue("Achievements", "Enabled", false))
 	{
-		QSignalBlocker sb(m_ui.raEnableAchievements);
+		const QSignalBlocker sb(m_ui.raEnableAchievements);
 		m_ui.raEnableAchievements->setChecked(true);
 	}
 	if (!m_ui.raHardcoreMode->isChecked() &&
 		Host::GetBaseBoolSettingValue("Achievements", "ChallengeMode", false))
 	{
-		QSignalBlocker sb(m_ui.raHardcoreMode);
+		const QSignalBlocker sb(m_ui.raHardcoreMode);
 		m_ui.raHardcoreMode->setChecked(true);
 	}
 }
@@ -548,7 +551,7 @@ void SetupWizardDialog::openAutomaticMappingMenu(u32 port, QLabel* update_label)
 
 void SetupWizardDialog::doDeviceAutomaticBinding(u32 port, QLabel* update_label, const QString& device)
 {
-	std::vector<std::pair<GenericInputBinding, std::string>> mapping =
+	const std::vector<std::pair<GenericInputBinding, std::string>> mapping =
 		InputManager::GetGenericBindingMapping(device.toStdString());
 	if (mapping.empty())
 	{
@@ -561,7 +564,7 @@ void SetupWizardDialog::doDeviceAutomaticBinding(u32 port, QLabel* update_label,
 
 	bool result;
 	{
-		auto lock = Host::GetSettingsLock();
+		const std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
 		result = Pad::MapController(*Host::Internal::GetBaseSettingsLayer(), port, mapping);
 	}
 	if (!result)
@@ -584,7 +587,7 @@ void SetupWizardDialog::onInputDeviceConnected(const QString& identifier, const 
 
 void SetupWizardDialog::onInputDeviceDisconnected(const QString& identifier)
 {
-	for (auto iter = m_device_list.begin(); iter != m_device_list.end(); ++iter)
+	for (QList<QPair<QString, QString>>::iterator iter = m_device_list.begin(); iter != m_device_list.end(); ++iter)
 	{
 		if (iter->first == identifier)
 		{
@@ -594,4 +597,4 @@ void SetupWizardDialog::onInputDeviceDisconnected(const QString& identifier)
 	}
 }
 
-#include "moc_SetupWizardDialog.cpp"
+#include "moc_SetupWizardDialog.cpp" // NOLINT(bugprone-suspicious-include): Qt requires the generated meta-object definitions.

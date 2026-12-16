@@ -5,20 +5,22 @@
 #include "common/Assertions.h"
 #include "common/Console.h"
 #include "common/Error.h"
-#include "common/FileSystem.h"
-#include "common/SmallString.h"
-#include "common/Path.h"
-#include "common/StringUtil.h"
 
-#include <cstring>
+#include <utility>
 #include "fmt/format.h"
 
 #ifdef _WIN32
-#include "common/RedtapeWindows.h"
+#include "common/SmallString.h"
+#include "common/StringUtil.h"
+// Configures the Windows 10 SDK boundary, lean headers and NOMINMAX.
+#include "common/RedtapeWindows.h" // IWYU pragma: keep
 #else
+#include <cstring>
 #include <dlfcn.h>
 #ifdef __APPLE__
 #include "common/CocoaTools.h"
+#include "common/FileSystem.h"
+#include "common/Path.h"
 #endif
 #endif
 
@@ -31,10 +33,9 @@ DynamicLibrary::DynamicLibrary(const char* filename)
 		Console.ErrorFmt("DynamicLibrary open failed: {}", error.GetDescription());
 }
 
-DynamicLibrary::DynamicLibrary(DynamicLibrary&& move)
-	: m_handle(move.m_handle)
+DynamicLibrary::DynamicLibrary(DynamicLibrary&& move) noexcept
+	: m_handle(std::exchange(move.m_handle, nullptr))
 {
-	move.m_handle = nullptr;
 }
 
 DynamicLibrary::~DynamicLibrary()
@@ -53,7 +54,7 @@ std::string DynamicLibrary::GetUnprefixedFilename(const char* filename)
 #endif
 }
 
-std::string DynamicLibrary::GetVersionedFilename(const char* libname, int major, int minor)
+std::string DynamicLibrary::GetVersionedFilename(const char* const libname, const int major, const int minor)
 {
 #if defined(_WIN32)
 	if (major >= 0 && minor >= 0)
@@ -63,7 +64,7 @@ std::string DynamicLibrary::GetVersionedFilename(const char* libname, int major,
 	else
 		return fmt::format("{}.dll", libname);
 #elif defined(__APPLE__)
-	const char* prefix = std::strncmp(libname, "lib", 3) ? "lib" : "";
+	const char* const prefix = std::strncmp(libname, "lib", 3) ? "lib" : "";
 	if (major >= 0 && minor >= 0)
 		return fmt::format("{}{}.{}.{}.dylib", prefix, libname, major, minor);
 	else if (major >= 0)
@@ -71,7 +72,7 @@ std::string DynamicLibrary::GetVersionedFilename(const char* libname, int major,
 	else
 		return fmt::format("{}{}.dylib", prefix, libname);
 #else
-	const char* prefix = std::strncmp(libname, "lib", 3) ? "lib" : "";
+	const char* const prefix = std::strncmp(libname, "lib", 3) ? "lib" : "";
 	if (major >= 0 && minor >= 0)
 		return fmt::format("{}{}.so.{}.{}", prefix, libname, major, minor);
 	else if (major >= 0)
@@ -81,13 +82,16 @@ std::string DynamicLibrary::GetVersionedFilename(const char* libname, int major,
 #endif
 }
 
-bool DynamicLibrary::Open(const char* filename, Error* error)
+bool DynamicLibrary::Open(const char* const filename, Error* const error)
 {
+	Close();
+
 #ifdef _WIN32
 	m_handle = reinterpret_cast<void*>(LoadLibraryW(StringUtil::UTF8StringToWideString(filename).c_str()));
 	if (!m_handle)
 	{
-		Error::SetWin32(error, TinyString::from_format("Loading {} failed: ", filename), GetLastError());
+		const DWORD error_code = GetLastError();
+		Error::SetWin32(error, TinyString::from_format("Loading {} failed: ", filename), error_code);
 		return false;
 	}
 
@@ -117,7 +121,7 @@ bool DynamicLibrary::Open(const char* filename, Error* error)
 		}
 #endif
 
-		const char* err = dlerror();
+		const char* const err = dlerror();
 		Error::SetStringFmt(error, "Loading {} failed: {}", filename, err ? err : "<UNKNOWN>");
 		return false;
 	}
@@ -126,9 +130,15 @@ bool DynamicLibrary::Open(const char* filename, Error* error)
 #endif
 }
 
-void DynamicLibrary::Adopt(void* handle)
+void DynamicLibrary::Adopt(void* const handle)
 {
-	pxAssertRel(handle, "Handle is valid");
+	if (handle == nullptr)
+	{
+		pxFailRel("Handle is valid");
+		return;
+	}
+	if (m_handle == handle)
+		return;
 
 	Close();
 
@@ -148,8 +158,11 @@ void DynamicLibrary::Close()
 	m_handle = nullptr;
 }
 
-void* DynamicLibrary::GetSymbolAddress(const char* name) const
+void* DynamicLibrary::GetSymbolAddress(const char* const name) const
 {
+	if (!IsOpen())
+		return nullptr;
+
 #ifdef _WIN32
 	return reinterpret_cast<void*>(GetProcAddress(reinterpret_cast<HMODULE>(m_handle), name));
 #else
@@ -157,10 +170,12 @@ void* DynamicLibrary::GetSymbolAddress(const char* name) const
 #endif
 }
 
-DynamicLibrary& DynamicLibrary::operator=(DynamicLibrary&& move)
+DynamicLibrary& DynamicLibrary::operator=(DynamicLibrary&& move) noexcept
 {
+	if (this == &move)
+		return *this;
+
 	Close();
-	m_handle = move.m_handle;
-	move.m_handle = nullptr;
+	m_handle = std::exchange(move.m_handle, nullptr);
 	return *this;
 }

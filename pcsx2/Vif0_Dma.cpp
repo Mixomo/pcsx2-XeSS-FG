@@ -10,7 +10,7 @@ u32 g_vif0Cycles = 0;
 
 // Run VU0 until finish, don't add cycles to EE
 // because its vif stalling not the EE core...
-__fi void vif0FLUSH()
+PCSX2_FORCE_INLINE void vif0FLUSH()
 {
 	if (VU0.VI[REG_VPU_STAT].UL & 0x5) // T bit stop or Busy
 	{
@@ -24,7 +24,7 @@ __fi void vif0FLUSH()
 
 bool _VIF0chain()
 {
-	u32 *pMem;
+	u32* pMem;
 
 	if (vif0ch.qwc == 0)
 	{
@@ -42,7 +42,7 @@ bool _VIF0chain()
 	}
 
 	VIF_LOG("VIF0chain size=%d, madr=%lx, tadr=%lx",
-	        vif0ch.qwc, vif0ch.madr, vif0ch.tadr);
+		vif0ch.qwc, vif0ch.madr, vif0ch.tadr);
 
 	if (vif0.irqoffset.enabled)
 		return VIF0transfer(pMem + vif0.irqoffset.value, vif0ch.qwc * 4 - vif0.irqoffset.value);
@@ -50,21 +50,22 @@ bool _VIF0chain()
 		return VIF0transfer(pMem, vif0ch.qwc * 4);
 }
 
-__fi void vif0SetupTransfer()
+PCSX2_FORCE_INLINE void vif0SetupTransfer()
 {
-    tDMA_TAG *ptag;
+	tDMA_TAG* ptag;
 
 	ptag = dmaGetAddr(vif0ch.tadr, false); //Set memory pointer to TADR
 
-	if (!(vif0ch.transfer("vif0 Tag", ptag))) return;
+	if (!(vif0ch.transfer("vif0 Tag", ptag)))
+		return;
 
-	vif0ch.madr = ptag[1]._u32;            //MADR = ADDR field + SPR
+	vif0ch.madr = ptag[1]._u32; //MADR = ADDR field + SPR
 	g_vif0Cycles += 1; // Add 1 g_vifCycles from the QW read for the tag
 
 	// Transfer dma tag if tte is set
 
 	VIF_LOG("vif0 Tag %8.8x_%8.8x size=%d, id=%d, madr=%lx, tadr=%lx",
-			ptag[1]._u32, ptag[0]._u32, vif0ch.qwc, ptag->ID, vif0ch.madr, vif0ch.tadr);
+		ptag[1]._u32, ptag[0]._u32, vif0ch.qwc, ptag->ID, vif0ch.madr, vif0ch.tadr);
 
 	vif0.inprogress = 0;
 
@@ -83,7 +84,7 @@ __fi void vif0SetupTransfer()
 
 		if (vif0.irqoffset.enabled)
 		{
-			ret = VIF0transfer((u32*)&masked_tag + vif0.irqoffset.value, 4 - vif0.irqoffset.value, true);  //Transfer Tag on stall
+			ret = VIF0transfer((u32*)&masked_tag + vif0.irqoffset.value, 4 - vif0.irqoffset.value, true); //Transfer Tag on stall
 			//ret = VIF0transfer((u32*)ptag + (2 + vif0.irqoffset), 2 - vif0.irqoffset);  //Transfer Tag on stall
 		}
 		else
@@ -92,7 +93,7 @@ __fi void vif0SetupTransfer()
 			// to the VU's, which breaks stuff, this is where the 128bit packet will fail, so we ignore the first 2 words
 			vif0.irqoffset.value = 2;
 			vif0.irqoffset.enabled = true;
-			ret = VIF0transfer((u32*)&masked_tag + 2, 2, true);  //Transfer Tag
+			ret = VIF0transfer((u32*)&masked_tag + 2, 2, true); //Transfer Tag
 			//ret = VIF0transfer((u32*)ptag + 2, 2);  //Transfer Tag
 		}
 
@@ -100,8 +101,7 @@ __fi void vif0SetupTransfer()
 		{
 			vif0.inprogress = 0; // Better clear this so it has to do it again (Jak 1)
 			vif0ch.qwc = 0; // Gumball 3000 pauses the DMA when the tag stalls so we need to reset the QWC, it'll be gotten again later
-			return;        // IRQ set by VIFTransfer
-
+			return; // IRQ set by VIFTransfer
 		}
 	}
 
@@ -109,19 +109,20 @@ __fi void vif0SetupTransfer()
 	vif0.irqoffset.enabled = false;
 	vif0.done |= hwDmacSrcChainWithStack(vif0ch, ptag->ID);
 
-	if(vif0ch.qwc > 0) vif0.inprogress = 1;
+	if (vif0ch.qwc > 0)
+		vif0.inprogress = 1;
 	//Check TIE bit of CHCR and IRQ bit of tag
 	if (vif0ch.chcr.TIE && ptag->IRQ)
 	{
 		VIF_LOG("dmaIrq Set");
 
-        //End Transfer
+		//End Transfer
 		vif0.done = true;
 		return;
 	}
 }
 
-__fi void vif0VUFinish()
+PCSX2_FORCE_INLINE void vif0VUFinish()
 {
 	// Sync up VU0 so we don't errantly wait.
 	while (VU0.VI[REG_VPU_STAT].UL & 0x1)
@@ -154,17 +155,17 @@ __fi void vif0VUFinish()
 	}
 	vif0Regs.stat.VEW = false;
 	VIF_LOG("VU0 finished");
-	if(vif0.waitforvu)
+	if (vif0.waitforvu)
 	{
 		vif0.waitforvu = false;
 		//Make sure VIF0 isnt already scheduled to spin.
-		if(!(cpuRegs.interrupt & 0x1) && vif0ch.chcr.STR && !vif0Regs.stat.test(VIF0_STAT_VSS | VIF0_STAT_VIS | VIF0_STAT_VFS))
+		if (!(cpuRegs.interrupt & 0x1) && vif0ch.chcr.STR && !vif0Regs.stat.test(VIF0_STAT_VSS | VIF0_STAT_VIS | VIF0_STAT_VFS))
 			vif0Interrupt();
 	}
 	//DevCon.Warning("VU0 state cleared");
 }
 
-__fi void vif0Interrupt()
+PCSX2_FORCE_INLINE void vif0Interrupt()
 {
 	VIF_LOG("vif0Interrupt: %8.8x", cpuRegs.cycle);
 
@@ -172,9 +173,10 @@ __fi void vif0Interrupt()
 
 	vif0Regs.stat.FQC = std::min(vif0ch.qwc, (u32)8);
 
-	if (!(vif0ch.chcr.STR)) Console.WriteLn("vif0 running when CHCR == %x", vif0ch.chcr._u32);
+	if (!(vif0ch.chcr.STR))
+		Console.WriteLn("vif0 running when CHCR == %x", vif0ch.chcr._u32);
 
-	if(vif0.waitforvu)
+	if (vif0.waitforvu)
 	{
 		CPU_INT(VIF_VU0_FINISH, 16);
 		CPU_SET_DMASTALL(DMAC_VIF0, true);
@@ -191,7 +193,8 @@ __fi void vif0Interrupt()
 			vif0Regs.stat.INT = true;
 
 		//Yakuza watches VIF_STAT so lets do this here.
-		if (((vif0Regs.code >> 24) & 0x7f) != 0x7) {
+		if (((vif0Regs.code >> 24) & 0x7f) != 0x7)
+		{
 			vif0Regs.stat.VIS = true;
 		}
 
@@ -220,7 +223,8 @@ __fi void vif0Interrupt()
 	//Must go after the Stall, incase it's still in progress, GTC africa likes to see it still transferring.
 	if (vif0.cmd)
 	{
-		if(vif0.done && vif0ch.qwc == 0)	vif0Regs.stat.VPS = VPS_WAITING;
+		if (vif0.done && vif0ch.qwc == 0)
+			vif0Regs.stat.VPS = VPS_WAITING;
 	}
 	else
 	{
@@ -244,7 +248,8 @@ __fi void vif0Interrupt()
 			return;
 		}
 
-		if ((vif0.inprogress & 0x1) == 0) vif0SetupTransfer();
+		if ((vif0.inprogress & 0x1) == 0)
+			vif0SetupTransfer();
 		vif0Regs.stat.FQC = std::min(vif0ch.qwc, (u32)8);
 		CPU_INT(DMAC_VIF0, g_vif0Cycles);
 		return;
@@ -257,15 +262,18 @@ __fi void vif0Interrupt()
 		return; //Dont want to end if vif is stalled.
 	}
 #ifdef PCSX2_DEVBUILD
-	if (vif0ch.qwc > 0) Console.WriteLn("vif0 Ending with %x QWC left", vif0ch.qwc);
-	if (vif0.cmd != 0) Console.WriteLn("vif0.cmd still set %x tag size %x", vif0.cmd, vif0.tag.size);
+	if (vif0ch.qwc > 0)
+		Console.WriteLn("vif0 Ending with %x QWC left", vif0ch.qwc);
+	if (vif0.cmd != 0)
+		Console.WriteLn("vif0.cmd still set %x tag size %x", vif0.cmd, vif0.tag.size);
 #endif
 
 	vif0ch.chcr.STR = false;
 	vif0Regs.stat.FQC = std::min((u32)0x8, vif0ch.qwc);
 	vif0.vifstalled.enabled = false;
 	vif0.irqoffset.enabled = false;
-	if(vif0.queued_program) vifExecQueue(0);
+	if (vif0.queued_program)
+		vifExecQueue(0);
 	g_vif0Cycles = 0;
 	hwDmacIrq(DMAC_VIF0);
 	CPU_SET_DMASTALL(DMAC_VIF0, false);
@@ -276,14 +284,14 @@ __fi void vif0Interrupt()
 void dmaVIF0()
 {
 	VIF_LOG("dmaVIF0 chcr = %lx, madr = %lx, qwc  = %lx\n"
-	        "        tadr = %lx, asr0 = %lx, asr1 = %lx",
-	        vif0ch.chcr._u32, vif0ch.madr, vif0ch.qwc,
-	        vif0ch.tadr, vif0ch.asr0, vif0ch.asr1);
+			"        tadr = %lx, asr0 = %lx, asr1 = %lx",
+		vif0ch.chcr._u32, vif0ch.madr, vif0ch.qwc,
+		vif0ch.tadr, vif0ch.asr0, vif0ch.asr1);
 
 	g_vif0Cycles = 0;
 	CPU_SET_DMASTALL(DMAC_VIF0, false);
 
-	if (vif0ch.qwc > 0)   // Normal Mode
+	if (vif0ch.qwc > 0) // Normal Mode
 	{
 		if (vif0ch.chcr.MOD == CHAIN_MODE)
 		{
@@ -302,7 +310,8 @@ void dmaVIF0()
 		{
 			vif0.dmamode = VIF_NORMAL_FROM_MEM_MODE;
 
-			if (vif0.irqoffset.enabled && !vif0.done) DevCon.Warning("Warning! VIF0 starting a Normal transfer with vif offset set (Possible force stop?)");
+			if (vif0.irqoffset.enabled && !vif0.done)
+				DevCon.Warning("Warning! VIF0 starting a Normal transfer with vif offset set (Possible force stop?)");
 			vif0.done = true;
 		}
 

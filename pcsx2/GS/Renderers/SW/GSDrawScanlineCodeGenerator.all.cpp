@@ -48,23 +48,23 @@ using namespace Xbyak;
 #define USING_YMM DRAW_SCANLINE_USING_YMM
 
 #if _M_SSE >= 0x501
-	/// On AVX2, uses the given broadcast to load into the temp register, then applies the given op
-	/// Otherwise, applies the given op directly
-	#define BROADCAST_AND_OP(broadcast, op, dst, tmpReg, src) \
-		do \
-		{ \
-			broadcast(tmpReg, src); \
-			op(dst, tmpReg); \
-		} while (0)
-	#define _rip_local_d(x) _rip_local(d8.x)
-	#define _rip_local_d_p(x) _rip_local_d(p.x)
+/// On AVX2, uses the given broadcast to load into the temp register, then applies the given op
+/// Otherwise, applies the given op directly
+#define BROADCAST_AND_OP(broadcast, op, dst, tmpReg, src) \
+	do \
+	{ \
+		broadcast(tmpReg, src); \
+		op(dst, tmpReg); \
+	} while (0)
+#define _rip_local_d(x) _rip_local(d8.x)
+#define _rip_local_d_p(x) _rip_local_d(p.x)
 #else
-	/// On AVX2, uses the given broadcast to load into the temp register, then applies the given op
-	/// Otherwise, applies the given op directly
-	#define BROADCAST_AND_OP(broadcast, op, dst, tmpReg, src) \
-		op(dst, src)
-	#define _rip_local_d(x) _rip_local(d4.x)
-	#define _rip_local_d_p(x) _rip_local_d(x)
+/// On AVX2, uses the given broadcast to load into the temp register, then applies the given op
+/// Otherwise, applies the given op directly
+#define BROADCAST_AND_OP(broadcast, op, dst, tmpReg, src) \
+	op(dst, src)
+#define _rip_local_d(x) _rip_local(d4.x)
+#define _rip_local_d_p(x) _rip_local_d(x)
 #endif
 
 #if USING_YMM
@@ -93,16 +93,24 @@ static s32 CalcOffset(A* from, B* to)
 GSDrawScanlineCodeGenerator::GSDrawScanlineCodeGenerator(u64 key, void* code, size_t maxsize)
 	: GSNewCodeGenerator(code, maxsize)
 #ifdef _WIN32
-	, a0(rcx), a1(rdx)
-	, a2(r8) , a3(r9)
-	, t0(rdi), t1(rsi)
-	, t2(r8) , t3(r9)
+	, a0(rcx)
+	, a1(rdx)
+	, a2(r8)
+	, a3(r9)
+	, t0(rdi)
+	, t1(rsi)
+	, t2(r8)
+	, t3(r9)
 	, _m_local(r10)
 #else
-	, a0(rdi), a1(rsi)
-	, a2(rdx), a3(rcx)
-	, t0(r10), t1(r9)
-	, t2(rcx), t3(rsi)
+	, a0(rdi)
+	, a1(rsi)
+	, a2(rdx)
+	, a3(rcx)
+	, t0(r10)
+	, t1(r9)
+	, t2(rcx)
+	, t3(rsi)
 	, _m_local(r8)
 #endif
 	, _m_const(r14)
@@ -110,8 +118,19 @@ GSDrawScanlineCodeGenerator::GSDrawScanlineCodeGenerator(u64 key, void* code, si
 	, _m_local__gd__vm(t3)
 	, _m_local__gd__clut(r11)
 	, _m_local__gd__tex(r13)
-	, _rb(xym5), _ga(xym6), _fm(xym3), _zm(xym4), _fd(xym2), _test(xym15)
-	, _z(xym8), _f(xym9), _s(xym10), _t(xym11), _q(xym12), _f_rb(xym13), _f_ga(xym14)
+	, _rb(xym5)
+	, _ga(xym6)
+	, _fm(xym3)
+	, _zm(xym4)
+	, _fd(xym2)
+	, _test(xym15)
+	, _z(xym8)
+	, _f(xym9)
+	, _s(xym10)
+	, _t(xym11)
+	, _q(xym12)
+	, _f_rb(xym13)
+	, _f_ga(xym14)
 {
 	// Free: r15, rbp, to use, remember to save them.
 	m_sel.key = key;
@@ -338,7 +357,7 @@ void GSDrawScanlineCodeGenerator::Generate()
 
 	if (GSDrawScanline::ShouldUseCDrawScanline(m_sel.key))
 	{
-		auto cds = static_cast<void(*)(int, int, int, const GSVertexSW&, GSScanlineLocalData&)>(&GSDrawScanline::CDrawScanline);
+		auto cds = static_cast<void (*)(int, int, int, const GSVertexSW&, GSScanlineLocalData&)>(&GSDrawScanline::CDrawScanline);
 		if (IsInRipRelativeRange(actual.getCode(), cds))
 		{
 			jmp(reinterpret_cast<void*>(cds));
@@ -400,7 +419,7 @@ void GSDrawScanlineCodeGenerator::Generate()
 		align(16);
 	}
 
-L("loop");
+	L("loop");
 
 	// a0 = steps
 	// t1 = fza_base
@@ -593,7 +612,7 @@ L("loop");
 
 	WriteFrame();
 
-L("step");
+	L("step");
 
 	// if (steps <= 0) break;
 
@@ -608,7 +627,7 @@ L("step");
 		jmp("loop", CodeGenerator::T_NEAR);
 	}
 
-L("exit");
+	L("exit");
 
 #ifdef _WIN32
 	for (int i = 0; i < 10; i++)
@@ -633,7 +652,7 @@ L("exit");
 		vzeroupper();
 	ret();
 
-	Perf::any.RegisterKey(actual.getCode(), actual.getSize(), "GSDrawScanline_", m_sel.key);
+	Perf::any.RegisterKey(Perf::CodeRegion{.data = actual.getCode(), .size = actual.getSize()}, "GSDrawScanline_", m_sel.key);
 }
 
 /// Inputs: a0=pixels, a1=left, a2[x64]=top, a3[x64]=v
@@ -674,7 +693,7 @@ void GSDrawScanlineCodeGenerator::Init()
 			pmovsxbd(_test, ptr[rax + _m_const + offsetof(GSScanlineConstantData256B, m_test[16])]);
 			xor_(t0.cvt32(), t0.cvt32());
 			mov(eax, a0.cvt32());
-			neg(eax);               // eax = -steps
+			neg(eax); // eax = -steps
 			cmovs(eax, t0.cvt32()); // if (eax < 0) eax = 0
 			pmovsxbd(xym0, ptr[rax + _m_const + offsetof(GSScanlineConstantData256B, m_test[0])]);
 			por(_test, xym0);
@@ -755,7 +774,7 @@ void GSDrawScanlineCodeGenerator::Init()
 				cvtps2pd(xym7, ptr[a1 + offsetof(GSScanlineLocalData::skip, z.I8[0])]);
 				addpd(xym7, xym1);
 				movaps(_rip_local(temp.z0), xym7);
-				cvtps2pd(_z, ptr[a1 + offsetof(GSScanlineLocalData::skip, z.I8[vecsize/2])]);
+				cvtps2pd(_z, ptr[a1 + offsetof(GSScanlineLocalData::skip, z.I8[vecsize / 2])]);
 				addpd(_z, xym1);
 			}
 		}
@@ -1058,7 +1077,7 @@ void GSDrawScanlineCodeGenerator::Step()
 		// test = loadu(&m_test[steps >= 0 ? 0 : -steps]);
 		xor_(t2.cvt32(), t2.cvt32());
 		mov(eax, a0.cvt32());
-		neg(eax);               // eax = -steps
+		neg(eax); // eax = -steps
 		cmovs(eax, t2.cvt32()); // if (eax < 0) eax = 0;
 		pmovsxbd(_test, ptr[rax + _m_const + offsetof(GSScanlineConstantData256B, m_test[0])]);
 #endif
@@ -1656,22 +1675,18 @@ void GSDrawScanlineCodeGenerator::SampleTextureLOD()
 		psrld(xym4, 9);
 
 #if USING_YMM
-		auto load_log2_coeff = [this](const XYm& reg, int i)
-		{
+		auto load_log2_coeff = [this](const XYm& reg, int i) {
 			vbroadcastss(reg, ptr[_m_const + log2_coeff_offset(i)]);
 		};
-		auto log2_coeff = [this, &load_log2_coeff](int i)
-		{
+		auto log2_coeff = [this, &load_log2_coeff](int i) {
 			load_log2_coeff(xym6, i);
 			return xym6;
 		};
 #else
-		auto log2_coeff = [this](int i) -> Address
-		{
+		auto log2_coeff = [this](int i) -> Address {
 			return ptr[_m_const + log2_coeff_offset(i)];
 		};
-		auto load_log2_coeff = [this, &log2_coeff](const XYm& reg, int i)
-		{
+		auto load_log2_coeff = [this, &log2_coeff](const XYm& reg, int i) {
 			movaps(reg, log2_coeff(i));
 		};
 #endif
@@ -2149,9 +2164,9 @@ void GSDrawScanlineCodeGenerator::AlphaTFX()
 		return;
 	}
 
-	const XYm& f_ga  = _f_ga;
+	const XYm& f_ga = _f_ga;
 	const XYm& tmpga = xym1;
-	const XYm& tmp   = xym0;
+	const XYm& tmp = xym0;
 
 	switch (m_sel.tfx)
 	{
@@ -2377,11 +2392,10 @@ void GSDrawScanlineCodeGenerator::ColorTFX()
 		return;
 	}
 
-	const XYm& f_ga  = _f_ga;
+	const XYm& f_ga = _f_ga;
 	const XYm& tmpga = xym2;
 
-	auto modulate16_1_rb = [this]
-	{
+	auto modulate16_1_rb = [this] {
 		// GSVector4i rb = iip ? rbf : m_local.c.rb;
 		modulate16(_rb, _f_rb, 1);
 	};
@@ -2454,7 +2468,7 @@ void GSDrawScanlineCodeGenerator::Fog()
 		return;
 	}
 
-	const XYm& f   = _f;
+	const XYm& f = _f;
 	const XYm& tmp = xym0;
 
 	// rb = m_local.gd->frb.lerp16<0>(rb, f);
@@ -3196,9 +3210,9 @@ void GSDrawScanlineCodeGenerator::ReadTexel1(const XYm& dst, const XYm& src, con
 /// Destroys: rax
 /// Destroys rbx (!use_lod)
 void GSDrawScanlineCodeGenerator::ReadTexel4(
-	const XYm& d0,   const XYm& d1,
+	const XYm& d0, const XYm& d1,
 	const XYm& d2s0, const XYm& d3s1,
-	const XYm& s2,   const XYm& s3,
+	const XYm& s2, const XYm& s3,
 	const XYm& tmp1, const XYm& tmp2,
 	int mip_offset)
 {
@@ -3206,11 +3220,11 @@ void GSDrawScanlineCodeGenerator::ReadTexel4(
 }
 
 void GSDrawScanlineCodeGenerator::ReadTexelImpl(
-	const XYm& d0,   const XYm& d1,
+	const XYm& d0, const XYm& d1,
 	const XYm& d2s0, const XYm& d3s1,
-	const XYm& s2,   const XYm& s3,
+	const XYm& s2, const XYm& s3,
 	const XYm& tmp1, const XYm& tmp2,
-	int pixels,      int mip_offset)
+	int pixels, int mip_offset)
 {
 	mip_offset *= wordsize;
 #if USING_XMM
@@ -3229,16 +3243,16 @@ void GSDrawScanlineCodeGenerator::ReadTexelImplLoadTexLOD(int lod, int mip_offse
 }
 
 void GSDrawScanlineCodeGenerator::ReadTexelImplYmm(
-	const Ymm& d0,   const Ymm& d1,
+	const Ymm& d0, const Ymm& d1,
 	const Ymm& d2s0, const Ymm& d3s1,
-	const Ymm& s2,   const Ymm& s3,
+	const Ymm& s2, const Ymm& s3,
 	const Ymm& tmp,
-	int pixels,      int mip_offset)
+	int pixels, int mip_offset)
 {
-	const Ymm dst[] = { d0,   d1,   d2s0, d3s1 };
-	const Ymm src[] = { d2s0, d3s1,   s2,   s3 };
-	const Ymm t1[]  = { d1,   d2s0, d3s1,   s2 };
-	const Ymm t2[]  = { tmp,  tmp,  tmp,  tmp  };
+	const Ymm dst[] = {d0, d1, d2s0, d3s1};
+	const Ymm src[] = {d2s0, d3s1, s2, s3};
+	const Ymm t1[] = {d1, d2s0, d3s1, s2};
+	const Ymm t2[] = {tmp, tmp, tmp, tmp};
 
 	bool texInRBX = false;
 	if (use_lod && m_sel.lcm)
@@ -3307,14 +3321,14 @@ void GSDrawScanlineCodeGenerator::ReadTexelImplYmm(
 }
 
 void GSDrawScanlineCodeGenerator::ReadTexelImplSSE4(
-	const Xmm& d0,   const Xmm& d1,
+	const Xmm& d0, const Xmm& d1,
 	const Xmm& d2s0, const Xmm& d3s1,
-	const Xmm& s2,   const Xmm& s3,
-	int pixels,      int mip_offset)
+	const Xmm& s2, const Xmm& s3,
+	int pixels, int mip_offset)
 {
-	const bool preserve[] = { false, false, true, true };
-	const Xmm dst[]       = { d0,    d1,    d2s0, d3s1 };
-	const Xmm src[]       = { d2s0,  d3s1,    s2,   s3 };
+	const bool preserve[] = {false, false, true, true};
+	const Xmm dst[] = {d0, d1, d2s0, d3s1};
+	const Xmm src[] = {d2s0, d3s1, s2, s3};
 
 	if (use_lod && !m_sel.lcm)
 	{

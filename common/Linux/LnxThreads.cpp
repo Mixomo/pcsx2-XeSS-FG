@@ -30,14 +30,14 @@
 // the LOCK prefix.  The prefix works on single core CPUs fine (but is slow), but not
 // having the LOCK prefix is very bad indeed.
 
-__forceinline void Threading::Timeslice()
+PCSX2_FORCE_INLINE void Threading::Timeslice()
 {
 	sched_yield();
 }
 
 // For use in spin/wait loops,  Acts as a hint to Intel CPUs and should, in theory
 // improve performance and reduce cpu power consumption.
-__forceinline void Threading::SpinWait()
+PCSX2_FORCE_INLINE void Threading::SpinWait()
 {
 	// If this doesn't compile you can just comment it out (it only serves as a
 	// performance hint and isn't required).
@@ -48,12 +48,12 @@ __forceinline void Threading::SpinWait()
 #endif
 }
 
-__forceinline void Threading::EnableHiresScheduler()
+PCSX2_FORCE_INLINE void Threading::EnableHiresScheduler()
 {
 	// Don't know if linux has a customizable scheduler resolution like Windows (doubtful)
 }
 
-__forceinline void Threading::DisableHiresScheduler()
+PCSX2_FORCE_INLINE void Threading::DisableHiresScheduler()
 {
 }
 

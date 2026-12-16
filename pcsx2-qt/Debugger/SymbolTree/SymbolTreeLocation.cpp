@@ -5,6 +5,9 @@
 
 #include "DebugTools/DebugInterface.h"
 
+#include <array>
+#include <bit>
+
 SymbolTreeLocation::SymbolTreeLocation() = default;
 
 SymbolTreeLocation::SymbolTreeLocation(Type type_arg, u32 address_arg)
@@ -18,37 +21,29 @@ QString SymbolTreeLocation::toString(DebugInterface& cpu) const
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				return cpu.getRegisterName(0, address);
-			else
+			if (address >= 32)
 				return QString("Reg %1").arg(address);
+			return cpu.getRegisterName(0, static_cast<int>(address));
 		case MEMORY:
 			return QString::number(address, 16);
 		default:
-		{
-		}
+			return QString();
 	}
-	return QString();
 }
 
 SymbolTreeLocation SymbolTreeLocation::addOffset(u32 offset) const
 {
-	SymbolTreeLocation location;
 	switch (type)
 	{
 		case REGISTER:
-			if (offset == 0)
-				location = *this;
-			break;
+			if (offset != 0)
+				return SymbolTreeLocation();
+			return *this;
 		case MEMORY:
-			location.type = type;
-			location.address = address + offset;
-			break;
+			return SymbolTreeLocation(type, address + offset);
 		default:
-		{
-		}
+			return SymbolTreeLocation();
 	}
-	return location;
 }
 
 u8 SymbolTreeLocation::read8(DebugInterface& cpu) const
@@ -56,16 +51,14 @@ u8 SymbolTreeLocation::read8(DebugInterface& cpu) const
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				return cpu.getRegister(EECAT_GPR, address)._u8[0];
-			break;
+			if (address >= 32)
+				return 0;
+			return std::bit_cast<std::array<u8, 16>>(cpu.getRegister(EECAT_GPR, static_cast<int>(address)))[0];
 		case MEMORY:
 			return cpu.Read8(address);
 		default:
-		{
-		}
+			return 0;
 	}
-	return 0;
 }
 
 u16 SymbolTreeLocation::read16(DebugInterface& cpu) const
@@ -73,16 +66,14 @@ u16 SymbolTreeLocation::read16(DebugInterface& cpu) const
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				return cpu.getRegister(EECAT_GPR, address)._u16[0];
-			break;
+			if (address >= 32)
+				return 0;
+			return std::bit_cast<std::array<u16, 8>>(cpu.getRegister(EECAT_GPR, static_cast<int>(address)))[0];
 		case MEMORY:
 			return cpu.Read16(address);
 		default:
-		{
-		}
+			return 0;
 	}
-	return 0;
 }
 
 u32 SymbolTreeLocation::read32(DebugInterface& cpu) const
@@ -90,16 +81,14 @@ u32 SymbolTreeLocation::read32(DebugInterface& cpu) const
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				return cpu.getRegister(EECAT_GPR, address)._u32[0];
-			break;
+			if (address >= 32)
+				return 0;
+			return std::bit_cast<std::array<u32, 4>>(cpu.getRegister(EECAT_GPR, static_cast<int>(address)))[0];
 		case MEMORY:
 			return cpu.Read32(address);
 		default:
-		{
-		}
+			return 0;
 	}
-	return 0;
 }
 
 u64 SymbolTreeLocation::read64(DebugInterface& cpu) const
@@ -107,16 +96,14 @@ u64 SymbolTreeLocation::read64(DebugInterface& cpu) const
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				return cpu.getRegister(EECAT_GPR, address)._u64[0];
-			break;
+			if (address >= 32)
+				return 0;
+			return std::bit_cast<std::array<u64, 2>>(cpu.getRegister(EECAT_GPR, static_cast<int>(address)))[0];
 		case MEMORY:
 			return cpu.Read64(address);
 		default:
-		{
-		}
+			return 0;
 	}
-	return 0;
 }
 
 u128 SymbolTreeLocation::read128(DebugInterface& cpu) const
@@ -124,99 +111,92 @@ u128 SymbolTreeLocation::read128(DebugInterface& cpu) const
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				return cpu.getRegister(EECAT_GPR, address);
-			break;
+			if (address >= 32)
+				return u128::From32(0);
+			return cpu.getRegister(EECAT_GPR, static_cast<int>(address));
 		case MEMORY:
 			return cpu.Read128(address);
 		default:
-		{
-		}
+			return u128::From32(0);
 	}
-	return u128::From32(0);
 }
 
-void SymbolTreeLocation::write8(u8 value, DebugInterface& cpu) const
+bool SymbolTreeLocation::write8(u8 value, DebugInterface& cpu) const
 {
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				cpu.setRegister(0, address, u128::From32(value));
-			break;
+			if (address >= 32)
+				return false;
+			cpu.setRegister(0, static_cast<int>(address), u128::From32(value));
+			return true;
 		case MEMORY:
-			cpu.Write8(address, value);
-			break;
+			return cpu.Write8(address, value);
 		default:
-		{
-		}
+			return false;
 	}
 }
 
-void SymbolTreeLocation::write16(u16 value, DebugInterface& cpu) const
+bool SymbolTreeLocation::write16(u16 value, DebugInterface& cpu) const
 {
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				cpu.setRegister(0, address, u128::From32(value));
-			break;
+			if (address >= 32)
+				return false;
+			cpu.setRegister(0, static_cast<int>(address), u128::From32(value));
+			return true;
 		case MEMORY:
-			cpu.Write16(address, value);
-			break;
+			return cpu.Write16(address, value);
 		default:
-		{
-		}
+			return false;
 	}
 }
 
-void SymbolTreeLocation::write32(u32 value, DebugInterface& cpu) const
+bool SymbolTreeLocation::write32(u32 value, DebugInterface& cpu) const
 {
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				cpu.setRegister(0, address, u128::From32(value));
-			break;
+			if (address >= 32)
+				return false;
+			cpu.setRegister(0, static_cast<int>(address), u128::From32(value));
+			return true;
 		case MEMORY:
-			cpu.Write32(address, value);
-			break;
+			return cpu.Write32(address, value);
 		default:
-		{
-		}
+			return false;
 	}
 }
 
-void SymbolTreeLocation::write64(u64 value, DebugInterface& cpu) const
+bool SymbolTreeLocation::write64(u64 value, DebugInterface& cpu) const
 {
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				cpu.setRegister(0, address, u128::From64(value));
-			break;
+			if (address >= 32)
+				return false;
+			cpu.setRegister(0, static_cast<int>(address), u128::From64(value));
+			return true;
 		case MEMORY:
-			cpu.Write64(address, value);
-			break;
+			return cpu.Write64(address, value);
 		default:
-		{
-		}
+			return false;
 	}
 }
 
-void SymbolTreeLocation::write128(u128 value, DebugInterface& cpu) const
+bool SymbolTreeLocation::write128(u128 value, DebugInterface& cpu) const
 {
 	switch (type)
 	{
 		case REGISTER:
-			if (address < 32)
-				cpu.setRegister(0, address, value);
-			break;
+			if (address >= 32)
+				return false;
+			cpu.setRegister(0, static_cast<int>(address), value);
+			return true;
 		case MEMORY:
-			cpu.Write128(address, value);
-			break;
+			return cpu.Write128(address, value);
 		default:
-		{
-		}
+			return false;
 	}
 }

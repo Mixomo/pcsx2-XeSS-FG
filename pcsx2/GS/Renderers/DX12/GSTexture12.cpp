@@ -69,10 +69,14 @@ void GSTexture12::Destroy(bool defer)
 		}
 
 		if (m_uav_descriptor)
+		{
 			dev->DeferDescriptorDestruction(dev->GetDescriptorHeapManager(), &m_uav_descriptor);
+		}
 
 		if (m_fbl_descriptor)
+		{
 			dev->DeferDescriptorDestruction(dev->GetDescriptorHeapManager(), &m_fbl_descriptor);
+		}
 
 		dev->DeferResourceDestruction(m_allocation.get(), m_resource.get());
 		dev->DeferResourceDestruction(m_allocation.get(), m_resource_fbl.get());
@@ -99,10 +103,14 @@ void GSTexture12::Destroy(bool defer)
 		}
 
 		if (m_uav_descriptor)
+		{
 			dev->GetDescriptorHeapManager().Free(&m_uav_descriptor);
+		}
 
 		if (m_fbl_descriptor)
+		{
 			dev->GetDescriptorHeapManager().Free(&m_fbl_descriptor);
+		}
 
 		m_resource.reset();
 		m_resource_fbl.reset();
@@ -227,7 +235,9 @@ std::unique_ptr<GSTexture12> GSTexture12::Create(Usage usage, Format format, int
 		allocationDesc.ExtraHeapFlags |= D3D12_HEAP_FLAG_DENY_BUFFERS | D3D12_HEAP_FLAG_DENY_NON_RT_DS_TEXTURES;
 		desc.desc1.Flags |= D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
 		if (!dev->UseEnhancedBarriers())
+		{
 			desc.desc1.Layout = D3D12_TEXTURE_LAYOUT_64KB_UNDEFINED_SWIZZLE;
+		}
 	}
 
 	if (IsDepthStencil(usage))
@@ -258,7 +268,9 @@ std::unique_ptr<GSTexture12> GSTexture12::Create(Usage usage, Format format, int
 		{
 			// OOM isn't fatal.
 			if (hr != E_OUTOFMEMORY)
+			{
 				Console.Error("Allocate texture memory failed: 0x%08X", hr);
+			}
 
 			return {};
 		}
@@ -269,7 +281,9 @@ std::unique_ptr<GSTexture12> GSTexture12::Create(Usage usage, Format format, int
 		{
 			// OOM isn't fatal.
 			if (hr != E_OUTOFMEMORY)
+			{
 				Console.Error("Create texture resource 1 failed: 0x%08X", hr);
+			}
 
 			return {};
 		}
@@ -280,7 +294,9 @@ std::unique_ptr<GSTexture12> GSTexture12::Create(Usage usage, Format format, int
 		{
 			// OOM isn't fatal.
 			if (hr != E_OUTOFMEMORY)
+			{
 				Console.Error("Create texture resource 2 failed: 0x%08X", hr);
+			}
 
 			return {};
 		}
@@ -305,7 +321,9 @@ std::unique_ptr<GSTexture12> GSTexture12::Create(Usage usage, Format format, int
 		{
 			// OOM isn't fatal.
 			if (hr != E_OUTOFMEMORY)
+			{
 				Console.Error("Create texture failed: 0x%08X", hr);
+			}
 
 			return {};
 		}
@@ -316,7 +334,9 @@ std::unique_ptr<GSTexture12> GSTexture12::Create(Usage usage, Format format, int
 	if (srv_format != DXGI_FORMAT_UNKNOWN)
 	{
 		if (!CreateSRVDescriptor(resource.get(), levels, srv_format, &srv_descriptor))
+		{
 			return {};
+		}
 	}
 
 	if (IsRenderTarget(usage))
@@ -349,7 +369,9 @@ std::unique_ptr<GSTexture12> GSTexture12::Create(Usage usage, Format format, int
 	if (IsShaderWrite(usage) && !CreateUAVDescriptor(resource.get(), uav_format, &uav_descriptor))
 	{
 		if (IsRenderTarget(usage))
+		{
 			dev->GetRTVHeapManager().Free(&write_descriptor);
+		}
 		dev->GetDescriptorHeapManager().Free(&srv_descriptor);
 		return {};
 	}
@@ -394,7 +416,9 @@ std::unique_ptr<GSTexture12> GSTexture12::Adopt(wil::com_ptr_nothrow<ID3D12Resou
 	if (srv_format != DXGI_FORMAT_UNKNOWN)
 	{
 		if (!CreateSRVDescriptor(resource.get(), desc.MipLevels, srv_format, &srv_descriptor))
+		{
 			return {};
+		}
 	}
 
 	if (IsRenderTarget(usage))
@@ -560,7 +584,12 @@ ID3D12Resource* GSTexture12::AllocateUploadStagingBuffer(
 		return nullptr;
 	}
 
-	CopyTextureDataForUpload(map_ptr, data, pitch, upload_pitch, height);
+	if (!CopyTextureDataForUpload(map_ptr, data, pitch, upload_pitch, height))
+	{
+		const D3D12_RANGE write_range = {0, 0};
+		resource->Unmap(0, &write_range);
+		return nullptr;
+	}
 
 	const D3D12_RANGE write_range = {0, buffer_size};
 	resource->Unmap(0, &write_range);
@@ -571,17 +600,24 @@ ID3D12Resource* GSTexture12::AllocateUploadStagingBuffer(
 	return resource.get();
 }
 
-void GSTexture12::CopyTextureDataForUpload(void* dst, const void* src, u32 pitch, u32 upload_pitch, u32 height) const
+bool GSTexture12::CopyTextureDataForUpload(void* dst, const void* src, u32 pitch, u32 upload_pitch, u32 height) const
 {
 	const u32 block_size = GetCompressedBlockSize();
-	const u32 count = (height + (block_size - 1)) / block_size;
-	StringUtil::StrideMemCpy(dst, upload_pitch, src, pitch, std::min(upload_pitch, pitch), count);
+	if (block_size == 0)
+	{
+		Console.Error("Cannot copy Direct3D texture upload data with zero block size.");
+		return false;
+	}
+	const u32 count = height / block_size + (((height % block_size) != 0) ? 1U : 0U);
+	return StringUtil::StrideMemCpy(dst, upload_pitch, src, pitch, StringUtil::StridedMemoryExtent{.row_bytes = std::min(upload_pitch, pitch), .row_count = count});
 }
 
 bool GSTexture12::Update(const GSVector4i& r, const void* data, int pitch, int layer)
 {
 	if (layer >= m_mipmap_levels)
+	{
 		return false;
+	}
 
 	g_perfmon.Put(GSPerfMon::TextureUploads, 1);
 
@@ -606,7 +642,9 @@ bool GSTexture12::Update(const GSVector4i& r, const void* data, int pitch, int l
 	{
 		srcloc.pResource = AllocateUploadStagingBuffer(data, pitch, upload_pitch, height);
 		if (!srcloc.pResource)
+		{
 			return false;
+		}
 
 		srcloc.PlacedFootprint.Offset = 0;
 	}
@@ -626,7 +664,10 @@ bool GSTexture12::Update(const GSVector4i& r, const void* data, int pitch, int l
 
 		srcloc.pResource = sbuffer.GetBuffer();
 		srcloc.PlacedFootprint.Offset = sbuffer.GetCurrentOffset();
-		CopyTextureDataForUpload(sbuffer.GetCurrentHostPointer(), data, pitch, upload_pitch, height);
+		if (!CopyTextureDataForUpload(sbuffer.GetCurrentHostPointer(), data, pitch, upload_pitch, height))
+		{
+			return false;
+		}
 		sbuffer.CommitMemory(required_size);
 	}
 
@@ -635,17 +676,25 @@ bool GSTexture12::Update(const GSVector4i& r, const void* data, int pitch, int l
 
 	// first time the texture is used? don't leave it undefined
 	if (m_resource_state == GSTexture12::ResourceState::Undefined)
+	{
 		TransitionToState(cmdlist, GSTexture12::ResourceState::CopyDst);
+	}
 	else if (m_resource_state != GSTexture12::ResourceState::CopyDst)
+	{
 		TransitionSubresourceToState(cmdlist, layer, m_resource_state, GSTexture12::ResourceState::CopyDst);
+	}
 
 	// if we're an rt and have been cleared, and the full rect isn't being uploaded, do the clear
 	if (IsRenderTarget())
 	{
 		if (!r.eq(GSVector4i(0, 0, m_size.x, m_size.y)))
+		{
 			CommitClear(cmdlist);
+		}
 		else
+		{
 			m_state = State::Dirty;
+		}
 	}
 
 	D3D12_TEXTURE_COPY_LOCATION dstloc;
@@ -658,10 +707,14 @@ bool GSTexture12::Update(const GSVector4i& r, const void* data, int pitch, int l
 		Common::AlignDownPow2((u32)r.y, block_size), 0, &srcloc, &srcbox);
 
 	if (m_resource_state != GSTexture12::ResourceState::CopyDst)
+	{
 		TransitionSubresourceToState(cmdlist, layer, GSTexture12::ResourceState::CopyDst, m_resource_state);
+	}
 
 	if (IsTexture())
+	{
 		m_needs_mipmaps_generated |= (layer == 0);
+	}
 
 	return true;
 }
@@ -669,7 +722,9 @@ bool GSTexture12::Update(const GSVector4i& r, const void* data, int pitch, int l
 bool GSTexture12::Map(GSMap& m, const GSVector4i* r, int layer)
 {
 	if (layer >= m_mipmap_levels || IsCompressedFormat())
+	{
 		return false;
+	}
 
 	// map for writing
 	m_map_area = r ? *r : GetRect();
@@ -680,14 +735,18 @@ bool GSTexture12::Map(GSMap& m, const GSVector4i* r, int layer)
 	const u32 required_size = CalcUploadSize(m_map_area.height(), m.pitch);
 	D3D12StreamBuffer& buffer = GSDevice12::GetInstance()->GetTextureStreamBuffer();
 	if (required_size >= (buffer.GetSize() / 2))
+	{
 		return false;
+	}
 
 	if (!buffer.ReserveMemory(required_size, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT))
 	{
 		GSDevice12::GetInstance()->ExecuteCommandList(
 			false, "While waiting for %u bytes in texture upload buffer", required_size);
 		if (!buffer.ReserveMemory(required_size, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT))
+		{
 			pxFailRel("Failed to reserve texture upload memory");
+		}
 	}
 
 	m.bits = static_cast<u8*>(buffer.GetCurrentHostPointer());
@@ -714,17 +773,25 @@ void GSTexture12::Unmap()
 
 	// first time the texture is used? don't leave it undefined
 	if (m_resource_state == ResourceState::Undefined)
+	{
 		TransitionToState(cmdlist, ResourceState::CopyDst);
+	}
 	else if (m_resource_state != ResourceState::CopyDst)
+	{
 		TransitionSubresourceToState(cmdlist, m_map_level, m_resource_state, ResourceState::CopyDst);
+	}
 
 	// if we're an rt and have been cleared, and the full rect isn't being uploaded, do the clear
 	if (IsRenderTarget())
 	{
 		if (!m_map_area.eq(GSVector4i(0, 0, m_size.x, m_size.y)))
+		{
 			CommitClear(cmdlist);
+		}
 		else
+		{
 			m_state = State::Dirty;
+		}
 	}
 
 	D3D12_TEXTURE_COPY_LOCATION srcloc;
@@ -746,10 +813,14 @@ void GSTexture12::Unmap()
 	cmdlist.list4->CopyTextureRegion(&dstloc, m_map_area.x, m_map_area.y, 0, &srcloc, &srcbox);
 
 	if (m_resource_state != ResourceState::CopyDst)
+	{
 		TransitionSubresourceToState(cmdlist, m_map_level, ResourceState::CopyDst, m_resource_state);
+	}
 
 	if (IsTexture())
+	{
 		m_needs_mipmaps_generated |= (m_map_level == 0);
+	}
 }
 
 void GSTexture12::GenerateMipmap()
@@ -776,7 +847,9 @@ void GSTexture12::GenerateMipmap()
 void GSTexture12::SetDebugName(std::string_view name)
 {
 	if (name.empty())
+	{
 		return;
+	}
 
 	D3D12::SetObjectName(m_resource.get(), name);
 
@@ -793,7 +866,9 @@ void GSTexture12::TransitionToState(ResourceState state)
 void GSTexture12::TransitionToState(const D3D12CommandList& cmdlist, ResourceState state)
 {
 	if (m_resource_state == state)
+	{
 		return;
+	}
 
 	TransitionSubresourceToState(cmdlist, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, m_resource_state, state);
 
@@ -1046,7 +1121,9 @@ void GSTexture12::TransitionSubresourceToState(const D3D12CommandList& cmdlist, 
 			case ResourceState::PixelShaderUAV:
 				// Handled in after_state cases.
 				if (after_state == ResourceState::ComputeShaderUAV || after_state == ResourceState::PixelShaderUAV)
+				{
 					break;
+				}
 
 				barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 				break;
@@ -1102,7 +1179,9 @@ void GSTexture12::TransitionSubresourceToState(const D3D12CommandList& cmdlist, 
 					// pResource is a common initial member, so no need to set again.
 				}
 				else
+				{
 					barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+				}
 				break;
 			default:
 				pxAssert(false);
@@ -1115,9 +1194,13 @@ void GSTexture12::TransitionSubresourceToState(const D3D12CommandList& cmdlist, 
 			barriers[1].Type = barriers[0].Type;
 			barriers[1].Flags = barriers[0].Flags;
 			if (before_state == ResourceState::DepthReadStencil)
+			{
 				barriers[1].Transition.StateAfter = barriers[0].Transition.StateAfter;
+			}
 			else // after_state == ResourceState::DepthReadStencil
+			{
 				barriers[1].Transition.StateBefore = barriers[0].Transition.StateBefore;
+			}
 		}
 
 		cmdlist.list4->ResourceBarrier(num_barriers, barriers);
@@ -1135,7 +1218,9 @@ void GSTexture12::TransitionSubresourceToState(const D3D12CommandList& cmdlist, 
 void GSTexture12::CommitClear()
 {
 	if (m_state != GSTexture::State::Cleared)
+	{
 		return;
+	}
 
 	GSDevice12::GetInstance()->EndRenderPass();
 	CommitClear(GSDevice12::GetInstance()->GetCommandList());
@@ -1166,10 +1251,14 @@ GSDownloadTexture12::GSDownloadTexture12(u32 width, u32 height, GSTexture::Forma
 GSDownloadTexture12::~GSDownloadTexture12()
 {
 	if (IsMapped())
+	{
 		GSDownloadTexture12::Unmap();
+	}
 
 	if (m_buffer)
+	{
 		GSDevice12::GetInstance()->DeferResourceDestruction(m_allocation.get(), m_buffer.get());
+	}
 }
 
 std::unique_ptr<GSDownloadTexture12> GSDownloadTexture12::Create(u32 width, u32 height, GSTexture::Format format)
@@ -1231,7 +1320,9 @@ void GSDownloadTexture12::CopyFromTexture(
 	tex12->CommitClear();
 
 	if (IsMapped())
+	{
 		Unmap();
+	}
 
 	const D3D12CommandList& cmdlist = GSDevice12::GetInstance()->GetCommandList();
 	GL_INS("ReadbackTexture: {%d,%d} %ux%u", src.left, src.top, src.width(), src.height());
@@ -1253,7 +1344,9 @@ void GSDownloadTexture12::CopyFromTexture(
 
 	const GSTexture12::ResourceState old_layout = tex12->GetResourceState();
 	if (old_layout != GSTexture12::ResourceState::CopySrc)
+	{
 		tex12->TransitionSubresourceToState(cmdlist, src_level, old_layout, GSTexture12::ResourceState::CopySrc);
+	}
 
 	// TODO: Rules for depth buffers here?
 	const D3D12_BOX srcbox{static_cast<UINT>(src.left), static_cast<UINT>(src.top), 0u, static_cast<UINT>(src.right),
@@ -1261,7 +1354,9 @@ void GSDownloadTexture12::CopyFromTexture(
 	cmdlist.list4->CopyTextureRegion(&dstloc, 0, 0, 0, &srcloc, &srcbox);
 
 	if (old_layout != GSTexture12::ResourceState::CopySrc)
+	{
 		tex12->TransitionSubresourceToState(cmdlist, src_level, GSTexture12::ResourceState::CopySrc, old_layout);
+	}
 
 	m_copy_fence_value = GSDevice12::GetInstance()->GetCurrentFenceValue();
 	m_needs_flush = true;
@@ -1270,11 +1365,15 @@ void GSDownloadTexture12::CopyFromTexture(
 bool GSDownloadTexture12::Map(const GSVector4i& read_rc)
 {
 	if (IsMapped())
+	{
 		return true;
+	}
 
 	// Never populated?
 	if (!m_current_pitch)
+	{
 		return false;
+	}
 
 	u32 copy_offset, copy_size, copy_rows;
 	GetTransferSize(read_rc, &copy_offset, &copy_size, &copy_rows);
@@ -1293,7 +1392,9 @@ bool GSDownloadTexture12::Map(const GSVector4i& read_rc)
 void GSDownloadTexture12::Unmap()
 {
 	if (!IsMapped())
+	{
 		return;
+	}
 
 	const D3D12_RANGE write_range = {};
 	m_buffer->Unmap(0, &write_range);
@@ -1303,19 +1404,27 @@ void GSDownloadTexture12::Unmap()
 void GSDownloadTexture12::Flush()
 {
 	if (!m_needs_flush)
+	{
 		return;
+	}
 
 	m_needs_flush = false;
 
 	GSDevice12* dev = GSDevice12::GetInstance();
 	if (dev->GetCompletedFenceValue() >= m_copy_fence_value)
+	{
 		return;
+	}
 
 	// Need to execute command buffer.
 	if (dev->GetCurrentFenceValue() == m_copy_fence_value)
+	{
 		dev->ExecuteCommandListForReadback();
+	}
 	else
+	{
 		dev->WaitForFence(m_copy_fence_value, GSConfig.HWSpinGPUForReadbacks);
+	}
 }
 
 #ifdef PCSX2_DEVBUILD
@@ -1323,7 +1432,9 @@ void GSDownloadTexture12::Flush()
 void GSDownloadTexture12::SetDebugName(std::string_view name)
 {
 	if (name.empty())
+	{
 		return;
+	}
 
 	D3D12::SetObjectName(m_buffer.get(), name);
 }

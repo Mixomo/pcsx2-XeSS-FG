@@ -815,45 +815,31 @@ void smap_write32(u32 addr, u32 value)
 	}
 }
 
-void smap_readDMA8Mem(u32* pMem, int size)
+void smap_readDMA8Mem(Dev9DmaRequest request)
 {
 	if (dev9Ru16(SMAP_R_RXFIFO_CTRL) & SMAP_RXFIFO_DMAEN)
 	{
-		dev9Ru32(SMAP_R_RXFIFO_RD_PTR) &= 16383;
+		u32& position = dev9Ru32(SMAP_R_RXFIFO_RD_PTR);
+		position &= static_cast<u32>(sizeof(dev9.rxfifo) - 1u);
 
-		DevCon.WriteLn("DEV9:  * * SMAP DMA READ START: rd_ptr=%d, wr_ptr=%d", dev9Ru32(SMAP_R_RXFIFO_RD_PTR), dev9.rxfifo_wr_ptr);
-		while (size > 0)
-		{
-			*pMem = *((u32*)(dev9.rxfifo + dev9Ru32(SMAP_R_RXFIFO_RD_PTR)));
-			pMem++;
-			dev9Ru32(SMAP_R_RXFIFO_RD_PTR) = (dev9Ru32(SMAP_R_RXFIFO_RD_PTR) + 4) & 16383;
-
-			size -= 4;
-		}
-		DevCon.WriteLn("DEV9:  * * SMAP DMA READ END:   rd_ptr=%d, wr_ptr=%d", dev9Ru32(SMAP_R_RXFIFO_RD_PTR), dev9.rxfifo_wr_ptr);
+		DevCon.WriteLn("DEV9:  * * SMAP DMA READ START: rd_ptr=%d, wr_ptr=%d", position, dev9.rxfifo_wr_ptr);
+		position = DEV9transferFifo(request, dev9.rxfifo, position, Dev9FifoDirection::ToIop);
+		DevCon.WriteLn("DEV9:  * * SMAP DMA READ END:   rd_ptr=%d, wr_ptr=%d", position, dev9.rxfifo_wr_ptr);
 
 		dev9Ru16(SMAP_R_RXFIFO_CTRL) &= ~SMAP_RXFIFO_DMAEN;
 	}
 }
 
-void smap_writeDMA8Mem(u32* pMem, int size)
+void smap_writeDMA8Mem(Dev9DmaRequest request)
 {
 	if (dev9Ru16(SMAP_R_TXFIFO_CTRL) & SMAP_TXFIFO_DMAEN)
 	{
-		dev9Ru32(SMAP_R_TXFIFO_WR_PTR) &= 16383;
+		u32& position = dev9Ru32(SMAP_R_TXFIFO_WR_PTR);
+		position &= static_cast<u32>(sizeof(dev9.txfifo) - 1u);
 
-		DevCon.WriteLn("DEV9:  * * SMAP DMA WRITE START: wr_ptr=%d, rd_ptr=%d", dev9Ru32(SMAP_R_TXFIFO_WR_PTR), dev9.txfifo_rd_ptr);
-		while (size > 0)
-		{
-			int value = *pMem;
-			//	value=(value<<24)|(value>>24)|((value>>8)&0xFF00)|((value<<8)&0xFF0000);
-			pMem++;
-
-			*((u32*)(dev9.txfifo + dev9Ru32(SMAP_R_TXFIFO_WR_PTR))) = value;
-			dev9Ru32(SMAP_R_TXFIFO_WR_PTR) = (dev9Ru32(SMAP_R_TXFIFO_WR_PTR) + 4) & 16383;
-			size -= 4;
-		}
-		DevCon.WriteLn("DEV9:  * * SMAP DMA WRITE END:   wr_ptr=%d, rd_ptr=%d", dev9Ru32(SMAP_R_TXFIFO_WR_PTR), dev9.txfifo_rd_ptr);
+		DevCon.WriteLn("DEV9:  * * SMAP DMA WRITE START: wr_ptr=%d, rd_ptr=%d", position, dev9.txfifo_rd_ptr);
+		position = DEV9transferFifo(request, dev9.txfifo, position, Dev9FifoDirection::FromIop);
+		DevCon.WriteLn("DEV9:  * * SMAP DMA WRITE END:   wr_ptr=%d, rd_ptr=%d", position, dev9.txfifo_rd_ptr);
 
 		dev9Ru16(SMAP_R_TXFIFO_CTRL) &= ~SMAP_TXFIFO_DMAEN;
 	}

@@ -26,6 +26,10 @@ struct sifFifo
 	s32 writePos;
 	s32 size;
 
+	void writeFromIop(u32& address, int words);
+	void readToIop(u32& address, int words);
+	void queueIopTag(u32 address, sifData& tag);
+
 	s32 sif_free()
 	{
 		return FIFO_SIF_W - size;

@@ -7,7 +7,10 @@
 #include <QtGui/QBrush>
 #include <QtGui/QPalette>
 
-#include "common/Assertions.h"
+#include "common/Console.h"
+
+#include <limits>
+#include <utility>
 
 #include "TypeString.h"
 
@@ -19,14 +22,28 @@ SymbolTreeModel::SymbolTreeModel(DebugInterface& cpu, QObject* parent)
 
 QModelIndex SymbolTreeModel::index(int row, int column, const QModelIndex& parent) const
 {
-	SymbolTreeNode* parent_node = nodeFromIndex(parent);
+	if (row < 0)
+		return QModelIndex();
+	if (column < 0 || column >= COLUMN_COUNT)
+		return QModelIndex();
+	if (parent.column() > 0)
+		return QModelIndex();
+
+	const SymbolTreeNode* parent_node = nodeFromIndex(parent);
 	if (!parent_node)
 		return QModelIndex();
 
-	if (row < 0 || row >= (int)parent_node->children().size())
+	if (parent_node->children().size() > static_cast<size_t>(std::numeric_limits<int>::max()))
+	{
+		Console.Error("Symbol tree child count exceeds the model index range.");
+		return QModelIndex();
+	}
+
+	const size_t child_index = static_cast<size_t>(row);
+	if (child_index >= parent_node->children().size())
 		return QModelIndex();
 
-	const SymbolTreeNode* child_node = parent_node->children()[row].get();
+	const SymbolTreeNode* child_node = parent_node->children()[child_index].get();
 	if (!child_node)
 		return QModelIndex();
 
@@ -38,7 +55,7 @@ QModelIndex SymbolTreeModel::parent(const QModelIndex& index) const
 	if (!index.isValid())
 		return QModelIndex();
 
-	SymbolTreeNode* child_node = nodeFromIndex(index);
+	const SymbolTreeNode* child_node = nodeFromIndex(index);
 	if (!child_node)
 		return QModelIndex();
 
@@ -54,11 +71,17 @@ int SymbolTreeModel::rowCount(const QModelIndex& parent) const
 	if (parent.column() > 0)
 		return 0;
 
-	SymbolTreeNode* node = nodeFromIndex(parent);
+	const SymbolTreeNode* node = nodeFromIndex(parent);
 	if (!node)
 		return 0;
 
-	return (int)node->children().size();
+	if (node->children().size() > static_cast<size_t>(std::numeric_limits<int>::max()))
+	{
+		Console.Error("Symbol tree row count exceeds the model index range.");
+		return 0;
+	}
+
+	return static_cast<int>(node->children().size());
 }
 
 int SymbolTreeModel::columnCount(const QModelIndex& parent) const
@@ -68,16 +91,16 @@ int SymbolTreeModel::columnCount(const QModelIndex& parent) const
 
 bool SymbolTreeModel::hasChildren(const QModelIndex& parent) const
 {
-	if (!parent.isValid())
-		return true;
+	if (parent.column() > 0)
+		return false;
 
-	SymbolTreeNode* parent_node = nodeFromIndex(parent);
+	const SymbolTreeNode* parent_node = nodeFromIndex(parent);
 	if (!parent_node)
-		return true;
+		return false;
 
 	// If a node doesn't have a type, it can't generate any children, so all the
 	// children that will exist must already be there.
-	if (!parent_node->type.valid())
+	if (!parent.isValid() || !parent_node->type.valid())
 		return !parent_node->children().empty();
 
 	bool result = true;
@@ -97,9 +120,11 @@ QVariant SymbolTreeModel::data(const QModelIndex& index, int role) const
 	if (!index.isValid())
 		return QVariant();
 
-	SymbolTreeNode* node = nodeFromIndex(index);
+	const SymbolTreeNode* node = nodeFromIndex(index);
 	if (!node)
 		return QVariant();
+
+	const std::optional<bool> liveness = node->liveness();
 
 	if (role == Qt::ForegroundRole)
 	{
@@ -110,10 +135,10 @@ QVariant SymbolTreeModel::data(const QModelIndex& index, int role) const
 			active = node->matchesMemory();
 
 		// Gray out the values of variables that are dead.
-		if (index.column() == VALUE && node->liveness().has_value())
-			active = *node->liveness();
+		if (index.column() == VALUE && liveness.has_value())
+			active = *liveness;
 
-		QPalette::ColorGroup group = active ? QPalette::Active : QPalette::Disabled;
+		const QPalette::ColorGroup group = active ? QPalette::Active : QPalette::Disabled;
 		return QBrush(QApplication::palette().color(group, QPalette::Text));
 	}
 
@@ -159,14 +184,14 @@ QVariant SymbolTreeModel::data(const QModelIndex& index, int role) const
 		}
 		case LIVENESS:
 		{
-			if (!node->liveness().has_value())
+			if (!liveness.has_value())
 				return QVariant();
 
-			return *node->liveness() ? tr("Alive") : tr("Dead");
+			return *liveness ? tr("Alive") : tr("Dead");
 		}
+		default:
+			return QVariant();
 	}
-
-	return QVariant();
 }
 
 bool SymbolTreeModel::setData(const QModelIndex& index, const QVariant& value, int role)
@@ -174,7 +199,7 @@ bool SymbolTreeModel::setData(const QModelIndex& index, const QVariant& value, i
 	if (!index.isValid())
 		return false;
 
-	SymbolTreeNode* node = nodeFromIndex(index);
+	SymbolTreeNode* const node = nodeFromIndex(index);
 	if (!node)
 		return false;
 
@@ -188,21 +213,23 @@ bool SymbolTreeModel::setData(const QModelIndex& index, const QVariant& value, i
 			case UPDATE_FROM_MEMORY_ROLE:
 				data_changed = node->readFromVM(m_cpu, database, m_display_options);
 				break;
+			default:
+				break;
 		}
 	});
 
 	if (data_changed)
-		emit dataChanged(index.siblingAtColumn(0), index.siblingAtColumn(COLUMN_COUNT - 1));
+		dataChanged(index.siblingAtColumn(0), index.siblingAtColumn(COLUMN_COUNT - 1));
 
 	return data_changed;
 }
 
 void SymbolTreeModel::fetchMore(const QModelIndex& parent)
 {
-	if (!parent.isValid())
+	if (!parent.isValid() || parent.column() != 0)
 		return;
 
-	SymbolTreeNode* parent_node = nodeFromIndex(parent);
+	SymbolTreeNode* const parent_node = nodeFromIndex(parent);
 	if (!parent_node || !parent_node->type.valid())
 		return;
 
@@ -225,20 +252,28 @@ void SymbolTreeModel::fetchMore(const QModelIndex& parent)
 			m_display_options);
 	});
 
-	bool insert_children = !children.empty();
-	if (insert_children)
-		beginInsertRows(parent, 0, children.size() - 1);
+	if (children.empty())
+	{
+		parent_node->setChildren(std::move(children));
+		return;
+	}
+	if (children.size() > static_cast<size_t>(std::numeric_limits<int>::max()))
+	{
+		Console.Error("Symbol tree insertion exceeds the model index range.");
+		return;
+	}
+
+	beginInsertRows(parent, 0, static_cast<int>(children.size()) - 1);
 	parent_node->setChildren(std::move(children));
-	if (insert_children)
-		endInsertRows();
+	endInsertRows();
 }
 
 bool SymbolTreeModel::canFetchMore(const QModelIndex& parent) const
 {
-	if (!parent.isValid())
+	if (!parent.isValid() || parent.column() != 0)
 		return false;
 
-	SymbolTreeNode* parent_node = nodeFromIndex(parent);
+	const SymbolTreeNode* parent_node = nodeFromIndex(parent);
 	if (!parent_node || !parent_node->type.valid())
 		return false;
 
@@ -256,7 +291,7 @@ bool SymbolTreeModel::canFetchMore(const QModelIndex& parent) const
 
 Qt::ItemFlags SymbolTreeModel::flags(const QModelIndex& index) const
 {
-	if (!index.isValid())
+	if (!index.isValid() || index.model() != this)
 		return Qt::NoItemFlags;
 
 	Qt::ItemFlags flags = QAbstractItemModel::flags(index);
@@ -286,36 +321,51 @@ QVariant SymbolTreeModel::headerData(int section, Qt::Orientation orientation, i
 			return tr("Type");
 		case LIVENESS:
 			return tr("Liveness");
+		default:
+			return QVariant();
 	}
-
-	return QVariant();
 }
 
 QModelIndex SymbolTreeModel::indexFromNode(const SymbolTreeNode& node) const
 {
-	int row = 0;
-	if (node.parent())
-	{
-		for (int i = 0; i < (int)node.parent()->children().size(); i++)
-			if (node.parent()->children()[i].get() == &node)
-				row = i;
-	}
-	else
-		row = 0;
+	if (&node == m_root.get())
+		return QModelIndex();
 
-	return createIndex(row, 0, &node);
+	const SymbolTreeNode* parent_node = node.parent();
+	if (!parent_node)
+		return QModelIndex();
+
+	const SymbolTreeNode* root = parent_node;
+	while (root->parent())
+		root = root->parent();
+	if (root != m_root.get())
+		return QModelIndex();
+
+	const std::vector<std::unique_ptr<SymbolTreeNode>>& siblings = parent_node->children();
+	if (siblings.size() > static_cast<size_t>(std::numeric_limits<int>::max()))
+	{
+		Console.Error("Symbol tree sibling count exceeds the model index range.");
+		return QModelIndex();
+	}
+
+	for (size_t row = 0; row < siblings.size(); row++)
+	{
+		if (siblings[row].get() != &node)
+			continue;
+		return createIndex(static_cast<int>(row), 0, &node);
+	}
+
+	return QModelIndex();
 }
 
 SymbolTreeNode* SymbolTreeModel::nodeFromIndex(const QModelIndex& index) const
 {
 	if (!index.isValid())
 		return m_root.get();
+	if (index.model() != this)
+		return nullptr;
 
-	SymbolTreeNode* node = static_cast<SymbolTreeNode*>(index.internalPointer());
-	if (!node)
-		return m_root.get();
-
-	return node;
+	return static_cast<SymbolTreeNode*>(index.internalPointer());
 }
 
 void SymbolTreeModel::reset(std::unique_ptr<SymbolTreeNode> new_root)
@@ -327,9 +377,13 @@ void SymbolTreeModel::reset(std::unique_ptr<SymbolTreeNode> new_root)
 
 void SymbolTreeModel::resetChildren(QModelIndex index)
 {
-	pxAssertRel(index.isValid(), "Invalid model index.");
+	if (!index.isValid())
+	{
+		Console.Error("Cannot reset symbol children for an invalid model index.");
+		return;
+	}
 
-	SymbolTreeNode* node = nodeFromIndex(index);
+	SymbolTreeNode* const node = nodeFromIndex(index);
 	if (!node || node->tag != SymbolTreeNode::OBJECT)
 		return;
 
@@ -338,15 +392,29 @@ void SymbolTreeModel::resetChildren(QModelIndex index)
 
 void SymbolTreeModel::resetChildrenRecursive(SymbolTreeNode& node)
 {
+	const QModelIndex node_index = indexFromNode(node);
+	if (!node_index.isValid() && &node != m_root.get())
+	{
+		Console.Error("Cannot reset symbol children outside their model.");
+		return;
+	}
+	if (node.children().size() > static_cast<size_t>(std::numeric_limits<int>::max()))
+	{
+		Console.Error("Symbol tree removal exceeds the model index range.");
+		return;
+	}
+	if (node.children().empty())
+	{
+		node.clearChildren();
+		return;
+	}
+
 	for (const std::unique_ptr<SymbolTreeNode>& child : node.children())
 		resetChildrenRecursive(*child);
 
-	bool remove_rows = !node.children().empty();
-	if (remove_rows)
-		beginRemoveRows(indexFromNode(node), 0, node.children().size() - 1);
+	beginRemoveRows(node_index, 0, static_cast<int>(node.children().size()) - 1);
 	node.clearChildren();
-	if (remove_rows)
-		endRemoveRows();
+	endRemoveRows();
 }
 
 bool SymbolTreeModel::needsReset() const
@@ -364,22 +432,26 @@ bool SymbolTreeModel::needsReset() const
 
 std::optional<QString> SymbolTreeModel::changeTypeTemporarily(QModelIndex index, std::string_view type_string)
 {
-	SymbolTreeNode* node = nodeFromIndex(index);
-	if (!node)
+	if (!index.isValid())
 		return std::nullopt;
 
-	resetChildren(index);
+	SymbolTreeNode* const node = nodeFromIndex(index);
+	if (!node || node->tag != SymbolTreeNode::OBJECT)
+		return std::nullopt;
 
 	QString error_message;
+	std::unique_ptr<ccc::ast::Node> type;
 	m_cpu.GetSymbolGuardian().Read([&](const ccc::SymbolDatabase& database) -> void {
-		std::unique_ptr<ccc::ast::Node> type = stringToType(type_string, database, error_message);
-		if (!error_message.isEmpty())
-			return;
-
-		node->temporary_type = std::move(type);
-		node->type = ccc::NodeHandle(node->temporary_type.get());
+		type = stringToType(type_string, database, error_message);
 	});
+	if (!error_message.isEmpty())
+		return error_message;
 
+	resetChildren(index);
+	if (!node->children().empty())
+		return tr("Cannot reset symbol children.");
+	node->temporary_type = std::move(type);
+	node->type = ccc::NodeHandle(node->temporary_type.get());
 	setData(index, QVariant(), UPDATE_FROM_MEMORY_ROLE);
 
 	return error_message;
@@ -387,7 +459,7 @@ std::optional<QString> SymbolTreeModel::changeTypeTemporarily(QModelIndex index,
 
 std::optional<QString> SymbolTreeModel::typeFromModelIndexToString(QModelIndex index)
 {
-	SymbolTreeNode* node = nodeFromIndex(index);
+	const SymbolTreeNode* node = nodeFromIndex(index);
 	if (!node || node->tag != SymbolTreeNode::OBJECT)
 		return std::nullopt;
 
@@ -412,7 +484,9 @@ std::vector<std::unique_ptr<SymbolTreeNode>> SymbolTreeModel::populateChildren(
 	const ccc::SymbolDatabase& database,
 	const SymbolTreeDisplayOptions& display_options)
 {
-	auto [physical_type, symbol] = logical_type.physical_type(database);
+	const std::pair<const ccc::ast::Node*, const ccc::DataType*> resolved_type = logical_type.physical_type(database);
+	const ccc::ast::Node* const physical_type = resolved_type.first;
+	const ccc::DataType* const symbol = resolved_type.second;
 
 	// If we went through a type name, we need to make the node handles for the
 	// children point to the new symbol instead of the original one.
@@ -429,7 +503,8 @@ std::vector<std::unique_ptr<SymbolTreeNode>> SymbolTreeModel::populateChildren(
 
 			for (s32 i = 0; i < array.element_count; i++)
 			{
-				SymbolTreeLocation element_location = location.addOffset(i * array.element_type->size_bytes);
+				const u32 element_offset = static_cast<u32>(i) * static_cast<u32>(array.element_type->size_bytes);
+				const SymbolTreeLocation element_location = location.addOffset(element_offset);
 				if (element_location.type == SymbolTreeLocation::NONE)
 					continue;
 
@@ -446,7 +521,7 @@ std::vector<std::unique_ptr<SymbolTreeNode>> SymbolTreeModel::populateChildren(
 		{
 			const ccc::ast::PointerOrReference& pointer_or_reference = physical_type->as<ccc::ast::PointerOrReference>();
 
-			u32 address = location.read32(cpu);
+			const u32 address = location.read32(cpu);
 			if (!cpu.isValidAddress(address))
 				break;
 
@@ -467,10 +542,10 @@ std::vector<std::unique_ptr<SymbolTreeNode>> SymbolTreeModel::populateChildren(
 
 			for (const ccc::ast::StructOrUnion::FlatField& field : fields)
 			{
-				if (field.symbol)
-					parent_handle = ccc::NodeHandle(*field.symbol, nullptr);
+				const ccc::NodeHandle field_parent = field.symbol ? ccc::NodeHandle(*field.symbol, nullptr) : parent_handle;
 
-				SymbolTreeLocation field_location = location.addOffset(field.base_offset + field.node->offset_bytes);
+				const u32 field_offset = static_cast<u32>(field.base_offset) + static_cast<u32>(field.node->offset_bytes);
+				const SymbolTreeLocation field_location = location.addOffset(field_offset);
 				if (field_location.type == SymbolTreeLocation::NONE)
 					continue;
 
@@ -479,7 +554,7 @@ std::vector<std::unique_ptr<SymbolTreeNode>> SymbolTreeModel::populateChildren(
 					child_node->name = QString::fromStdString(field.node->name);
 				else
 					child_node->name = QString("(anonymous %1)").arg(ccc::ast::node_type_to_string(*field.node));
-				child_node->type = parent_handle.handle_for_child(field.node);
+				child_node->type = field_parent.handle_for_child(field.node);
 				child_node->location = field_location;
 				children.emplace_back(std::move(child_node));
 			}
@@ -491,7 +566,7 @@ std::vector<std::unique_ptr<SymbolTreeNode>> SymbolTreeModel::populateChildren(
 		}
 	}
 
-	for (std::unique_ptr<SymbolTreeNode>& child : children)
+	for (const std::unique_ptr<SymbolTreeNode>& child : children)
 		child->readFromVM(cpu, database, display_options);
 
 	return children;
@@ -529,4 +604,4 @@ bool SymbolTreeModel::nodeHasChildren(const ccc::ast::Node& logical_type, const 
 	return result;
 }
 
-#include "moc_SymbolTreeModel.cpp"
+#include "moc_SymbolTreeModel.cpp" // NOLINT(bugprone-suspicious-include): Qt requires the generated meta-object definitions.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #include "GS/GSState.h"
+#include "GSDumpReplayer.h"
 #include "GS/GSDump.h"
 #include "GS/GSGL.h"
 #include "GS/GSMotionVectors.h"
@@ -17,8 +18,10 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <span>
 #include <iomanip>
 #include <bit>
 
@@ -26,17 +29,27 @@ u64 GSState::s_n = 0;
 u64 GSState::s_last_transfer_draw_n = 0;
 u64 GSState::s_transfer_n = 0;
 
-static __fi bool IsAutoFlushEnabled()
+static PCSX2_FORCE_INLINE bool IsAutoFlushEnabled()
 {
 	return GSIsHardwareRenderer() ? (GSConfig.UserHacks_AutoFlush != GSHWAutoFlushLevel::Disabled) : GSConfig.AutoFlushSW;
 }
 
-constexpr int GSState::GetSaveStateSize(int version)
+static constexpr int maximum_legacy_register_state_version = 6;
+static constexpr int maximum_legacy_context_state_version = 4;
+static constexpr int transfer_buffer_state_version = 9;
+static constexpr int legacy_prmode_state_bytes = static_cast<int>(sizeof(GIFRegPRMODE));
+static constexpr int legacy_tex2_state_bytes = static_cast<int>(sizeof(GIFRegTEX2));
+static constexpr int legacy_context_state_words = 7;
+static constexpr int legacy_context_state_bytes = legacy_context_state_words * static_cast<int>(sizeof(u32));
+
+constexpr int GSState::GetSaveStateSize(const int version)
 {
 	int size = 0;
 
 	size += sizeof(STATE_VERSION);
 	size += sizeof(m_env.PRIM);
+	if (version <= maximum_legacy_register_state_version)
+		size += legacy_prmode_state_bytes;
 	size += sizeof(m_env.PRMODECONT);
 	size += sizeof(m_env.TEXCLUT);
 	size += sizeof(m_env.SCANMSK);
@@ -57,6 +70,8 @@ constexpr int GSState::GetSaveStateSize(int version)
 		size += sizeof(m_env.CTXT[i].XYOFFSET);
 		size += sizeof(m_env.CTXT[i].TEX0);
 		size += sizeof(m_env.CTXT[i].TEX1);
+		if (version <= maximum_legacy_register_state_version)
+			size += legacy_tex2_state_bytes;
 		size += sizeof(m_env.CTXT[i].CLAMP);
 		size += sizeof(m_env.CTXT[i].MIPTBP1);
 		size += sizeof(m_env.CTXT[i].MIPTBP2);
@@ -66,6 +81,8 @@ constexpr int GSState::GetSaveStateSize(int version)
 		size += sizeof(m_env.CTXT[i].FBA);
 		size += sizeof(m_env.CTXT[i].FRAME);
 		size += sizeof(m_env.CTXT[i].ZBUF);
+		if (version <= maximum_legacy_context_state_version)
+			size += legacy_context_state_bytes;
 	}
 
 	size += sizeof(m_v.RGBAQ);
@@ -77,7 +94,7 @@ constexpr int GSState::GetSaveStateSize(int version)
 
 	size += sizeof(m_tr.x);
 	size += sizeof(m_tr.y);
-	if (version >= 9)
+	if (version >= transfer_buffer_state_version)
 	{
 		size += sizeof(m_tr.w);
 		size += sizeof(m_tr.h);
@@ -93,12 +110,14 @@ constexpr int GSState::GetSaveStateSize(int version)
 	size += GSLocalMemory::m_vmsize;
 	size += (sizeof(GIFPath::tag) + sizeof(GIFPath::reg)) * 4 /* std::size(GSState::m_path) */; // std::size won't work without an instance.
 	size += sizeof(m_q);
+	if (version >= 10)
+		size += 2 * sizeof(u32); // Private upload length and bound context mask.
 
 	return size;
 }
 
 GSState::GSState()
-	: m_vt(this)
+	: m_vt(*this)
 {
 	// m_nativeres seems to be a hack. Unfortunately it impacts draw call number which make debug painful in the replayer.
 	// Let's keep it disabled to ease debug.
@@ -154,6 +173,8 @@ std::string GSState::GetDrawDumpPath(const char* format, ...)
 void GSState::Reset(bool hardware_reset)
 {
 	Flush(GSFlushReason::RESET);
+	m_private_texture.reset();
+	++m_private_texture_generation;
 
 	// FIXME: bios logo not shown cut in half after reset, missing graphics in GoW after first FMV
 	memset(&m_path, 0, sizeof(m_path));
@@ -214,7 +235,7 @@ void GSState::Reset(bool hardware_reset)
 	m_perfmon_frame.Reset();
 }
 
-template<bool auto_flush>
+template <bool auto_flush>
 void GSState::SetPrimHandlers()
 {
 #define SetHandlerXYZ(P, auto_flush) \
@@ -345,7 +366,7 @@ void GSState::ResetDrawBufferIdx()
 			}
 		}
 	}
-		
+
 	if (entry_ptr == 0)
 	{
 		m_used_buffers_idx = 1;
@@ -405,7 +426,7 @@ void GSState::FlushBuffers(bool flush_base_only, bool use_flush_reason, GSFlushR
 		for (int i = 0; i < max_flushes; i++)
 		{
 			m_current_buffer_idx = i;
-			
+
 			m_index = &m_index_buffers[m_current_buffer_idx];
 			m_vertex = &m_vertex_buffers[m_current_buffer_idx];
 			m_backed_up_ctx = m_env_buffers[m_current_buffer_idx].m_backed_up_ctx;
@@ -419,7 +440,7 @@ void GSState::FlushBuffers(bool flush_base_only, bool use_flush_reason, GSFlushR
 			const int ctx = m_env_buffers[m_current_buffer_idx].m_backed_up_ctx;
 			std::memcpy(&m_prev_env.CTXT[ctx].offset, &m_env_buffers[i].m_env.CTXT[ctx].offset, sizeof(m_env_buffers[i].m_env.CTXT[ctx].offset));
 			std::memcpy(&m_prev_env.CTXT[ctx].scissor, &m_env_buffers[i].m_env.CTXT[ctx].scissor, sizeof(m_env_buffers[i].m_env.CTXT[ctx].scissor));
-			
+
 			if ((i + 1) < m_used_buffers_idx)
 			{
 				const int next_backed_ctx = m_env_buffers[m_current_buffer_idx + 1].m_backed_up_ctx;
@@ -535,8 +556,7 @@ bool GSState::CanBufferNewDraw()
 
 	// If the base draw isn't writing to the Z buffer, but following draws do, we can't use it.
 	// Also the base draw needs to be solid, not an alpha blend.
-	if (base_context.ZBUF.ZMSK || cur_context.FRAME.FBP != base_context.FRAME.FBP || cur_context.ZBUF.ZBP != base_context.ZBUF.ZBP || (m_env_buffers[0].m_env.PRIM.TME && 
-		(base_context.TEX0.TFX > TFX_DECAL || (m_env_buffers[0].m_env.PRIM.ABE && !base_context.TEX0.TCC && m_v.RGBAQ.A != 128))) || 
+	if (base_context.ZBUF.ZMSK || cur_context.FRAME.FBP != base_context.FRAME.FBP || cur_context.ZBUF.ZBP != base_context.ZBUF.ZBP || (m_env_buffers[0].m_env.PRIM.TME && (base_context.TEX0.TFX > TFX_DECAL || (m_env_buffers[0].m_env.PRIM.ABE && !base_context.TEX0.TCC && m_v.RGBAQ.A != 128))) ||
 		((base_context.TEST.ATE && base_context.TEST.ATST > ATST_ALWAYS && base_context.TEST.AREF != 0) && (base_context.TEST.AFAIL & AFAIL_FB_ONLY) == AFAIL_KEEP))
 	{
 		// Incompatible base.
@@ -576,7 +596,7 @@ bool GSState::CanBufferNewDraw()
 				if ((buffered_ctx.CTXT[ctx].TEX0.U64 ^ cur_context.TEX0.U64) & mask)
 					continue;
 
-				const u64 clamp_mask = 0xFULL | (buffered_ctx.CTXT[ctx].CLAMP.WMS > 1 ? (0xFFFFFULL << 4) : 0) | (buffered_ctx.CTXT[ctx].CLAMP.WMT > 1 ? (0xFFFFFULL << 24) : 0); 
+				const u64 clamp_mask = 0xFULL | (buffered_ctx.CTXT[ctx].CLAMP.WMS > 1 ? (0xFFFFFULL << 4) : 0) | (buffered_ctx.CTXT[ctx].CLAMP.WMT > 1 ? (0xFFFFFULL << 24) : 0);
 				if ((buffered_ctx.CTXT[ctx].CLAMP.U64 ^ cur_context.CLAMP.U64) & clamp_mask)
 					continue;
 				if (GSLocalMemory::m_psm[cur_context.TEX0.PSM].trbpp != 32 && buffered_ctx.TEXA.U64 ^ m_env.TEXA.U64)
@@ -692,7 +712,7 @@ bool GSState::CanBufferNewDraw()
 			}
 
 			m_dirty_gs_regs = 0;
-			
+
 			return true;
 		}
 	}
@@ -701,7 +721,8 @@ bool GSState::CanBufferNewDraw()
 	if (m_used_buffers_idx >= MAX_DRAW_BUFFERS)
 		return false;
 
-	if (m_env.PRIM.PRIM != m_env_buffers[0].m_env.PRIM.PRIM || GSUtil::GetPrimClass(m_env.PRIM.PRIM) != GS_TRIANGLE_CLASS) return false;
+	if (m_env.PRIM.PRIM != m_env_buffers[0].m_env.PRIM.PRIM || GSUtil::GetPrimClass(m_env.PRIM.PRIM) != GS_TRIANGLE_CLASS)
+		return false;
 
 	// We've gone out of order.
 	if (m_used_buffers_idx > 1 && m_current_buffer_idx != m_used_buffers_idx - 1)
@@ -713,7 +734,7 @@ bool GSState::CanBufferNewDraw()
 	// This is really gross looking, I'm sorry.Trying to catch cases where Z testing isn't on an appropriate settting, or the draw is too opaque to be a buffered blend.
 	if (!cur_context.TEST.ZTE || cur_context.TEST.ZTST != ZTST_GEQUAL || !m_env.PRIM.ABE ||
 		(m_env.PRIM.ABE && ((cur_context.ALPHA.A == 0 && cur_context.ALPHA.B == 1 && cur_context.ALPHA.C == 0 && cur_context.ALPHA.D == 1 && (cur_context.TEX0.TFX != TFX_MODULATE || m_v.RGBAQ.A > 120)) ||
-							 cur_context.ALPHA.IsOpaque() || (cur_context.ALPHA.C == 2 && cur_context.ALPHA.FIX > 120))))
+							   cur_context.ALPHA.IsOpaque() || (cur_context.ALPHA.C == 2 && cur_context.ALPHA.FIX > 120))))
 		return false;
 
 	PushBuffer();
@@ -722,7 +743,7 @@ bool GSState::CanBufferNewDraw()
 }
 
 void GSState::ResetHandlers()
-	{
+{
 	std::fill(std::begin(m_fpGIFPackedRegHandlers), std::end(m_fpGIFPackedRegHandlers), &GSState::GIFPackedRegHandlerNull);
 
 	m_fpGIFPackedRegHandlers[GIF_REG_PRIM] = (GIFPackedRegHandler)(GIFRegHandler)&GSState::GIFRegHandlerPRIM;
@@ -793,6 +814,8 @@ void GSState::ResetHandlers()
 	m_fpGIFRegHandlers[GIF_A_D_REG_TRXREG] = &GSState::GIFRegHandlerTRXREG;
 	m_fpGIFRegHandlers[GIF_A_D_REG_TRXDIR] = &GSState::GIFRegHandlerTRXDIR;
 	m_fpGIFRegHandlers[GIF_A_D_REG_HWREG] = &GSState::GIFRegHandlerHWREG;
+	m_fpGIFRegHandlers[GIF_A_D_REG_PRIVATE_TEX_CONTROL] = &GSState::GIFRegHandlerPrivateTextureControl;
+	m_fpGIFRegHandlers[GIF_A_D_REG_PRIVATE_TEX_DATA] = &GSState::GIFRegHandlerPrivateTextureData;
 
 	m_fpGIFRegHandlers[GIF_A_D_REG_SIGNAL] = &GSState::GIFRegHandlerNull;
 	m_fpGIFRegHandlers[GIF_A_D_REG_FINISH] = &GSState::GIFRegHandlerNull;
@@ -838,7 +861,7 @@ GSVideoMode GSState::GetVideoMode()
 	// You can only identify a limited number of video modes based on the info from CRTC registers.
 
 	const u8 Colorburst = m_regs->SMODE1.CMOD; // Subcarrier frequency
-	const u8 PLL_Divider = m_regs->SMODE1.LC;  // Phased lock loop divider
+	const u8 PLL_Divider = m_regs->SMODE1.LC; // Phased lock loop divider
 
 	switch (Colorburst)
 	{
@@ -968,7 +991,7 @@ void GSState::DumpVertices(const std::string& filename)
 	constexpr const char* LIST_ITEM = "- ";
 	constexpr const char* OPEN_MAP = "{";
 	constexpr const char* CLOSE_MAP = "}";
-	
+
 	constexpr int TRACE_INDEX_WIDTH = 10;
 	constexpr int XYUV_WIDTH = 10;
 	constexpr int Z_WIDTH = 10;
@@ -978,15 +1001,15 @@ void GSState::DumpVertices(const std::string& filename)
 
 	const int n = GSUtil::GetClassVertexCount(m_vt.m_primclass);
 
-	auto WriteVertexIndex = [&file](int index) {
+	const auto WriteVertexIndex = [&file](int index) -> void {
 		file << std::left << std::dec << " # " << index;
 	};
 
-	auto WriteTraceIndex = [&file](const char* index) {
+	const auto WriteTraceIndex = [&file](const char* index) -> void {
 		file << std::left << std::dec << std::setw(TRACE_INDEX_WIDTH) << std::setfill(' ') << index;
 	};
 
-	auto WriteXYZ_vec = [&file](const GSVector4& v) {
+	const auto WriteXYZ_vec = [&file](const GSVector4& v) -> void {
 		file << std::dec << std::right << std::fixed;
 		file << "X: " << std::setprecision(4) << std::setw(XYUV_WIDTH) << std::setfill(' ') << v.x << DEL;
 		file << "Y: " << std::setprecision(4) << std::setw(XYUV_WIDTH) << std::setfill(' ') << v.y << DEL;
@@ -994,7 +1017,7 @@ void GSState::DumpVertices(const std::string& filename)
 	};
 
 	// Different handler because we have full precision on Z
-	auto WriteXYZ_vert = [this, &file](const GSVertex& v) {
+	const auto WriteXYZ_vert = [this, &file](const GSVertex& v) -> void {
 		const float x = (static_cast<int>(v.XYZ.X) - static_cast<int>(m_context->XYOFFSET.OFX)) / 16.0f;
 		const float y = (static_cast<int>(v.XYZ.Y) - static_cast<int>(m_context->XYOFFSET.OFY)) / 16.0f;
 		file << std::dec << std::right << std::fixed;
@@ -1003,7 +1026,7 @@ void GSState::DumpVertices(const std::string& filename)
 		file << "Z: " << std::setw(Z_WIDTH) << std::setfill(' ') << v.XYZ.Z;
 	};
 
-	auto WriteUV_vec = [this, &file](const GSVector4& v) {
+	const auto WriteUV_vec = [this, &file](const GSVector4& v) -> void {
 		file << std::right;
 		if (PRIM->FST)
 		{
@@ -1019,19 +1042,18 @@ void GSState::DumpVertices(const std::string& filename)
 		}
 	};
 
-	auto WriteUV_vert = [this, WriteUV_vec](const GSVertex& v) {
+	const auto WriteUV_vert = [this, WriteUV_vec](const GSVertex& v) -> void {
 		GSVector4 vec;
 		if (PRIM->FST)
 			vec = GSVector4(v.U / 16.0f, v.V / 16.0f);
 		else
 			vec = GSVector4(
 				(v.ST.S / v.RGBAQ.Q) * (1 << m_context->TEX0.TW),
-				(v.ST.T / v.RGBAQ.Q) * (1 << m_context->TEX0.TH)
-			);
+				(v.ST.T / v.RGBAQ.Q) * (1 << m_context->TEX0.TH));
 		WriteUV_vec(vec);
 	};
 
-	auto WriteRGBA_vec = [&file](const GSVector4i& v) {
+	const auto WriteRGBA_vec = [&file](const GSVector4i& v) -> void {
 		file << std::dec << std::right;
 		file << "R: " << std::setw(RGBA_WIDTH) << std::setfill(' ') << v.r << DEL;
 		file << "G: " << std::setw(RGBA_WIDTH) << std::setfill(' ') << v.g << DEL;
@@ -1039,37 +1061,37 @@ void GSState::DumpVertices(const std::string& filename)
 		file << "A: " << std::setw(RGBA_WIDTH) << std::setfill(' ') << v.a;
 	};
 
-	auto WriteRGBA_vert = [WriteRGBA_vec](const GSVertex& v) {
-		GSVector4i vec = GSVector4i(v.RGBAQ.R, v.RGBAQ.G, v.RGBAQ.B, v.RGBAQ.A);
+	const auto WriteRGBA_vert = [WriteRGBA_vec](const GSVertex& v) -> void {
+		const GSVector4i vec = GSVector4i(v.RGBAQ.R, v.RGBAQ.G, v.RGBAQ.B, v.RGBAQ.A);
 		WriteRGBA_vec(vec);
 	};
 
-	auto WriteF = [&file](const int f) {
+	const auto WriteF = [&file](const int f) -> void {
 		file << "F: " << std::setw(RGBA_WIDTH) << std::setfill(' ') << f;
 	};
 
-	auto WriteSTQ_vec = [&file](const GSVector4& v) {
+	const auto WriteSTQ_vec = [&file](const GSVector4& v) -> void {
 		file << std::defaultfloat << std::right;
 		file << "S: " << std::setw(SCI_FLOAT_WIDTH) << std::setfill(' ') << v.x << DEL;
 		file << "T: " << std::setw(SCI_FLOAT_WIDTH) << std::setfill(' ') << v.y << DEL;
 		file << "Q: " << std::setw(SCI_FLOAT_WIDTH) << std::setfill(' ') << v.z;
 	};
 
-	auto WriteSTQ_bits = [&file](const GSVector4& v) {
+	const auto WriteSTQ_bits = [&file](const GSVector4& v) -> void {
 		file << std::hex << std::showbase << std::right;
 		file << "Si: " << std::setw(STQ_BITS_WIDTH) << std::setfill('0') << std::bit_cast<u32>(v.x) << DEL;
 		file << "Ti: " << std::setw(STQ_BITS_WIDTH) << std::setfill('0') << std::bit_cast<u32>(v.y) << DEL;
 		file << "Qi: " << std::setw(STQ_BITS_WIDTH) << std::setfill('0') << std::bit_cast<u32>(v.z);
 	};
 
-	auto WriteSTQ_vert = [&file, WriteSTQ_vec, WriteSTQ_bits](const GSVertex& v) {
-		GSVector4 vec = GSVector4(v.ST.S, v.ST.T, v.RGBAQ.Q, v.RGBAQ.Q);
+	const auto WriteSTQ_vert = [&file, WriteSTQ_vec, WriteSTQ_bits](const GSVertex& v) -> void {
+		const GSVector4 vec = GSVector4(v.ST.S, v.ST.T, v.RGBAQ.Q, v.RGBAQ.Q);
 		WriteSTQ_vec(vec);
 		file << DEL;
 		WriteSTQ_bits(vec);
 	};
 
-	auto WriteBools = [&file](std::vector<const char*> names, std::vector<u32> values) {
+	const auto WriteBools = [&file](std::vector<const char*> names, std::vector<u32> values) -> void {
 		for (int i = 0; i < static_cast<int>(names.size()); i++)
 		{
 			if (i > 0)
@@ -1089,14 +1111,14 @@ void GSState::DumpVertices(const std::string& filename)
 	// Dump vertices
 	file << "vertex: # " << GSUtil::GetPrimClassName(m_vt.m_primclass) << std::endl;
 	const u32 count = m_index->tail;
-	GSVertex* buffer = &m_vertex->buff[0];
+	const GSVertex* const buffer = &m_vertex->buff[0];
 	for (u32 i = 0; i < count; ++i)
 	{
-		GSVertex v = buffer[m_index->buff[i]];
+		const GSVertex& v = buffer[m_index->buff[i]];
 
 		if ((n > 1) && (i > 0) && ((i % n) == 0))
 			file << std::endl;
-		
+
 		file << INDENT << LIST_ITEM << OPEN_MAP;
 		WriteXYZ_vert(v);
 		if (PRIM->TME)
@@ -1137,7 +1159,7 @@ void GSState::DumpVertices(const std::string& filename)
 
 			file << std::endl;
 		}
-		
+
 		file << std::endl;
 	}
 
@@ -1189,7 +1211,7 @@ void GSState::DumpVertices(const std::string& filename)
 			file << CLOSE_MAP << std::endl;
 		}
 	}
-	
+
 	file << INDENT;
 	WriteTraceIndex("min_rgba: ");
 	file << OPEN_MAP;
@@ -1305,14 +1327,10 @@ void GSState::DumpTransferList(const std::string& filename)
 		if (gs_to_gs)
 		{
 			// Transferring GS->GS so the source info is relevant
-			(*file) << "SBP: " << std::hex << std::showbase << transfer.blit.SBP << DEL <<
-				"SBW: " << std::dec << transfer.blit.SBW << DEL <<
-				"SPSM: " << std::hex << std::showbase << transfer.blit.SPSM << DEL;
+			(*file) << "SBP: " << std::hex << std::showbase << transfer.blit.SBP << DEL << "SBW: " << std::dec << transfer.blit.SBW << DEL << "SPSM: " << std::hex << std::showbase << transfer.blit.SPSM << DEL;
 		}
 
-		(*file) << "DBP: " << std::hex << std::showbase << transfer.blit.DBP << DEL <<
-			"DBW: " << std::dec << transfer.blit.DBW << DEL <<
-			"DPSM: " << std::hex << std::showbase << transfer.blit.DPSM << CLOSE_MAP;
+		(*file) << "DBP: " << std::hex << std::showbase << transfer.blit.DBP << DEL << "DBW: " << std::dec << transfer.blit.DBW << DEL << "DPSM: " << std::hex << std::showbase << transfer.blit.DPSM << CLOSE_MAP;
 
 		(*file) << COMMENT; // Write the human-readable PSM in comments
 
@@ -1325,8 +1343,7 @@ void GSState::DumpTransferList(const std::string& filename)
 		(*file) << GSUtil::GetPSMName(transfer.blit.DPSM) << std::endl;
 
 		// Dump rectangle
-		(*file) << INDENT << "rect: [" << std::dec << transfer.rect.x << DEL << transfer.rect.y << DEL <<
-			transfer.rect.z << DEL << transfer.rect.w << "]" << std::endl;
+		(*file) << INDENT << "rect: [" << std::dec << transfer.rect.x << DEL << transfer.rect.y << DEL << transfer.rect.z << DEL << transfer.rect.w << "]" << std::endl;
 
 		n_dumped++;
 	}
@@ -1563,7 +1580,7 @@ void GSState::GIFRegHandlerNull(const GIFReg* RESTRICT r)
 {
 }
 
-__forceinline void GSState::ApplyPRIM(u32 prim)
+PCSX2_FORCE_INLINE void GSState::ApplyPRIM(u32 prim)
 {
 	if (m_env.PRMODECONT.AC == 1)
 	{
@@ -1577,7 +1594,7 @@ __forceinline void GSState::ApplyPRIM(u32 prim)
 	if ((m_prev_env.PRIM.U32[0] ^ m_env.PRIM.U32[0]) & PRIM_REG_MASK)
 		m_dirty_gs_regs |= (1 << DIRTY_REG_PRIM);
 	else
-		m_dirty_gs_regs &= ~(1<< DIRTY_REG_PRIM);
+		m_dirty_gs_regs &= ~(1 << DIRTY_REG_PRIM);
 
 	UpdateVertexKick();
 
@@ -2306,6 +2323,71 @@ void GSState::GIFRegHandlerTRXDIR(const GIFReg* RESTRICT r)
 	}
 }
 
+void GSState::PrivateIndexedTexture::FinishUpload()
+{
+	if (full_view)
+		return;
+	const u8* last = indices.data() + BYTE_SIZE - WIDTH;
+	for (u32 row = HEIGHT; row < SAMPLE_HEIGHT; row++)
+		std::memcpy(indices.data() + row * WIDTH, last, WIDTH);
+}
+
+void GSState::DiscardPrivateTexture()
+{
+	if (m_private_texture)
+	{
+		Flush(GSFlushReason::CONTEXTCHANGE);
+		m_private_texture.reset();
+		++m_private_texture_generation;
+	}
+}
+
+void GSState::GIFRegHandlerPrivateTextureControl(const GIFReg* RESTRICT r)
+{
+	if ((!GSConfig.GuestTexturePort && !GSDumpReplayer::IsReplayingDump()) ||
+		r->U32[1] != 0x50545831u || (r->U32[0] & 0x00ffffffu) != 0x00400000u)
+		return;
+
+	const u32 command = r->U32[0] >> 24;
+	if (command == 0 || command == 5)
+	{
+		Flush(GSFlushReason::CONTEXTCHANGE);
+		m_private_texture = std::make_shared<PrivateIndexedTexture>();
+		m_private_texture->full_view = (command == 5);
+		++m_private_texture_generation;
+		return;
+	}
+	if (!m_private_texture || m_private_texture->written != m_private_texture->UploadSize() || command > 4)
+		return;
+
+	const u32 bit = 1u << ((command - 1u) & 1u);
+	const u32 contexts = command <= 2 ? (m_private_texture->contexts | bit) : (m_private_texture->contexts & ~bit);
+	if (contexts != m_private_texture->contexts)
+	{
+		Flush(GSFlushReason::CONTEXTCHANGE);
+		m_private_texture->contexts = contexts;
+	}
+}
+
+void GSState::GIFRegHandlerPrivateTextureData(const GIFReg* RESTRICT r)
+{
+	if (!m_private_texture || m_private_texture->written >= m_private_texture->UploadSize())
+		return;
+	std::memcpy(m_private_texture->indices.data() + m_private_texture->written, r, sizeof(u64));
+	m_private_texture->written += sizeof(u64);
+	if (m_private_texture->written == m_private_texture->UploadSize())
+		m_private_texture->FinishUpload();
+}
+
+std::shared_ptr<const GSState::PrivateIndexedTexture> GSState::GetBoundPrivateTexture(const GIFRegTEX0& tex0) const
+{
+	if (!m_private_texture || !PRIM->TME || !(m_private_texture->contexts & (1u << PRIM->CTXT)) ||
+		m_context->CLAMP.WMS != CLAMP_CLAMP || m_context->CLAMP.WMT != CLAMP_CLAMP ||
+		tex0.PSM != PSMT8 || tex0.TBW != 4 || tex0.TW != 8 || tex0.TH != 9 || m_context->TEX1.MXL != 0)
+		return nullptr;
+	return m_private_texture;
+}
+
 void GSState::GIFRegHandlerHWREG(const GIFReg* RESTRICT r)
 {
 	GL_REG("HWREG = 0x%x_%x", r->U32[1], r->U32[0]);
@@ -2350,7 +2432,7 @@ void GSState::FlushDraw(GSFlushReason reason)
 				if (out_start_bp > end_bp || out_end_bp < start_bp)
 					needs_flush[1] = false;
 			}
-			
+
 			if (PCRTCDisplays.PCRTCDisplays[0].enabled)
 			{
 				const u32 out_start_bp = GSLocalMemory::GetStartBlockAddress(PCRTCDisplays.PCRTCDisplays[0].Block(), PCRTCDisplays.PCRTCDisplays[0].FBW, PCRTCDisplays.PCRTCDisplays[0].PSM, PCRTCDisplays.PCRTCDisplays[0].framebufferRect);
@@ -2414,7 +2496,7 @@ void GSState::FlushWrite()
 		if (rect_pixel_count > in_data_pixel_count)
 		{
 			const int calculated_height = ((in_data_pixel_count + (r.width() - 1)) / r.width());
-			
+
 			// Just setting the height should be okay...
 			r.w = std::max(r.y + calculated_height, psm_s.bs.y);
 
@@ -2494,7 +2576,7 @@ inline bool GSState::TestDrawChanged()
 		if (m_dirty_gs_regs & ((1 << DIRTY_REG_TEX0) | (1 << DIRTY_REG_TEX1) | (1 << DIRTY_REG_CLAMP) | (1 << DIRTY_REG_TEXA)))
 			return true;
 
-		if(ctx.TEX1.MXL > 0 && (m_dirty_gs_regs & ((1 << DIRTY_REG_MIPTBP1) | (1 << DIRTY_REG_MIPTBP2))))
+		if (ctx.TEX1.MXL > 0 && (m_dirty_gs_regs & ((1 << DIRTY_REG_MIPTBP1) | (1 << DIRTY_REG_MIPTBP2))))
 			return true;
 	}
 
@@ -2592,7 +2674,13 @@ void GSState::FlushPrim()
 #endif
 		// Update scissor, it may have been modified by a previous draw
 		m_env.CTXT[PRIM->CTXT].UpdateScissor();
-		m_vt.Update(vtx_buff.buff, idx_buff.buff, vtx_buff.tail, idx_buff.tail, GSUtil::GetPrimClass(PRIM->PRIM));
+		{
+			const GSVertexTrace::Input trace_input{
+				std::span<const GSVertex>(vtx_buff.buff, vtx_buff.tail),
+				std::span<const u16>(idx_buff.buff, idx_buff.tail),
+				GSUtil::GetPrimClass(PRIM->PRIM)};
+			m_vt.Update(trace_input);
+		}
 
 		// Texel coordinate rounding
 		// Helps Manhunt (lights shining through objects).
@@ -2982,7 +3070,7 @@ void GSState::CheckWriteOverlap(bool req_write, bool req_read)
 	{
 		GSIndexBuff* cur_index_buff = &m_index_buffers[i];
 		GSVertexBuff* cur_vertex_buff = &m_vertex_buffers[i];
-		const GSDrawingContext& prev_ctx = m_current_buffer_idx == i ? m_prev_env.CTXT[m_backed_up_ctx] :m_env_buffers[i].m_env.CTXT[m_env_buffers[i].m_backed_up_ctx];
+		const GSDrawingContext& prev_ctx = m_current_buffer_idx == i ? m_prev_env.CTXT[m_backed_up_ctx] : m_env_buffers[i].m_env.CTXT[m_env_buffers[i].m_backed_up_ctx];
 		const GSDrawingEnvironment& prev_env = m_current_buffer_idx == i ? m_prev_env : m_env_buffers[i].m_env;
 
 		if (cur_index_buff->tail > 0)
@@ -3214,9 +3302,9 @@ void GSState::Write(const u8* mem, int len)
 		}
 
 		GL_CACHE("Write! %u ...  => 0x%x W:%d F:%s (DIR %d%d), dPos(%d %d) size(%d %d) draw %lld", s_transfer_n,
-				blit.DBP, blit.DBW, GSUtil::GetPSMName(blit.DPSM),
-				m_tr.m_pos.DIRX, m_tr.m_pos.DIRY,
-				m_tr.x, m_tr.y, m_tr.w, m_tr.h, s_n);
+			blit.DBP, blit.DBW, GSUtil::GetPSMName(blit.DPSM),
+			m_tr.m_pos.DIRX, m_tr.m_pos.DIRY,
+			m_tr.x, m_tr.y, m_tr.w, m_tr.h, s_n);
 
 		if (len >= m_tr.total)
 		{
@@ -3313,7 +3401,7 @@ void GSState::Read(u8* mem, int len)
 		const int second_transfer = len - first_transfer;
 		memcpy(mem, &m_tr.buff[m_tr.end], first_transfer);
 		m_tr.end = 0;
-		memcpy(&mem[first_transfer], &m_tr.buff, second_transfer);
+		memcpy(&mem[first_transfer], m_tr.buff, second_transfer);
 		m_tr.end = second_transfer;
 	}
 	else
@@ -3322,7 +3410,7 @@ void GSState::Read(u8* mem, int len)
 		m_tr.end += len;
 	}
 
-	if(m_tr.end >= m_tr.total)
+	if (m_tr.end >= m_tr.total)
 		m_env.TRXDIR.XDIR = 3;
 }
 
@@ -3344,10 +3432,10 @@ void GSState::Move()
 	const int h = m_env.TRXREG.RRH;
 
 	GL_CACHE("Move! 0x%x W:%d F:%s => 0x%x W:%d F:%s (DIR %d%d), sPos(%d %d) dPos(%d %d) size(%d %d)",
-			 m_env.BITBLTBUF.SBP, m_env.BITBLTBUF.SBW, GSUtil::GetPSMName(m_env.BITBLTBUF.SPSM),
-			 m_env.BITBLTBUF.DBP, m_env.BITBLTBUF.DBW, GSUtil::GetPSMName(m_env.BITBLTBUF.DPSM),
-			 m_env.TRXPOS.DIRX, m_env.TRXPOS.DIRY,
-			 sx, sy, dx, dy, w, h);
+		m_env.BITBLTBUF.SBP, m_env.BITBLTBUF.SBW, GSUtil::GetPSMName(m_env.BITBLTBUF.SPSM),
+		m_env.BITBLTBUF.DBP, m_env.BITBLTBUF.DBW, GSUtil::GetPSMName(m_env.BITBLTBUF.DPSM),
+		m_env.TRXPOS.DIRX, m_env.TRXPOS.DIRY,
+		sx, sy, dx, dy, w, h);
 
 	InvalidateLocalMem(m_env.BITBLTBUF, GSVector4i(sx, sy, sx + w, sy + h));
 	InvalidateVideoMem(m_env.BITBLTBUF, GSVector4i(dx, dy, dx + w, dy + h));
@@ -3414,8 +3502,7 @@ void GSState::Move()
 		m_draw_transfers.push_back(new_transfer);
 	}
 
-	auto copy = [this, sbp, dbp, sx, sy, dx, dy, w, h, yinc, xinc, intersect](const GSOffset& dpo, const GSOffset& spo, auto&& pxCopyFn)
-	{
+	auto copy = [this, sbp, dbp, sx, sy, dx, dy, w, h, yinc, xinc, intersect](const GSOffset& dpo, const GSOffset& spo, auto&& pxCopyFn) {
 		int _sy = sy, _dy = dy; // Faster with local copied variables, compiler optimizations are dumb
 		if (xinc > 0)
 		{
@@ -3428,20 +3515,20 @@ void GSState::Move()
 			// No need to do all this if the copy source/destination don't intersect, however.
 			if (intersect && sbp == dbp && (((_sy < _dy) && ((ypage + page_height) > _dy)) || ((sx < dx) && ((xpage + page_width) > dx))))
 			{
-				int starty = (yinc > 0) ? 0 : h-1;
+				int starty = (yinc > 0) ? 0 : h - 1;
 				int endy = (yinc > 0) ? h : -1;
 				int y_inc = yinc;
 
 				if (((_sy < _dy) && ((ypage + page_height) > _dy)) && yinc > 0)
 				{
-					_sy += h-1;
-					_dy += h-1;
-					starty = h-1;
+					_sy += h - 1;
+					_dy += h - 1;
+					starty = h - 1;
 					endy = -1;
 					y_inc = -y_inc;
 				}
 
-				for (int y = starty; y != endy; y+= y_inc, _sy += y_inc, _dy += y_inc)
+				for (int y = starty; y != endy; y += y_inc, _sy += y_inc, _dy += y_inc)
 				{
 					GSOffset::PAHelper s = spo.paMulti(0, _sy);
 					GSOffset::PAHelper d = dpo.paMulti(0, _dy);
@@ -3496,24 +3583,21 @@ void GSState::Move()
 		if (spsm.trbpp == 32)
 		{
 			u32* vm = m_mem.vm32();
-			copy(dpo.assertSizesMatch(GSLocalMemory::swizzle32), spo.assertSizesMatch(GSLocalMemory::swizzle32), [vm](u32 doff, u32 soff)
-			{
+			copy(dpo.assertSizesMatch(GSLocalMemory::swizzle32), spo.assertSizesMatch(GSLocalMemory::swizzle32), [vm](u32 doff, u32 soff) {
 				vm[doff] = vm[soff];
 			});
 		}
 		else if (spsm.trbpp == 24)
 		{
 			u32* vm = m_mem.vm32();
-			copy(dpo.assertSizesMatch(GSLocalMemory::swizzle32), spo.assertSizesMatch(GSLocalMemory::swizzle32), [vm](u32 doff, u32 soff)
-			{
+			copy(dpo.assertSizesMatch(GSLocalMemory::swizzle32), spo.assertSizesMatch(GSLocalMemory::swizzle32), [vm](u32 doff, u32 soff) {
 				vm[doff] = (vm[doff] & 0xff000000) | (vm[soff] & 0x00ffffff);
 			});
 		}
 		else // if (spsm.trbpp == 16)
 		{
 			u16* vm = m_mem.vm16();
-			copy(dpo.assertSizesMatch(GSLocalMemory::swizzle16), spo.assertSizesMatch(GSLocalMemory::swizzle16), [vm](u32 doff, u32 soff)
-			{
+			copy(dpo.assertSizesMatch(GSLocalMemory::swizzle16), spo.assertSizesMatch(GSLocalMemory::swizzle16), [vm](u32 doff, u32 soff) {
 				vm[doff] = vm[soff];
 			});
 		}
@@ -3521,22 +3605,19 @@ void GSState::Move()
 	else if (m_env.BITBLTBUF.SPSM == PSMT8 && m_env.BITBLTBUF.DPSM == PSMT8)
 	{
 		u8* vm = m_mem.m_vm8;
-		copy(GSOffset::fromKnownPSM(dbp, dbw, PSMT8), GSOffset::fromKnownPSM(sbp, sbw, PSMT8), [vm](u32 doff, u32 soff)
-		{
+		copy(GSOffset::fromKnownPSM(dbp, dbw, PSMT8), GSOffset::fromKnownPSM(sbp, sbw, PSMT8), [vm](u32 doff, u32 soff) {
 			vm[doff] = vm[soff];
 		});
 	}
 	else if (m_env.BITBLTBUF.SPSM == PSMT4 && m_env.BITBLTBUF.DPSM == PSMT4)
 	{
-		copy(GSOffset::fromKnownPSM(dbp, dbw, PSMT4), GSOffset::fromKnownPSM(sbp, sbw, PSMT4), [&](u32 doff, u32 soff)
-		{
+		copy(GSOffset::fromKnownPSM(dbp, dbw, PSMT4), GSOffset::fromKnownPSM(sbp, sbw, PSMT4), [&](u32 doff, u32 soff) {
 			m_mem.WritePixel4(doff, m_mem.ReadPixel4(soff));
 		});
 	}
 	else
 	{
-		copy(dpo, spo, [&](u32 doff, u32 soff)
-		{
+		copy(dpo, spo, [&](u32 doff, u32 soff) {
 			(m_mem.*dpsm.wpa)(doff, (m_mem.*spsm.rpa)(soff));
 		});
 	}
@@ -3582,7 +3663,7 @@ void GSState::ReadLocalMemoryUnsync(u8* mem, int qwc, GIFRegBITBLTBUF BITBLTBUF,
 
 	GSTransferBuffer tb;
 
-	if(m_tr.end >= m_tr.total || m_tr.write == true)
+	if (m_tr.end >= m_tr.total || m_tr.write == true)
 		tb.Init(TRXPOS, TRXREG, BITBLTBUF, false);
 
 	int len = qwc * 16;
@@ -3601,7 +3682,7 @@ void GSState::ReadLocalMemoryUnsync(u8* mem, int qwc, GIFRegBITBLTBUF BITBLTBUF,
 		const int first_transfer = m_mem.m_vmsize - masked_end;
 		const int second_transfer = len - first_transfer;
 		memcpy(mem, &m_tr.buff[masked_end], first_transfer);
-		memcpy(&mem[first_transfer], &m_tr.buff, second_transfer);
+		memcpy(&mem[first_transfer], m_tr.buff, second_transfer);
 		m_tr.end += len;
 	}
 	else
@@ -3763,18 +3844,18 @@ void GSState::Transfer(const u8* mem, u32 size)
 
 					switch (m_env.TRXDIR.XDIR)
 					{
-					case 0:
-						Write(mem, len * 16);
-						break;
-					case 2:
-						Move();
-						break;
-					default: // 1 and 3
-						// 1 is invalid because downloads can only be done
-						// with a reverse fifo operation (vif)
-						// 3 is spec prohibited, it's behavior is not known
-						// lets do nothing for now
-						break;
+						case 0:
+							Write(mem, len * 16);
+							break;
+						case 2:
+							Move();
+							break;
+						default: // 1 and 3
+							// 1 is invalid because downloads can only be done
+							// with a reverse fifo operation (vif)
+							// 3 is spec prohibited, it's behavior is not known
+							// lets do nothing for now
+							break;
 					}
 
 					mem += len * 16;
@@ -3819,7 +3900,7 @@ static void WriteState(u8*& dst, T* src, size_t len = sizeof(T))
 }
 
 template <class T>
-static void ReadState(T* dst, u8*& src, size_t len = sizeof(T))
+static void ReadState(T* const dst, const u8*& src, const size_t len = sizeof(T))
 {
 	memcpy(dst, src, len);
 	src += len;
@@ -3827,14 +3908,15 @@ static void ReadState(T* dst, u8*& src, size_t len = sizeof(T))
 
 int GSState::Freeze(freezeData* fd, bool sizeonly)
 {
-	const u32 version = STATE_VERSION;
+	const u32 version = m_private_texture ? (m_private_texture->full_view ? STATE_VERSION : 10) : 9;
+	const int state_size = GetSaveStateSize(version) + static_cast<int>(m_private_texture ? m_private_texture->written : 0);
 	if (sizeonly)
 	{
-		fd->size = GetSaveStateSize(version);
+		fd->size = state_size;
 		return 0;
 	}
 
-	if (!fd->data || fd->size < GetSaveStateSize(version))
+	if (!fd->data || fd->size < state_size)
 		return -1;
 
 	Flush(GSFlushReason::SAVESTATE);
@@ -3915,23 +3997,42 @@ int GSState::Freeze(freezeData* fd, bool sizeonly)
 	}
 
 	WriteState(data, &m_q);
+	if (m_private_texture)
+	{
+		WriteState(data, &m_private_texture->written);
+		WriteState(data, &m_private_texture->contexts);
+		WriteState(data, m_private_texture->indices.data(), m_private_texture->written);
+	}
 
 	return 0;
 }
 
-int GSState::Defrost(const freezeData* fd)
+int GSState::Defrost(const freezeData* const fd)
 {
-	if (!fd || !fd->data || fd->size == 0)
+	if (!fd)
+	{
+		Console.Error("GS: Savestate metadata is missing. Load aborted.");
 		return -1;
+	}
 
-	u8* data = fd->data;
+	if (!fd->data)
+	{
+		Console.Error("GS: Savestate data is missing. Load aborted.");
+		return -1;
+	}
 
-	u32 version;
+	constexpr int state_header_bytes = static_cast<int>(sizeof(u32));
+	if (fd->size < state_header_bytes)
+	{
+		Console.Error("GS: Savestate header is truncated (%d bytes). Load aborted.", fd->size);
+		return -1;
+	}
+
+	const u8* data = fd->data;
+
+	u32 version = 0;
 
 	ReadState(&version, data);
-
-	if (fd->size < GetSaveStateSize(version))
-		return -1;
 
 	if (version > STATE_VERSION)
 	{
@@ -3939,14 +4040,48 @@ int GSState::Defrost(const freezeData* fd)
 		return -1;
 	}
 
+	const int required_state_bytes = GetSaveStateSize(static_cast<int>(version));
+	if (fd->size < required_state_bytes)
+	{
+		Console.Error("GS: Savestate is truncated (%d bytes, expected at least %d). Load aborted.", fd->size, required_state_bytes);
+		return -1;
+	}
+
+	std::shared_ptr<PrivateIndexedTexture> private_texture;
+	if (version >= 10)
+	{
+		const u8* extension = fd->data + required_state_bytes - 2 * sizeof(u32);
+		u32 written, contexts;
+		ReadState(&written, extension);
+		ReadState(&contexts, extension);
+		const bool full_view = version >= 11;
+		const u32 upload_size = full_view ? PrivateIndexedTexture::WIDTH * PrivateIndexedTexture::SAMPLE_HEIGHT : PrivateIndexedTexture::BYTE_SIZE;
+		if ((!GSConfig.GuestTexturePort && !GSDumpReplayer::IsReplayingDump()) ||
+			written > upload_size || written % sizeof(u64) != 0 ||
+			(written != upload_size && contexts != 0) || contexts > 3 ||
+			fd->size - required_state_bytes < static_cast<int>(written))
+		{
+			Console.Error("GS: Invalid or disabled private texture state. Load aborted.");
+			return -1;
+		}
+		private_texture = std::make_shared<PrivateIndexedTexture>();
+		private_texture->written = written;
+		private_texture->contexts = contexts;
+		private_texture->full_view = full_view;
+		ReadState(private_texture->indices.data(), extension, written);
+		if (written == upload_size)
+			private_texture->FinishUpload();
+	}
+
 	Flush(GSFlushReason::LOADSTATE);
 
 	Reset(true);
+	m_private_texture = std::move(private_texture);
 
 	ReadState(&m_env.PRIM, data);
 
-	if (version <= 6)
-		data += sizeof(GIFRegPRMODE);
+	if (version <= maximum_legacy_register_state_version)
+		data += legacy_prmode_state_bytes;
 
 	ReadState(&m_env.PRMODECONT, data);
 	ReadState(&m_env.TEXCLUT, data);
@@ -3969,8 +4104,8 @@ int GSState::Defrost(const freezeData* fd)
 		ReadState(&m_env.CTXT[i].TEX0, data);
 		ReadState(&m_env.CTXT[i].TEX1, data);
 
-		if (version <= 6)
-			data += sizeof(GIFRegTEX2);
+		if (version <= maximum_legacy_register_state_version)
+			data += legacy_tex2_state_bytes;
 
 		ReadState(&m_env.CTXT[i].CLAMP, data);
 		ReadState(&m_env.CTXT[i].MIPTBP1, data);
@@ -3985,8 +4120,8 @@ int GSState::Defrost(const freezeData* fd)
 		m_env.CTXT[i].XYOFFSET.OFX &= 0xffff;
 		m_env.CTXT[i].XYOFFSET.OFY &= 0xffff;
 
-		if (version <= 4)
-			data += sizeof(u32) * 7; // skip
+		if (version <= maximum_legacy_context_state_version)
+			data += legacy_context_state_bytes; // skip
 	}
 
 	ReadState(&m_v.RGBAQ, data);
@@ -3998,7 +4133,7 @@ int GSState::Defrost(const freezeData* fd)
 	ReadState(&m_tr.x, data);
 	ReadState(&m_tr.y, data);
 
-	if (version >= 9)
+	if (version >= transfer_buffer_state_version)
 	{
 		ReadState(&m_tr.w, data);
 		ReadState(&m_tr.h, data);
@@ -4112,6 +4247,7 @@ static void GrowBuffer(void** pbuff, size_t old_size, size_t new_size, bool vert
 	{
 		Console.Error("GS: failed to allocate %zu bytes for %s.", new_size, vertices ? "vertices" : "indices");
 		pxFailRel("Memory allocation failed");
+		std::abort();
 	}
 	if (*pbuff)
 	{
@@ -4168,7 +4304,7 @@ struct alignas(2) TriangleOrderingBC
 };
 
 alignas(16) static constexpr TriangleOrderingBC triangle_order_lut[6] =
-{
+	{
 		TriangleOrderingBC{/*a=0,*/ 1, 2},
 		TriangleOrderingBC{/*a=0,*/ 2, 1},
 		TriangleOrderingBC{/*a=1,*/ 0, 2},
@@ -4211,7 +4347,7 @@ static constexpr u8 triangle_comparison_lut[16] =
 // Determines ordering of two triangles in parallel if both are right.
 // More efficient than calling IsTriangleRight twice.
 template <u32 tme, u32 fst>
-__forceinline bool AreTrianglesRight(const GSVertex* RESTRICT vin, const u16* RESTRICT index0, const u16* RESTRICT index1,
+PCSX2_FORCE_INLINE bool AreTrianglesRight(const GSVertex* RESTRICT vin, const u16* RESTRICT index0, const u16* RESTRICT index1,
 	TriangleOrdering* out_triangle0, TriangleOrdering* out_triangle1)
 {
 	GSVector4i mask;
@@ -4273,7 +4409,7 @@ __forceinline bool AreTrianglesRight(const GSVertex* RESTRICT vin, const u16* RE
 }
 
 template <u32 tme, u32 fst>
-__forceinline bool IsTriangleRight(const GSVertex* RESTRICT vin, const u16* RESTRICT index, TriangleOrdering* out_triangle)
+PCSX2_FORCE_INLINE bool IsTriangleRight(const GSVertex* RESTRICT vin, const u16* RESTRICT index, TriangleOrdering* out_triangle)
 {
 	GSVector4i mask;
 	if (tme && fst)
@@ -4324,7 +4460,7 @@ __forceinline bool IsTriangleRight(const GSVertex* RESTRICT vin, const u16* REST
 
 // Determines whether the triangle are right and form a quad
 template <u32 tme, u32 fst>
-__forceinline bool AreTrianglesQuad(const GSVertex* RESTRICT vin, const u16* RESTRICT index0, const u16* RESTRICT index1,
+PCSX2_FORCE_INLINE bool AreTrianglesQuad(const GSVertex* RESTRICT vin, const u16* RESTRICT index0, const u16* RESTRICT index1,
 	TriangleOrdering* out_triangle0, TriangleOrdering* out_triangle1)
 {
 	if (!AreTrianglesRight<tme, fst>(vin, index0, index1, out_triangle0, out_triangle1))
@@ -4359,7 +4495,7 @@ __forceinline bool AreTrianglesQuad(const GSVertex* RESTRICT vin, const u16* RES
 	return are_quad;
 }
 
-__forceinline bool AreTrianglesQuadNonAA(const GSVertex* RESTRICT vin, const u16* RESTRICT index0, const u16* RESTRICT index1)
+PCSX2_FORCE_INLINE bool AreTrianglesQuadNonAA(const GSVertex* RESTRICT vin, const u16* RESTRICT index0, const u16* RESTRICT index1)
 {
 	u32 v0[3] = {
 		vin[index0[0]].XYZ.U32[0],
@@ -4429,14 +4565,14 @@ __forceinline bool AreTrianglesQuadNonAA(const GSVertex* RESTRICT vin, const u16
 	return false;
 }
 
-template<bool shuffle_check>
+template <bool shuffle_check>
 bool GSState::TrianglesAreQuadsImpl()
 {
 	// are_quads: triangles form axis-aligned quads and they line up end-to-end.
 	// In a shuffle check we want the bboxes
 	// to line up end-to-end when we shift the coordinates by 8 pixels horizontally.
 	// Special case: when only 2 triangles, the quad need not be axis aligned.
-	
+
 	bool& quad_check_valid = shuffle_check ? m_quad_check_valid_shuffle : m_quad_check_valid;
 	bool& are_quads = shuffle_check ? m_are_quads_shuffle : m_are_quads;
 
@@ -4522,7 +4658,7 @@ bool GSState::TrianglesAreQuads(bool shuffle_check)
 	return shuffle_check ? TrianglesAreQuadsImpl<true>() : TrianglesAreQuadsImpl<false>();
 }
 
-template<u32 primclass>
+template <u32 primclass>
 GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlist, bool save_bbox, float bbox_scale, u32* max_size)
 {
 	const GSVector4i xyof = m_context->scissor.xyof.xyxy();
@@ -4546,7 +4682,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 	// We should should only have to compute the drawlist/bboxes once per draw.
 	pxAssert(!save_drawlist || m_drawlist.empty());
 	pxAssert(!save_bbox || m_drawlist_bbox.empty());
-	
+
 	pxAssert(!save_bbox || save_drawlist); // We should only save bboxes when saving drawlist.
 
 	const GSVertex* RESTRICT v = m_vertex->buff;
@@ -4593,9 +4729,10 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 	u32 drawlist_size = 0;
 	u32 i = 0;
 	u32 skip = 0; // Number of indices to skip if we have the bbox from the previous iteration.
-	
+
 	// To cache a tristrip for the next iteration if we cannot use it in this iteration.
-	struct SavedTristrip {
+	struct SavedTristrip
+	{
 		bool saved = false;
 		u32 skip;
 		BoundingOct bbox;
@@ -4617,9 +4754,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 
 			// Test overlap of two adjacent triangles give the indices of the
 			// shared edge and two unshared points.
-			const auto TrianglesOverlap = [GetPoint]
-				(u32 s0, u32 s1, u32 u0, u32 u1, bool& sign_out) -> bool {
-
+			const auto TrianglesOverlap = [GetPoint](u32 s0, u32 s1, u32 u0, u32 u1, bool& sign_out) -> bool {
 				const GSVector4i shared0 = GetPoint(s0);
 				const GSVector4i shared1 = GetPoint(s1) - shared0;
 				const GSVector4i unshared0 = GetPoint(u0) - shared0;
@@ -4636,9 +4771,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 			};
 
 			// Helper to detect triangles strips/fans (template 0 for strips, 1 for fans).
-			const auto CheckTriangleQuads = [index, count, TrianglesOverlap, GetPoint]
-				<int type>(u32 i, u32& skip, BoundingOct& bbox) -> bool {
-
+			const auto CheckTriangleQuads = [index, count, TrianglesOverlap, GetPoint]<int type>(u32 i, u32& skip, BoundingOct& bbox) -> bool {
 				// Assuming that indices 0-5 represent two triangles:
 				// Triangle strips: indices 1, 2 are identical to indices 3, 4. Indices 0, 5 are different.
 				// Triangles fans: indices 0, 2 are identical to indices 3, 4. Indices 1, 5 are different.
@@ -4646,10 +4779,10 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 				// if that changes this detection will break.
 				constexpr std::array<std::array<std::array<int, 3>, 2>, 2> tri_order({
 					// Triangle strip expected indices.
-					std::array{ std::array<int, 3>{ 1, 2, 0 }, std::array<int, 3>{ 3, 4, 5 } },
+					std::array{std::array<int, 3>{1, 2, 0}, std::array<int, 3>{3, 4, 5}},
 
 					// Triangle fan expected indices.
-					std::array{ std::array<int, 3>{ 0, 2, 1 }, std::array<int, 3>{ 3, 4, 5 } },
+					std::array{std::array<int, 3>{0, 2, 1}, std::array<int, 3>{3, 4, 5}},
 				});
 
 				constexpr std::array<int, 3> tri0 = tri_order[type][0];
@@ -4657,8 +4790,8 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 
 				// Check that the initial two triangles form a strip.
 				if (!(primclass == GS_TRIANGLE_CLASS && i + 6 <= count &&
-					index[i + tri0[0]] == index[i + tri1[0]] &&
-					index[i + tri0[1]] == index[i + tri1[1]]))
+						index[i + tri0[0]] == index[i + tri1[0]] &&
+						index[i + tri0[1]] == index[i + tri1[1]]))
 				{
 					return false;
 				}
@@ -4673,7 +4806,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 				while (true)
 				{
 					// Check if the two triangles overlap.
-					[[maybe_unused]] bool sign;// ignore
+					[[maybe_unused]] bool sign; // ignore
 					if (TrianglesOverlap(j + tri1[0], j + tri1[1], j + tri0[2], j + tri1[2], sign))
 					{
 						break;
@@ -4685,8 +4818,8 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 					j += 3;
 
 					if (!(j + 6 <= count &&
-						index[j + tri0[0]] == index[j + tri1[0]] &&
-						index[j + tri0[1]] == index[j + tri1[1]]))
+							index[j + tri0[0]] == index[j + tri1[0]] &&
+							index[j + tri0[1]] == index[j + tri1[1]]))
 					{
 						// Cannot continue the strip/fan.
 						break;
@@ -4705,9 +4838,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 
 			// Helper functions to find a common edge between two triangles and check if they overlap.
 			// Template parameter indicates if the triangle is at the end of the strip or beginning.
-			const auto MatchTriangles = [v, index, TrianglesOverlap]<bool end0, bool end1>
-				(u32 tri0, u32 tri1, bool& sign) -> bool {
-
+			const auto MatchTriangles = [v, index, TrianglesOverlap]<bool end0, bool end1>(u32 tri0, u32 tri1, bool& sign) -> bool {
 				// For the end triangle only consider the last edge of the triangle.
 				// For the start triangle only consider the first edge of the triangle.
 				constexpr int base0 = end0 ? 1 : 0;
@@ -4747,9 +4878,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 
 			// Helper function to detect triangles strips and merge them together into
 			// a grid of triangles strips.
-			const auto CheckTriangleStrips = [count, CheckTriangleQuads, MatchTriangles, GetPoint]
-				(u32 i, u32& skip, BoundingOct& bbox_all, SavedTristrip& saved_tristrip) -> bool {
-
+			const auto CheckTriangleStrips = [count, CheckTriangleQuads, MatchTriangles, GetPoint](u32 i, u32& skip, BoundingOct& bbox_all, SavedTristrip& saved_tristrip) -> bool {
 				if (!(primclass == GS_TRIANGLE_CLASS && i + 6 <= count))
 				{
 					return false;
@@ -4759,9 +4888,9 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 
 				u32 prev_tri0; // First triangle of previous tristrip.
 				u32 prev_tri1; // Last triangle of previous tristrip.
-				
+
 				bool all_small; // Whether all strips so far have 2 triangles only.
-				
+
 				u32 n_tristrips = 0; // Number of tristrips merged so far.
 
 				// Used to make sure the tristrips are adjacent in the same direction so there's not overlap.
@@ -4787,7 +4916,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 				}
 				else if (!CheckTriangleQuads.template operator()<0>(j, skip, bbox))
 				{
-					return false;// Could not find a new tristrip.
+					return false; // Could not find a new tristrip.
 				}
 
 				// Initialize loop variables.
@@ -4814,7 +4943,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 					// Get first/last triangle of current tristrip.
 					const u32 tri0 = j;
 					const u32 tri1 = j + skip - 3;
-					
+
 					all_small = all_small && (skip <= 6);
 
 					// First heuristic: check if the previous and this tristrip are part of a grid by
@@ -4829,7 +4958,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 						flip = false; // Tristrips are in the same directions.
 					}
 					else if (MatchTriangles.template operator()<false, true>(prev_tri0, tri1, sign0) &&
-						MatchTriangles.template operator()<true, false>(prev_tri1, tri0, sign1))
+							 MatchTriangles.template operator()<true, false>(prev_tri1, tri0, sign1))
 					{
 						flip = true; // Tristrips are in opposite directions.
 					}
@@ -4893,9 +5022,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 			};
 
 			// Helper functions to detect when two triangles form an axis-aligned quad.
-			const auto GetBBoxAxisAlignedTriangles = [v, index, count, GetPoint]
-				(u32 i, u32& skip, BoundingOct& bbox) -> bool {
-
+			const auto GetBBoxAxisAlignedTriangles = [v, index, count, GetPoint](u32 i, u32& skip, BoundingOct& bbox) -> bool {
 				if (!(primclass == GS_TRIANGLE_CLASS && i + 6 <= count))
 				{
 					return false;
@@ -4959,7 +5086,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 				// If we fail a quad check assume the rest are not quads since the check is relatively expensive.
 				check_quads = got_bbox;
 			}
-			
+
 			// Default case: just take the bbox of the prim vertices.
 			if (!got_bbox)
 			{
@@ -5116,7 +5243,7 @@ bool GSState::SpriteDrawWithoutGaps()
 		for (u32 i = 2; i < next_count; i += 2)
 		{
 			const int dpY = v[i + 1].XYZ.Y - v[i].XYZ.Y;
-			
+
 			if (first_dpY != dpY)
 				return false;
 
@@ -5182,7 +5309,7 @@ void GSState::CalculatePrimitiveCoversWithoutGaps()
 	m_primitive_covers_without_gaps = SpriteDrawWithoutGaps() ? (m_primitive_covers_without_gaps == GapsFound ? SpriteNoGaps : m_primitive_covers_without_gaps) : GapsFound;
 }
 
-__forceinline bool GSState::EarlyDetectShuffle(u32 prim)
+PCSX2_FORCE_INLINE bool GSState::EarlyDetectShuffle(u32 prim)
 {
 	// We only handle sprites here and need one sprite in the queue.
 	// Texture mapping must be enabled for a shuffle.
@@ -5214,7 +5341,7 @@ __forceinline bool GSState::EarlyDetectShuffle(u32 prim)
 			const float qn = m_v.RGBAQ.Q == 0.0f ? FLT_MIN : m_v.RGBAQ.Q;
 			un = static_cast<int>((1 << m_context->TEX0.TW) * (m_v.ST.S / qn) * 16.0f);
 		}
-		
+
 		// Check that the X-U offsets are the same for the first and current vertex and
 		// that the width of the first sprite is at most 16 pixels.
 		return std::abs(u0 - x0) == std::abs(un - xn) && std::abs(x1 - x0) <= 0x100;
@@ -5303,7 +5430,7 @@ __forceinline bool GSState::EarlyDetectShuffle(u32 prim)
 		{
 			// Sprites have constant Q so use the second.
 			const float q1 = vertex[index[1]].RGBAQ.Q == 0.0f ? FLT_MIN : vertex[index[1]].RGBAQ.Q;
-			
+
 			u0 = static_cast<int>((1 << m_context->TEX0.TW) * (vertex[index[0]].ST.S / q1) * 16.0f);
 			v0 = static_cast<int>((1 << m_context->TEX0.TH) * (vertex[index[0]].ST.T / q1) * 16.0f);
 
@@ -5371,13 +5498,13 @@ __forceinline bool GSState::EarlyDetectShuffle(u32 prim)
 	return false;
 }
 
-__fi GSVector4 GSState::GetXYWindow(const GSVertex& v)
+PCSX2_FORCE_INLINE GSVector4 GSState::GetXYWindow(const GSVertex& v)
 {
 	return GSVector4(GetVertexXY(v) - m_context->scissor.xyof.xyxy()) / 16.0f;
 }
 
-template<bool fst>
-__fi GSVector4 GSState::GetTexCoordsImpl(const GSVertex& v, float q)
+template <bool fst>
+PCSX2_FORCE_INLINE GSVector4 GSState::GetTexCoordsImpl(const GSVertex& v, float q)
 {
 	if constexpr (fst)
 	{
@@ -5392,13 +5519,13 @@ __fi GSVector4 GSState::GetTexCoordsImpl(const GSVertex& v, float q)
 	}
 }
 
-template<bool fst>
-__fi GSVector4 GSState::GetTexCoordsImpl(const GSVertex& v)
+template <bool fst>
+PCSX2_FORCE_INLINE GSVector4 GSState::GetTexCoordsImpl(const GSVertex& v)
 {
 	return GetTexCoordsImpl<fst>(v, v.RGBAQ.Q);
 }
 
-__fi GSVector4 GSState::GetTexCoords(const GSVertex& v, float q)
+PCSX2_FORCE_INLINE GSVector4 GSState::GetTexCoords(const GSVertex& v, float q)
 {
 	if (PRIM->FST)
 	{
@@ -5410,12 +5537,12 @@ __fi GSVector4 GSState::GetTexCoords(const GSVertex& v, float q)
 	}
 }
 
-__fi GSVector4 GSState::GetTexCoords(const GSVertex& v)
+PCSX2_FORCE_INLINE GSVector4 GSState::GetTexCoords(const GSVertex& v)
 {
 	return GetTexCoords(v, v.RGBAQ.Q);
 }
 
-template<u32 primclass, bool tme, bool fst>
+template <u32 primclass, bool tme, bool fst>
 bool GSState::GetQuadCornersImpl(const GSVertex* v, const u16* i, GSVertex& vout0, GSVertex& vout1)
 {
 	static_assert(primclass == GS_SPRITE_CLASS || primclass == GS_TRIANGLE_CLASS);
@@ -5444,7 +5571,7 @@ bool GSState::GetQuadCornersImpl(const GSVertex* v, const u16* i, GSVertex& vout
 	return true;
 }
 
-template<u32 primclass>
+template <u32 primclass>
 void GSState::GetQuadBBoxWindowImpl(const GSVertex& v0, const GSVertex& v1, GSVector4& xyout)
 {
 	const GSVector4 xy0 = GetXYWindow(v0);
@@ -5453,7 +5580,7 @@ void GSState::GetQuadBBoxWindowImpl(const GSVertex& v0, const GSVertex& v1, GSVe
 	xyout = xy0.min(xy1).xyzw(xy0.max(xy1));
 }
 
-template<u32 primclass, bool tme, bool fst>
+template <u32 primclass, bool tme, bool fst>
 void GSState::GetQuadBBoxWindowImpl(const GSVertex& v0, const GSVertex& v1, GSVector4& xyout, GSVector4& texout, bool keep_tex_order)
 {
 	if constexpr (!tme)
@@ -5494,61 +5621,61 @@ void GSState::GetQuadBBoxWindowImpl(const GSVertex& v0, const GSVertex& v1, GSVe
 }
 
 #define GEN_TMPL_SELECT_1(func, ...) \
-if (m_vt.m_primclass == GS_TRIANGLE_CLASS) \
-{ \
-	func<GS_TRIANGLE_CLASS>(__VA_ARGS__); \
-} \
-else if (m_vt.m_primclass == GS_SPRITE_CLASS) \
-{ \
-	func<GS_SPRITE_CLASS>(__VA_ARGS__); \
-} \
-else \
-{ \
-	pxFail("Wrong prim class."); \
-}
+	if (m_vt.m_primclass == GS_TRIANGLE_CLASS) \
+	{ \
+		func<GS_TRIANGLE_CLASS>(__VA_ARGS__); \
+	} \
+	else if (m_vt.m_primclass == GS_SPRITE_CLASS) \
+	{ \
+		func<GS_SPRITE_CLASS>(__VA_ARGS__); \
+	} \
+	else \
+	{ \
+		pxFail("Wrong prim class."); \
+	}
 
 
 #define GEN_TMPL_SELECT_2(func, ...) \
-if (m_vt.m_primclass == GS_TRIANGLE_CLASS) \
-{ \
-	if (PRIM->TME) \
+	if (m_vt.m_primclass == GS_TRIANGLE_CLASS) \
 	{ \
-		if (PRIM->FST) \
+		if (PRIM->TME) \
 		{ \
-			return func<GS_TRIANGLE_CLASS, true, true>(__VA_ARGS__); \
+			if (PRIM->FST) \
+			{ \
+				return func<GS_TRIANGLE_CLASS, true, true>(__VA_ARGS__); \
+			} \
+			else \
+			{ \
+				return func<GS_TRIANGLE_CLASS, true, false>(__VA_ARGS__); \
+			} \
 		} \
 		else \
 		{ \
-			return func<GS_TRIANGLE_CLASS, true, false>(__VA_ARGS__); \
+			return func<GS_TRIANGLE_CLASS>(__VA_ARGS__); \
+		} \
+	} \
+	else if (m_vt.m_primclass == GS_SPRITE_CLASS) \
+	{ \
+		if (PRIM->TME) \
+		{ \
+			if (PRIM->FST) \
+			{ \
+				return func<GS_SPRITE_CLASS, true, true>(__VA_ARGS__); \
+			} \
+			else \
+			{ \
+				return func<GS_SPRITE_CLASS, true, false>(__VA_ARGS__); \
+			} \
+		} \
+		else \
+		{ \
+			return func<GS_SPRITE_CLASS>(__VA_ARGS__); \
 		} \
 	} \
 	else \
 	{ \
-		return func<GS_TRIANGLE_CLASS>(__VA_ARGS__); \
-	} \
-} \
-else if (m_vt.m_primclass == GS_SPRITE_CLASS) \
-{ \
-	if (PRIM->TME) \
-	{ \
-		if (PRIM->FST) \
-		{ \
-			return func<GS_SPRITE_CLASS, true, true>(__VA_ARGS__); \
-		} \
-		else \
-		{ \
-			return func<GS_SPRITE_CLASS, true, false>(__VA_ARGS__); \
-		} \
-	} \
-	else \
-	{ \
-		return func<GS_SPRITE_CLASS>(__VA_ARGS__); \
-	} \
-} \
-else \
-{ \
-	pxFail("Wrong prim class."); \
-}
+		pxFail("Wrong prim class."); \
+	}
 
 bool GSState::GetQuadCorners(const GSVertex* v, const u16* i, GSVertex& vout0, GSVertex& vout1)
 {
@@ -5621,7 +5748,7 @@ void GSState::GetQuadRasterizedPoints(GSVector4& xy, bool keep_order)
 	GetQuadRasterizedPoints(xy, tex_ignore, keep_order);
 }
 
-__forceinline bool GSState::IsAutoFlushDraw(u32 prim, int& tex_layer)
+PCSX2_FORCE_INLINE bool GSState::IsAutoFlushDraw(u32 prim, int& tex_layer)
 {
 	if (!PRIM->TME || (GSConfig.UserHacks_AutoFlush == GSHWAutoFlushLevel::SpritesOnly && prim != GS_SPRITE))
 		return false;
@@ -5655,7 +5782,7 @@ __forceinline bool GSState::IsAutoFlushDraw(u32 prim, int& tex_layer)
 			max_possible_layer = static_cast<int>(m_context->TEX1.MXL);
 		}
 	}
-	
+
 	GIFRegTEX0 TEX0_hit;
 	for (tex_layer = min_possible_layer; tex_layer <= max_possible_layer; tex_layer++)
 	{
@@ -5686,7 +5813,7 @@ __forceinline bool GSState::IsAutoFlushDraw(u32 prim, int& tex_layer)
 	return false;
 }
 
-__forceinline void GSState::CheckCLUTValidity(u32 prim)
+PCSX2_FORCE_INLINE void GSState::CheckCLUTValidity(u32 prim)
 {
 	if (m_mem.m_clut.IsInvalid() & 2)
 		return;
@@ -5718,8 +5845,8 @@ __forceinline void GSState::CheckCLUTValidity(u32 prim)
 	}
 }
 
-template<u32 prim>
-__forceinline void GSState::HandleAutoFlush()
+template <u32 prim>
+PCSX2_FORCE_INLINE void GSState::HandleAutoFlush()
 {
 	// Kind of a cheat, making the assumption that 2 consecutive fan/strip triangles won't overlap each other (*should* be safe)
 	if ((m_index->tail & 1) && (prim == GS_TRIANGLESTRIP || prim == GS_TRIANGLEFAN) && !m_texflush_flag)
@@ -5733,7 +5860,7 @@ __forceinline void GSState::HandleAutoFlush()
 	int tex_layer = 0;
 	if (IsAutoFlushDraw(prim, tex_layer))
 	{
-		int  n = 1;
+		int n = 1;
 		u32 buff[3];
 		const u32 head = vtx_buff.head;
 		const u32 tail = vtx_buff.tail;
@@ -5773,7 +5900,7 @@ __forceinline void GSState::HandleAutoFlush()
 		GSVector4i xy_coord;
 		GSVector4i tex_coord;
 		float vert_lod = K;
-		
+
 		// Prepare the currently processed vertex.
 		xy_coord.x = (static_cast<int>(m_v.XYZ.X) - static_cast<int>(m_context->XYOFFSET.OFX)) >> 4;
 		xy_coord.y = (static_cast<int>(m_v.XYZ.Y) - static_cast<int>(m_context->XYOFFSET.OFY)) >> 4;
@@ -5932,7 +6059,7 @@ __forceinline void GSState::HandleAutoFlush()
 
 		const int tex_page_mask_x = ~(tex_psm.pgs.x - 1);
 		const int tex_page_mask_y = ~(tex_psm.pgs.y - 1);
-		const GSVector4i tex_page_mask = { tex_page_mask_x, tex_page_mask_y, tex_page_mask_x, tex_page_mask_y };
+		const GSVector4i tex_page_mask = {tex_page_mask_x, tex_page_mask_y, tex_page_mask_x, tex_page_mask_y};
 		const GSVector4i last_tex_page = tex_coord.xyxy() & tex_page_mask;
 		const GSVector4i tex_page = tex_rect.xyxy() & tex_page_mask;
 
@@ -6014,10 +6141,10 @@ __forceinline void GSState::HandleAutoFlush()
 					//We know we've changed page, so let's set the dimension to cover the page they're in (for different pixel orders)
 					tex_rect &= tex_page_mask;
 					tex_rect = GSVector4i(tex_rect.x / tex_psm.pgs.x, tex_rect.y / tex_psm.pgs.y, tex_rect.z / tex_psm.pgs.x, tex_rect.w / tex_psm.pgs.y);
-					
+
 					const int frame_page_mask_x = ~(frame_psm.pgs.x - 1);
 					const int frame_page_mask_y = ~(frame_psm.pgs.y - 1);
-					const GSVector4i frame_page_mask = { frame_page_mask_x, frame_page_mask_y, frame_page_mask_x, frame_page_mask_y };
+					const GSVector4i frame_page_mask = {frame_page_mask_x, frame_page_mask_y, frame_page_mask_x, frame_page_mask_y};
 					GSVector4i area_out = temp_draw_rect;
 					area_out += GSVector4i(0, 0, frame_psm.pgs.x - 1, frame_psm.pgs.y - 1); // round up to the next page as we will be comparing by page.
 					area_out &= frame_page_mask;
@@ -6054,7 +6181,7 @@ __inline bool GSState::CheckOverlapVerts(u32 n)
 			for (u32 i = 0; i < (n - 1); i++)
 			{
 				const int pos = (vtx_buff.tail - 1) - i;
-				
+
 				GSVector2i prev_vert;
 				if (m_env.PRIM.PRIM == GS_TRIANGLEFAN && i == (n - 2))
 					prev_vert = GSVector2i(v[vtx_buff.head].XYZ.X - off_xy.y, v[vtx_buff.head].XYZ.X - off_xy.y);
@@ -6096,7 +6223,7 @@ __inline bool GSState::CheckOverlapVerts(u32 n)
 
 			if (new_area.rintersect(m_env_buffers[m_current_buffer_idx].draw_rect).eq(new_area))
 				return true;
-				
+
 			if (m_current_buffer_idx < (m_used_buffers_idx - 1))
 			{
 				GSDrawingEnvironment& next_env = m_env_buffers[m_current_buffer_idx + 1].m_env;
@@ -6109,7 +6236,7 @@ __inline bool GSState::CheckOverlapVerts(u32 n)
 }
 
 template <u32 prim, bool auto_flush>
-__forceinline void GSState::VertexKick(u32 skip)
+PCSX2_FORCE_INLINE void GSState::VertexKick(u32 skip)
 {
 	constexpr u32 n = NumIndicesForPrim(prim);
 	constexpr int primclass = GSUtil::GetPrimClass(prim);
@@ -6127,7 +6254,7 @@ __forceinline void GSState::VertexKick(u32 skip)
 	if (GSConfig.UserHacks_DrawBuffering)
 		if (CheckOverlapVerts(n))
 			Flush(CONTEXTCHANGE);
-	
+
 	if (auto_flush && skip == 0 && idx_buff.tail > 0 && ((vtx_buff.tail + 1) - vtx_buff.head) >= n)
 	{
 		HandleAutoFlush<prim>();
@@ -6392,7 +6519,7 @@ static bool UsesRegionRepeat(int fix, int msk, int min, int max, int* min_out, i
 	if (_BitScanReverse(&msb, variable_bits))
 		variable_bits |= (1 << msb) - 1; // Fill in all lower bits
 
-	const int always_set = min & ~variable_bits;   // Bits that are set in every value in min...max
+	const int always_set = min & ~variable_bits; // Bits that are set in every value in min...max
 	const int sometimes_set = min | variable_bits; // Bits that are set in at least one value in min...max
 
 	const bool sets_bits = (set_bits | always_set) != always_set; // At least one bit in min...max is set by applying msk and fix
@@ -6501,7 +6628,7 @@ GSState::TextureMinMaxResult GSState::GetTextureMinMax(GIFRegTEX0 TEX0, GIFRegCL
 		if (linear)
 		{
 			st += GSVector4(-0.5f, 0.5f).xxyy();
-			
+
 			// If it's the start of the texture and our little adjustment is all that pushed it over, clamp it to 0.
 			// This stops the border check failing when using repeat but needed less than the full texture
 			// since this was making it take the full texture even though it wasn't needed.
@@ -6611,7 +6738,7 @@ GSState::TextureMinMaxResult GSState::GetTextureMinMax(GIFRegTEX0 TEX0, GIFRegCL
 		// FIXME: It breaks sw renderer so let's still use 1 for SW mode for now.
 		const int inclusive_x_req = GSIsHardwareRenderer() ? (((m_vt.m_primclass < GS_TRIANGLE_CLASS) || (grad.x < 1.0f || (grad.x == 1.0f && m_vt.m_max.p.x != floor(m_vt.m_max.p.x)))) ? 1 : 0) : 1;
 		const int inclusive_y_req = GSIsHardwareRenderer() ? (((m_vt.m_primclass < GS_TRIANGLE_CLASS) || (grad.y < 1.0f || (grad.y == 1.0f && m_vt.m_max.p.y != floor(m_vt.m_max.p.y)))) ? 1 : 0) : 1;
-	
+
 		// Roughly cut out the min/max of the read (Clamp)
 		switch (wms)
 		{
@@ -6686,7 +6813,7 @@ GSState::TextureMinMaxResult GSState::GetTextureMinMax(GIFRegTEX0 TEX0, GIFRegCL
 		vr = (vr + GSVector4i(0, inc_y ? 0 : -1, 0, inc_y ? 1 : 0)).rintersect(tr);
 	}
 
-	return { vr, uses_border };
+	return {vr, uses_border};
 }
 
 void GSState::CalcAlphaMinMax(const int tex_alpha_min, const int tex_alpha_max)
@@ -6788,7 +6915,7 @@ void GSState::CalcAlphaMinMax(const int tex_alpha_min, const int tex_alpha_max)
 	if (IsCoverageAlphaSupported())
 	{
 		// Expand the alpha range depending on what the AA1 can do to the alpha.
-		
+
 		if (PRIM->ABE)
 		{
 			// ABE==1: Coverage is used for alpha only used when incoming alpha is exactly 128.
@@ -7338,8 +7465,7 @@ static inline constexpr GSVector4i VideoModeOffsets[6] = {
 	GSVector4i::cxpr(640, 480, 276, 34),
 	GSVector4i::cxpr(720, 480, 232, 35),
 	GSVector4i::cxpr(1280, 720, 302, 24),
-	GSVector4i::cxpr(1920, 540, 238, 40)
-};
+	GSVector4i::cxpr(1920, 540, 238, 40)};
 
 static inline constexpr GSVector4i VideoModeOffsetsOverscan[6] = {
 	GSVector4i::cxpr(711, 240, 498, 17),
@@ -7347,8 +7473,7 @@ static inline constexpr GSVector4i VideoModeOffsetsOverscan[6] = {
 	GSVector4i::cxpr(640, 480, 276, 34),
 	GSVector4i::cxpr(720, 480, 232, 35),
 	GSVector4i::cxpr(1280, 720, 302, 24),
-	GSVector4i::cxpr(1920, 540, 238, 40)
-};
+	GSVector4i::cxpr(1920, 540, 238, 40)};
 
 static inline constexpr GSVector4i VideoModeDividers[6] = {
 	GSVector4i::cxpr(3, 0, 2559, 239),
@@ -7356,8 +7481,7 @@ static inline constexpr GSVector4i VideoModeDividers[6] = {
 	GSVector4i::cxpr(1, 0, 1279, 479),
 	GSVector4i::cxpr(1, 0, 1439, 479),
 	GSVector4i::cxpr(0, 0, 1279, 719),
-	GSVector4i::cxpr(0, 0, 1919, 1079)
-};
+	GSVector4i::cxpr(0, 0, 1919, 1079)};
 
 bool GSState::GSPCRTCRegs::IsAnalogue()
 {
@@ -7368,7 +7492,7 @@ bool GSState::GSPCRTCRegs::IsAnalogue()
 // Calculates which display is closest to matching zero offsets in either direction.
 GSVector2i GSState::GSPCRTCRegs::NearestToZeroOffset()
 {
-	GSVector2i returnValue = { 1, 1 };
+	GSVector2i returnValue = {1, 1};
 
 	if (!PCRTCDisplays[0].enabled && !PCRTCDisplays[1].enabled)
 		return returnValue;
@@ -7422,10 +7546,10 @@ void GSState::GSPCRTCRegs::CheckSameSource()
 	}
 
 	PCRTCSameSrc = PCRTCDisplays[0].FBP == PCRTCDisplays[1].FBP &&
-	PCRTCDisplays[0].FBW == PCRTCDisplays[1].FBW &&
-	GSUtil::HasCompatibleBits(PCRTCDisplays[0].PSM, PCRTCDisplays[1].PSM);
+	               PCRTCDisplays[0].FBW == PCRTCDisplays[1].FBW &&
+	               GSUtil::HasCompatibleBits(PCRTCDisplays[0].PSM, PCRTCDisplays[1].PSM);
 }
-		
+
 bool GSState::GSPCRTCRegs::FrameWrap()
 {
 	const GSVector4i combined_rect = GSVector4i(PCRTCDisplays[0].framebufferRect.runion(PCRTCDisplays[1].framebufferRect));
@@ -7455,21 +7579,21 @@ GSVector2i GSState::GSPCRTCRegs::GetResolution()
 		else if (PCRTCDisplays[0].enabled && PCRTCDisplays[1].enabled)
 		{
 			const GSVector4i combined_size = PCRTCDisplays[0].displayRect.runion(PCRTCDisplays[1].displayRect);
-			resolution = { combined_size.width(), combined_size.height() };
+			resolution = {combined_size.width(), combined_size.height()};
 		}
 		else if (PCRTCDisplays[0].enabled)
 		{
-			resolution = { PCRTCDisplays[0].displayRect.width(), PCRTCDisplays[0].displayRect.height() };
+			resolution = {PCRTCDisplays[0].displayRect.width(), PCRTCDisplays[0].displayRect.height()};
 		}
 		else
 		{
-			resolution = { PCRTCDisplays[1].displayRect.width(), PCRTCDisplays[1].displayRect.height() };
+			resolution = {PCRTCDisplays[1].displayRect.width(), PCRTCDisplays[1].displayRect.height()};
 		}
 	}
 	else
 	{
 		const int shift = is_full_height ? 1 : 0;
-		resolution = { offsets.x, offsets.y << shift };
+		resolution = {offsets.x, offsets.y << shift};
 	}
 
 	resolution.x = std::min(resolution.x, offsets.x);
@@ -7615,7 +7739,7 @@ void GSState::GSPCRTCRegs::SetRects(int display, GSRegDISPLAY displayReg, GSRegD
 	}
 	else
 	{
-		finalDisplayWidth = std::min(finalDisplayWidth ,DW / (VideoModeDividers[videomode].x + 1));
+		finalDisplayWidth = std::min(finalDisplayWidth, DW / (VideoModeDividers[videomode].x + 1));
 		finalDisplayHeight = std::min(finalDisplayHeight, DH / (VideoModeDividers[videomode].y + 1));
 	}
 
@@ -7625,7 +7749,7 @@ void GSState::GSPCRTCRegs::SetRects(int display, GSRegDISPLAY displayReg, GSRegD
 	PCRTCDisplays[display].framebufferRect.y = 0;
 	PCRTCDisplays[display].framebufferRect.z = renderWidth;
 
-	if(FFMD && interlaced) // Round up the height as if it's an odd value, this will cause havok with the merge circuit.
+	if (FFMD && interlaced) // Round up the height as if it's an odd value, this will cause havok with the merge circuit.
 		PCRTCDisplays[display].framebufferRect.w = (renderHeight + 1) >> (FFMD * interlaced); // Half height read if FFMD + INT enabled.
 	else
 		PCRTCDisplays[display].framebufferRect.w = renderHeight;
@@ -7679,7 +7803,7 @@ void GSState::GSPCRTCRegs::CalculateFramebufferOffset(bool scanmask, GSRegDISPFB
 
 	if (GSConfig.PCRTCAntiBlur && PCRTCSameSrc && !scanmask)
 	{
-		
+
 		if (abs(fb1.x - fb0.x) == 1 && PCRTCDisplays[0].displayRect.x == PCRTCDisplays[1].displayRect.x)
 		{
 			if (fb1.x < fb0.x)
@@ -7801,7 +7925,7 @@ void GSState::GSPCRTCRegs::CalculateDisplayOffset(bool scanmask)
 	if (!GSConfig.PCRTCOffsets)
 	{
 		const GSVector4i offsets = !GSConfig.PCRTCOverscan ? VideoModeOffsets[videomode] : VideoModeOffsetsOverscan[videomode];
-		int int_off[2] = { 0, 0 };
+		int int_off[2] = {0, 0};
 		GSVector2i zeroDisplay = NearestToZeroOffset();
 		GSVector2i baseOffset = PCRTCDisplays[zeroDisplay.y].displayOffset;
 
@@ -7843,8 +7967,7 @@ void GSState::GSPCRTCRegs::CalculateDisplayOffset(bool scanmask)
 		{
 			GSVector2i offset = {
 				(PCRTCDisplays[1 - zeroDisplay.x].displayOffset.x - PCRTCDisplays[zeroDisplay.x].displayOffset.x) / (VideoModeDividers[videomode].x + 1),
-				(PCRTCDisplays[1 - zeroDisplay.y].displayOffset.y - PCRTCDisplays[zeroDisplay.y].displayOffset.y) / (VideoModeDividers[videomode].y + 1)
-			};
+				(PCRTCDisplays[1 - zeroDisplay.y].displayOffset.y - PCRTCDisplays[zeroDisplay.y].displayOffset.y) / (VideoModeDividers[videomode].y + 1)};
 
 			if (offset.x >= 4 || !GSConfig.PCRTCAntiBlur || scanmask)
 			{
@@ -7865,7 +7988,7 @@ void GSState::GSPCRTCRegs::CalculateDisplayOffset(bool scanmask)
 		// Ignore the lowest bit, we've already accounted for this
 		int vOffset = ((static_cast<int>(baseOffset.y) - (offsets.w * (interlaced + 1))) / (VideoModeDividers[videomode].y + 1));
 
-		if(vOffset <= 4 && vOffset != 0)
+		if (vOffset <= 4 && vOffset != 0)
 		{
 			PCRTCDisplays[0].displayRect.y += vOffset - int_off[0];
 			PCRTCDisplays[0].displayRect.w += vOffset - int_off[0];
@@ -7895,8 +8018,7 @@ void GSState::GSPCRTCRegs::CalculateDisplayOffset(bool scanmask)
 			// Should this be MAGV/H in the DISPLAY register rather than the "default" magnification?
 			const GSVector2i offset = {
 				(static_cast<int>(PCRTCDisplays[i].displayOffset.x) - offsets.z) / (VideoModeDividers[videomode].x + 1),
-				(static_cast<int>(PCRTCDisplays[i].displayOffset.y) - (offsets.w * (interlaced + 1))) / (VideoModeDividers[videomode].y + 1)
-			};
+				(static_cast<int>(PCRTCDisplays[i].displayOffset.y) - (offsets.w * (interlaced + 1))) / (VideoModeDividers[videomode].y + 1)};
 
 			PCRTCDisplays[i].displayRect.x += offset.x;
 			PCRTCDisplays[i].displayRect.z += offset.x;
@@ -7908,8 +8030,7 @@ void GSState::GSPCRTCRegs::CalculateDisplayOffset(bool scanmask)
 		{
 			const GSVector2i offset = {
 				(PCRTCDisplays[1 - zeroDisplay.x].displayRect.x - PCRTCDisplays[zeroDisplay.x].displayRect.x),
-				(PCRTCDisplays[1 - zeroDisplay.y].displayRect.y - PCRTCDisplays[zeroDisplay.y].displayRect.y)
-			};
+				(PCRTCDisplays[1 - zeroDisplay.y].displayRect.y - PCRTCDisplays[zeroDisplay.y].displayRect.y)};
 
 			if (offset.x > 0 && offset.x < 4 && GSConfig.PCRTCAntiBlur)
 			{
@@ -7924,4 +8045,3 @@ void GSState::GSPCRTCRegs::CalculateDisplayOffset(bool scanmask)
 		}
 	}
 }
-

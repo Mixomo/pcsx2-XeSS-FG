@@ -11,7 +11,7 @@
 
 /// Like `memcmp(&a, &b, sizeof(T)) == 0` but faster
 template <typename T>
-__forceinline bool BitEqual(const T& a, const T& b)
+PCSX2_FORCE_INLINE bool BitEqual(const T& a, const T& b)
 {
 #if _M_SSE >= 0x501
 	if (alignof(T) >= 32)
@@ -72,13 +72,13 @@ extern Pcsx2Config::GSOptions GSConfig;
 // Maximum texture size to skip preload/hash path.
 // This is the width/height from the registers, i.e. not the power of 2.
 static constexpr u32 MAXIMUM_TEXTURE_HASH_CACHE_SIZE = 10; // 1024
-__fi static bool CanCacheTextureSize(u32 tw, u32 th)
+PCSX2_FORCE_INLINE static bool CanCacheTextureSize(u32 tw, u32 th)
 {
 	return (GSConfig.TexturePreloading == TexturePreloadingLevel::Full &&
 			tw <= MAXIMUM_TEXTURE_HASH_CACHE_SIZE && th <= MAXIMUM_TEXTURE_HASH_CACHE_SIZE);
 }
 
-__fi static bool CanPreloadTextureSize(u32 tw, u32 th)
+PCSX2_FORCE_INLINE static bool CanPreloadTextureSize(u32 tw, u32 th)
 {
 	static constexpr u32 MAXIMUM_SIZE_IN_ONE_DIRECTION = 10; // 1024
 	static constexpr u32 MAXIMUM_SIZE_IN_OTHER_DIRECTION = 8; // 256
@@ -113,8 +113,8 @@ extern void GSFreeWrappedMemory(void* ptr, size_t size, size_t repeat);
 static constexpr u32 VECTOR_ALIGNMENT = 32;
 
 /// Aligns allocation/pitch size to preferred host size.
-template<typename T>
-__fi static T VectorAlign(T value)
+template <typename T>
+PCSX2_FORCE_INLINE static T VectorAlign(T value)
 {
 	return Common::AlignUpPow2(value, VECTOR_ALIGNMENT);
 }

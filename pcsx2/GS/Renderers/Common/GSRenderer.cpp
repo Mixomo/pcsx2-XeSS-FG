@@ -65,7 +65,9 @@ void GSRenderer::Reset(bool hardware_reset)
 {
 	// Clear the current display texture.
 	if (hardware_reset)
+	{
 		g_gs_device->ClearCurrent();
+	}
 
 	GSMotionVectors::Reset();
 	GSState::Reset(hardware_reset);
@@ -83,9 +85,9 @@ void GSRenderer::UpdateRenderFixes()
 bool GSRenderer::Merge(int field)
 {
 	GSVector2i fs(0, 0);
-	GSTexture* tex[3] = { nullptr, nullptr, nullptr };
-	float tex_scale[3] = { 0.0f, 0.0f, 0.0f };
-	int y_offset[3] = { 0, 0, 0 };
+	GSTexture* tex[3] = {nullptr, nullptr, nullptr};
+	float tex_scale[3] = {0.0f, 0.0f, 0.0f};
+	int y_offset[3] = {0, 0, 0};
 	const bool feedback_merge = m_regs->EXTWRITE.WRITE == 1;
 
 	// Need to do this here, if the user has Anti-Blur enabled, these offsets can get wiped out/changed.
@@ -103,10 +105,10 @@ bool GSRenderer::Merge(int field)
 	else
 	{
 		const bool use_rc1 =
-			PCRTCDisplays.PCRTCDisplays[0].enabled &&                    // RC1 enabled.
-				(!(m_regs->PMODE.MMOD == 1 && m_regs->PMODE.ALP == 0) || // Blend RC1 with non-zero alpha.
-				(m_regs->PMODE.AMOD == 0) ||                             // Use alpha of RC1.
-				(feedback_merge && m_regs->EXTBUF.FBIN == 0));           // Use RC1 for feedback merge.
+			PCRTCDisplays.PCRTCDisplays[0].enabled && // RC1 enabled.
+			(!(m_regs->PMODE.MMOD == 1 && m_regs->PMODE.ALP == 0) || // Blend RC1 with non-zero alpha.
+				(m_regs->PMODE.AMOD == 0) || // Use alpha of RC1.
+				(feedback_merge && m_regs->EXTBUF.FBIN == 0)); // Use RC1 for feedback merge.
 
 		// The following two flags determine if RC1 output completely overwrites RC2 output
 		// due to the alpha used for blending and the respective rectangles of the outputs.
@@ -116,17 +118,23 @@ bool GSRenderer::Merge(int field)
 		const bool rc1_overwrites_rc2 = use_rc1 && rc1_contains_rc2 && m_regs->PMODE.MMOD == 1 && m_regs->PMODE.ALP == 255;
 
 		const bool use_rc2 =
-			PCRTCDisplays.PCRTCDisplays[1].enabled &&                // RC2 enabled.
-				((m_regs->PMODE.SLBG == 0 && !rc1_overwrites_rc2) || // Blending RC2 and not overwritten by RC1.
-				(m_regs->PMODE.AMOD == 1) ||                         // Use alpha of RC2.
-				(feedback_merge && m_regs->EXTBUF.FBIN == 1));       // Use RC2 for feedback merge.
+			PCRTCDisplays.PCRTCDisplays[1].enabled && // RC2 enabled.
+			((m_regs->PMODE.SLBG == 0 && !rc1_overwrites_rc2) || // Blending RC2 and not overwritten by RC1.
+				(m_regs->PMODE.AMOD == 1) || // Use alpha of RC2.
+				(feedback_merge && m_regs->EXTBUF.FBIN == 1)); // Use RC2 for feedback merge.
 
 		if (use_rc1)
+		{
 			tex[0] = GetOutput(0, tex_scale[0], y_offset[0]);
+		}
 		if (use_rc2)
+		{
 			tex[1] = GetOutput(1, tex_scale[1], y_offset[1]);
+		}
 		if (feedback_merge)
+		{
 			tex[2] = GetFeedbackOutput(tex_scale[2]);
+		}
 	}
 
 	if (!tex[0] && !tex[1])
@@ -134,13 +142,7 @@ bool GSRenderer::Merge(int field)
 		// Clear out the MAD buffer as some remnants of the previously shown frame came be left over, causing a flash for one frame.
 		if (GSConfig.InterlaceMode == GSInterlaceMode::Automatic || GSConfig.InterlaceMode >= GSInterlaceMode::AdaptiveTFF)
 		{
-			GSTexture* mad_tex = g_gs_device->GetMAD();
-
-			if (mad_tex)
-			{
-				g_gs_device->ClearRenderTarget(mad_tex, 0);
-				mad_tex = nullptr;
-			}
+			g_gs_device->ClearMADHistory();
 		}
 
 		// Both circuits off still outputs BGCOLOR on real hardware.
@@ -172,10 +174,12 @@ bool GSRenderer::Merge(int field)
 
 	for (int i = 0; i < 2; i++)
 	{
-		 const GSPCRTCRegs::PCRTCDisplay& curCircuit = PCRTCDisplays.PCRTCDisplays[i];
+		const GSPCRTCRegs::PCRTCDisplay& curCircuit = PCRTCDisplays.PCRTCDisplays[i];
 
 		if (!curCircuit.enabled || !tex[i])
+		{
 			continue;
+		}
 
 		const GSVector4 scale = GSVector4(tex_scale[i]);
 
@@ -242,20 +246,23 @@ bool GSRenderer::Merge(int field)
 	}
 
 	const u32 c = (m_regs->BGCOLOR.U32[0] & 0x00FFFFFFu) | (m_regs->PMODE.ALP << 24);
-	g_gs_device->Merge(tex, src_gs_read, dst, fs, m_regs->PMODE, m_regs->EXTBUF, c);
-
+	std::optional<GSDevice::InterlaceOptions> interlace;
 	if ((tex[0] || tex[1]) && isReallyInterlaced() && GSConfig.InterlaceMode != GSInterlaceMode::Off)
 	{
 		const float offset = is_bob ? (tex[1] ? tex_scale[1] : tex_scale[0]) : 0.0f;
-
-		g_gs_device->Interlace(fs, field ^ field2, mode, offset);
+		interlace = GSDevice::InterlaceOptions{field ^ field2, mode, offset, resolution.y};
 	}
+	g_gs_device->Merge(tex, src_gs_read, dst, fs, m_regs->PMODE, m_regs->EXTBUF, c, interlace);
 
 	if (GSConfig.ShadeBoost)
+	{
 		g_gs_device->ShadeBoost();
+	}
 
 	if (GSConfig.FXAA)
+	{
 		g_gs_device->FXAA();
+	}
 
 	// Sharpens biinear at lower resolutions, almost nearest but with more uniform pixels.
 	if (GSConfig.LinearPresent == GSPostBilinearMode::BilinearSharp && (g_gs_device->GetWindowWidth() > fs.x || g_gs_device->GetWindowHeight() > fs.y))
@@ -264,7 +271,9 @@ bool GSRenderer::Merge(int field)
 	}
 
 	if (m_scanmask_used)
+	{
 		m_scanmask_used--;
+	}
 
 	return true;
 }
@@ -283,11 +292,17 @@ float GSRenderer::GetModXYOffset()
 		if (rounded_mod_xy > 1)
 		{
 			if (!(rounded_mod_xy & 1))
+			{
 				return mod_xy += 0.2f;
+			}
 			else if (!(rounded_mod_xy & 2))
+			{
 				return mod_xy += 0.3f;
+			}
 			else
+			{
 				return mod_xy += 0.1f;
+			}
 		}
 	}
 
@@ -303,11 +318,17 @@ static float GetCurrentAspectRatioFloat(bool is_progressive)
 		case AspectRatioType::Stretch:
 		case AspectRatioType::RAuto4_3_3_2:
 			if (EmuConfig.CurrentCustomAspectRatio > 0.f)
+			{
 				return EmuConfig.CurrentCustomAspectRatio;
+			}
 			else if (is_progressive)
+			{
 				return 3.0f / 2.0f;
+			}
 			else
+			{
 				return 4.0f / 3.0f;
+			}
 		case AspectRatioType::R4_3:
 			return 4.0f / 3.0f;
 		case AspectRatioType::R16_9:
@@ -327,12 +348,18 @@ static GSVector4 CalculateDrawDstRect(s32 window_width, s32 window_height, const
 	if (EmuConfig.CurrentAspectRatio == AspectRatioType::RAuto4_3_3_2)
 	{
 		if (is_progressive)
+		{
 			targetAr = 3.0f / 2.0f;
+		}
 		else
+		{
 			targetAr = 4.0f / 3.0f;
+		}
 		// Fall back on the custom aspect ratio set by patches (e.g. 16:9, 21:9)
 		if (EmuConfig.CurrentCustomAspectRatio > 0.f)
+		{
 			targetAr = EmuConfig.CurrentCustomAspectRatio;
+		}
 	}
 	else if (EmuConfig.CurrentAspectRatio == AspectRatioType::R4_3)
 	{
@@ -348,15 +375,19 @@ static GSVector4 CalculateDrawDstRect(s32 window_width, s32 window_height, const
 	}
 
 	const float crop_adjust = (static_cast<float>(src_rect.width()) / static_cast<float>(src_size.x)) /
-		(static_cast<float>(src_rect.height()) / static_cast<float>(src_size.y));
+	                          (static_cast<float>(src_rect.height()) / static_cast<float>(src_size.y));
 
 	const double arr = (targetAr * crop_adjust) / clientAr;
 	float target_width = f_width;
 	float target_height = f_height;
 	if (arr < 1)
+	{
 		target_width = std::floor(f_width * arr + 0.5f);
+	}
 	else if (arr > 1)
+	{
 		target_height = std::floor(f_height / arr + 0.5f);
+	}
 
 	target_height *= GSConfig.StretchY / 100.0f;
 
@@ -382,9 +413,13 @@ static GSVector4 CalculateDrawDstRect(s32 window_width, s32 window_height, const
 
 		float scale;
 		if ((t_width / t_height) >= 1.0)
+		{
 			scale = target_width / t_width;
+		}
 		else
+		{
 			scale = target_height / t_height;
+		}
 
 		if (scale > 1.0)
 		{
@@ -455,7 +490,7 @@ static GSVector4i CalculateDrawSrcRect(const GSTexture* src, const GSVector2i re
 	const float upscale = GSIsHardwareRenderer() ? GSConfig.UpscaleMultiplier : 1;
 	const int left = static_cast<int>(static_cast<float>(GSConfig.Crop[0] * scale.x) * upscale);
 	const int top = static_cast<int>(static_cast<float>(GSConfig.Crop[1] * scale.y) * upscale);
-	const int right =  size.x - static_cast<int>(static_cast<float>(GSConfig.Crop[2] * scale.x) * upscale);
+	const int right = size.x - static_cast<int>(static_cast<float>(GSConfig.Crop[2] * scale.x) * upscale);
 	const int bottom = size.y - static_cast<int>(static_cast<float>(GSConfig.Crop[3] * scale.y) * upscale);
 	return GSVector4i(left, top, right, bottom);
 }
@@ -533,7 +568,9 @@ bool GSRenderer::BeginPresentFrame(bool frame_skip)
 	Host::BeginPresentFrame();
 
 	if (GSDumpReplayer::IsReplayingDump())
+	{
 		GSDumpReplayer::UpdateGSStats();
+	}
 
 	const GSDevice::PresentResult res = g_gs_device->BeginPresent(frame_skip);
 	if (res == GSDevice::PresentResult::FrameSkipped)
@@ -578,7 +615,9 @@ bool GSRenderer::BeginPresentFrame(bool frame_skip)
 void GSRenderer::EndPresentFrame()
 {
 	if (GSDumpReplayer::IsReplayingDump())
+	{
 		GSDumpReplayer::RenderUI();
+	}
 
 	FullscreenUI::Render();
 	ImGuiManager::RenderOSD();
@@ -599,7 +638,9 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 		}
 
 		if (GSConfig.SaveTransferImages)
+		{
 			DumpTransferImages();
+		}
 
 		if (GSConfig.SaveFrameStats)
 		{
@@ -614,7 +655,8 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 		GSMotionVectors::OnVSync();
 
 	// fg-exp: once per second, emulator load next to the motion vector cost (framegen.log).
-	if (GSMotionVectors::IsEnabled())
+	// Also with only the overlay on, like the rest of the log, so runs without frame generation can be measured.
+	if (GSMotionVectors::IsEnabled() || GSConfig.FrameGenOverlay)
 	{
 		static u64 s_perf_last = Common::Timer::GetCurrentValue();
 		const u64 now = Common::Timer::GetCurrentValue();
@@ -645,15 +687,15 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 		bool is_unique_frame;
 		switch (PerformanceMetrics::GetInternalFPSMethod())
 		{
-		case PerformanceMetrics::InternalFPSMethod::GSPrivilegedRegister:
-			is_unique_frame = registers_written;
-			break;
-		case PerformanceMetrics::InternalFPSMethod::DISPFBBlit:
-			is_unique_frame = fb_sprite_frame;
-			break;
-		default:
-			is_unique_frame = true;
-			break;
+			case PerformanceMetrics::InternalFPSMethod::GSPrivilegedRegister:
+				is_unique_frame = registers_written;
+				break;
+			case PerformanceMetrics::InternalFPSMethod::DISPFBBlit:
+				is_unique_frame = fb_sprite_frame;
+				break;
+			default:
+				is_unique_frame = true;
+				break;
 		}
 
 		if (!is_unique_frame && m_skipped_duplicate_frames < MAX_SKIPPED_DUPLICATE_FRAMES)
@@ -677,19 +719,25 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 	if (skip_frame || g_gs_device->ShouldSkipPresentingFrame())
 	{
 		if (BeginPresentFrame(true))
+		{
 			EndPresentFrame();
+		}
 
 		PerformanceMetrics::Update(registers_written, fb_sprite_frame, skip_frame);
 	}
 	else
 	{
 		if (!idle_frame)
+		{
 			g_gs_device->AgePool();
+		}
 
 		g_perfmon.EndFrame(idle_frame);
 
 		if ((g_perfmon.GetFrame() & 0x1f) == 0)
+		{
 			g_perfmon.Update();
+		}
 
 		// Little bit ugly, but we can't do CAS or background blur inside the render pass.
 		GSVector4i src_rect;
@@ -713,8 +761,8 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 				{
 					// sharpen only if the IR is higher than the display resolution
 					const bool sharpen_only = (GSConfig.CASMode == GSCASMode::SharpenOnly ||
-					                           (current->GetWidth() > g_gs_device->GetWindowWidth() &&
-					                            current->GetHeight() > g_gs_device->GetWindowHeight()));
+											   (current->GetWidth() > g_gs_device->GetWindowWidth() &&
+												   current->GetHeight() > g_gs_device->GetWindowHeight()));
 					g_gs_device->CAS(current, src_rect, src_uv, draw_rect, sharpen_only);
 				}
 				else if (!cas_log_once)
@@ -781,13 +829,17 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 			const GSVector2i internal_res = GetInternalResolution();
 
 			if (current && (current->GetWidth() > internal_res.x || current->GetHeight() > internal_res.y))
+			{
 				g_gs_device->Resize(internal_res.x, internal_res.y);
+			}
 		}
 
 		if (!m_dump && m_dump_frames > 0)
 		{
 			if (GSConfig.UserHacks_ReadTCOnClose)
+			{
 				ReadbackTextureCache();
+			}
 
 			freezeData fd = {0, nullptr};
 			Freeze(&fd, true);
@@ -836,10 +888,10 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 		const bool aspect_correct = (GSConfig.ScreenshotSize != GSScreenshotSize::InternalResolutionUncorrected);
 
 		if (g_gs_device->GetCurrent() && SaveSnapshotToMemory(
-			internal_resolution ? 0 : g_gs_device->GetWindowWidth(),
-			internal_resolution ? 0 : g_gs_device->GetWindowHeight(),
-			aspect_correct, true,
-			&screenshot_width, &screenshot_height, &screenshot_pixels))
+											 internal_resolution ? 0 : g_gs_device->GetWindowWidth(),
+											 internal_resolution ? 0 : g_gs_device->GetWindowHeight(),
+											 aspect_correct, true,
+											 &screenshot_width, &screenshot_height, &screenshot_pixels))
 		{
 			CompressAndWriteScreenshot(fmt::format("{}.{}", m_snapshot, GetScreenshotSuffix()),
 				screenshot_width, screenshot_height, std::move(screenshot_pixels));
@@ -870,7 +922,9 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 
 	// metrics
 	if (m_saving_metrics && !PerformanceMetrics::IsSavingMetrics())
+	{
 		DumpSavedMetrics();
+	}
 
 	// capture
 	if (GSCapture::IsCapturingVideo())
@@ -908,19 +962,27 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 	}
 
 	if (GSConfig.ShouldDump(s_n, g_perfmon.GetFrame()) && GSConfig.SaveTransferImages)
+	{
 		DumpTransferImages();
+	}
 }
 
 void GSRenderer::QueueSnapshot(const std::string& path, const u32 gsdump_frames)
 {
 	if (!m_snapshot.empty())
+	{
 		return;
+	}
 
 	// Allows for providing a complete path
 	if (path.size() > 4 && StringUtil::EndsWithNoCase(path, ".png"))
+	{
 		m_snapshot = path.substr(0, path.size() - 4);
+	}
 	else
+	{
 		m_snapshot = GSGetBaseSnapshotFilename();
+	}
 
 	// this is really gross, but wx we get the snapshot request after shift...
 	m_dump_frames = gsdump_frames;
@@ -935,7 +997,9 @@ static std::string GSGetBaseFilename()
 	{
 		Path::SanitizeFileName(&name);
 		if (name.length() > 219)
+		{
 			name.resize(219);
+		}
 		filename += name;
 	}
 	if (std::string serial = VMManager::GetDiscSerial(); !serial.empty())
@@ -960,7 +1024,9 @@ static std::string GSGetBaseFilename()
 		filename += '_';
 
 		if (cur_time == prev_snap)
+		{
 			filename += fmt::format("{0}_({1})", local_time, n++);
+		}
 		else
 		{
 			n = 2;
@@ -986,7 +1052,9 @@ std::string GSGetBaseSnapshotFilename()
 
 			// Make sure the per-game directory exists or that we can successfully create it.
 			if (FileSystem::DirectoryExists(game_dir.c_str()) || FileSystem::CreateDirectoryPath(game_dir.c_str(), false))
+			{
 				return Path::Combine(game_dir, GSGetBaseFilename());
+			}
 		}
 	}
 
@@ -1007,7 +1075,9 @@ std::string GSGetBaseVideoFilename()
 
 			// Make sure the per-game directory exists or that we can successfully create it.
 			if (FileSystem::DirectoryExists(game_dir.c_str()) || FileSystem::CreateDirectoryPath(game_dir.c_str(), false))
+			{
 				return Path::Combine(game_dir, GSGetBaseFilename());
+			}
 		}
 	}
 	// prepend video directory
@@ -1101,8 +1171,8 @@ void GSSetDisplayAlignment(GSDisplayAlignment alignment)
 bool GSRenderer::BeginCapture(std::string filename, const GSVector2i& size)
 {
 	const GSVector2i capture_resolution = (size.x != 0 && size.y != 0) ?
-											  size :
-											  (GSConfig.VideoCaptureAutoResolution ?
+	                                          size :
+	                                          (GSConfig.VideoCaptureAutoResolution ?
 													  GetInternalResolution() :
 													  GSVector2i(GSConfig.VideoCaptureWidth, GSConfig.VideoCaptureHeight));
 
@@ -1155,9 +1225,13 @@ bool GSRenderer::SaveSnapshotToMemory(u32 window_width, u32 window_height, bool 
 			// expand to the larger dimension
 			const float tex_aspect = static_cast<float>(tex_width) / static_cast<float>(tex_height);
 			if (tex_aspect >= aspect)
+			{
 				draw_rect = GSVector4(0.0f, 0.0f, static_cast<float>(tex_width), static_cast<float>(tex_width) / aspect);
+			}
 			else
+			{
 				draw_rect = GSVector4(0.0f, 0.0f, static_cast<float>(tex_height) * aspect, static_cast<float>(tex_height));
+			}
 		}
 		else
 		{
@@ -1195,8 +1269,15 @@ bool GSRenderer::SaveSnapshotToMemory(u32 window_width, u32 window_height, bool 
 				pixels->resize(image_width * image_height, 0);
 				*width = image_width;
 				*height = image_height;
-				StringUtil::StrideMemCpy(pixels->data() + pad_y * image_width + pad_x, image_width * sizeof(u32), dl->GetMapPointer(),
-					dl->GetMapPitch(), draw_width * sizeof(u32), draw_height);
+				if (!StringUtil::StrideMemCpy(pixels->data() + pad_y * image_width + pad_x, image_width * sizeof(u32), dl->GetMapPointer(),
+						dl->GetMapPitch(), StringUtil::StridedMemoryExtent{.row_bytes = draw_width * sizeof(u32), .row_count = draw_height}))
+				{
+					g_gs_device->Recycle(rt);
+					*width = 0;
+					*height = 0;
+					pixels->clear();
+					return false;
+				}
 
 				g_gs_device->Recycle(rt);
 				return true;
@@ -1216,14 +1297,20 @@ void DumpGSPrivRegs(const GSPrivRegSet& r, const std::string& filename)
 {
 	auto fp = FileSystem::OpenManagedCFile(filename.c_str(), "wt");
 	if (!fp)
+	{
 		return;
+	}
 
 	for (int i = 0; i < 2; i++)
 	{
 		if (i == 0 && !r.PMODE.EN1)
+		{
 			continue;
+		}
 		if (i == 1 && !r.PMODE.EN2)
+		{
 			continue;
+		}
 
 		std::fprintf(fp.get(), "DISPFB%d: { BP: 0x%05x, BW: %u, PSM: %u, DBX: %u, DBY: %u }\n",
 			i,

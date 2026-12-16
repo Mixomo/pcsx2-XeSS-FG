@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "common/Pcsx2Defs.h"
+#include "common/Pcsx2Types.h"
 #include <QtWidgets/QPushButton>
 
 class ColorPickerButton : public QPushButton
@@ -17,7 +17,7 @@ Q_SIGNALS:
 	void colorChanged(quint32 new_color);
 
 public Q_SLOTS:
-	quint32 color();
+	quint32 color() const;
 	void setColor(quint32 rgb);
 
 private Q_SLOTS:

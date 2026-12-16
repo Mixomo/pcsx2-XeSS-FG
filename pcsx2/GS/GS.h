@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-enum class RenderAPI
+enum class RenderAPI : u8
 {
 	None,
 	D3D11,
@@ -34,7 +34,7 @@ enum class GSVideoMode : u8
 	HDTV_1080I
 };
 
-enum class GSDisplayAlignment
+enum class GSDisplayAlignment : u8
 {
 	Center,
 	LeftOrTop,

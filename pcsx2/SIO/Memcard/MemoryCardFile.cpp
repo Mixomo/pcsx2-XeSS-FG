@@ -13,9 +13,12 @@
 #include "common/FileSystem.h"
 #include "common/Path.h"
 #include "common/StringUtil.h"
+#include "common/Timer.h"
 
 #include <array>
 #include <chrono>
+#include <cstdlib>
+#include <string_view>
 
 #include "Config.h"
 #include "Host.h"
@@ -85,11 +88,15 @@ static bool ConvertNoECCtoRAW(const char* file_in, const char* file_out)
 {
 	auto fin = FileSystem::OpenManagedCFile(file_in, "rb");
 	if (!fin)
+	{
 		return false;
+	}
 
 	auto fout = FileSystem::OpenManagedCFile(file_out, "wb");
 	if (!fout)
+	{
 		return false;
+	}
 
 	const s64 size = FileSystem::FSize64(fin.get());
 	u8 buffer[512];
@@ -106,17 +113,23 @@ static bool ConvertNoECCtoRAW(const char* file_in, const char* file_out)
 		{
 			u32 checksum = CalculateECC(&buffer[j * 128]);
 			if (std::fwrite(&checksum, 3, 1, fout.get()) != 1)
+			{
 				return false;
+			}
 		}
 
 		// unwritten spare reads back erased
 		const u32 unused = 0xffffffff;
 		if (std::fwrite(&unused, sizeof(unused), 1, fout.get()) != 1)
+		{
 			return false;
+		}
 	}
 
 	if (std::fflush(fout.get()) != 0)
+	{
 		return false;
+	}
 
 	return true;
 }
@@ -125,11 +138,15 @@ static bool ConvertRAWtoNoECC(const char* file_in, const char* file_out)
 {
 	auto fin = FileSystem::OpenManagedCFile(file_in, "rb");
 	if (!fin)
+	{
 		return false;
+	}
 
 	auto fout = FileSystem::OpenManagedCFile(file_out, "wb");
 	if (!fout)
+	{
 		return false;
+	}
 
 	const s64 size = FileSystem::FSize64(fin.get());
 	u8 buffer[512];
@@ -146,7 +163,9 @@ static bool ConvertRAWtoNoECC(const char* file_in, const char* file_out)
 	}
 
 	if (std::fflush(fout.get()) != 0)
+	{
 		return false;
+	}
 
 	return true;
 }
@@ -156,6 +175,43 @@ static bool ConvertRAWtoNoECC(const char* file_in, const char* file_out)
 // --------------------------------------------------------------------------------------
 // Provides thread-safe direct file IO mapping.
 //
+namespace
+{
+	struct CardIOCounter
+	{
+		u64 calls = 0;
+		u64 bytes = 0;
+		u64 ticks = 0;
+		u64 errors = 0;
+	};
+	enum class CardOperation { Read, Program, Erase };
+	std::array<std::array<CardIOCounter, 3>, 8> s_card_io{};
+	bool s_card_profiling = false;
+
+	template <typename Operation>
+	s32 MeasureCardIO(uint slot, CardOperation op, int size, Operation&& operation)
+	{
+		if (!s_card_profiling)
+		{
+			return operation();
+		}
+		const u64 begin = Common::Timer::GetCurrentValue();
+		const s32 result = operation();
+		CardIOCounter& counter = s_card_io[slot][static_cast<size_t>(op)];
+		counter.ticks += Common::Timer::GetCurrentValue() - begin;
+		++counter.calls;
+		if (result)
+		{
+			counter.bytes += size;
+		}
+		else
+		{
+			++counter.errors;
+		}
+		return result;
+	}
+}
+
 class FileMemoryCard
 {
 protected:
@@ -186,6 +242,7 @@ public:
 	u64 GetCRC(uint slot);
 
 protected:
+	bool StoreChecksum(uint slot);
 	bool Seek(std::FILE* f, u32 adr);
 	bool Create(const char* mcdFile, uint sizeInMB);
 };
@@ -245,9 +302,13 @@ bool FileMcd_IsMultitapSlot(uint slot)
 std::string FileMcd_GetDefaultName(uint slot)
 {
 	if (FileMcd_IsMultitapSlot(slot))
+	{
 		return StringUtil::StdStringFromFormat("Mcd-Multitap%u-Slot%02u.ps2", FileMcd_GetMtapPort(slot) + 1, FileMcd_GetMtapSlot(slot) + 1);
+	}
 	else
+	{
 		return StringUtil::StdStringFromFormat("Mcd%03u.ps2", slot + 1);
+	}
 }
 
 FileMemoryCard::FileMemoryCard()
@@ -262,19 +323,28 @@ FileMemoryCard::~FileMemoryCard() = default;
 
 void FileMemoryCard::Open()
 {
+	const char* profile = std::getenv("PCSX2_CARD_PROFILE");
+	s_card_profiling = profile && std::string_view(profile) == "1";
+	s_card_io = {};
 	for (int slot = 0; slot < 8; ++slot)
 	{
 		m_filenames[slot] = {};
 
 		if (EmuConfig.Mcd[slot].Type != MemoryCardType::File)
+		{
 			continue;
+		}
 
 		if (FileMcd_IsMultitapSlot(slot))
 		{
 			if (!EmuConfig.Pad.MultitapPort0_Enabled && (FileMcd_GetMtapPort(slot) == 0))
+			{
 				continue;
+			}
 			if (!EmuConfig.Pad.MultitapPort1_Enabled && (FileMcd_GetMtapPort(slot) == 1))
+			{
 				continue;
+			}
 		}
 
 		const std::string fname = EmuConfig.FullpathToMcd(slot);
@@ -306,11 +376,11 @@ void FileMemoryCard::Open()
 			}
 
 			// store the original filename
-			m_file[slot] = FileSystem::OpenSharedCFile(newname.c_str(), "r+b", FileSystem::FileShareMode::DenyWrite);
+			m_file[slot] = FileSystem::OpenSharedCFile(FileSystem::SharedFileOpenRequest{.filename = newname.c_str(), .mode = "r+b", .share_mode = FileSystem::FileShareMode::DenyWrite});
 		}
 		else
 		{
-			m_file[slot] = FileSystem::OpenSharedCFile(fname.c_str(), "r+b", FileSystem::FileShareMode::DenyWrite);
+			m_file[slot] = FileSystem::OpenSharedCFile(FileSystem::SharedFileOpenRequest{.filename = fname.c_str(), .mode = "r+b", .share_mode = FileSystem::FileShareMode::DenyWrite});
 		}
 
 		if (!m_file[slot])
@@ -338,10 +408,19 @@ void FileMemoryCard::Open()
 			{
 				const size_t read_result = std::fread(&m_chksum[slot], sizeof(m_chksum[slot]), 1, m_file[slot]);
 				if (read_result == 0)
+				{
 					Host::ReportErrorAsync("Memory Card Read Failed", "Error reading memory card.");
+				}
 			}
 		}
 	}
+}
+
+bool FileMemoryCard::StoreChecksum(uint slot)
+{
+	return m_ispsx[slot] ||
+		(FileSystem::FSeek64(m_file[slot], m_chkaddr, SEEK_SET) == 0 &&
+			std::fwrite(&m_chksum[slot], sizeof(m_chksum[slot]), 1, m_file[slot]) == 1);
 }
 
 void FileMemoryCard::Close()
@@ -349,20 +428,37 @@ void FileMemoryCard::Close()
 	for (int slot = 0; slot < 8; ++slot)
 	{
 		if (!m_file[slot])
+		{
 			continue;
+		}
 
-		// Store checksum
-		if (!m_ispsx[slot] && FileSystem::FSeek64(m_file[slot], m_chkaddr, SEEK_SET) == 0)
-			std::fwrite(&m_chksum[slot], sizeof(m_chksum[slot]), 1, m_file[slot]);
-
-		std::fclose(m_file[slot]);
+		const bool metadata_written = StoreChecksum(slot);
+		const int close_result = std::fclose(m_file[slot]);
 		m_file[slot] = nullptr;
+		const bool finalized = metadata_written && close_result == 0;
+		if (!finalized)
+		{
+			Host::ReportErrorAsync(TRANSLATE_SV("MemoryCard", "Memory Card Write Failed"),
+				fmt::format(TRANSLATE_FS("MemoryCard", "Could not finish writing memory card '{}'."), m_filenames[slot]));
+		}
+		if (s_card_profiling)
+		{
+			constexpr std::array<const char*, 3> names{"read", "program", "erase"};
+			for (size_t i = 0; i < names.size(); ++i)
+			{
+				const CardIOCounter& c = s_card_io[slot][i];
+				Console.WriteLnFmt("Card IO slot={} op={} calls={} bytes={} errors={} host_ms={:.3f} close_result={}",
+					slot, names[i], c.calls, c.bytes, c.errors, Common::Timer::ConvertValueToMilliseconds(c.ticks), close_result);
+			}
+		}
 
-		if (m_filenames[slot].ends_with(".bin") || m_filenames[slot].ends_with(".mc2"))
+		if (finalized && (m_filenames[slot].ends_with(".bin") || m_filenames[slot].ends_with(".mc2")))
 		{
 			const std::string name_in(m_filenames[slot] + 'x');
 			if (ConvertRAWtoNoECC(name_in.c_str(), m_filenames[slot].c_str()))
+			{
 				FileSystem::DeleteFilePath(name_in.c_str());
+			}
 		}
 
 		m_filenames[slot] = {};
@@ -385,7 +481,9 @@ bool FileMemoryCard::Create(const char* mcdFile, uint sizeInMB)
 
 	auto fp = FileSystem::OpenManagedCFile(mcdFile, "wb");
 	if (!fp)
+	{
 		return false;
+	}
 
 	u8 buf[MC2_ERASE_SIZE];
 	std::memset(buf, 0xff, sizeof(buf));
@@ -393,7 +491,9 @@ bool FileMemoryCard::Create(const char* mcdFile, uint sizeInMB)
 	for (uint i = 0; i < (MC2_MBSIZE * sizeInMB) / sizeof(buf); i++)
 	{
 		if (std::fwrite(buf, sizeof(buf), 1, fp.get()) != 1)
+		{
 			return false;
+		}
 	}
 	return true;
 }
@@ -411,9 +511,13 @@ void FileMemoryCard::GetSizeInfo(uint slot, McdSizeInfo& outways)
 
 	pxAssert(m_file[slot]);
 	if (m_file[slot])
+	{
 		outways.McdSizeInSectors = static_cast<u32>(m_fileSize[slot]) / (outways.SectorSize + outways.EraseBlockSizeInSectors);
+	}
 	else
+	{
 		outways.McdSizeInSectors = 0x4000;
+	}
 
 	u8* pdata = (u8*)&outways.McdSizeInSectors;
 	outways.Xor ^= pdata[0] ^ pdata[1] ^ pdata[2] ^ pdata[3];
@@ -434,7 +538,9 @@ s32 FileMemoryCard::Read(uint slot, u8* dest, u32 adr, int size)
 		return 1;
 	}
 	if (!Seek(mcfp, adr))
+	{
 		return 0;
+	}
 	return std::fread(dest, size, 1, mcfp) == 1;
 }
 
@@ -448,49 +554,50 @@ s32 FileMemoryCard::Save(uint slot, const u8* src, u32 adr, int size)
 		return 1;
 	}
 
-	if (m_ispsx[slot])
-	{
-		if (static_cast<int>(m_currentdata.size()) < size)
-			m_currentdata.resize(size);
-		for (int i = 0; i < size; i++)
-			m_currentdata[i] = src[i];
-	}
-	else
+	const u8* data = src;
+	if (!m_ispsx[slot])
 	{
 		if (!Seek(mcfp, adr))
 			return 0;
 		if (static_cast<int>(m_currentdata.size()) < size)
 			m_currentdata.resize(size);
 
-		const size_t read_result = std::fread(m_currentdata.data(), size, 1, mcfp);
-		if (read_result == 0)
+		if (std::fread(m_currentdata.data(), size, 1, mcfp) != 1)
+		{
 			Host::ReportErrorAsync("Memory Card Read Failed", "Error reading memory card.");
+			return 0;
+		}
 
-		for (int i = 0; i < size; i++)
+		bool uncleared = false;
+		for (int i = 0; i < size; ++i)
 		{
-			if ((m_currentdata[i] & src[i]) != src[i])
-				Console.Warning("(FileMcd) Warning: writing to uncleared data. (%d) [%08X]", slot, adr);
 			m_currentdata[i] &= src[i];
+			uncleared |= (m_currentdata[i] != src[i]);
 		}
+		if (uncleared)
+			Console.Warning("(FileMcd) Warning: writing to uncleared data. (%d) [%08X]", slot, adr);
 
-		// Checksumness
-		{
-			if (adr == m_chkaddr)
-				Console.Warning("(FileMcd) Warning: checksum sector overwritten. (%d)", slot);
-
-			u64* pdata = (u64*)&m_currentdata[0];
-			u32 loops = size / 8;
-
-			for (u32 i = 0; i < loops; i++)
-				m_chksum[slot] ^= pdata[i];
-		}
+		data = m_currentdata.data();
 	}
 
 	if (!Seek(mcfp, adr))
 		return 0;
 
-	if (std::fwrite(m_currentdata.data(), size, 1, mcfp) == 1)
+	if (std::fwrite(data, size, 1, mcfp) == 1)
 	{
+		if (!m_ispsx[slot])
+		{
+			if (adr == m_chkaddr)
+				Console.Warning("(FileMcd) Warning: checksum sector overwritten. (%d)", slot);
+
+			for (int i = 0; i < size / static_cast<int>(sizeof(u64)); ++i)
+			{
+				u64 word;
+				std::memcpy(&word, data + i * sizeof(word), sizeof(word));
+				m_chksum[slot] ^= word;
+			}
+		}
+
 		static auto last = std::chrono::time_point<std::chrono::system_clock>();
 
 		std::chrono::duration<float> elapsed = std::chrono::system_clock::now() - last;
@@ -518,7 +625,9 @@ s32 FileMemoryCard::EraseBlock(uint slot, u32 adr)
 	}
 
 	if (!Seek(mcfp, adr))
+	{
 		return 0;
+	}
 
 	u8 buf[MC2_ERASE_SIZE];
 	std::memset(buf, 0xff, sizeof(buf));
@@ -529,18 +638,24 @@ u64 FileMemoryCard::GetCRC(uint slot)
 {
 	std::FILE* mcfp = m_file[slot];
 	if (!mcfp)
+	{
 		return 0;
+	}
 
 	u64 retval = 0;
 
 	if (m_ispsx[slot])
 	{
 		if (!Seek(mcfp, 0))
+		{
 			return 0;
+		}
 
 		const s64 mcfpsize = m_fileSize[slot];
 		if (mcfpsize < 0)
+		{
 			return 0;
+		}
 
 		// Process the file in 4k chunks.  Speeds things up significantly.
 
@@ -550,10 +665,14 @@ u64 FileMemoryCard::GetCRC(uint slot)
 		for (uint i = filesize; i; --i)
 		{
 			if (std::fread(buffer, sizeof(buffer), 1, mcfp) != 1)
+			{
 				return 0;
+			}
 
 			for (uint t = 0; t < std::size(buffer); ++t)
+			{
 				retval ^= buffer[t];
+			}
 		}
 	}
 	else
@@ -576,9 +695,13 @@ namespace Mcd
 uint FileMcd_ConvertToSlot(uint port, uint slot)
 {
 	if (slot == 0)
+	{
 		return port;
+	}
 	if (port == 0)
+	{
 		return slot + 1; // multitap 1
+	}
 	return slot + 4; // multitap 2
 }
 
@@ -597,7 +720,9 @@ void FileMcd_SetType()
 
 			const std::string path(EmuConfig.FullpathToMcd(slot));
 			if (FileSystem::DirectoryExists(path.c_str()))
+			{
 				type = MemoryCardType::Folder;
+			}
 
 			EmuConfig.Mcd[slot].Type = type;
 		}
@@ -607,7 +732,9 @@ void FileMcd_SetType()
 void FileMcd_EmuOpen()
 {
 	if (FileMcd_Open)
+	{
 		return;
+	}
 	FileMcd_Open = true;
 
 
@@ -619,7 +746,9 @@ void FileMcd_EmuOpen()
 void FileMcd_EmuClose()
 {
 	if (!FileMcd_Open)
+	{
 		return;
+	}
 	FileMcd_Open = false;
 	Mcd::implFolder.Close();
 	Mcd::impl.Close();
@@ -748,7 +877,7 @@ s32 FileMcd_Read(uint port, uint slot, u8* dest, u32 adr, int size)
 	switch (EmuConfig.Mcd[combinedSlot].Type)
 	{
 		case MemoryCardType::File:
-			return Mcd::impl.Read(combinedSlot, dest, adr, size);
+			return MeasureCardIO(combinedSlot, CardOperation::Read, size, [&]() { return Mcd::impl.Read(combinedSlot, dest, adr, size); });
 		case MemoryCardType::Folder:
 			return Mcd::implFolder.Read(combinedSlot, dest, adr, size);
 		default:
@@ -762,7 +891,7 @@ s32 FileMcd_Save(uint port, uint slot, const u8* src, u32 adr, int size)
 	switch (EmuConfig.Mcd[combinedSlot].Type)
 	{
 		case MemoryCardType::File:
-			return Mcd::impl.Save(combinedSlot, src, adr, size);
+			return MeasureCardIO(combinedSlot, CardOperation::Program, size, [&]() { return Mcd::impl.Save(combinedSlot, src, adr, size); });
 		case MemoryCardType::Folder:
 			return Mcd::implFolder.Save(combinedSlot, src, adr, size);
 		default:
@@ -776,7 +905,7 @@ s32 FileMcd_EraseBlock(uint port, uint slot, u32 adr)
 	switch (EmuConfig.Mcd[combinedSlot].Type)
 	{
 		case MemoryCardType::File:
-			return Mcd::impl.EraseBlock(combinedSlot, adr);
+			return MeasureCardIO(combinedSlot, CardOperation::Erase, MC2_ERASE_SIZE, [&]() { return Mcd::impl.EraseBlock(combinedSlot, adr); });
 		case MemoryCardType::Folder:
 			return Mcd::implFolder.EraseBlock(combinedSlot, adr);
 		default:
@@ -825,7 +954,9 @@ int FileMcd_ReIndex(uint port, uint slot, const std::string& filter)
 		//	break;
 		case MemoryCardType::Folder:
 			if (!Mcd::implFolder.ReIndex(combinedSlot, true, filter))
+			{
 				return -1;
+			}
 			break;
 		default:
 			return -1;
@@ -842,18 +973,30 @@ int FileMcd_ReIndex(uint port, uint slot, const std::string& filter)
 static MemoryCardFileType GetMemoryCardFileTypeFromSize(s64 size)
 {
 	// Handle both ecc and non ecc versions
-	if (size == (8 * MC2_MBSIZE) || size == _8mb)
+	if (size == (8 * MC2_MBSIZE) || size == Size8MiB)
+	{
 		return MemoryCardFileType::PS2_8MB;
-	else if (size == (16 * MC2_MBSIZE) || size == _16mb)
+	}
+	else if (size == (16 * MC2_MBSIZE) || size == Size16MiB)
+	{
 		return MemoryCardFileType::PS2_16MB;
-	else if (size == (32 * MC2_MBSIZE) || size == _32mb)
+	}
+	else if (size == (32 * MC2_MBSIZE) || size == Size32MiB)
+	{
 		return MemoryCardFileType::PS2_32MB;
-	else if (size == (64 * MC2_MBSIZE) || size == _64mb)
+	}
+	else if (size == (64 * MC2_MBSIZE) || size == Size64MiB)
+	{
 		return MemoryCardFileType::PS2_64MB;
+	}
 	else if (size == MCD_SIZE)
+	{
 		return MemoryCardFileType::PS1;
+	}
 	else
+	{
 		return MemoryCardFileType::Unknown;
+	}
 }
 
 static bool FileMcd_IsFolder(const std::string& path)
@@ -864,9 +1007,11 @@ static bool FileMcd_IsFolder(const std::string& path)
 
 bool FileMcd_IsMemoryCardFormatted(const std::string& path)
 {
-	auto fp = FileSystem::OpenManagedSharedCFile(path.c_str(), "rb", FileSystem::FileShareMode::DenyNone);
+	const FileSystem::ManagedCFilePtr fp = FileSystem::OpenManagedSharedCFile(FileSystem::SharedFileOpenRequest{.filename = path.c_str(), .mode = "rb", .share_mode = FileSystem::FileShareMode::DenyNone});
 	if (!fp)
+	{
 		return false;
+	}
 
 	return FileMcd_IsMemoryCardFormatted(fp.get());
 }
@@ -883,7 +1028,9 @@ bool FileMcd_IsMemoryCardFormatted(std::FILE* fp)
 	const bool okay = (FileSystem::FSeek64(fp, 0, SEEK_SET) == 0 && std::fread(data, read_length, 1, fp) == 1);
 	FileSystem::FSeek64(fp, pos, SEEK_SET);
 	if (!okay)
+	{
 		return false;
+	}
 
 	return (std::memcmp(data, formatted_string, sizeof(formatted_string) - 1) == 0 ||
 			std::memcmp(data, formatted_psx, sizeof(formatted_psx) - 1) == 0);
@@ -891,13 +1038,15 @@ bool FileMcd_IsMemoryCardFormatted(std::FILE* fp)
 
 static bool IsNoECCSize(s64 size)
 {
-	return (size == _8mb || size == _16mb || size == _32mb || size == _64mb);
+	return (size == Size8MiB || size == Size16MiB || size == Size32MiB || size == Size64MiB);
 }
 
 bool FileMcd_InsertECC(std::vector<u8>& buffer)
 {
 	if (!IsNoECCSize(static_cast<s64>(buffer.size())))
+	{
 		return false;
+	}
 
 	const size_t pages = buffer.size() / FolderMemoryCard::PageSize;
 	std::vector<u8> raw(pages * FolderMemoryCard::PageSizeRaw, 0xff);
@@ -943,19 +1092,25 @@ std::vector<AvailableMcdInfo> FileMcd_GetAvailableCards(bool include_in_use_card
 				}
 			}
 			if (in_use)
+			{
 				continue;
+			}
 		}
 
 		// We only want relevant file types.
 		if (!(fd.FileName.ends_with(".ps2") || fd.FileName.ends_with(".mcr") ||
 				fd.FileName.ends_with(".mcd") || fd.FileName.ends_with(".bin") ||
 				fd.FileName.ends_with(".mc2")))
+		{
 			continue;
+		}
 
 		if (fd.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY)
 		{
 			if (!FileMcd_IsFolder(fd.FileName))
+			{
 				continue;
+			}
 
 			FolderMemoryCard sourceFolderMemoryCard;
 			Pcsx2Config::McdOptions config;
@@ -970,7 +1125,9 @@ std::vector<AvailableMcdInfo> FileMcd_GetAvailableCards(bool include_in_use_card
 		else
 		{
 			if (fd.Size < MCD_SIZE)
+			{
 				continue;
+			}
 
 			const bool formatted = FileMcd_IsMemoryCardFormatted(fd.FileName);
 			mcds.push_back({std::move(basename), std::move(fd.FileName), fd.ModificationTime,
@@ -992,7 +1149,9 @@ std::optional<AvailableMcdInfo> FileMcd_GetCardInfo(const std::string_view name)
 
 	FILESYSTEM_STAT_DATA sd;
 	if (!FileSystem::StatFile(path.c_str(), &sd))
+	{
 		return ret;
+	}
 
 	if (sd.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY)
 	{
@@ -1046,14 +1205,18 @@ bool FileMcd_CreateNewCard(const std::string_view name, MemoryCardType type, Mem
 	if (type == MemoryCardType::File)
 	{
 		if (file_type <= MemoryCardFileType::Unknown || file_type >= MemoryCardFileType::MaxCount)
+		{
 			return false;
+		}
 
 		static constexpr std::array<u32, static_cast<size_t>(MemoryCardFileType::MaxCount)> sizes = {{0, 8 * MC2_MBSIZE, 16 * MC2_MBSIZE, 32 * MC2_MBSIZE, 64 * MC2_MBSIZE, MCD_SIZE}};
 
 		const bool isPSX = (type == MemoryCardType::File && file_type == MemoryCardFileType::PS1);
 		const u32 size = sizes[static_cast<u32>(file_type)];
 		if (!isPSX && size == 0)
+		{
 			return false;
+		}
 
 		Error error;
 		auto fp = FileSystem::OpenManagedCFile(full_path.c_str(), "wb", &error);

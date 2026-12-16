@@ -10,7 +10,9 @@ struct CsoHeader;
 
 class CsoFileReader final : public ThreadedFileReader
 {
-	DeclareNoncopyableObject(CsoFileReader);
+public:
+	CsoFileReader(const CsoFileReader&) = delete;
+	CsoFileReader& operator=(const CsoFileReader&) = delete;
 
 public:
 	CsoFileReader();
@@ -26,6 +28,7 @@ public:
 	void Close2() override;
 
 	u32 GetBlockCount() const override;
+	u64 GetImageSize() const override { return m_totalSize; }
 
 private:
 	static bool ValidateHeader(const CsoHeader& hdr, Error* error);
@@ -35,6 +38,9 @@ private:
 	bool DecompressFrame(Bytef* dst, u32 frame, u32 readBufferSize);
 	bool DecompressFrame(u32 frame, u32 readBufferSize);
 
+	u64 m_profiled_frames = 0;
+	u64 m_decode_ticks = 0;
+	u64 m_payload_read_ticks = 0;
 	u32 m_frameSize = 0;
 	u8 m_frameShift = 0;
 	u8 m_indexShift = 0;

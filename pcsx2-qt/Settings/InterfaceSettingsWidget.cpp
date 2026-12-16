@@ -3,7 +3,8 @@
 
 #include "InterfaceSettingsWidget.h"
 #include "AutoUpdaterDialog.h"
-#include "Common.h"
+#include "common/HostSys.h"
+#include "pcsx2/Config.h"
 #include "Host.h"
 #include "MainWindow.h"
 #include "QtUtils.h"
@@ -262,13 +263,13 @@ InterfaceSettingsWidget::~InterfaceSettingsWidget() = default;
 
 void InterfaceSettingsWidget::updatePromptOnStateLoadSaveFailureCheckbox(Qt::CheckState state)
 {
-	QSignalBlocker blocker(m_ui.promptOnStateLoadSaveFailure);
+	const QSignalBlocker blocker(m_ui.promptOnStateLoadSaveFailure);
 	m_ui.promptOnStateLoadSaveFailure->setCheckState(state);
 }
 
 void InterfaceSettingsWidget::updateMouseLockCheckbox(Qt::CheckState state)
 {
-	QSignalBlocker blocker(m_ui.mouseLock);
+	const QSignalBlocker blocker(m_ui.mouseLock);
 	m_ui.mouseLock->setCheckState(state);
 }
 
@@ -279,13 +280,13 @@ void InterfaceSettingsWidget::onRenderToSeparateWindowChanged()
 
 void InterfaceSettingsWidget::populateLanguages()
 {
-	for (const std::pair<QString, QString>& it : QtHost::GetAvailableLanguageList())
+	for (const QtHost::AvailableLanguage& it : QtHost::GetAvailableLanguageList())
 	{
-		QIcon flag_icon = QtUtils::GetFlagIconForLanguage(it.second);
+		const QIcon flag_icon = QtUtils::GetFlagIconForLanguage(it.code);
 		if (!flag_icon.isNull())
-			m_ui.language->addItem(flag_icon, it.first, it.second);
+			m_ui.language->addItem(flag_icon, it.display_name, it.code);
 		else
-			m_ui.language->addItem(it.first, it.second);
+			m_ui.language->addItem(it.display_name, it.code);
 	}
 }
 
@@ -297,7 +298,7 @@ void InterfaceSettingsWidget::onSetGameListBackgroundTriggered()
 	if (path.isEmpty())
 		return;
 
-	std::string relative_path = Path::MakeRelative(path.toStdString(), EmuFolders::DataRoot);
+	const std::string relative_path = Path::MakeRelative(path.toStdString(), EmuFolders::DataRoot);
 	Host::SetBaseStringSettingValue("UI", "GameListBackgroundPath", relative_path.c_str());
 
 	Host::CommitBaseSettingChanges();
@@ -311,4 +312,4 @@ void InterfaceSettingsWidget::onClearGameListBackgroundTriggered()
 	emit backgroundChanged();
 }
 
-#include "moc_InterfaceSettingsWidget.cpp"
+#include "moc_InterfaceSettingsWidget.cpp" // NOLINT(bugprone-suspicious-include): Qt requires the generated meta-object definitions.

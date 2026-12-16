@@ -106,7 +106,7 @@ static void LogWrite(u32 addr, u64 val)
 	std::fflush(logfile);
 }
 
-static void __vectorcall LogWriteQuad(u32 addr, __m128i val)
+static void PCSX2_VECTORCALL LogWriteQuad(u32 addr, __m128i val)
 {
 	if (!CheckLogFile())
 		return;
@@ -193,7 +193,7 @@ namespace vtlb_private
 				xMOVAPS(xmm0, ptr128[arg1reg]);
 				break;
 
-			jNO_DEFAULT
+				jNO_DEFAULT
 		}
 	}
 
@@ -252,12 +252,22 @@ static void DynGen_HandlerTest(const GenDirectFn& gen_direct, int mode, int bits
 	int szidx = 0;
 	switch (bits)
 	{
-		case   8: szidx = 0; break;
-		case  16: szidx = 1; break;
-		case  32: szidx = 2; break;
-		case  64: szidx = 3; break;
-		case 128: szidx = 4; break;
-		jNO_DEFAULT;
+		case 8:
+			szidx = 0;
+			break;
+		case 16:
+			szidx = 1;
+			break;
+		case 32:
+			szidx = 2;
+			break;
+		case 64:
+			szidx = 3;
+			break;
+		case 128:
+			szidx = 4;
+			break;
+			jNO_DEFAULT;
 	}
 	xForwardJS8 to_handler;
 	gen_direct();
@@ -354,7 +364,7 @@ void vtlb_DynGenDispatchers()
 		}
 	}
 
-	Perf::any.Register(m_IndirectDispatchers, INDIRECT_DISPATCHERS_SIZE, "TLB Dispatcher");
+	Perf::any.Register(Perf::CodeRegion{.data = m_IndirectDispatchers, .size = INDIRECT_DISPATCHERS_SIZE}, "TLB Dispatcher");
 
 	xSetPtr(m_IndirectDispatchers + INDIRECT_DISPATCHERS_SIZE);
 }
@@ -403,20 +413,20 @@ int vtlb_DynGenReadNonQuad(u32 bits, bool sign, bool xmm, int addr_reg, vtlb_Rea
 		const xRegister64 x86reg(x86_dest_reg);
 		switch (bits)
 		{
-		case 8:
-			sign ? xMOVSX(x86reg, ptr8[RFASTMEMBASE + x86addr]) : xMOVZX(xRegister32(x86reg), ptr8[RFASTMEMBASE + x86addr]);
-			break;
-		case 16:
-			sign ? xMOVSX(x86reg, ptr16[RFASTMEMBASE + x86addr]) : xMOVZX(xRegister32(x86reg), ptr16[RFASTMEMBASE + x86addr]);
-			break;
-		case 32:
-			sign ? xMOVSX(x86reg, ptr32[RFASTMEMBASE + x86addr]) : xMOV(xRegister32(x86reg), ptr32[RFASTMEMBASE + x86addr]);
-			break;
-		case 64:
-			xMOV(x86reg, ptr64[RFASTMEMBASE + x86addr]);
-			break;
+			case 8:
+				sign ? xMOVSX(x86reg, ptr8[RFASTMEMBASE + x86addr]) : xMOVZX(xRegister32(x86reg), ptr8[RFASTMEMBASE + x86addr]);
+				break;
+			case 16:
+				sign ? xMOVSX(x86reg, ptr16[RFASTMEMBASE + x86addr]) : xMOVZX(xRegister32(x86reg), ptr16[RFASTMEMBASE + x86addr]);
+				break;
+			case 32:
+				sign ? xMOVSX(x86reg, ptr32[RFASTMEMBASE + x86addr]) : xMOV(xRegister32(x86reg), ptr32[RFASTMEMBASE + x86addr]);
+				break;
+			case 64:
+				xMOV(x86reg, ptr64[RFASTMEMBASE + x86addr]);
+				break;
 
-			jNO_DEFAULT
+				jNO_DEFAULT
 		}
 	}
 	else
@@ -462,21 +472,21 @@ int vtlb_DynGenReadNonQuad_Const(u32 bits, bool sign, bool xmm, u32 addr_const, 
 			x86_dest_reg = dest_reg_alloc ? dest_reg_alloc() : (_freeX86reg(eax), eax.GetId());
 			switch (bits)
 			{
-			case 8:
-				sign ? xMOVSX(xRegister64(x86_dest_reg), ptr8[(u8*)ppf]) : xMOVZX(xRegister32(x86_dest_reg), ptr8[(u8*)ppf]);
-				break;
+				case 8:
+					sign ? xMOVSX(xRegister64(x86_dest_reg), ptr8[(u8*)ppf]) : xMOVZX(xRegister32(x86_dest_reg), ptr8[(u8*)ppf]);
+					break;
 
-			case 16:
-				sign ? xMOVSX(xRegister64(x86_dest_reg), ptr16[(u16*)ppf]) : xMOVZX(xRegister32(x86_dest_reg), ptr16[(u16*)ppf]);
-				break;
+				case 16:
+					sign ? xMOVSX(xRegister64(x86_dest_reg), ptr16[(u16*)ppf]) : xMOVZX(xRegister32(x86_dest_reg), ptr16[(u16*)ppf]);
+					break;
 
-			case 32:
-				sign ? xMOVSX(xRegister64(x86_dest_reg), ptr32[(u32*)ppf]) : xMOV(xRegister32(x86_dest_reg), ptr32[(u32*)ppf]);
-				break;
+				case 32:
+					sign ? xMOVSX(xRegister64(x86_dest_reg), ptr32[(u32*)ppf]) : xMOV(xRegister32(x86_dest_reg), ptr32[(u32*)ppf]);
+					break;
 
-			case 64:
-				xMOV(xRegister64(x86_dest_reg), ptr64[(u64*)ppf]);
-				break;
+				case 64:
+					xMOV(xRegister64(x86_dest_reg), ptr64[(u64*)ppf]);
+					break;
 			}
 		}
 		else
@@ -493,10 +503,18 @@ int vtlb_DynGenReadNonQuad_Const(u32 bits, bool sign, bool xmm, u32 addr_const, 
 		int szidx = 0;
 		switch (bits)
 		{
-			case  8: szidx = 0; break;
-			case 16: szidx = 1; break;
-			case 32: szidx = 2; break;
-			case 64: szidx = 3; break;
+			case 8:
+				szidx = 0;
+				break;
+			case 16:
+				szidx = 1;
+				break;
+			case 32:
+				szidx = 2;
+				break;
+			case 64:
+				szidx = 3;
+				break;
 		}
 
 		// Shortcut for the INTC_STAT register, which many games like to spin on heavily.
@@ -525,22 +543,22 @@ int vtlb_DynGenReadNonQuad_Const(u32 bits, bool sign, bool xmm, u32 addr_const, 
 				x86_dest_reg = dest_reg_alloc ? dest_reg_alloc() : (_freeX86reg(eax), eax.GetId());
 				switch (bits)
 				{
-					// save REX prefix by using 32bit dest for zext
-				case 8:
-					sign ? xMOVSX(xRegister64(x86_dest_reg), al) : xMOVZX(xRegister32(x86_dest_reg), al);
-					break;
+						// save REX prefix by using 32bit dest for zext
+					case 8:
+						sign ? xMOVSX(xRegister64(x86_dest_reg), al) : xMOVZX(xRegister32(x86_dest_reg), al);
+						break;
 
-				case 16:
-					sign ? xMOVSX(xRegister64(x86_dest_reg), ax) : xMOVZX(xRegister32(x86_dest_reg), ax);
-					break;
+					case 16:
+						sign ? xMOVSX(xRegister64(x86_dest_reg), ax) : xMOVZX(xRegister32(x86_dest_reg), ax);
+						break;
 
-				case 32:
-					sign ? xMOVSX(xRegister64(x86_dest_reg), eax) : xMOV(xRegister32(x86_dest_reg), eax);
-					break;
+					case 32:
+						sign ? xMOVSX(xRegister64(x86_dest_reg), eax) : xMOV(xRegister32(x86_dest_reg), eax);
+						break;
 
-				case 64:
-					xMOV(xRegister64(x86_dest_reg), rax);
-					break;
+					case 64:
+						xMOV(xRegister64(x86_dest_reg), rax);
+						break;
 				}
 			}
 			else
@@ -563,7 +581,7 @@ int vtlb_DynGenReadQuad(u32 bits, int addr_reg, vtlb_ReadRegAllocCallback dest_r
 		iFlushCall(FLUSH_FULLVTLB);
 
 		DynGen_PrepRegs(arg1regd.GetId(), -1, bits, true);
-		DynGen_HandlerTest([bits]() {DynGen_DirectRead(bits, false); },  0, bits);
+		DynGen_HandlerTest([bits]() { DynGen_DirectRead(bits, false); }, 0, bits);
 
 		const int reg = dest_reg_alloc ? dest_reg_alloc() : (_freeXMMreg(0), 0); // Handler returns in xmm0
 		if (reg >= 0)
@@ -699,20 +717,20 @@ void vtlb_DynGenWrite(u32 sz, bool xmm, int addr_reg, int value_reg)
 	{
 		switch (sz)
 		{
-		case 8:
-			xMOV(ptr8[RFASTMEMBASE + vaddr_reg], xRegister8(xRegister32(value_reg)));
-			break;
-		case 16:
-			xMOV(ptr16[RFASTMEMBASE + vaddr_reg], xRegister16(value_reg));
-			break;
-		case 32:
-			xMOV(ptr32[RFASTMEMBASE + vaddr_reg], xRegister32(value_reg));
-			break;
-		case 64:
-			xMOV(ptr64[RFASTMEMBASE + vaddr_reg], xRegister64(value_reg));
-			break;
+			case 8:
+				xMOV(ptr8[RFASTMEMBASE + vaddr_reg], xRegister8(xRegister32(value_reg)));
+				break;
+			case 16:
+				xMOV(ptr16[RFASTMEMBASE + vaddr_reg], xRegister16(value_reg));
+				break;
+			case 32:
+				xMOV(ptr32[RFASTMEMBASE + vaddr_reg], xRegister32(value_reg));
+				break;
+			case 64:
+				xMOV(ptr64[RFASTMEMBASE + vaddr_reg], xRegister64(value_reg));
+				break;
 
-			jNO_DEFAULT
+				jNO_DEFAULT
 		}
 	}
 	else
@@ -720,14 +738,14 @@ void vtlb_DynGenWrite(u32 sz, bool xmm, int addr_reg, int value_reg)
 		pxAssert(sz == 32 || sz == 128);
 		switch (sz)
 		{
-		case 32:
-			xMOVSS(ptr32[RFASTMEMBASE + vaddr_reg], xRegisterSSE(value_reg));
-			break;
-		case 128:
-			xMOVAPS(ptr128[RFASTMEMBASE + vaddr_reg], xRegisterSSE(value_reg));
-			break;
+			case 32:
+				xMOVSS(ptr32[RFASTMEMBASE + vaddr_reg], xRegisterSSE(value_reg));
+				break;
+			case 128:
+				xMOVAPS(ptr128[RFASTMEMBASE + vaddr_reg], xRegisterSSE(value_reg));
+				break;
 
-			jNO_DEFAULT
+				jNO_DEFAULT
 		}
 	}
 
@@ -755,7 +773,7 @@ void vtlb_DynGenWrite_Const(u32 bits, bool xmm, u32 addr_const, int value_reg)
 		xSUB(rsp, 16 * 16);
 		for (u32 i = 0; i < 16; i++)
 			xMOVAPS(ptr[rsp + i * 16], xRegisterSSE::GetInstance(i));
-		for (const auto& reg : { rbx, rcx, rdx, rsi, rdi, r8, r9, r10, r11, r12, r13, r14, r15, rbp })
+		for (const auto& reg : {rbx, rcx, rdx, rsi, rdi, r8, r9, r10, r11, r12, r13, r14, r15, rbp})
 			xPUSH(reg);
 
 		xPUSH(xRegister64(value_reg));
@@ -986,7 +1004,7 @@ void vtlb_DynBackpatchLoadStore(uptr code_address, u32 code_size, u32 guest_pc, 
 	if (is_load)
 	{
 		DynGen_PrepRegs(address_register, -1, size_in_bits, is_xmm);
-		DynGen_HandlerTest([size_in_bits, is_signed]() {DynGen_DirectRead(size_in_bits, is_signed); },  0, size_in_bits, is_signed && size_in_bits <= 32);
+		DynGen_HandlerTest([size_in_bits, is_signed]() { DynGen_DirectRead(size_in_bits, is_signed); }, 0, size_in_bits, is_signed && size_in_bits <= 32);
 
 		if (size_in_bits == 128)
 		{

@@ -331,20 +331,21 @@ static s32 DISCgetTD(u8 Track, cdvdTD* Buffer)
 	return 0;
 }
 
-static s32 DISCgetTOC(void* toc)
+static CdvdTocSize DISCgetTOC(CdvdTocBuffer tocBuff)
 {
-	u8* tocBuff = static_cast<u8*>(toc);
+	CdvdTocSize written;
 	if (curDiskType == CDVD_TYPE_NODISC)
-		return -1;
+		return CdvdTocSize::None;
 
 	if (curDiskType == CDVD_TYPE_DETCTDVDS || curDiskType == CDVD_TYPE_DETCTDVDD)
 	{
-		memset(tocBuff, 0, 2048);
+		std::memset(tocBuff.data(), 0, tocBuff.size());
+		written = CdvdTocSize::Dvd;
 
 		s32 mt = src->GetMediaType();
 
 		if (mt < 0)
-			return -1;
+			return written; // The drive has already cleared the DVD response.
 
 		if (mt == 0)
 		{ //single layer
@@ -444,10 +445,10 @@ static s32 DISCgetTOC(void* toc)
 		// cd toc
 		// (could be replaced by 1 command that reads the full toc)
 		u8 min, sec, frm, i;
-		s32 err;
 		cdvdTN diskInfo;
 		cdvdTD trackInfo;
-		memset(tocBuff, 0, 1024);
+		std::memset(tocBuff.data(), 0, static_cast<size_t>(CdvdTocSize::Cd));
+		written = CdvdTocSize::Cd;
 		if (DISCgetTN(&diskInfo) == -1)
 		{
 			diskInfo.etrack = 0;
@@ -478,12 +479,15 @@ static s32 DISCgetTOC(void* toc)
 
 		for (i = diskInfo.strack; i <= diskInfo.etrack; i++)
 		{
-			err = DISCgetTD(i, &trackInfo);
+			if (DISCgetTD(i, &trackInfo) == -1)
+			{
+				continue; // The unavailable track retains its cleared record.
+			}
 			lba_to_msf(trackInfo.lsn, &min, &sec, &frm);
 
 			const u8 tocIndex = i - diskInfo.strack;
 			tocBuff[tocIndex * 10 + 30] = trackInfo.type;
-			tocBuff[tocIndex * 10 + 32] = err == -1 ? 0 : dec_to_bcd(i); //number
+			tocBuff[tocIndex * 10 + 32] = dec_to_bcd(i); //number
 			tocBuff[tocIndex * 10 + 37] = dec_to_bcd(min);
 			tocBuff[tocIndex * 10 + 38] = dec_to_bcd(sec);
 			tocBuff[tocIndex * 10 + 39] = dec_to_bcd(frm);
@@ -491,9 +495,10 @@ static s32 DISCgetTOC(void* toc)
 		}
 	}
 	else
-		return -1;
-
-	return 0;
+	{
+		return CdvdTocSize::None;
+	}
+	return written;
 }
 
 static s32 DISCgetDiskType()

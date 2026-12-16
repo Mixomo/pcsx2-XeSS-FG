@@ -5,8 +5,9 @@
 
 #include "Pcsx2Types.h"
 
+#if defined(OVERRIDE_HOST_PAGE_SIZE)
 #include <bit>
-#include <cstddef>
+#endif
 
 // --------------------------------------------------------------------------------------
 // Dev / Debug conditionals - Consts for using if() statements instead of uglier #ifdef.
@@ -24,75 +25,58 @@ static constexpr bool IsDebugBuild = false;
 #endif
 
 #if defined(_M_ARM64) || defined(__aarch64__)
-	#define ARCH_ARM64
+#define ARCH_ARM64
 #elif defined(_M_X86) || defined(__x86_64__) || defined(__i386__)
-	#define ARCH_X86
+#define ARCH_X86
 #else
-	#error Unsupported Platform
+#error Unsupported Platform
 #endif
 
 // Defines the memory page size for the target platform at compilation.
 #if defined(OVERRIDE_HOST_PAGE_SIZE)
-	static constexpr unsigned int __pagesize = OVERRIDE_HOST_PAGE_SIZE;
-	static constexpr unsigned int __pagemask = __pagesize - 1;
-	static constexpr unsigned int __pageshift = std::bit_width(__pagemask);
+static constexpr unsigned int HostPageSize = OVERRIDE_HOST_PAGE_SIZE;
+static constexpr unsigned int HostPageMask = HostPageSize - 1;
+static constexpr unsigned int HostPageShift = std::bit_width(HostPageMask);
 #elif defined(ARCH_ARM64)
-	// Apple Silicon uses 16KB pages and 128 byte cache lines.
-	static constexpr unsigned int __pagesize = 0x4000;
-	static constexpr unsigned int __pageshift = 14;
-	static constexpr unsigned int __pagemask = __pagesize - 1;
+// Apple Silicon uses 16KB pages and 128 byte cache lines.
+static constexpr unsigned int HostPageSize = 0x4000;
+static constexpr unsigned int HostPageShift = 14;
+static constexpr unsigned int HostPageMask = HostPageSize - 1;
 #else
-	// X86 uses a 4KB granularity and 64 byte cache lines.
-	static constexpr unsigned int __pagesize = 0x1000;
-	static constexpr unsigned int __pageshift = 12;
-	static constexpr unsigned int __pagemask = __pagesize - 1;
+// X86 uses a 4KB granularity and 64 byte cache lines.
+static constexpr unsigned int HostPageSize = 0x1000;
+static constexpr unsigned int HostPageShift = 12;
+static constexpr unsigned int HostPageMask = HostPageSize - 1;
 #endif
 #if defined(OVERRIDE_HOST_CACHE_LINE_SIZE)
-	static constexpr unsigned int __cachelinesize = OVERRIDE_HOST_CACHE_LINE_SIZE;
+static constexpr unsigned int HostCacheLineSize = OVERRIDE_HOST_CACHE_LINE_SIZE;
 #elif defined(ARCH_ARM64)
-	static constexpr unsigned int __cachelinesize = 128;
+static constexpr unsigned int HostCacheLineSize = 128;
 #else
-	static constexpr unsigned int __cachelinesize = 64;
+static constexpr unsigned int HostCacheLineSize = 64;
 #endif
 
 // We use 4KB alignment for globals for both Apple and x86 platforms, since computing the
 // address on ARM64 is a single instruction (adrp).
-static constexpr unsigned int __pagealignsize = 0x1000;
+static constexpr unsigned int PageAlignmentSize = 0x1000;
 
 // --------------------------------------------------------------------------------------
 //  Microsoft Visual Studio
 // --------------------------------------------------------------------------------------
 #ifdef _MSC_VER
 
-#define __forceinline_odr __forceinline
-#define __noinline __declspec(noinline)
-#define __noreturn __declspec(noreturn)
+#define PCSX2_FORCE_INLINE __forceinline
+#define PCSX2_FORCE_INLINE_ODR __forceinline
+#define PCSX2_NOINLINE __declspec(noinline)
 
 #define RESTRICT __restrict
 #define ASSUME(x) __assume(x)
 
 #else
 
-// --------------------------------------------------------------------------------------
-//  GCC / Clang Compilers Section
-// --------------------------------------------------------------------------------------
-
-// SysV ABI passes vector parameters through registers unconditionally.
-#ifndef _WIN32
-#define __vectorcall
-#endif
-
-// Inlining note: GCC needs ((unused)) attributes defined on inlined functions to suppress
-// warnings when a static inlined function isn't used in the scope of a single file (which
-// happens *by design* like all the friggen time >_<)
-
-// __forceinline_odr is for member functions that are defined in headers. MSVC can't specify
-// inline and __forceinline at the same time, but it required to not get ODR errors in GCC.
-
-#define __forceinline __attribute__((always_inline, unused))
-#define __forceinline_odr __forceinline inline
-#define __noinline __attribute__((noinline))
-#define __noreturn __attribute__((noreturn))
+#define PCSX2_FORCE_INLINE __attribute__((always_inline, unused))
+#define PCSX2_FORCE_INLINE_ODR PCSX2_FORCE_INLINE inline
+#define PCSX2_NOINLINE __attribute__((noinline))
 
 #define RESTRICT __restrict__
 
@@ -105,23 +89,27 @@ static constexpr unsigned int __pagealignsize = 0x1000;
 
 #endif
 
-// --------------------------------------------------------------------------------------
-// __releaseinline / __ri -- a forceinline macro that is enabled for RELEASE/PUBLIC builds ONLY.
-// --------------------------------------------------------------------------------------
-// This is useful because forceinline can make certain types of debugging problematic since
-// functions that look like they should be called won't breakpoint since their code is
-// inlined, and it can make stack traces confusing or near useless.
-//
-// Use __releaseinline for things which are generally large functions where trace debugging
-// from Devel builds is likely useful; but which should be inlined in an optimized Release
-// environment.
-//
-#define __fi __forceinline
-#ifdef PCSX2_DEVBUILD
-#define __ri
+#if defined(_MSC_VER) || defined(_WIN32)
+#define PCSX2_VECTORCALL __vectorcall
 #else
-#define __ri __fi
+#define PCSX2_VECTORCALL
 #endif
+
+#ifdef PCSX2_DEVBUILD
+#define PCSX2_RELEASE_INLINE
+#else
+#define PCSX2_RELEASE_INLINE PCSX2_FORCE_INLINE
+#endif
+
+// fg-exp: the old names, still used by the upstream code kept next to the performance fork's renames.
+#define __fi PCSX2_FORCE_INLINE
+#define __ri PCSX2_RELEASE_INLINE
+#define __noinline PCSX2_NOINLINE
+#ifndef _MSC_VER
+#define __forceinline PCSX2_FORCE_INLINE
+#define __vectorcall
+#endif
+#define __forceinline_odr PCSX2_FORCE_INLINE_ODR
 
 //////////////////////////////////////////////////////////////////////////////////////////
 // Safe deallocation macros -- checks pointer validity (non-null) when needed, and sets
@@ -132,38 +120,24 @@ static constexpr unsigned int __pagealignsize = 0x1000;
 #define safe_free(ptr) (std::free(ptr), (ptr) = nullptr)
 
 // --------------------------------------------------------------------------------------
-//  DeclareNoncopyableObject
-// --------------------------------------------------------------------------------------
-// This macro provides an easy and clean method for ensuring objects are not copyable.
-// Simply add the macro to the head or tail of your class declaration, and attempts to
-// copy the class will give you a moderately obtuse compiler error.
-//
-#ifndef DeclareNoncopyableObject
-#define DeclareNoncopyableObject(classname) \
-public: \
-	classname(const classname&) = delete; \
-	classname& operator=(const classname&) = delete
-#endif
+//  Handy Human-readable constants for common immediate values (Size16KiB -> Size4GiB)
 
-// --------------------------------------------------------------------------------------
-//  Handy Human-readable constants for common immediate values (_16kb -> _4gb)
+static constexpr sptr Size1KiB = sptr{1024};
+static constexpr sptr Size4KiB = Size1KiB * 4;
+static constexpr sptr Size16KiB = Size1KiB * 16;
+static constexpr sptr Size32KiB = Size1KiB * 32;
+static constexpr sptr Size64KiB = Size1KiB * 64;
+static constexpr sptr Size128KiB = Size1KiB * 128;
+static constexpr sptr Size256KiB = Size1KiB * 256;
 
-static constexpr sptr _1kb = 1024 * 1;
-static constexpr sptr _4kb = _1kb * 4;
-static constexpr sptr _16kb = _1kb * 16;
-static constexpr sptr _32kb = _1kb * 32;
-static constexpr sptr _64kb = _1kb * 64;
-static constexpr sptr _128kb = _1kb * 128;
-static constexpr sptr _256kb = _1kb * 256;
-
-static constexpr s64 _1mb = 1024 * 1024;
-static constexpr s64 _8mb = _1mb * 8;
-static constexpr s64 _16mb = _1mb * 16;
-static constexpr s64 _32mb = _1mb * 32;
-static constexpr s64 _64mb = _1mb * 64;
-static constexpr s64 _256mb = _1mb * 256;
-static constexpr s64 _1gb = _1mb * 1024;
-static constexpr s64 _4gb = _1gb * 4;
+static constexpr s64 Size1MiB = s64{1024} * 1024;
+static constexpr s64 Size8MiB = Size1MiB * 8;
+static constexpr s64 Size16MiB = Size1MiB * 16;
+static constexpr s64 Size32MiB = Size1MiB * 32;
+static constexpr s64 Size64MiB = Size1MiB * 64;
+static constexpr s64 Size256MiB = Size1MiB * 256;
+static constexpr s64 Size1GiB = Size1MiB * 1024;
+static constexpr s64 Size4GiB = Size1GiB * 4;
 
 // Disable some spammy warnings which wx appeared to disable.
 // We probably should fix these at some point.

@@ -46,7 +46,7 @@ class GSBlock
 
 public:
 	template <int i, int alignment, u32 mask>
-	__forceinline static void WriteColumn32(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
+	PCSX2_FORCE_INLINE static void WriteColumn32(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
 	{
 		const u8* RESTRICT s0 = &src[srcpitch * 0];
 		const u8* RESTRICT s1 = &src[srcpitch * 1];
@@ -108,7 +108,7 @@ public:
 	}
 
 	template <int i, int alignment>
-	__forceinline static void WriteColumn16(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
+	PCSX2_FORCE_INLINE static void WriteColumn16(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
 	{
 		const u8* RESTRICT s0 = &src[srcpitch * 0];
 		const u8* RESTRICT s1 = &src[srcpitch * 1];
@@ -175,7 +175,7 @@ public:
 	}
 
 	template <int i, int alignment>
-	__forceinline static void WriteColumn8(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
+	PCSX2_FORCE_INLINE static void WriteColumn8(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
 	{
 		// TODO: read unaligned as WriteColumn32 does and try saving a few shuffles
 
@@ -234,7 +234,7 @@ public:
 	}
 
 	template <int i, int alignment>
-	__forceinline static void WriteColumn4(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
+	PCSX2_FORCE_INLINE static void WriteColumn4(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
 	{
 		//printf("WriteColumn4\n");
 
@@ -303,11 +303,20 @@ public:
 	{
 		switch ((y >> 1) & 3)
 		{
-			case 0: WriteColumn32<0, alignment, mask>(dst, src, srcpitch); break;
-			case 1: WriteColumn32<1, alignment, mask>(dst, src, srcpitch); break;
-			case 2: WriteColumn32<2, alignment, mask>(dst, src, srcpitch); break;
-			case 3: WriteColumn32<3, alignment, mask>(dst, src, srcpitch); break;
-			default: ASSUME(0);
+			case 0:
+				WriteColumn32<0, alignment, mask>(dst, src, srcpitch);
+				break;
+			case 1:
+				WriteColumn32<1, alignment, mask>(dst, src, srcpitch);
+				break;
+			case 2:
+				WriteColumn32<2, alignment, mask>(dst, src, srcpitch);
+				break;
+			case 3:
+				WriteColumn32<3, alignment, mask>(dst, src, srcpitch);
+				break;
+			default:
+				ASSUME(0);
 		}
 	}
 
@@ -316,11 +325,20 @@ public:
 	{
 		switch ((y >> 1) & 3)
 		{
-			case 0: WriteColumn16<0, alignment>(dst, src, srcpitch); break;
-			case 1: WriteColumn16<1, alignment>(dst, src, srcpitch); break;
-			case 2: WriteColumn16<2, alignment>(dst, src, srcpitch); break;
-			case 3: WriteColumn16<3, alignment>(dst, src, srcpitch); break;
-			default: ASSUME(0);
+			case 0:
+				WriteColumn16<0, alignment>(dst, src, srcpitch);
+				break;
+			case 1:
+				WriteColumn16<1, alignment>(dst, src, srcpitch);
+				break;
+			case 2:
+				WriteColumn16<2, alignment>(dst, src, srcpitch);
+				break;
+			case 3:
+				WriteColumn16<3, alignment>(dst, src, srcpitch);
+				break;
+			default:
+				ASSUME(0);
 		}
 	}
 
@@ -329,11 +347,20 @@ public:
 	{
 		switch ((y >> 2) & 3)
 		{
-			case 0: WriteColumn8<0, alignment>(dst, src, srcpitch); break;
-			case 1: WriteColumn8<1, alignment>(dst, src, srcpitch); break;
-			case 2: WriteColumn8<2, alignment>(dst, src, srcpitch); break;
-			case 3: WriteColumn8<3, alignment>(dst, src, srcpitch); break;
-			default: ASSUME(0);
+			case 0:
+				WriteColumn8<0, alignment>(dst, src, srcpitch);
+				break;
+			case 1:
+				WriteColumn8<1, alignment>(dst, src, srcpitch);
+				break;
+			case 2:
+				WriteColumn8<2, alignment>(dst, src, srcpitch);
+				break;
+			case 3:
+				WriteColumn8<3, alignment>(dst, src, srcpitch);
+				break;
+			default:
+				ASSUME(0);
 		}
 	}
 
@@ -342,11 +369,20 @@ public:
 	{
 		switch ((y >> 2) & 3)
 		{
-			case 0: WriteColumn4<0, alignment>(dst, src, srcpitch); break;
-			case 1: WriteColumn4<1, alignment>(dst, src, srcpitch); break;
-			case 2: WriteColumn4<2, alignment>(dst, src, srcpitch); break;
-			case 3: WriteColumn4<3, alignment>(dst, src, srcpitch); break;
-			default: ASSUME(0);
+			case 0:
+				WriteColumn4<0, alignment>(dst, src, srcpitch);
+				break;
+			case 1:
+				WriteColumn4<1, alignment>(dst, src, srcpitch);
+				break;
+			case 2:
+				WriteColumn4<2, alignment>(dst, src, srcpitch);
+				break;
+			case 3:
+				WriteColumn4<3, alignment>(dst, src, srcpitch);
+				break;
+			default:
+				ASSUME(0);
 		}
 	}
 
@@ -399,7 +435,7 @@ public:
 	}
 
 	template <int i>
-	__forceinline static void ReadColumn32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
+	PCSX2_FORCE_INLINE static void ReadColumn32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 #if _M_SSE >= 0x501
 
@@ -436,7 +472,7 @@ public:
 	}
 
 	template <int i>
-	__forceinline static void ReadColumn16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
+	PCSX2_FORCE_INLINE static void ReadColumn16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 #if _M_SSE >= 0x501
 
@@ -475,7 +511,7 @@ public:
 	}
 
 	template <int i>
-	__forceinline static void ReadColumn8(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
+	PCSX2_FORCE_INLINE static void ReadColumn8(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 
 		//for(int j = 0; j < 64; j++) ((u8*)src)[j] = (u8)j;
@@ -546,7 +582,7 @@ public:
 	}
 
 	template <int i>
-	__forceinline static void ReadColumn4(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
+	PCSX2_FORCE_INLINE static void ReadColumn4(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 		//printf("ReadColumn4\n");
 
@@ -624,11 +660,20 @@ public:
 	{
 		switch ((y >> 1) & 3)
 		{
-			case 0: ReadColumn32<0>(src, dst, dstpitch); break;
-			case 1: ReadColumn32<1>(src, dst, dstpitch); break;
-			case 2: ReadColumn32<2>(src, dst, dstpitch); break;
-			case 3: ReadColumn32<3>(src, dst, dstpitch); break;
-			default: ASSUME(0);
+			case 0:
+				ReadColumn32<0>(src, dst, dstpitch);
+				break;
+			case 1:
+				ReadColumn32<1>(src, dst, dstpitch);
+				break;
+			case 2:
+				ReadColumn32<2>(src, dst, dstpitch);
+				break;
+			case 3:
+				ReadColumn32<3>(src, dst, dstpitch);
+				break;
+			default:
+				ASSUME(0);
 		}
 	}
 
@@ -636,11 +681,20 @@ public:
 	{
 		switch ((y >> 1) & 3)
 		{
-			case 0: ReadColumn16<0>(src, dst, dstpitch); break;
-			case 1: ReadColumn16<1>(src, dst, dstpitch); break;
-			case 2: ReadColumn16<2>(src, dst, dstpitch); break;
-			case 3: ReadColumn16<3>(src, dst, dstpitch); break;
-			default: ASSUME(0);
+			case 0:
+				ReadColumn16<0>(src, dst, dstpitch);
+				break;
+			case 1:
+				ReadColumn16<1>(src, dst, dstpitch);
+				break;
+			case 2:
+				ReadColumn16<2>(src, dst, dstpitch);
+				break;
+			case 3:
+				ReadColumn16<3>(src, dst, dstpitch);
+				break;
+			default:
+				ASSUME(0);
 		}
 	}
 
@@ -648,11 +702,20 @@ public:
 	{
 		switch ((y >> 2) & 3)
 		{
-			case 0: ReadColumn8<0>(src, dst, dstpitch); break;
-			case 1: ReadColumn8<1>(src, dst, dstpitch); break;
-			case 2: ReadColumn8<2>(src, dst, dstpitch); break;
-			case 3: ReadColumn8<3>(src, dst, dstpitch); break;
-			default: ASSUME(0);
+			case 0:
+				ReadColumn8<0>(src, dst, dstpitch);
+				break;
+			case 1:
+				ReadColumn8<1>(src, dst, dstpitch);
+				break;
+			case 2:
+				ReadColumn8<2>(src, dst, dstpitch);
+				break;
+			case 3:
+				ReadColumn8<3>(src, dst, dstpitch);
+				break;
+			default:
+				ASSUME(0);
 		}
 	}
 
@@ -660,11 +723,20 @@ public:
 	{
 		switch ((y >> 2) & 3)
 		{
-			case 0: ReadColumn4<0>(src, dst, dstpitch); break;
-			case 1: ReadColumn4<1>(src, dst, dstpitch); break;
-			case 2: ReadColumn4<2>(src, dst, dstpitch); break;
-			case 3: ReadColumn4<3>(src, dst, dstpitch); break;
-			default: ASSUME(0);
+			case 0:
+				ReadColumn4<0>(src, dst, dstpitch);
+				break;
+			case 1:
+				ReadColumn4<1>(src, dst, dstpitch);
+				break;
+			case 2:
+				ReadColumn4<2>(src, dst, dstpitch);
+				break;
+			case 3:
+				ReadColumn4<3>(src, dst, dstpitch);
+				break;
+			default:
+				ASSUME(0);
 		}
 	}
 
@@ -712,7 +784,7 @@ public:
 		ReadColumn4<3>(src, dst, dstpitch);
 	}
 
-	__forceinline static void ReadBlock4P(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
+	PCSX2_FORCE_INLINE static void ReadBlock4P(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 		//printf("ReadBlock4P\n");
 
@@ -781,16 +853,16 @@ public:
 			GSVector4i::sw16(v0, v1, v2, v3);
 			GSVector4i::sw8(v0, v2, v1, v3);
 
-			GSVector4i::store<true>(&dst[dstpitch * 0 +  0], (v0 & mask));
+			GSVector4i::store<true>(&dst[dstpitch * 0 + 0], (v0 & mask));
 			GSVector4i::store<true>(&dst[dstpitch * 0 + 16], (v1 & mask));
-			GSVector4i::store<true>(&dst[dstpitch * 1 +  0], (v2 & mask));
+			GSVector4i::store<true>(&dst[dstpitch * 1 + 0], (v2 & mask));
 			GSVector4i::store<true>(&dst[dstpitch * 1 + 16], (v3 & mask));
 
 			dst += dstpitch * 2;
 
-			GSVector4i::store<true>(&dst[dstpitch * 0 +  0], (v0.andnot(mask)).yxwz() >> 4);
+			GSVector4i::store<true>(&dst[dstpitch * 0 + 0], (v0.andnot(mask)).yxwz() >> 4);
 			GSVector4i::store<true>(&dst[dstpitch * 0 + 16], (v1.andnot(mask)).yxwz() >> 4);
-			GSVector4i::store<true>(&dst[dstpitch * 1 +  0], (v2.andnot(mask)).yxwz() >> 4);
+			GSVector4i::store<true>(&dst[dstpitch * 1 + 0], (v2.andnot(mask)).yxwz() >> 4);
 			GSVector4i::store<true>(&dst[dstpitch * 1 + 16], (v3.andnot(mask)).yxwz() >> 4);
 
 			dst += dstpitch * 2;
@@ -806,16 +878,16 @@ public:
 			GSVector4i::sw16(v0, v1, v2, v3);
 			GSVector4i::sw8(v0, v2, v1, v3);
 
-			GSVector4i::store<true>(&dst[dstpitch * 0 +  0], (v0 & mask).yxwz());
+			GSVector4i::store<true>(&dst[dstpitch * 0 + 0], (v0 & mask).yxwz());
 			GSVector4i::store<true>(&dst[dstpitch * 0 + 16], (v1 & mask).yxwz());
-			GSVector4i::store<true>(&dst[dstpitch * 1 +  0], (v2 & mask).yxwz());
+			GSVector4i::store<true>(&dst[dstpitch * 1 + 0], (v2 & mask).yxwz());
 			GSVector4i::store<true>(&dst[dstpitch * 1 + 16], (v3 & mask).yxwz());
 
 			dst += dstpitch * 2;
 
-			GSVector4i::store<true>(&dst[dstpitch * 0 +  0], (v0.andnot(mask)) >> 4);
+			GSVector4i::store<true>(&dst[dstpitch * 0 + 0], (v0.andnot(mask)) >> 4);
 			GSVector4i::store<true>(&dst[dstpitch * 0 + 16], (v1.andnot(mask)) >> 4);
-			GSVector4i::store<true>(&dst[dstpitch * 1 +  0], (v2.andnot(mask)) >> 4);
+			GSVector4i::store<true>(&dst[dstpitch * 1 + 0], (v2.andnot(mask)) >> 4);
 			GSVector4i::store<true>(&dst[dstpitch * 1 + 16], (v3.andnot(mask)) >> 4);
 
 			dst += dstpitch * 2;
@@ -825,7 +897,7 @@ public:
 	}
 
 	template <u32 shift, u32 mask>
-	__forceinline static void ReadBlockHP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
+	PCSX2_FORCE_INLINE static void ReadBlockHP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 #if _M_SSE >= 0x501
 
@@ -893,30 +965,30 @@ public:
 #endif
 	}
 
-	__forceinline static void ReadBlock8HP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
+	PCSX2_FORCE_INLINE static void ReadBlock8HP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 		ReadBlockHP<24, 0xffffffff>(src, dst, dstpitch);
 	}
 
-	__forceinline static void ReadBlock4HLP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
+	PCSX2_FORCE_INLINE static void ReadBlock4HLP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 		ReadBlockHP<24, 0x0f0f0f0f>(src, dst, dstpitch);
 	}
 
-	__forceinline static void ReadBlock4HHP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
+	PCSX2_FORCE_INLINE static void ReadBlock4HHP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 		ReadBlockHP<28, 0xffffffff>(src, dst, dstpitch);
 	}
 
 	template <bool AEM, class V>
-	__forceinline static V Expand24to32(const V& c, const V& TA0)
+	PCSX2_FORCE_INLINE static V Expand24to32(const V& c, const V& TA0)
 	{
 		return c | (AEM ? TA0.andnot(c == V::zero()) : TA0); // TA0 & (c != GSVector4i::zero())
 	}
 
 	/// Expands the 16bpp pixel duplicated across both halves of each dword to a 32bpp pixel
 	template <bool AEM, class V>
-	__forceinline static V Expand16to32(const V& c, const V& TA0, const V& TA1)
+	PCSX2_FORCE_INLINE static V Expand16to32(const V& c, const V& TA0, const V& TA1)
 	{
 		V rmask = V(0x000000f8);
 		V gmask = V(0x0000f800);
@@ -926,7 +998,7 @@ public:
 
 	/// Expands the 16bpp pixel in the low half of each dword to a 32bpp pixel
 	template <bool AEM, class V>
-	__forceinline static V Expand16Lto32(const V& c, const V& TA0, const V& TA1)
+	PCSX2_FORCE_INLINE static V Expand16Lto32(const V& c, const V& TA0, const V& TA1)
 	{
 		V rmask = V(0x000000f8);
 		V gmask = V(0x0000f800);
@@ -938,7 +1010,7 @@ public:
 
 	/// Expands the 16bpp pixel in the high half of each dword to a 32bpp pixel
 	template <bool AEM, class V>
-	__forceinline static V Expand16Hto32(const V& c, const V& TA0, const V& TA1)
+	PCSX2_FORCE_INLINE static V Expand16Hto32(const V& c, const V& TA0, const V& TA1)
 	{
 		V rmask = V(0x000000f8);
 		V gmask = V(0x0000f800);
@@ -1037,7 +1109,7 @@ public:
 #endif
 	}
 
-	__forceinline static void ExpandBlock8_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock8_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		for (int j = 0; j < 16; j++, dst += dstpitch)
 		{
@@ -1050,7 +1122,7 @@ public:
 		}
 	}
 
-	__forceinline static void ExpandBlock8_16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock8_16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		for (int j = 0; j < 16; j++, dst += dstpitch)
 		{
@@ -1058,7 +1130,7 @@ public:
 		}
 	}
 
-	__forceinline static void ExpandBlock4_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u64* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock4_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u64* RESTRICT pal)
 	{
 		for (int j = 0; j < 16; j++, dst += dstpitch)
 		{
@@ -1066,7 +1138,7 @@ public:
 		}
 	}
 
-	__forceinline static void ExpandBlock4_16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u64* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock4_16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u64* RESTRICT pal)
 	{
 		for (int j = 0; j < 16; j++, dst += dstpitch)
 		{
@@ -1075,7 +1147,7 @@ public:
 	}
 
 	template <u32 shift, u8 mask>
-	__forceinline static void ExpandBlockH_32(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlockH_32(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		for (int j = 0; j < 8; j++, dst += dstpitch)
 		{
@@ -1094,7 +1166,7 @@ public:
 	}
 
 	template <u32 shift, u8 mask>
-	__forceinline static void ExpandBlockH_16(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlockH_16(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		for (int j = 0; j < 8; j++, dst += dstpitch)
 		{
@@ -1114,37 +1186,37 @@ public:
 		}
 	}
 
-	__forceinline static void ExpandBlock8H_32(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock8H_32(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		ExpandBlockH_32<24, 0xff>(src, dst, dstpitch, pal);
 	}
 
-	__forceinline static void ExpandBlock8H_16(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock8H_16(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		ExpandBlockH_16<24, 0xff>(src, dst, dstpitch, pal);
 	}
 
-	__forceinline static void ExpandBlock4HL_32(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock4HL_32(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		ExpandBlockH_32<24, 0x0f>(src, dst, dstpitch, pal);
 	}
 
-	__forceinline static void ExpandBlock4HL_16(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock4HL_16(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		ExpandBlockH_16<24, 0x0f>(src, dst, dstpitch, pal);
 	}
 
-	__forceinline static void ExpandBlock4HH_32(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock4HH_32(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		ExpandBlockH_32<28, 0xff>(src, dst, dstpitch, pal);
 	}
 
-	__forceinline static void ExpandBlock4HH_16(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ExpandBlock4HH_16(u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		ExpandBlockH_16<28, 0xff>(src, dst, dstpitch, pal);
 	}
 
-	__forceinline static void UnpackAndWriteBlock24(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
+	PCSX2_FORCE_INLINE static void UnpackAndWriteBlock24(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
 	{
 #if _M_SSE >= 0x501
 
@@ -1232,7 +1304,7 @@ public:
 	}
 
 	template <u32 mask>
-	__forceinline static void UnpackAndWriteBlockH(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
+	PCSX2_FORCE_INLINE static void UnpackAndWriteBlockH(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
 	{
 		GSVector4i v4, v5, v6, v7;
 
@@ -1354,12 +1426,12 @@ public:
 #endif
 	}
 
-	__forceinline static void UnpackAndWriteBlock8H(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
+	PCSX2_FORCE_INLINE static void UnpackAndWriteBlock8H(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
 	{
 		UnpackAndWriteBlockH<0xff000000>(src, srcpitch, dst);
 	}
 
-	__forceinline static void UnpackAndWriteBlock4HL(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
+	PCSX2_FORCE_INLINE static void UnpackAndWriteBlock4HL(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
 	{
 		//printf("4HL\n");
 
@@ -1374,13 +1446,13 @@ public:
 		UnpackAndWriteBlockH<0x0f000000>(src, srcpitch, dst);
 	}
 
-	__forceinline static void UnpackAndWriteBlock4HH(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
+	PCSX2_FORCE_INLINE static void UnpackAndWriteBlock4HH(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
 	{
 		UnpackAndWriteBlockH<0xf0000000>(src, srcpitch, dst);
 	}
 
 	template <bool AEM>
-	__forceinline static void ReadAndExpandBlock24(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const GIFRegTEXA& TEXA)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock24(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const GIFRegTEXA& TEXA)
 	{
 #if _M_SSE >= 0x501
 
@@ -1457,7 +1529,7 @@ public:
 	}
 
 	template <bool AEM>
-	__forceinline static void ReadAndExpandBlock16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const GIFRegTEXA& TEXA)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const GIFRegTEXA& TEXA)
 	{
 #if _M_SSE >= 0x501
 
@@ -1518,14 +1590,14 @@ public:
 
 	/// ReadAndExpandBlock8 for AVX2 platforms with slow VPGATHERDD (Haswell, Zen, Zen2, Zen3, Zen4)
 	/// This is faster than the one in ReadAndExpandBlock8_32 on HSW+ due to a port 5 traffic jam, should be about the same on Zen
-	__forceinline static void ReadAndExpandBlock8_32HSW(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock8_32HSW(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		alignas(32) u8 block[16 * 16];
 		ReadBlock8(src, (u8*)block, sizeof(block) / 16);
 		ExpandBlock8_32(block, dst, dstpitch, pal);
 	}
 
-	__forceinline static void ReadAndExpandBlock8_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock8_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		//printf("ReadAndExpandBlock8_32\n");
 
@@ -1546,16 +1618,16 @@ public:
 			LoadSW128(v0, v1, &s[i * 4 + 0], &s[i * 4 + 1]);
 			GSVector8i::sw64(v0, v1);
 
-			d0[0] = ((v0      ) & mask).gather32_32(pal);
+			d0[0] = ((v0)&mask).gather32_32(pal);
 			d0[1] = ((v0 >> 16) & mask).gather32_32(pal);
-			d1[0] = ((v1      ) & mask).gather32_32(pal);
+			d1[0] = ((v1)&mask).gather32_32(pal);
 			d1[1] = ((v1 >> 16) & mask).gather32_32(pal);
 			v0 = v0.cdab();
 			v1 = v1.cdab();
-			d2[0] = ((v0 >>  8) & mask).gather32_32(pal);
-			d2[1] = ((v0 >> 24)       ).gather32_32(pal);
-			d3[0] = ((v1 >>  8) & mask).gather32_32(pal);
-			d3[1] = ((v1 >> 24)       ).gather32_32(pal);
+			d2[0] = ((v0 >> 8) & mask).gather32_32(pal);
+			d2[1] = ((v0 >> 24)).gather32_32(pal);
+			d3[0] = ((v1 >> 8) & mask).gather32_32(pal);
+			d3[1] = ((v1 >> 24)).gather32_32(pal);
 
 			dst += dstpitch * 4;
 
@@ -1567,16 +1639,16 @@ public:
 			LoadSW128(v0, v1, &s[i * 4 + 3], &s[i * 4 + 2]);
 			GSVector8i::sw64(v0, v1);
 
-			d0[0] = ((v0      ) & mask).gather32_32(pal);
+			d0[0] = ((v0)&mask).gather32_32(pal);
 			d0[1] = ((v0 >> 16) & mask).gather32_32(pal);
-			d1[0] = ((v1      ) & mask).gather32_32(pal);
+			d1[0] = ((v1)&mask).gather32_32(pal);
 			d1[1] = ((v1 >> 16) & mask).gather32_32(pal);
 			v0 = v0.cdab();
 			v1 = v1.cdab();
-			d2[0] = ((v0 >>  8) & mask).gather32_32(pal);
-			d2[1] = ((v0 >> 24)       ).gather32_32(pal);
-			d3[0] = ((v1 >>  8) & mask).gather32_32(pal);
-			d3[1] = ((v1 >> 24)       ).gather32_32(pal);
+			d2[0] = ((v0 >> 8) & mask).gather32_32(pal);
+			d2[1] = ((v0 >> 24)).gather32_32(pal);
+			d3[0] = ((v1 >> 8) & mask).gather32_32(pal);
+			d3[1] = ((v1 >> 24)).gather32_32(pal);
 
 			dst += dstpitch * 4;
 		}
@@ -1632,7 +1704,7 @@ public:
 
 	/// Load 16-element palette into four vectors, with each u32 split across the four vectors
 	template <typename V>
-	__forceinline static void LoadPalVecs(const u32* RESTRICT pal, V& p0, V& p1, V& p2, V& p3)
+	PCSX2_FORCE_INLINE static void LoadPalVecs(const u32* RESTRICT pal, V& p0, V& p1, V& p2, V& p3)
 	{
 		const GSVector4i* p = (const GSVector4i*)pal;
 		p0 = V::broadcast128(p[0]).shuffle8(V::broadcast128(m_palvec_mask));
@@ -1645,7 +1717,7 @@ public:
 	}
 
 	template <typename V>
-	__forceinline static void ReadClut4(const V& p0, const V& p1, const V& p2, const V& p3, const V& src, V& d0, V& d1, V& d2, V& d3)
+	PCSX2_FORCE_INLINE static void ReadClut4(const V& p0, const V& p1, const V& p2, const V& p3, const V& src, V& d0, V& d1, V& d2, V& d3)
 	{
 		V r0 = p0.shuffle8(src);
 		V r1 = p1.shuffle8(src);
@@ -1662,12 +1734,12 @@ public:
 	}
 
 	template <typename V>
-	__forceinline static void ReadClut4AndWrite(const V& p0, const V& p1, const V& p2, const V& p3, const V& src, V* dst, int dstride)
+	PCSX2_FORCE_INLINE static void ReadClut4AndWrite(const V& p0, const V& p1, const V& p2, const V& p3, const V& src, V* dst, int dstride)
 	{
 		ReadClut4(p0, p1, p2, p3, src, dst[dstride * 0], dst[dstride * 1], dst[dstride * 2], dst[dstride * 3]);
 	}
 
-	__forceinline static void ReadAndExpandBlock4_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock4_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		//printf("ReadAndExpandBlock4_32\n");
 
@@ -1754,13 +1826,13 @@ public:
 			v2 = v2.shuffle8(m_palvec_mask);
 			v3 = v3.shuffle8(m_palvec_mask);
 
-			ReadClut4AndWrite(p0, p1, p2, p3,  v0       & mask, d0 + 0, 2);
+			ReadClut4AndWrite(p0, p1, p2, p3, v0 & mask, d0 + 0, 2);
 			ReadClut4AndWrite(p0, p1, p2, p3, (v0 >> 4) & mask, d2 + 1, 2);
-			ReadClut4AndWrite(p0, p1, p2, p3,  v1       & mask, d0 + 1, 2);
+			ReadClut4AndWrite(p0, p1, p2, p3, v1 & mask, d0 + 1, 2);
 			ReadClut4AndWrite(p0, p1, p2, p3, (v1 >> 4) & mask, d2 + 0, 2);
-			ReadClut4AndWrite(p0, p1, p2, p3,  v2       & mask, d1 + 0, 2);
+			ReadClut4AndWrite(p0, p1, p2, p3, v2 & mask, d1 + 0, 2);
 			ReadClut4AndWrite(p0, p1, p2, p3, (v2 >> 4) & mask, d3 + 1, 2);
-			ReadClut4AndWrite(p0, p1, p2, p3,  v3       & mask, d1 + 1, 2);
+			ReadClut4AndWrite(p0, p1, p2, p3, v3 & mask, d1 + 1, 2);
 			ReadClut4AndWrite(p0, p1, p2, p3, (v3 >> 4) & mask, d3 + 0, 2);
 
 			dst += dstpitch * 4;
@@ -1782,13 +1854,13 @@ public:
 			v2 = v2.shuffle8(m_palvec_mask);
 			v3 = v3.shuffle8(m_palvec_mask);
 
-			ReadClut4AndWrite(p0, p1, p2, p3,  v0       & mask, d0 + 1, 2);
+			ReadClut4AndWrite(p0, p1, p2, p3, v0 & mask, d0 + 1, 2);
 			ReadClut4AndWrite(p0, p1, p2, p3, (v0 >> 4) & mask, d2 + 0, 2);
-			ReadClut4AndWrite(p0, p1, p2, p3,  v1       & mask, d0 + 0, 2);
+			ReadClut4AndWrite(p0, p1, p2, p3, v1 & mask, d0 + 0, 2);
 			ReadClut4AndWrite(p0, p1, p2, p3, (v1 >> 4) & mask, d2 + 1, 2);
-			ReadClut4AndWrite(p0, p1, p2, p3,  v2       & mask, d1 + 1, 2);
+			ReadClut4AndWrite(p0, p1, p2, p3, v2 & mask, d1 + 1, 2);
 			ReadClut4AndWrite(p0, p1, p2, p3, (v2 >> 4) & mask, d3 + 0, 2);
-			ReadClut4AndWrite(p0, p1, p2, p3,  v3       & mask, d1 + 0, 2);
+			ReadClut4AndWrite(p0, p1, p2, p3, v3 & mask, d1 + 0, 2);
 			ReadClut4AndWrite(p0, p1, p2, p3, (v3 >> 4) & mask, d3 + 1, 2);
 
 			dst += dstpitch * 4;
@@ -1801,7 +1873,7 @@ public:
 
 	// ReadAndExpandBlock8H for AVX2 platforms with slow VPGATHERDD (Haswell, Zen, Zen2, Zen3, Zen4)
 	// Also serves as the implementation for AVX / SSE
-	__forceinline static void ReadAndExpandBlock8H_32HSW(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock8H_32HSW(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		for (int i = 0; i < 4; i++)
 		{
@@ -1809,7 +1881,7 @@ public:
 			GSVector4i* d0 = reinterpret_cast<GSVector4i*>(dst + dstpitch * 0);
 			GSVector4i* d1 = reinterpret_cast<GSVector4i*>(dst + dstpitch * 1);
 
-			d0[0] = GSVector4i(pal[s[ 3]], pal[s[ 7]], pal[s[19]], pal[s[23]]);
+			d0[0] = GSVector4i(pal[s[3]], pal[s[7]], pal[s[19]], pal[s[23]]);
 			d0[1] = GSVector4i(pal[s[35]], pal[s[39]], pal[s[51]], pal[s[55]]);
 			d1[0] = GSVector4i(pal[s[11]], pal[s[15]], pal[s[27]], pal[s[31]]);
 			d1[1] = GSVector4i(pal[s[43]], pal[s[47]], pal[s[59]], pal[s[63]]);
@@ -1818,7 +1890,7 @@ public:
 		}
 	}
 
-	__forceinline static void ReadAndExpandBlock8H_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock8H_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		//printf("ReadAndExpandBlock8H_32\n");
 
@@ -1849,7 +1921,7 @@ public:
 	// TODO: ReadAndExpandBlock8H_16
 
 	template <u32 shift, u32 mask>
-	__forceinline static void ReadAndExpandBlock4H_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock4H_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 #if _M_SSE >= 0x501
 
@@ -1862,7 +1934,7 @@ public:
 
 		GSVector8i v0, v1, v2, v3;
 
-		for(int i = 0; i < 2; i++)
+		for (int i = 0; i < 2; i++)
 		{
 			GSVector8i* d0 = reinterpret_cast<GSVector8i*>(dst);
 			GSVector8i* d1 = reinterpret_cast<GSVector8i*>(dst + dstpitch);
@@ -1915,7 +1987,7 @@ public:
 #endif
 	}
 
-	__forceinline static void ReadAndExpandBlock4HL_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock4HL_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		//printf("ReadAndExpandBlock4HL_32\n");
 		ReadAndExpandBlock4H_32<24, 0x0f0f0f0f>(src, dst, dstpitch, pal);
@@ -1923,7 +1995,7 @@ public:
 
 	// TODO: ReadAndExpandBlock4HL_16
 
-	__forceinline static void ReadAndExpandBlock4HH_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
+	PCSX2_FORCE_INLINE static void ReadAndExpandBlock4HH_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		//printf("ReadAndExpandBlock4HH_32\n");
 		ReadAndExpandBlock4H_32<28, 0xffffffff>(src, dst, dstpitch, pal);

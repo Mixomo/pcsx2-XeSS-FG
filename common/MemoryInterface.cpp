@@ -4,6 +4,7 @@
 #include "MemoryInterface.h"
 
 #include <bit>
+#include <limits>
 
 template <MemoryAccessType Value>
 Value MemoryInterface::Read(u32 address, bool* valid)
@@ -20,7 +21,7 @@ Value MemoryInterface::Read(u32 address, bool* valid)
 		return Read128(address, valid);
 	else if constexpr (std::is_same_v<Value, s128>)
 	{
-		u128 value = Read128(address, valid);
+		const u128 value = Read128(address, valid);
 		return s128{
 			.lo = static_cast<s64>(value.lo),
 			.hi = static_cast<s64>(value.hi),
@@ -34,32 +35,33 @@ Value MemoryInterface::Read(u32 address, bool* valid)
 		return Value(0);
 }
 
-std::optional<std::string> MemoryInterface::ReadString(u32 address, u32 max_size, ReadStringFlags flags)
+std::optional<std::string> MemoryInterface::ReadString(u32 address, ReadStringOptions options)
 {
 	std::string string;
+	const u32 flag_bits = static_cast<u32>(options.flags);
 
-	for (u32 i = 0; i < max_size; i++)
+	for (u32 i = 0; i < options.max_size; i++)
 	{
-		bool valid;
-		char c = Read8(address + i, &valid);
+		if (i > std::numeric_limits<u32>::max() - address)
+			return std::nullopt;
+		bool valid = false;
+		const u8 c = Read8(address + i, &valid);
 		if (!valid)
 			return std::nullopt;
 
 		if (c == '\0')
 			return string;
-		else if (!(flags & ALLOW_NON_PRINTABLE_CHARACTERS) && (c < ' ' || c > '~'))
+		if (!(flag_bits & static_cast<u32>(ALLOW_NON_PRINTABLE_CHARACTERS)) && (c < ' ' || c > '~'))
 			return std::nullopt;
 
-		string += c;
+		string += std::bit_cast<char>(c);
 	}
 
-	if (flags & ALLOW_LONG_STRINGS)
-	{
-		string += '~';
-		return string;
-	}
+	if (!(flag_bits & static_cast<u32>(ALLOW_LONG_STRINGS)))
+		return std::nullopt;
 
-	return std::nullopt;
+	string += '~';
+	return string;
 }
 
 template <MemoryAccessType Value>
@@ -77,9 +79,7 @@ bool MemoryInterface::Write(u32 address, Value value)
 		return Write128(address, value);
 	else if constexpr (std::is_same_v<Value, s128>)
 	{
-		u128 unsigned_value;
-		unsigned_value.lo = static_cast<u64>(value.lo);
-		unsigned_value.hi = static_cast<u64>(value.hi);
+		const u128 unsigned_value{.lo = static_cast<u64>(value.lo), .hi = static_cast<u64>(value.hi)};
 		return Write128(address, unsigned_value);
 	}
 	else if constexpr (std::is_same_v<Value, float>)
@@ -92,10 +92,15 @@ bool MemoryInterface::Write(u32 address, Value value)
 
 bool MemoryInterface::WriteString(u32 address, std::string_view string)
 {
-	if (!WriteBytes(address, string.data(), static_cast<u32>(string.size())))
+	if (string.size() > std::numeric_limits<u32>::max())
+		return false;
+	const u32 size = static_cast<u32>(string.size());
+	if (size > std::numeric_limits<u32>::max() - address)
+		return false;
+	if (!WriteBytes(address, string.data(), size))
 		return false;
 
-	if (!Write8(address + static_cast<u32>(string.size()), '\0'))
+	if (!Write8(address + size, '\0'))
 		return false;
 
 	return true;
@@ -103,8 +108,8 @@ bool MemoryInterface::WriteString(u32 address, std::string_view string)
 
 bool MemoryInterface::IdempotentWrite8(u32 address, u8 value)
 {
-	bool valid;
-	u8 existing_value = Read8(address, &valid);
+	bool valid = false;
+	const u8 existing_value = Read8(address, &valid);
 	if (!valid || existing_value == value)
 		return valid;
 
@@ -113,8 +118,8 @@ bool MemoryInterface::IdempotentWrite8(u32 address, u8 value)
 
 bool MemoryInterface::IdempotentWrite16(u32 address, u16 value)
 {
-	bool valid;
-	u16 existing_value = Read16(address, &valid);
+	bool valid = false;
+	const u16 existing_value = Read16(address, &valid);
 	if (!valid || existing_value == value)
 		return valid;
 
@@ -123,8 +128,8 @@ bool MemoryInterface::IdempotentWrite16(u32 address, u16 value)
 
 bool MemoryInterface::IdempotentWrite32(u32 address, u32 value)
 {
-	bool valid;
-	u32 existing_value = Read32(address, &valid);
+	bool valid = false;
+	const u32 existing_value = Read32(address, &valid);
 	if (!valid || existing_value == value)
 		return valid;
 
@@ -133,8 +138,8 @@ bool MemoryInterface::IdempotentWrite32(u32 address, u32 value)
 
 bool MemoryInterface::IdempotentWrite64(u32 address, u64 value)
 {
-	bool valid;
-	u64 existing_value = Read64(address, &valid);
+	bool valid = false;
+	const u64 existing_value = Read64(address, &valid);
 	if (!valid || existing_value == value)
 		return valid;
 
@@ -143,15 +148,15 @@ bool MemoryInterface::IdempotentWrite64(u32 address, u64 value)
 
 bool MemoryInterface::IdempotentWrite128(u32 address, u128 value)
 {
-	bool valid;
-	u128 existing_value = Read128(address, &valid);
+	bool valid = false;
+	const u128 existing_value = Read128(address, &valid);
 	if (!valid || existing_value == value)
 		return valid;
 
 	return Write128(address, value);
 }
 
-bool MemoryInterface::IdempotentWriteBytes(u32 address, void* src, u32 size)
+bool MemoryInterface::IdempotentWriteBytes(u32 address, const void* src, u32 size)
 {
 	if (CompareBytes(address, src, size))
 		return true;
@@ -162,28 +167,65 @@ bool MemoryInterface::IdempotentWriteBytes(u32 address, void* src, u32 size)
 template <MemoryAccessType Value>
 bool MemoryInterface::IdempotentWrite(u32 address, Value value)
 {
-	bool valid;
-	Value existing_value = Read<Value>(address, &valid);
-	if (!valid || existing_value == value)
-		return valid;
+	if constexpr (std::is_same_v<Value, float>)
+		return IdempotentWrite32(address, std::bit_cast<u32>(value));
+	else if constexpr (std::is_same_v<Value, double>)
+		return IdempotentWrite64(address, std::bit_cast<u64>(value));
+	else
+	{
+		bool valid = false;
+		const Value existing_value = Read<Value>(address, &valid);
+		if (!valid || existing_value == value)
+			return valid;
 
-	return Write<Value>(address, value);
+		return Write<Value>(address, value);
+	}
 }
 
-#define EXPLICITLY_INSTANTIATE_TEMPLATES(type) \
-	template type MemoryInterface::Read<type>(u32 addres, bool* valid); \
-	template bool MemoryInterface::Write<type>(u32 address, type value); \
-	template bool MemoryInterface::IdempotentWrite<type>(u32 address, type value);
-EXPLICITLY_INSTANTIATE_TEMPLATES(u8)
-EXPLICITLY_INSTANTIATE_TEMPLATES(s8)
-EXPLICITLY_INSTANTIATE_TEMPLATES(u16)
-EXPLICITLY_INSTANTIATE_TEMPLATES(s16)
-EXPLICITLY_INSTANTIATE_TEMPLATES(u32)
-EXPLICITLY_INSTANTIATE_TEMPLATES(s32)
-EXPLICITLY_INSTANTIATE_TEMPLATES(u64)
-EXPLICITLY_INSTANTIATE_TEMPLATES(s64)
-EXPLICITLY_INSTANTIATE_TEMPLATES(u128)
-EXPLICITLY_INSTANTIATE_TEMPLATES(s128)
-EXPLICITLY_INSTANTIATE_TEMPLATES(float)
-EXPLICITLY_INSTANTIATE_TEMPLATES(double)
-#undef EXPLICITLY_INSTANTIATE_TEMPLATES
+template u8 MemoryInterface::Read<u8>(u32 address, bool* valid);
+template bool MemoryInterface::Write<u8>(u32 address, u8 value);
+template bool MemoryInterface::IdempotentWrite<u8>(u32 address, u8 value);
+
+template s8 MemoryInterface::Read<s8>(u32 address, bool* valid);
+template bool MemoryInterface::Write<s8>(u32 address, s8 value);
+template bool MemoryInterface::IdempotentWrite<s8>(u32 address, s8 value);
+
+template u16 MemoryInterface::Read<u16>(u32 address, bool* valid);
+template bool MemoryInterface::Write<u16>(u32 address, u16 value);
+template bool MemoryInterface::IdempotentWrite<u16>(u32 address, u16 value);
+
+template s16 MemoryInterface::Read<s16>(u32 address, bool* valid);
+template bool MemoryInterface::Write<s16>(u32 address, s16 value);
+template bool MemoryInterface::IdempotentWrite<s16>(u32 address, s16 value);
+
+template u32 MemoryInterface::Read<u32>(u32 address, bool* valid);
+template bool MemoryInterface::Write<u32>(u32 address, u32 value);
+template bool MemoryInterface::IdempotentWrite<u32>(u32 address, u32 value);
+
+template s32 MemoryInterface::Read<s32>(u32 address, bool* valid);
+template bool MemoryInterface::Write<s32>(u32 address, s32 value);
+template bool MemoryInterface::IdempotentWrite<s32>(u32 address, s32 value);
+
+template u64 MemoryInterface::Read<u64>(u32 address, bool* valid);
+template bool MemoryInterface::Write<u64>(u32 address, u64 value);
+template bool MemoryInterface::IdempotentWrite<u64>(u32 address, u64 value);
+
+template s64 MemoryInterface::Read<s64>(u32 address, bool* valid);
+template bool MemoryInterface::Write<s64>(u32 address, s64 value);
+template bool MemoryInterface::IdempotentWrite<s64>(u32 address, s64 value);
+
+template u128 MemoryInterface::Read<u128>(u32 address, bool* valid);
+template bool MemoryInterface::Write<u128>(u32 address, u128 value);
+template bool MemoryInterface::IdempotentWrite<u128>(u32 address, u128 value);
+
+template s128 MemoryInterface::Read<s128>(u32 address, bool* valid);
+template bool MemoryInterface::Write<s128>(u32 address, s128 value);
+template bool MemoryInterface::IdempotentWrite<s128>(u32 address, s128 value);
+
+template float MemoryInterface::Read<float>(u32 address, bool* valid);
+template bool MemoryInterface::Write<float>(u32 address, float value);
+template bool MemoryInterface::IdempotentWrite<float>(u32 address, float value);
+
+template double MemoryInterface::Read<double>(u32 address, bool* valid);
+template bool MemoryInterface::Write<double>(u32 address, double value);
+template bool MemoryInterface::IdempotentWrite<double>(u32 address, double value);

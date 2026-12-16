@@ -4,6 +4,7 @@
 #pragma once
 #include "Pcsx2Defs.h"
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 /// ScopedGuard provides an object which runs a function (usually a lambda) when
@@ -13,17 +14,17 @@ template <typename T>
 class ScopedGuard final
 {
 public:
-	__fi ScopedGuard(T&& func)
+	PCSX2_FORCE_INLINE ScopedGuard(T&& func)
 		: m_func(std::forward<T>(func))
 	{
 	}
-	__fi ScopedGuard(ScopedGuard&& other)
+	PCSX2_FORCE_INLINE ScopedGuard(ScopedGuard&& other) noexcept(std::is_nothrow_move_constructible_v<T>)
 		: m_func(std::move(other.m_func))
 	{
-		other.m_func = nullptr;
+		other.m_func.reset();
 	}
 
-	__fi ~ScopedGuard()
+	PCSX2_FORCE_INLINE ~ScopedGuard()
 	{
 		Run();
 	}
@@ -32,17 +33,20 @@ public:
 	void operator=(const ScopedGuard&) = delete;
 
 	/// Runs the destructor function now instead of when we go out of scope.
-	__fi void Run()
+	PCSX2_FORCE_INLINE void Run()
 	{
 		if (!m_func.has_value())
+		{
 			return;
+		}
 
-		m_func.value()();
+		T func(std::move(m_func.value()));
 		m_func.reset();
+		func();
 	}
 
 	/// Prevents the function from being invoked when we go out of scope.
-	__fi void Cancel()
+	PCSX2_FORCE_INLINE void Cancel()
 	{
 		m_func.reset();
 	}

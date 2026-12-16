@@ -4,11 +4,11 @@
 #include "Vif_UnpackSSE.h"
 #include "common/Perf.h"
 
-#define xMOV8(regX, loc)   xMOVSSZX(regX, loc)
-#define xMOV16(regX, loc)  xMOVSSZX(regX, loc)
-#define xMOV32(regX, loc)  xMOVSSZX(regX, loc)
-#define xMOV64(regX, loc)  xMOVUPS (regX, loc)
-#define xMOV128(regX, loc) xMOVUPS (regX, loc)
+#define xMOV8(regX, loc) xMOVSSZX(regX, loc)
+#define xMOV16(regX, loc) xMOVSSZX(regX, loc)
+#define xMOV32(regX, loc) xMOVSSZX(regX, loc)
+#define xMOV64(regX, loc) xMOVUPS(regX, loc)
+#define xMOV128(regX, loc) xMOVUPS(regX, loc)
 
 // =====================================================================================================
 //  VifUnpackSSE_Base Section
@@ -40,20 +40,30 @@ void VifUnpackSSE_Base::xMovDest() const
 
 void VifUnpackSSE_Base::xShiftR(const xRegisterSSE& regX, int n) const
 {
-	if (usn) { xPSRL.D(regX, n); }
-	else     { xPSRA.D(regX, n); }
+	if (usn)
+	{
+		xPSRL.D(regX, n);
+	}
+	else
+	{
+		xPSRA.D(regX, n);
+	}
 }
 
 void VifUnpackSSE_Base::xPMOVXX8(const xRegisterSSE& regX) const
 {
-	if (usn) xPMOVZX.BD(regX, ptr32[srcIndirect]);
-	else     xPMOVSX.BD(regX, ptr32[srcIndirect]);
+	if (usn)
+		xPMOVZX.BD(regX, ptr32[srcIndirect]);
+	else
+		xPMOVSX.BD(regX, ptr32[srcIndirect]);
 }
 
 void VifUnpackSSE_Base::xPMOVXX16(const xRegisterSSE& regX) const
 {
-	if (usn) xPMOVZX.WD(regX, ptr64[srcIndirect]);
-	else     xPMOVSX.WD(regX, ptr64[srcIndirect]);
+	if (usn)
+		xPMOVZX.WD(regX, ptr64[srcIndirect]);
+	else
+		xPMOVSX.WD(regX, ptr64[srcIndirect]);
 }
 
 void VifUnpackSSE_Base::xUPK_S_32() const
@@ -266,43 +276,69 @@ void VifUnpackSSE_Base::xUPK_V4_5() const
 	if (IsInputMasked())
 		return;
 
-	xMOV16      (workReg, ptr32[srcIndirect]);
-	xPSHUF.D    (workReg, workReg, _v0);
-	xPSLL.D     (workReg, 3);           // ABG|R5.000
-	xMOVAPS     (destReg, workReg);     // x|x|x|R
-	xPSRL.D     (workReg, 8);           // ABG
-	xPSLL.D     (workReg, 3);           // AB|G5.000
-	mVUmergeRegs(destReg, workReg, 0x4);// x|x|G|R
-	xPSRL.D     (workReg, 8);           // AB
-	xPSLL.D     (workReg, 3);           // A|B5.000
-	mVUmergeRegs(destReg, workReg, 0x2);// x|B|G|R
-	xPSRL.D     (workReg, 8);           // A
-	xPSLL.D     (workReg, 7);           // A.0000000
-	mVUmergeRegs(destReg, workReg, 0x1);// A|B|G|R
-	xPSLL.D     (destReg, 24); // can optimize to
-	xPSRL.D     (destReg, 24); // single AND...
+	xMOV16(workReg, ptr32[srcIndirect]);
+	xPSHUF.D(workReg, workReg, _v0);
+	xPSLL.D(workReg, 3); // ABG|R5.000
+	xMOVAPS(destReg, workReg); // x|x|x|R
+	xPSRL.D(workReg, 8); // ABG
+	xPSLL.D(workReg, 3); // AB|G5.000
+	mVUmergeRegs(destReg, workReg, 0x4); // x|x|G|R
+	xPSRL.D(workReg, 8); // AB
+	xPSLL.D(workReg, 3); // A|B5.000
+	mVUmergeRegs(destReg, workReg, 0x2); // x|B|G|R
+	xPSRL.D(workReg, 8); // A
+	xPSLL.D(workReg, 7); // A.0000000
+	mVUmergeRegs(destReg, workReg, 0x1); // A|B|G|R
+	xPSLL.D(destReg, 24); // can optimize to
+	xPSRL.D(destReg, 24); // single AND...
 }
 
 void VifUnpackSSE_Base::xUnpack(int upknum) const
 {
 	switch (upknum)
 	{
-		case 0:  xUPK_S_32();  break;
-		case 1:  xUPK_S_16();  break;
-		case 2:  xUPK_S_8();   break;
+		case 0:
+			xUPK_S_32();
+			break;
+		case 1:
+			xUPK_S_16();
+			break;
+		case 2:
+			xUPK_S_8();
+			break;
 
-		case 4:  xUPK_V2_32(); break;
-		case 5:  xUPK_V2_16(); break;
-		case 6:  xUPK_V2_8();  break;
+		case 4:
+			xUPK_V2_32();
+			break;
+		case 5:
+			xUPK_V2_16();
+			break;
+		case 6:
+			xUPK_V2_8();
+			break;
 
-		case 8:  xUPK_V3_32(); break;
-		case 9:  xUPK_V3_16(); break;
-		case 10: xUPK_V3_8();  break;
+		case 8:
+			xUPK_V3_32();
+			break;
+		case 9:
+			xUPK_V3_16();
+			break;
+		case 10:
+			xUPK_V3_8();
+			break;
 
-		case 12: xUPK_V4_32(); break;
-		case 13: xUPK_V4_16(); break;
-		case 14: xUPK_V4_8();  break;
-		case 15: xUPK_V4_5();  break;
+		case 12:
+			xUPK_V4_32();
+			break;
+		case 13:
+			xUPK_V4_16();
+			break;
+		case 14:
+			xUPK_V4_8();
+			break;
+		case 15:
+			xUPK_V4_5();
+			break;
 
 		case 3:
 		case 7:
@@ -320,9 +356,9 @@ void VifUnpackSSE_Base::xUnpack(int upknum) const
 
 VifUnpackSSE_Simple::VifUnpackSSE_Simple(bool usn_, bool domask_, int curCycle_)
 {
-	curCycle  = curCycle_;
-	usn       = usn_;
-	doMask    = domask_;
+	curCycle = curCycle_;
+	usn = usn_;
+	doMask = domask_;
 	IsAligned = true;
 }
 
@@ -334,15 +370,15 @@ void VifUnpackSSE_Simple::doMaskWrite(const xRegisterSSE& regX) const
 	xLoadFarAddr(rax, nVifMask);
 	xPAND(regX, ptr128[rax + (reinterpret_cast<sptr>(nVifMask[0][offX]) - base)]);
 	xPAND(xmm3, ptr128[rax + (reinterpret_cast<sptr>(nVifMask[1][offX]) - base)]);
-	xPOR (regX, ptr128[rax + (reinterpret_cast<sptr>(nVifMask[2][offX]) - base)]);
-	xPOR (regX, xmm3);
+	xPOR(regX, ptr128[rax + (reinterpret_cast<sptr>(nVifMask[2][offX]) - base)]);
+	xPOR(regX, xmm3);
 	xMOVAPS(ptr[dstIndirect], regX);
 }
 
 // ecx = dest, edx = src
 static void nVifGen(int usn, int mask, int curCycle)
 {
-	int usnpart  = usn * 2 * 16;
+	int usnpart = usn * 2 * 16;
 	int maskpart = mask * 16;
 
 	VifUnpackSSE_Simple vpugen(!!usn, !!mask, curCycle);
@@ -379,8 +415,7 @@ void VifUnpackSSE_Init()
 		"  x86 code generated : %zu bytes\n",
 		SysMemory::GetVIFUnpackRecEnd() - SysMemory::GetVIFUnpackRec(),
 		SysMemory::GetVIFUnpackRec(),
-		xGetPtr() - SysMemory::GetVIFUnpackRec()
-	);
+		xGetPtr() - SysMemory::GetVIFUnpackRec());
 
-	Perf::any.Register(SysMemory::GetVIFUnpackRec(), xGetPtr() - SysMemory::GetVIFUnpackRec(), "VIF Unpack");
+	Perf::any.Register(Perf::CodeRegion{.data = SysMemory::GetVIFUnpackRec(), .size = static_cast<size_t>(xGetPtr() - SysMemory::GetVIFUnpackRec())}, "VIF Unpack");
 }

@@ -23,8 +23,6 @@ public:
 	static QString getDocumentationUrl();
 	static QString getDiscordServerUrl();
 
-	static void showHTMLDialog(QWidget* parent, const QString& title, const QString& url);
-
 private Q_SLOTS:
 	void linksLinkActivated(const QString& link);
 

@@ -32,7 +32,7 @@ namespace GSTextureReplacements
 	void Initialize();
 	void GameChanged();
 	void ReloadReplacementMap();
-	void UpdateConfig(Pcsx2Config::GSOptions& old_config);
+	void UpdateConfig(const Pcsx2Config::GSOptions& old_config);
 	void Shutdown();
 
 	u32 CalcMipmapLevelsForReplacement(u32 width, u32 height);
@@ -61,14 +61,19 @@ namespace GSTextureReplacements
 		virtual s64 Size() = 0;
 
 		template <typename T>
-		bool ReadRawStruct(T* out) { return Read(out, sizeof(*out)); }
+		bool ReadRawStruct(T* out)
+		{
+			return Read(out, sizeof(*out));
+		}
 	};
 
 	class CFile : public File
 	{
 		FILE* file;
+
 	public:
-		CFile(FILE* file_): file(file_) {};
+		CFile(FILE* file_)
+			: file(file_) {};
 		bool Read(void* data, size_t amt) override;
 		bool Seek(size_t offset) override;
 		s64 Size() override;
@@ -79,8 +84,12 @@ namespace GSTextureReplacements
 		const u8* buffer;
 		size_t len;
 		size_t pos;
+
 	public:
-		MemoryFile(const void* buffer_, size_t len_): buffer(static_cast<const u8*>(buffer_)), len(len_), pos(0) {};
+		MemoryFile(const void* buffer_, size_t len_)
+			: buffer(static_cast<const u8*>(buffer_))
+			, len(len_)
+			, pos(0) {};
 		bool Read(void* data, size_t amt) override;
 		bool Seek(size_t offset) override;
 		s64 Size() override;

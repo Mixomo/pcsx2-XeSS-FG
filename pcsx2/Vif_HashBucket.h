@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include "common/AlignedMalloc.h"
 
 // nVifBlock - Ordered for Hashing; the 'num' and 'upkType' fields are
@@ -13,123 +14,98 @@ union nVifBlock
 	// Warning: order depends on the newVifDynaRec code
 	struct
 	{
-		u8 num;        // [00] Num Field
-		u8 upkType;    // [01] Unpack Type [usn1:mask1:upk*4]
-		u16 length;    // [02] Extra: pre computed Length
-		u32 mask;      // [04] Mask Field
-		u8 mode;       // [08] Mode Field
-		u8 aligned;    // [09] Packet Alignment
-		u8 cl;         // [10] CL Field
-		u8 wl;         // [11] WL Field
+		u8 num; // [00] Num Field
+		u8 upkType; // [01] Unpack Type [usn1:mask1:upk*4]
+		u16 length; // [02] Extra: pre computed Length
+		u32 mask; // [04] Mask Field
+		u8 mode; // [08] Mode Field
+		u8 aligned; // [09] Packet Alignment
+		u8 cl; // [10] CL Field
+		u8 wl; // [11] WL Field
 		uptr startPtr; // [12] Start Ptr of RecGen Code
 	};
 
 	struct
 	{
 		u16 hash_key;
-		u16 _pad0;
+		u16 padding;
 		u32 key0;
 		u32 key1;
 		uptr value;
 	};
+};
 
-}; // 16 bytes
-
-// 0x4000 is enough but 0x10000 allow
-// * to skip the compare value of the first double world in lookup
-// * to use a 16 bits move instead of an 'and' mask to compute the hashed key
-#define hSize 0x10000 // [usn*1:mask*1:upk*4:num*8] hash...
-
-// HashBucket is a container which uses a built-in hash function
-// to perform quick searches. It is designed around the nVifBlock structure
-//
-// The hash function is determined by taking the first bytes of data and
-// performing a modulus the size of hSize. So the most diverse-data should
-// be in the first bytes of the struct. (hence why nVifBlock is specifically sorted)
+// The full 16-bit key selects a bucket without masking. Only occupied buckets
+// own storage. A zero code address marks the end of an allocated chain.
 class HashBucket
 {
-protected:
-	std::array<nVifBlock*, hSize> m_bucket;
+	std::array<nVifBlock*, 1u << 16u> m_bucket{};
 
 public:
-	HashBucket()
-	{
-		m_bucket.fill(nullptr);
-	}
-
+	HashBucket() = default;
+	HashBucket(const HashBucket&) = delete;
+	HashBucket& operator=(const HashBucket&) = delete;
 	~HashBucket() { clear(); }
 
-	__fi nVifBlock* find(const nVifBlock& dataPtr)
+	PCSX2_FORCE_INLINE nVifBlock* find(const nVifBlock& key)
 	{
-		nVifBlock* chainpos = m_bucket[dataPtr.hash_key];
-
-		while (true)
+		nVifBlock* entry = m_bucket[key.hash_key];
+		if (!entry)
 		{
-			if (chainpos->key0 == dataPtr.key0 && chainpos->key1 == dataPtr.key1)
-				return chainpos;
-
-			if (chainpos->startPtr == 0)
-				return nullptr;
-
-			chainpos++;
+			return nullptr;
 		}
+		do
+		{
+			const bool matches = entry->key0 == key.key0 && entry->key1 == key.key1;
+			if (matches)
+			{
+				return entry;
+			}
+			++entry;
+		} while (entry->startPtr != 0);
+		return nullptr;
 	}
 
-	void add(const nVifBlock& dataPtr)
+	void add(const nVifBlock& block)
 	{
-		u32 b = dataPtr.hash_key;
+		nVifBlock*& chain = m_bucket[block.hash_key];
+		std::size_t count = 0;
+		if (chain)
+		{
+			while (chain[count].startPtr != 0)
+			{
+				++count;
+			}
+		}
 
-		u32 size = bucket_size(dataPtr);
-
-		// Warning there is an extra +1 due to the empty cell
-		// Performance note: 64B align to reduce cache miss penalty in `find`
-		if ((m_bucket[b] = (nVifBlock*)pcsx2_aligned_realloc(m_bucket[b], sizeof(nVifBlock) * (size + 2), 64, sizeof(nVifBlock) * (size + 1))) == NULL)
+		// Keep the chain cache-line aligned. Only the live entries need copying.
+		nVifBlock* const grown = static_cast<nVifBlock*>(pcsx2_aligned_realloc(chain,
+			(count + 2) * sizeof(nVifBlock), 64, count * sizeof(nVifBlock)));
+		if (!grown)
 		{
 			pxFailRel("Failed to allocate HashBucket Chain");
+			return;
 		}
+		chain = grown;
+		chain[count] = block;
+		chain[count + 1].startPtr = 0;
 
-		// Replace the empty cell by the new block and create a new empty cell
-		memcpy(&m_bucket[b][size++], &dataPtr, sizeof(nVifBlock));
-		memset(&m_bucket[b][size], 0, sizeof(nVifBlock));
-
-		if (size > 3)
-			DevCon.Warning("recVifUnpk: Bucket 0x%04x has %d micro-programs", b, size);
-	}
-
-	u32 bucket_size(const nVifBlock& dataPtr)
-	{
-		nVifBlock* chainpos = m_bucket[dataPtr.hash_key];
-
-		u32 size = 0;
-
-		while (chainpos->startPtr != 0)
+		if (count + 1 > 3)
 		{
-			size++;
-			chainpos++;
+			DevCon.Warning("recVifUnpk: Bucket 0x%04x has %zu micro-programs", static_cast<unsigned>(block.hash_key), count + 1);
 		}
-
-		return size;
 	}
 
 	void clear()
 	{
-		for (auto& bucket : m_bucket)
-			safe_aligned_free(bucket);
-	}
-
-	void reset()
-	{
-		clear();
-
-		// Allocate an empty cell for all buckets
-		for (auto& bucket : m_bucket)
+		for (nVifBlock*& chain : m_bucket)
 		{
-			if ((bucket = (nVifBlock*)_aligned_malloc(sizeof(nVifBlock), 16)) == nullptr)
+			if (chain)
 			{
-				pxFailRel("Failed to allocate HashBucket Chain on reset");
+				safe_aligned_free(chain);
 			}
-
-			memset(bucket, 0, sizeof(nVifBlock));
 		}
 	}
+
+	void reset() { clear(); }
 };

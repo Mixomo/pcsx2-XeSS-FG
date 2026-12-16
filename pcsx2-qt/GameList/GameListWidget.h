@@ -45,7 +45,7 @@ public:
 	GameListWidget(QWidget* parent = nullptr);
 	~GameListWidget();
 
-	__fi GameListModel* getModel() const { return m_model; }
+	PCSX2_FORCE_INLINE GameListModel* getModel() const { return m_model; }
 
 	void initialize();
 

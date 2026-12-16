@@ -25,33 +25,33 @@ namespace x86Emitter
 		void operator()(const xRegisterInt& to, sptr imm, bool preserve_flags = false) const;
 
 #if 0
-	template< typename T > __noinline void operator()( const ModSibBase& to, const xImmReg<T>& immOrReg ) const
+	template< typename T > PCSX2_NOINLINE void operator()( const ModSibBase& to, const xImmReg<T>& immOrReg ) const
 	{
 		_DoI_helpermess( *this, to, immOrReg );
 	}
 
-	template< typename T > __noinline void operator()( const xDirectOrIndirect<T>& to, const xImmReg<T>& immOrReg ) const
+	template< typename T > PCSX2_NOINLINE void operator()( const xDirectOrIndirect<T>& to, const xImmReg<T>& immOrReg ) const
 	{
 		_DoI_helpermess( *this, to, immOrReg );
 	}
 
-	template< typename T > __noinline void operator()( const xDirectOrIndirect<T>& to, int imm ) const
+	template< typename T > PCSX2_NOINLINE void operator()( const xDirectOrIndirect<T>& to, int imm ) const
 	{
 		_DoI_helpermess( *this, to, imm );
 	}
 
-	template< typename T > __noinline void operator()( const xDirectOrIndirect<T>& to, const xDirectOrIndirect<T>& from ) const
+	template< typename T > PCSX2_NOINLINE void operator()( const xDirectOrIndirect<T>& to, const xDirectOrIndirect<T>& from ) const
 	{
 		if( to == from ) return;
 		_DoI_helpermess( *this, to, from );
 	}
 
-	/*template< typename T > __noinline void operator()( const xRegister<T>& to, const xDirectOrIndirect<T>& from ) const
+	/*template< typename T > PCSX2_NOINLINE void operator()( const xRegister<T>& to, const xDirectOrIndirect<T>& from ) const
 	{
 		_DoI_helpermess( *this, xDirectOrIndirect<T>( to ), from );
 	}
 
-	template< typename T > __noinline void operator()( const xDirectOrIndirect<T>& to, const xRegister<T>& from ) const
+	template< typename T > PCSX2_NOINLINE void operator()( const xDirectOrIndirect<T>& to, const xRegister<T>& from ) const
 	{
 		_DoI_helpermess( *this, to, xDirectOrIndirect<T>( from ) );
 	}*/

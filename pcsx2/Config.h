@@ -43,7 +43,7 @@ struct SettingInfo
 {
 	using GetOptionsCallback = std::vector<std::pair<std::string, std::string>> (*)();
 
-	enum class Type
+	enum class Type : u8
 	{
 		Boolean,
 		Integer,
@@ -152,7 +152,7 @@ enum class GenericInputBinding : u8
 	Count,
 };
 
-enum GamefixId
+enum GamefixId : u8
 {
 	GamefixId_FIRST = 0,
 
@@ -181,7 +181,7 @@ enum GamefixId
 // TODO - config - not a fan of the excessive use of enums and macros to make them work
 // a proper object would likely make more sense (if possible).
 
-enum class SpeedHack
+enum class SpeedHack : u8
 {
 	MVUFlag,
 	InstantVU1,
@@ -190,7 +190,7 @@ enum class SpeedHack
 	MaxCount,
 };
 
-enum class DebugAnalysisCondition
+enum class DebugAnalysisCondition : u8
 {
 	ALWAYS,
 	IF_DEBUGGER_IS_OPEN,
@@ -214,7 +214,7 @@ struct DebugExtraSymbolFile
 	friend auto operator<=>(const DebugExtraSymbolFile& lhs, const DebugExtraSymbolFile& rhs) = default;
 };
 
-enum class DebugFunctionScanMode
+enum class DebugFunctionScanMode : s8
 {
 	SCAN_ELF,
 	SCAN_MEMORY,
@@ -227,9 +227,10 @@ enum class AspectRatioType : u8
 	RAuto4_3_3_2, // Automatically scales to the target aspect ratio if there's a widescreen patch
 	R4_3,
 	R16_9,
-	R10_7,
-	MaxCount
+	R10_7
 };
+
+inline constexpr u32 NUM_ASPECT_RATIOS = static_cast<u32>(AspectRatioType::R10_7) + 1u;
 
 enum class FMVAspectRatioSwitchType : u8
 {
@@ -241,7 +242,7 @@ enum class FMVAspectRatioSwitchType : u8
 	MaxCount
 };
 
-enum class MemoryCardType
+enum class MemoryCardType : u8
 {
 	Empty,
 	File,
@@ -249,7 +250,7 @@ enum class MemoryCardType
 	MaxCount
 };
 
-enum class MemoryCardFileType
+enum class MemoryCardFileType : u8
 {
 	Unknown,
 	PS2_8MB,
@@ -471,9 +472,9 @@ enum class GSNativeScaling : u8
 
 enum class GSDepthFeedbackMode : u8
 {
-	None      = 0,
-	Auto      = 1,
-	Depth     = 2,
+	None = 0,
+	Auto = 1,
+	Depth = 2,
 	DepthAsRT = 3,
 };
 
@@ -677,7 +678,8 @@ struct Pcsx2Config
 	{
 		BITFIELD32()
 		bool
-			ExtraMemory : 1;
+			ExtraMemory : 1,
+			EnhancedHardware : 1;
 		BITFIELD_END
 
 		RecompilerOptions Recompiler;
@@ -844,10 +846,15 @@ struct Pcsx2Config
 					EnableAudioCapture : 1,
 					EnableAudioCaptureParameters : 1,
 					OrganizeSnapshotsByGame : 1,
-					OrganizeVideoCaptureByGame : 1;
+					OrganizeVideoCaptureByGame : 1,
+					HWOrderedAlphaTest : 1,
+					HWAdaptiveTextureCache : 1,
+					HWDirectDisplayField : 1;
 			};
 		};
 
+		// Derived from the effective guest hardware profile.
+		bool GuestTexturePort = false;
 		int VsyncQueueSize = 2;
 
 		float FramerateNTSC = DEFAULT_FRAME_RATE_NTSC;
@@ -1047,7 +1054,7 @@ struct Pcsx2Config
 
 	struct DEV9Options
 	{
-		enum struct NetApi : int
+		enum struct NetApi : u8
 		{
 			Unset = 0,
 			PCAP_Bridged = 1,
@@ -1057,7 +1064,7 @@ struct Pcsx2Config
 		};
 		static const char* NetApiNames[];
 
-		enum struct DnsMode : int
+		enum struct DnsMode : u8
 		{
 			Manual = 0,
 			Auto = 1,
@@ -1154,7 +1161,8 @@ struct Pcsx2Config
 	struct SpeedhackOptions
 	{
 		static constexpr s8 MIN_EE_CYCLE_RATE = -3;
-		static constexpr s8 MAX_EE_CYCLE_RATE = 3;
+		static constexpr s8 MAX_LEGACY_EE_CYCLE_RATE = 3;
+		static constexpr s8 MAX_EE_CYCLE_RATE = 6;
 		static constexpr u8 MAX_EE_CYCLE_SKIP = 3;
 
 		BITFIELD32()
@@ -1164,11 +1172,29 @@ struct Pcsx2Config
 			WaitLoop : 1, // enables constant loop detection and fast-forwarding
 			vuFlagHack : 1, // microVU specific flag hack
 			vuThread : 1, // Enable Threaded VU1
-			vu1Instant : 1; // Enable Instant VU1 (Without MTVU only)
+			vu1Instant : 1, // Enable Instant VU1 (Without MTVU only)
+			FastGraphicsDMA : 1;
 		BITFIELD_END
 
-		s8 EECycleRate; // EE cycle rate selector (1.0, 1.5, 2.0)
+		s8 EECycleRate; // Legacy selectors -3..3; enhanced selectors 4..6 are integer multipliers.
 		u8 EECycleSkip; // EE Cycle skip factor (0, 1, 2, or 3)
+		u8 VU0ClockRate; // Follow EE, 100%, 200%, 300%, 500%.
+		u8 VU1ClockRate; // 100%, 200%, 300%, 500%.
+		u8 IOPClockRate; // 0..3 selects 100%, 200%, 300% or 500%.
+		u8 DiscReadRate; // 1x, 2x, 4x, 8x, cached, 16x, 32x, 128x, uncapped (serialized order).
+		u8 DiscSeekRate; // Same selectors for head movement and rotational latency.
+		// Per-game preference for future DelayThread calls in recognized disc workers.
+		static constexpr std::array<u32, 5> DISC_WORKER_DELAYS_US = {5000, 3000, 1000, 500, 100};
+		static constexpr u8 DEFAULT_DISC_WORKER_DELAY = 2;
+		u8 DiscWorkerDelay;
+		static constexpr u8 DISC_RATE_CACHED = 4; // Use the earliest optical event only for a resident sector.
+		static constexpr u8 DISC_RATE_128X = 7;
+		static constexpr u8 DISC_RATE_UNCAPPED = 8;
+		static constexpr u8 DISC_RATE_MAX = DISC_RATE_UNCAPPED;
+		static constexpr u32 ProcessorClockMultiplier(u8 rate) { return rate == 3 ? 5u : 1u + rate; }
+
+		// Bus transfer time only. Round partial beats up to the next EE cycle.
+		u32 GraphicsDmaCycles(u32 cycles) const { return FastGraphicsDMA ? (cycles + 1u) / 2u : cycles; }
 
 		SpeedhackOptions();
 		void LoadSave(SettingsWrapper& conf);
@@ -1398,8 +1424,23 @@ struct Pcsx2Config
 
 		HostFs : 1,
 
-		WarnAboutUnsafeSettings : 1;
+		WarnAboutUnsafeSettings : 1,
+		CdvdBackgroundPrecache : 1;
 	BITFIELD_END
+
+	int PINESlot;
+
+	int RtcYear;
+	int RtcMonth;
+	int RtcDay;
+	int RtcHour;
+	int RtcMinute;
+	int RtcSecond;
+
+	AspectRatioType CurrentAspectRatio = AspectRatioType::RAuto4_3_3_2;
+	// Fall back aspect ratio for games that have patches (when AspectRatioType::RAuto4_3_3_2) is active.
+	float CurrentCustomAspectRatio = 0.f;
+	bool IsPortableMode = false;
 
 	CpuOptions Cpu;
 	GSOptions GS;
@@ -1425,24 +1466,12 @@ struct Pcsx2Config
 	McdOptions Mcd[8];
 	std::string GzipIsoIndexTemplate; // for quick-access index with gzipped ISO
 
-	int PINESlot;
-
-	int RtcYear;
-	int RtcMonth;
-	int RtcDay;
-	int RtcHour;
-	int RtcMinute;
-	int RtcSecond;
 
 	// Set at runtime, not loaded from config.
 	std::string CurrentBlockdump;
 	std::string CurrentIRX;
 	std::string CurrentGameArgs;
 	std::string CustomDataPath;
-	AspectRatioType CurrentAspectRatio = AspectRatioType::RAuto4_3_3_2;
-	// Fall back aspect ratio for games that have patches (when AspectRatioType::RAuto4_3_3_2) is active.
-	float CurrentCustomAspectRatio = 0.f;
-	bool IsPortableMode = false;
 
 	Pcsx2Config();
 	void LoadSave(SettingsWrapper& wrap);
@@ -1503,7 +1532,7 @@ namespace EmuFolders
 
 	// Assumes that AppRoot and DataRoot have been initialized.
 	void SetDefaults(SettingsInterface& si);
-	void LoadConfig(SettingsInterface& si);
+	void LoadConfig(const SettingsInterface& si);
 	bool EnsureFoldersExist();
 
 	/// Opens the specified log file for writing.

@@ -3,7 +3,14 @@
 
 #include "TypeString.h"
 
-#include <QtWidgets/QApplication>
+#include <QtCore/QCoreApplication>
+
+#include <charconv>
+#include <limits>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <vector>
 
 #include "common/Pcsx2Types.h"
 
@@ -20,7 +27,7 @@ std::unique_ptr<ccc::ast::Node> stringToType(std::string_view string, const ccc:
 	{
 		if (string[i - 1] == '*' || string[i - 1] == '&')
 		{
-			components.emplace_back(-string[i - 1]);
+			components.emplace_back(-static_cast<s32>(string[i - 1]));
 			continue;
 		}
 
@@ -32,10 +39,23 @@ std::unique_ptr<ccc::ast::Node> stringToType(std::string_view string, const ccc:
 			if (string[j - 1] < '0' || string[j - 1] > '9')
 				break;
 
+		if (j == 0)
+			break;
 		if (string[j - 1] != '[')
 			break;
 
-		s32 element_count = atoi(&string[j]);
+		s32 element_count = 0;
+		const char* const digits_begin = string.data() + j;
+		const char* const digits_end = string.data() + i - 1;
+		if (digits_begin != digits_end)
+		{
+			const std::from_chars_result conversion = std::from_chars(digits_begin, digits_end, element_count);
+			if (conversion.ec != std::errc{} || conversion.ptr != digits_end)
+			{
+				error_out = QCoreApplication::translate("TypeString", "Invalid array subscript.");
+				return nullptr;
+			}
+		}
 		if (element_count < 0 || element_count > 1024 * 1024)
 		{
 			error_out = QCoreApplication::translate("TypeString", "Invalid array subscript.");
@@ -48,14 +68,14 @@ std::unique_ptr<ccc::ast::Node> stringToType(std::string_view string, const ccc:
 	}
 
 	// Lookup the type.
-	std::string type_name_string(string.data(), string.data() + i);
+	const std::string type_name_string(string.substr(0, i));
 	if (type_name_string.empty())
 	{
 		error_out = QCoreApplication::translate("TypeString", "No type name provided.");
 		return nullptr;
 	}
 
-	ccc::DataTypeHandle handle = database.data_types.first_handle_from_name(type_name_string);
+	const ccc::DataTypeHandle handle = database.data_types.first_handle_from_name(type_name_string);
 	const ccc::DataType* data_type = database.data_types.symbol_from_handle(handle);
 	if (!data_type || !data_type->type())
 	{
@@ -76,7 +96,7 @@ std::unique_ptr<ccc::ast::Node> stringToType(std::string_view string, const ccc:
 	{
 		if (components[i - 1] < 0)
 		{
-			char pointer_character = -components[i - 1];
+			const s32 pointer_character = -components[i - 1];
 
 			std::unique_ptr<ccc::ast::PointerOrReference> pointer_or_reference = std::make_unique<ccc::ast::PointerOrReference>();
 			pointer_or_reference->size_bytes = 4;
@@ -86,10 +106,16 @@ std::unique_ptr<ccc::ast::Node> stringToType(std::string_view string, const ccc:
 		}
 		else
 		{
-			s32 element_count = components[i - 1];
+			const s32 element_count = components[i - 1];
+			const s64 size_bytes = static_cast<s64>(element_count) * static_cast<s64>(result->size_bytes);
+			if (size_bytes < std::numeric_limits<s32>::min() || size_bytes > std::numeric_limits<s32>::max())
+			{
+				error_out = QCoreApplication::translate("TypeString", "Array size is out of range.");
+				return nullptr;
+			}
 
 			std::unique_ptr<ccc::ast::Array> array = std::make_unique<ccc::ast::Array>();
-			array->size_bytes = element_count * result->size_bytes;
+			array->size_bytes = static_cast<s32>(size_bytes);
 			array->element_type = std::move(result);
 			array->element_count = element_count;
 			result = std::move(array);
@@ -108,6 +134,8 @@ QString typeToString(const ccc::ast::Node* type, const ccc::SymbolDatabase& data
 	bool done_finding_arrays_pointers = false;
 	while (!done_finding_arrays_pointers)
 	{
+		if (!type)
+			return QString();
 		switch (type->descriptor)
 		{
 			case ccc::ast::ARRAY:

@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
-#include "common/AlignedMalloc.h"
+#include "common/AlignedMalloc.h" // IWYU pragma: keep
 #include "common/Buffer.h"
 #include "common/Console.h"
 #include "common/HashCombine.h"
 #include "common/FileSystem.h"
 #include "common/Path.h"
 #include "common/StringUtil.h"
-#include "common/ScopedGuard.h"
 #include "common/TextureDecompress.h"
 #include "common/ZipHelpers.h"
 
@@ -21,23 +20,26 @@
 #include "VMManager.h"
 
 #include <cinttypes>
+#include <cctype>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
 #include <functional>
+#include <limits>
+#include <memory>
 #include <mutex>
+#include <span>
 #include <unordered_map>
 #include <unordered_set>
-#include <tuple>
 #include <thread>
+#include <type_traits>
+#include <utility>
 
 // this is a #define instead of a variable to avoid warnings from non-literal format strings
 #define TEXTURE_FILENAME_FORMAT_STRING "%" PRIx64 "-%08x"
 #define TEXTURE_FILENAME_CLUT_FORMAT_STRING "%" PRIx64 "-%" PRIx64 "-%08x"
 #define TEXTURE_FILENAME_REGION_FORMAT_STRING "%" PRIx64 "-r%ux%u-%08x"
 #define TEXTURE_FILENAME_REGION_CLUT_FORMAT_STRING "%" PRIx64 "-%" PRIx64 "-r%ux%u-%08x"
-#define TEXTURE_FILENAME_OLD_REGION_FORMAT_STRING "%" PRIx64 "-r%" PRIx64 "-%08x"
-#define TEXTURE_FILENAME_OLD_REGION_CLUT_FORMAT_STRING "%" PRIx64 "-%" PRIx64 "-r%" PRIx64 "-%08x"
 #define TEXTURE_REPLACEMENT_SUBDIRECTORY_NAME "replacements"
 #define TEXTURE_DUMP_SUBDIRECTORY_NAME "dumps"
 
@@ -66,16 +68,16 @@ namespace
 		};
 		u32 miplevel;
 
-		__fi u32 Width() const { return (region_width ? region_width : (1u << TEX0_TW)); }
-		__fi u32 Height() const { return (region_height ? region_height : (1u << TEX0_TH)); }
-		__fi bool HasPalette() const { return (GSLocalMemory::m_psm[TEX0_PSM].pal > 0); }
-		__fi bool HasRegion() const { return (region_width != 0 || region_height != 0); }
+		PCSX2_FORCE_INLINE u32 Width() const { return (region_width ? region_width : (1u << TEX0_TW)); }
+		PCSX2_FORCE_INLINE u32 Height() const { return (region_height ? region_height : (1u << TEX0_TH)); }
+		PCSX2_FORCE_INLINE bool HasPalette() const { return (GSLocalMemory::m_psm[TEX0_PSM].pal > 0); }
+		PCSX2_FORCE_INLINE bool HasRegion() const { return (region_width != 0 || region_height != 0); }
 
-		__fi bool operator==(const TextureName& rhs) const { return BitEqual(*this, rhs); }
-		__fi bool operator!=(const TextureName& rhs) const { return !BitEqual(*this, rhs); }
-		__fi bool operator<(const TextureName& rhs) const { return (std::memcmp(this, &rhs, sizeof(*this)) < 0); }
+		PCSX2_FORCE_INLINE bool operator==(const TextureName& rhs) const { return BitEqual(*this, rhs); }
+		PCSX2_FORCE_INLINE bool operator!=(const TextureName& rhs) const { return !BitEqual(*this, rhs); }
+		PCSX2_FORCE_INLINE bool operator<(const TextureName& rhs) const { return (std::memcmp(this, &rhs, sizeof(*this)) < 0); }
 
-		__fi void RemoveUnusedBits()
+		PCSX2_FORCE_INLINE void RemoveUnusedBits()
 		{
 			// Remove bits which were previously present, but no longer used.
 			unused0 = 0;
@@ -93,8 +95,8 @@ namespace std
 		{
 			std::size_t h = 0;
 			HashCombine(h, val.TEX0Hash, val.CLUTHash,
-				static_cast<u64>(val.region_width) | (static_cast<u64>(val.region_height) << 32),
-				static_cast<u64>(val.bits) | (static_cast<u64>(val.miplevel) << 32));
+				static_cast<u64>(val.region_width) | (static_cast<u64>(val.region_height) << 32U),
+				static_cast<u64>(val.bits) | (static_cast<u64>(val.miplevel) << 32U));
 			return h;
 		}
 	};
@@ -105,8 +107,19 @@ namespace GSTextureReplacements
 	struct ReplacementFile
 	{
 		std::string path; ///< Path to archive or file
-		s64 archive_idx;  ///< If archive, index into archive, otherwise -1
+		s64 archive_idx; ///< If archive, index into archive, otherwise -1
 		bool IsArchive() const { return archive_idx >= 0; }
+	};
+	struct PendingReplacementLoad
+	{
+		bool cache_only;
+	};
+	using PendingReplacementLoadMap = std::unordered_map<TextureName, std::shared_ptr<const PendingReplacementLoad>>;
+	struct CompletedReplacementLoad
+	{
+		TextureName name;
+		bool mipmap;
+		std::shared_ptr<const PendingReplacementLoad> request;
 	};
 	static TextureName CreateTextureName(const GSTextureCache::HashCacheKey& hash, u32 miplevel);
 	static GSTextureCache::HashCacheKey HashCacheKeyFromTextureName(const TextureName& tn);
@@ -117,7 +130,8 @@ namespace GSTextureReplacements
 	std::pair<u8, u8> GetBCAlphaMinMax(ReplacementTexture& rtex);
 	static void SetReplacementTextureAlphaMinMax(ReplacementTexture& rtex);
 	static std::optional<ReplacementTexture> LoadReplacementTexture(const ReplacementFile& file, bool only_base_image);
-	static void QueueAsyncReplacementTextureLoad(const TextureName& name, const ReplacementFile& filename, bool mipmap, bool cache_only);
+	static void QueueAsyncReplacementTextureLoad(const std::unique_lock<std::mutex>& cache_lock,
+		const TextureName& name, const ReplacementFile& filename, bool mipmap, bool cache_only);
 	static void PrecacheReplacementTextures();
 	static void ClearReplacementTextures();
 
@@ -145,18 +159,20 @@ namespace GSTextureReplacements
 	static std::mutex s_replacement_texture_cache_mutex;
 
 	/// List of textures that are pending asynchronous load. Second element is whether we're only precaching.
-	static std::unordered_map<TextureName, bool> s_pending_async_load_textures;
+	static PendingReplacementLoadMap s_pending_async_load_textures;
 
 	/// List of textures that we have asynchronously loaded and can now be injected back into the TC.
 	/// Second element is whether the texture should be created with mipmaps.
-	static std::vector<std::pair<TextureName, bool>> s_async_loaded_textures;
+	static std::vector<CompletedReplacementLoad> s_async_loaded_textures;
 
 	/// Loader/dumper thread.
 	static std::thread s_worker_thread;
 	static std::mutex s_worker_thread_mutex;
 	static std::condition_variable s_worker_thread_cv;
+	static std::condition_variable s_worker_thread_idle_cv;
 	static std::deque<std::pair<std::function<void()>, bool>> s_worker_thread_queue;
 	static bool s_worker_thread_running = false;
+	static bool s_worker_thread_busy = false;
 }; // namespace GSTextureReplacements
 
 TextureName GSTextureReplacements::CreateTextureName(const GSTextureCache::HashCacheKey& hash, u32 miplevel)
@@ -197,73 +213,177 @@ GSTextureCache::HashCacheKey GSTextureReplacements::HashCacheKeyFromTextureName(
 	return key;
 }
 
+template <typename T, int base, size_t width = std::numeric_limits<size_t>::max()>
+static bool ParseReplacementNumber(std::string_view& input, T& output)
+{
+	static_assert(std::is_unsigned_v<T>);
+	static_assert(width > 0);
+	while (!input.empty())
+	{
+		if (!std::isspace(static_cast<unsigned char>(input.front())))
+		{
+			break;
+		}
+		input.remove_prefix(1);
+	}
+	if (input.empty())
+	{
+		return false;
+	}
+
+	const std::string_view field = input.substr(0, width);
+	std::string_view digits = field;
+	const bool negative = digits.front() == '-';
+	if (negative || digits.front() == '+')
+	{
+		digits.remove_prefix(1);
+	}
+	if constexpr (base == 16)
+	{
+		if (digits.starts_with("0x") || digits.starts_with("0X"))
+		{
+			digits.remove_prefix(2);
+		}
+	}
+
+	std::string_view remaining;
+	const std::optional<T> value = StringUtil::FromChars<T>(digits, base, &remaining);
+	if (!value.has_value())
+	{
+		return false;
+	}
+	const size_t consumed = field.size() - remaining.size();
+	input.remove_prefix(consumed);
+	output = negative ? static_cast<T>(T{0} - value.value()) : value.value();
+	return true;
+}
+
+static bool ConsumeReplacementSeparator(std::string_view& input, const char separator)
+{
+	if (!input.starts_with(separator))
+	{
+		return false;
+	}
+	input.remove_prefix(1);
+	return true;
+}
+
+static bool ParseReplacementRegion(std::string_view input, TextureName& output)
+{
+	TextureName candidate = output;
+	if (!ParseReplacementNumber<u32, 10>(input, candidate.region_width))
+	{
+		return false;
+	}
+	if (!ConsumeReplacementSeparator(input, 'x'))
+	{
+		return false;
+	}
+	if (!ParseReplacementNumber<u32, 10>(input, candidate.region_height))
+	{
+		return false;
+	}
+	if (!ConsumeReplacementSeparator(input, '-'))
+	{
+		return false;
+	}
+	if (!ParseReplacementNumber<u32, 16, 8>(input, candidate.bits))
+	{
+		return false;
+	}
+	if (!ConsumeReplacementSeparator(input, '.'))
+	{
+		return false;
+	}
+	output = candidate;
+	return true;
+}
+
+static bool ParseLegacyReplacementRegion(std::string_view input, TextureName& output)
+{
+	GSTextureCache::SourceRegion region = {};
+	if (!ParseReplacementNumber<u64, 16>(input, region.bits))
+	{
+		return false;
+	}
+	if (!ConsumeReplacementSeparator(input, '-'))
+	{
+		return false;
+	}
+	TextureName candidate = output;
+	if (!ParseReplacementNumber<u32, 16, 8>(input, candidate.bits))
+	{
+		return false;
+	}
+	if (!ConsumeReplacementSeparator(input, '.'))
+	{
+		return false;
+	}
+	candidate.region_width = static_cast<u32>(region.GetWidth());
+	candidate.region_height = static_cast<u32>(region.GetHeight());
+	output = candidate;
+	return true;
+}
+
+static std::optional<TextureName> ParseReplacementNameVariant(std::string_view input, const u64 hash, const bool has_clut)
+{
+	TextureName candidate = {};
+	candidate.TEX0Hash = hash;
+	if (has_clut)
+	{
+		if (!ParseReplacementNumber<u64, 16>(input, candidate.CLUTHash))
+		{
+			return std::nullopt;
+		}
+		if (!ConsumeReplacementSeparator(input, '-'))
+		{
+			return std::nullopt;
+		}
+	}
+	if (ConsumeReplacementSeparator(input, 'r'))
+	{
+		if (!ParseReplacementRegion(input, candidate) && !ParseLegacyReplacementRegion(input, candidate))
+		{
+			return std::nullopt;
+		}
+	}
+	else
+	{
+		if (!ParseReplacementNumber<u32, 16, 8>(input, candidate.bits))
+		{
+			return std::nullopt;
+		}
+		if (!ConsumeReplacementSeparator(input, '.'))
+		{
+			return std::nullopt;
+		}
+	}
+	candidate.RemoveUnusedBits();
+	return candidate;
+}
+
 std::optional<TextureName> GSTextureReplacements::ParseReplacementName(const char* filename)
 {
-	TextureName ret;
-	ret.miplevel = 0;
-
-	GSTextureCache::SourceRegion full_region;
-
-	char extension_dot;
-	if (std::sscanf(filename, TEXTURE_FILENAME_REGION_CLUT_FORMAT_STRING "%c", &ret.TEX0Hash, &ret.CLUTHash,
-			&ret.region_width, &ret.region_height, &ret.bits, &extension_dot) == 6 &&
-		extension_dot == '.')
+	if (!filename)
 	{
-		ret.RemoveUnusedBits();
-		return ret;
+		return std::nullopt;
 	}
-
-	if (std::sscanf(filename, TEXTURE_FILENAME_REGION_FORMAT_STRING "%c", &ret.TEX0Hash,
-			&ret.region_width, &ret.region_height, &ret.bits, &extension_dot) == 5 &&
-		extension_dot == '.')
+	std::string_view input(filename);
+	u64 hash = 0;
+	if (!ParseReplacementNumber<u64, 16>(input, hash))
 	{
-		ret.RemoveUnusedBits();
-		ret.CLUTHash = 0;
-		return ret;
+		return std::nullopt;
 	}
-
-	// Allow loading of dumped textures from older versions that included the full region bits.
-	if (std::sscanf(filename, TEXTURE_FILENAME_OLD_REGION_CLUT_FORMAT_STRING "%c", &ret.TEX0Hash, &ret.CLUTHash,
-			&full_region.bits, &ret.bits, &extension_dot) == 5 &&
-		extension_dot == '.')
+	if (!ConsumeReplacementSeparator(input, '-'))
 	{
-		ret.RemoveUnusedBits();
-		ret.region_width = static_cast<u32>(full_region.GetWidth());
-		ret.region_height = static_cast<u32>(full_region.GetHeight());
-		return ret;
+		return std::nullopt;
 	}
-
-	if (std::sscanf(filename, TEXTURE_FILENAME_OLD_REGION_FORMAT_STRING "%c", &ret.TEX0Hash, &full_region.bits,
-			&ret.bits, &extension_dot) == 4 &&
-		extension_dot == '.')
+	const std::optional<TextureName> with_clut = ParseReplacementNameVariant(input, hash, true);
+	if (with_clut.has_value())
 	{
-		ret.RemoveUnusedBits();
-		ret.CLUTHash = 0;
-		ret.region_width = static_cast<u32>(full_region.GetWidth());
-		ret.region_height = static_cast<u32>(full_region.GetHeight());
-		return ret;
+		return with_clut;
 	}
-
-	ret.region_width = 0;
-	ret.region_height = 0;
-
-	if (std::sscanf(filename, TEXTURE_FILENAME_CLUT_FORMAT_STRING "%c", &ret.TEX0Hash, &ret.CLUTHash, &ret.bits,
-			&extension_dot) == 4 &&
-		extension_dot == '.')
-	{
-		ret.RemoveUnusedBits();
-		return ret;
-	}
-
-	if (std::sscanf(filename, TEXTURE_FILENAME_FORMAT_STRING "%c", &ret.TEX0Hash, &ret.bits, &extension_dot) == 3 &&
-		extension_dot == '.')
-	{
-		ret.RemoveUnusedBits();
-		ret.CLUTHash = 0;
-		return ret;
-	}
-
-	return std::nullopt;
+	return ParseReplacementNameVariant(input, hash, false);
 }
 
 std::string GSTextureReplacements::GetGameTextureDirectory()
@@ -275,7 +395,9 @@ std::string GSTextureReplacements::GetDumpFilename(const TextureName& name, u32 
 {
 	std::string ret;
 	if (s_current_serial.empty())
+	{
 		return ret;
+	}
 
 	const std::string game_dir(GetGameTextureDirectory());
 	const std::string game_subdir(Path::Combine(game_dir, TEXTURE_DUMP_SUBDIRECTORY_NAME));
@@ -297,38 +419,34 @@ std::string GSTextureReplacements::GetDumpFilename(const TextureName& name, u32 
 	{
 		if (name.HasPalette())
 		{
-			filename = (level > 0)
-				? StringUtil::StdStringFromFormat(TEXTURE_FILENAME_REGION_CLUT_FORMAT_STRING "-mip%u.png",
-					name.TEX0Hash, name.CLUTHash, name.region_width, name.region_height, name.bits, level)
-				: StringUtil::StdStringFromFormat(TEXTURE_FILENAME_REGION_CLUT_FORMAT_STRING ".png",
-					name.TEX0Hash, name.CLUTHash, name.region_width, name.region_height, name.bits);
+			filename = (level > 0) ? StringUtil::StdStringFromFormat(TEXTURE_FILENAME_REGION_CLUT_FORMAT_STRING "-mip%u.png",
+										 name.TEX0Hash, name.CLUTHash, name.region_width, name.region_height, name.bits, level) :
+			                         StringUtil::StdStringFromFormat(TEXTURE_FILENAME_REGION_CLUT_FORMAT_STRING ".png",
+										 name.TEX0Hash, name.CLUTHash, name.region_width, name.region_height, name.bits);
 		}
 		else
 		{
-			filename = (level > 0)
-				? StringUtil::StdStringFromFormat(TEXTURE_FILENAME_REGION_FORMAT_STRING "-mip%u.png",
-					name.TEX0Hash, name.region_width, name.region_height, name.bits, level)
-				: StringUtil::StdStringFromFormat(TEXTURE_FILENAME_REGION_FORMAT_STRING ".png",
-					name.TEX0Hash, name.region_width, name.region_height, name.bits);
+			filename = (level > 0) ? StringUtil::StdStringFromFormat(TEXTURE_FILENAME_REGION_FORMAT_STRING "-mip%u.png",
+										 name.TEX0Hash, name.region_width, name.region_height, name.bits, level) :
+			                         StringUtil::StdStringFromFormat(TEXTURE_FILENAME_REGION_FORMAT_STRING ".png",
+										 name.TEX0Hash, name.region_width, name.region_height, name.bits);
 		}
 	}
 	else
 	{
 		if (name.HasPalette())
 		{
-			filename = (level > 0)
-				? StringUtil::StdStringFromFormat(TEXTURE_FILENAME_CLUT_FORMAT_STRING "-mip%u.png",
-				                                  name.TEX0Hash, name.CLUTHash, name.bits, level)
-				: StringUtil::StdStringFromFormat(TEXTURE_FILENAME_CLUT_FORMAT_STRING ".png",
-				                                  name.TEX0Hash, name.CLUTHash, name.bits);
+			filename = (level > 0) ? StringUtil::StdStringFromFormat(TEXTURE_FILENAME_CLUT_FORMAT_STRING "-mip%u.png",
+										 name.TEX0Hash, name.CLUTHash, name.bits, level) :
+			                         StringUtil::StdStringFromFormat(TEXTURE_FILENAME_CLUT_FORMAT_STRING ".png",
+										 name.TEX0Hash, name.CLUTHash, name.bits);
 		}
 		else
 		{
-			filename = (level > 0)
-				? StringUtil::StdStringFromFormat(TEXTURE_FILENAME_FORMAT_STRING "-mip%u.png",
-				                                  name.TEX0Hash, name.bits, level)
-				: StringUtil::StdStringFromFormat(TEXTURE_FILENAME_FORMAT_STRING ".png",
-				                                  name.TEX0Hash, name.bits);
+			filename = (level > 0) ? StringUtil::StdStringFromFormat(TEXTURE_FILENAME_FORMAT_STRING "-mip%u.png",
+										 name.TEX0Hash, name.bits, level) :
+			                         StringUtil::StdStringFromFormat(TEXTURE_FILENAME_FORMAT_STRING ".png",
+										 name.TEX0Hash, name.bits);
 		}
 	}
 
@@ -342,7 +460,9 @@ void GSTextureReplacements::Initialize()
 	s_current_serial = VMManager::GetDiscSerial();
 
 	if (GSConfig.DumpReplaceableTextures || GSConfig.LoadTextureReplacements)
+	{
 		StartWorkerThread();
+	}
 
 	ReloadReplacementMap();
 }
@@ -351,7 +471,9 @@ void GSTextureReplacements::GameChanged()
 {
 	std::string new_serial = VMManager::GetDiscSerial();
 	if (s_current_serial == new_serial)
+	{
 		return;
+	}
 
 	s_current_serial = std::move(new_serial);
 	ReloadReplacementMap();
@@ -365,12 +487,16 @@ static bool GetWrongCasePath(std::string* output, const char* dir, std::string_v
 	{
 		for (const FILESYSTEM_FIND_DATA& fd : *reuseme)
 		{
-			std::string_view name = Path::GetFileName(fd.FileName);
+			const std::string_view name = Path::GetFileName(fd.FileName);
 			if (name.size() != file.size())
+			{
 				continue;
-			if (0 == strncmp(name.data(), file.data(), name.size()))
+			}
+			if (name == file)
+			{
 				continue;
-			if (0 == StringUtil::Strncasecmp(name.data(), file.data(), name.size()))
+			}
+			if (StringUtil::compareNoCase(name, file))
 			{
 				*output = fd.FileName;
 				return true;
@@ -385,7 +511,7 @@ static void AddReplacementTexture(TextureName key, const char* filename, std::st
 	using namespace GSTextureReplacements;
 
 	DbgCon.WriteLn("Found %ux%u replacement '%s'", key.Width(), key.Height(), filename);
-	s_replacement_texture_filenames.emplace(key, ReplacementFile { std::move(path), archive_idx });
+	s_replacement_texture_filenames.emplace(key, ReplacementFile{std::move(path), archive_idx});
 
 	// zero out the CLUT hash, because we need this for checking if there's any replacements with this hash when using paltex
 	key.CLUTHash = 0;
@@ -401,7 +527,7 @@ void GSTextureReplacements::ReloadReplacementMap()
 		s_replacement_texture_filenames.clear();
 		s_replacement_textures_without_clut_hash.clear();
 
-		std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+		const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
 		s_replacement_texture_cache.clear();
 		s_pending_async_load_textures.clear();
 		s_async_loaded_textures.clear();
@@ -409,7 +535,9 @@ void GSTextureReplacements::ReloadReplacementMap()
 
 	// can't replace bios textures.
 	if (s_current_serial.empty() || !GSConfig.LoadTextureReplacements)
+	{
 		return;
+	}
 
 	const std::string texture_dir = GetGameTextureDirectory();
 	const std::string replacement_dir(Path::Combine(texture_dir, TEXTURE_REPLACEMENT_SUBDIRECTORY_NAME));
@@ -422,22 +550,28 @@ void GSTextureReplacements::ReloadReplacementMap()
 	std::string wrong_case_path;
 	const std::string* right_case_path = nullptr;
 	if (GetWrongCasePath(&wrong_case_path, EmuFolders::Textures.c_str(), s_current_serial, &files))
+	{
 		right_case_path = &texture_dir;
+	}
 	else if (GetWrongCasePath(&wrong_case_path, texture_dir.c_str(), TEXTURE_REPLACEMENT_SUBDIRECTORY_NAME, &files))
+	{
 		right_case_path = &replacement_dir;
+	}
 	else if (GetWrongCasePath(&wrong_case_path, EmuFolders::Textures.c_str(), replacement_zip_name, &files))
+	{
 		right_case_path = &replacement_zip;
+	}
 	if (right_case_path)
 	{
 		Host::AddKeyedOSDMessage("TextureReplacementDirCaseMismatch",
 			fmt::format(TRANSLATE_FS("TextureReplacement", "Texture replacement directory {} will not work on case sensitive filesystems.\n"
-			                                               "Rename it to {} to remove this warning."),
-			            wrong_case_path, *right_case_path),
+														   "Rename it to {} to remove this warning."),
+				wrong_case_path, *right_case_path),
 			Host::OSD_WARNING_DURATION);
 	}
 
 	files.clear();
-	FileSystem::FindFiles(replacement_dir.c_str(), "*", FILESYSTEM_FIND_FILES | FILESYSTEM_FIND_HIDDEN_FILES | FILESYSTEM_FIND_RECURSIVE, &files);
+	FileSystem::FindFiles(replacement_dir.c_str(), "*", static_cast<u32>(FILESYSTEM_FIND_FILES) | static_cast<u32>(FILESYSTEM_FIND_HIDDEN_FILES) | static_cast<u32>(FILESYSTEM_FIND_RECURSIVE), &files);
 	if (FileSystem::FileExists(replacement_zip.c_str()))
 	{
 		FILESYSTEM_FIND_DATA extra = {};
@@ -445,44 +579,62 @@ void GSTextureReplacements::ReloadReplacementMap()
 		files.push_back(std::move(extra));
 	}
 	if (files.empty())
+	{
 		return;
+	}
 
 	for (FILESYSTEM_FIND_DATA& fd : files)
 	{
 		// file format we can handle?
 		const char* filename = Path::GetFileName(fd.FileName).data(); // GetFileName takes a substring from the end, so the null terminator is preserved
-		std::string_view ext = Path::GetExtension(filename);
+		const std::string_view ext = Path::GetExtension(filename);
 		if (StringUtil::compareNoCase(ext, "zip"))
 		{
 			zip_error_t ze = {};
-			auto zf = zip_open_managed(fd.FileName.c_str(), ZIP_RDONLY, &ze);
-			zip_int64_t count = zip_get_num_entries(zf.get(), 0);
+			const ZipArchiveHandle zf = zip_open_managed(fd.FileName.c_str(), ZIP_RDONLY, &ze);
+			const zip_int64_t count = zip_get_num_entries(zf.get(), 0);
 			if (count < 0)
+			{
 				continue;
+			}
 			for (zip_int64_t i = 0; i < count; i++)
 			{
 				const char* entry = zip_get_name(zf.get(), i, 0);
-				std::string_view entry_sv;
-				if (!entry || !GetLoader((entry_sv = entry)))
+				if (!entry)
+				{
 					continue;
+				}
+				const std::string_view entry_sv(entry);
+				if (!GetLoader(entry_sv))
+				{
+					continue;
+				}
 				const char* entry_filename = Path::GetFileName(entry_sv).data();
 				if (std::optional<TextureName> name = ParseReplacementName(entry_filename))
+				{
 					AddReplacementTexture(*name, entry_filename, fd.FileName, i);
+				}
 			}
 			continue;
 		}
 		if (!GetLoader(filename))
+		{
 			continue;
+		}
 
 		// parse the name if it's valid
 		if (std::optional<TextureName> name = ParseReplacementName(filename))
+		{
 			AddReplacementTexture(*name, filename, std::move(fd.FileName));
+		}
 	}
 
 	if (!s_replacement_texture_filenames.empty())
 	{
 		if (GSConfig.PrecacheTextureReplacements)
+		{
 			PrecacheReplacementTextures();
+		}
 
 		// log a warning when paltex is on and preloading is off, since we'll be disabling paltex
 		if (GSConfig.GPUPaletteConversion && GSConfig.TexturePreloading != TexturePreloadingLevel::Full)
@@ -493,13 +645,17 @@ void GSTextureReplacements::ReloadReplacementMap()
 	}
 }
 
-void GSTextureReplacements::UpdateConfig(Pcsx2Config::GSOptions& old_config)
+void GSTextureReplacements::UpdateConfig(const Pcsx2Config::GSOptions& old_config)
 {
 	// get rid of worker thread if it's no longer needed
 	if (s_worker_thread_running && !GSConfig.DumpReplaceableTextures && !GSConfig.LoadTextureReplacements)
+	{
 		StopWorkerThread();
+	}
 	if (!s_worker_thread_running && (GSConfig.DumpReplaceableTextures || GSConfig.LoadTextureReplacements))
+	{
 		StartWorkerThread();
+	}
 
 	if ((!GSConfig.DumpReplaceableTextures && old_config.DumpReplaceableTextures) ||
 		(!GSConfig.LoadTextureReplacements && old_config.LoadTextureReplacements))
@@ -508,15 +664,23 @@ void GSTextureReplacements::UpdateConfig(Pcsx2Config::GSOptions& old_config)
 	}
 
 	if (GSConfig.LoadTextureReplacements && !old_config.LoadTextureReplacements)
+	{
 		ReloadReplacementMap();
+	}
 	else if (!GSConfig.LoadTextureReplacements && old_config.LoadTextureReplacements)
+	{
 		ClearReplacementTextures();
+	}
 
 	if (!GSConfig.DumpReplaceableTextures && old_config.DumpReplaceableTextures)
+	{
 		ClearDumpedTextureList();
+	}
 
 	if (GSConfig.LoadTextureReplacements && GSConfig.PrecacheTextureReplacements && !old_config.PrecacheTextureReplacements)
+	{
 		PrecacheReplacementTextures();
+	}
 }
 
 void GSTextureReplacements::Shutdown()
@@ -551,14 +715,16 @@ GSTexture* GSTextureReplacements::LookupReplacementTexture(const GSTextureCache:
 	*pending = false;
 
 	// replacement for this name exists?
-	auto fnit = s_replacement_texture_filenames.find(name);
+	const std::unordered_map<TextureName, ReplacementFile>::const_iterator fnit = s_replacement_texture_filenames.find(name);
 	if (fnit == s_replacement_texture_filenames.end())
+	{
 		return nullptr;
+	}
 
 	// try the full cache first, to avoid reloading from disk
 	{
-		std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
-		auto it = s_replacement_texture_cache.find(name);
+		const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+		const std::unordered_map<TextureName, ReplacementTexture>::const_iterator it = s_replacement_texture_cache.find(name);
 		if (it != s_replacement_texture_cache.end())
 		{
 			// replacement is cached, can immediately upload to host GPU
@@ -571,8 +737,8 @@ GSTexture* GSTextureReplacements::LookupReplacementTexture(const GSTextureCache:
 	if (GSConfig.LoadTextureReplacementsAsync)
 	{
 		// replacement will be injected into the TC later on
-		std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
-		QueueAsyncReplacementTextureLoad(name, fnit->second, mipmap, false);
+		const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+		QueueAsyncReplacementTextureLoad(lock, name, fnit->second, mipmap, false);
 
 		*pending = true;
 		return nullptr;
@@ -582,10 +748,12 @@ GSTexture* GSTextureReplacements::LookupReplacementTexture(const GSTextureCache:
 		// synchronous load
 		std::optional<ReplacementTexture> replacement(LoadReplacementTexture(fnit->second, !mipmap));
 		if (!replacement.has_value())
+		{
 			return nullptr;
+		}
 
 		// insert into cache
-		std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+		const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
 		const ReplacementTexture& rtex = s_replacement_texture_cache.emplace(name, std::move(replacement.value())).first->second;
 
 		// and upload to gpu
@@ -594,44 +762,173 @@ GSTexture* GSTextureReplacements::LookupReplacementTexture(const GSTextureCache:
 	}
 }
 
+namespace
+{
+	struct ReplacementLevelView
+	{
+		u32 width;
+		u32 height;
+		u32 pitch;
+		std::span<const u8> data;
+	};
+
+	static bool ValidateReplacementLevel(const ReplacementLevelView& level, const GSTexture::Format format)
+	{
+		if (level.width == 0)
+		{
+			Console.Error("Replacement texture width must be nonzero.");
+			return false;
+		}
+		if (level.height == 0)
+		{
+			Console.Error("Replacement texture height must be nonzero.");
+			return false;
+		}
+		if (!std::in_range<int>(level.width))
+		{
+			Console.Error("Replacement texture width exceeds the supported range.");
+			return false;
+		}
+		if (!std::in_range<int>(level.height))
+		{
+			Console.Error("Replacement texture height exceeds the supported range.");
+			return false;
+		}
+		if (!std::in_range<int>(level.pitch))
+		{
+			Console.Error("Replacement texture pitch exceeds the supported range.");
+			return false;
+		}
+		const u32 block_size = GSTexture::GetCompressedBlockSize(format);
+		const u32 block_bytes = GSTexture::GetCompressedBytesPerBlock(format);
+		const u64 blocks_wide = (static_cast<u64>(level.width) + block_size - 1U) / block_size;
+		const u64 rows = (static_cast<u64>(level.height) + block_size - 1U) / block_size;
+		const u64 row_bytes = blocks_wide * block_bytes;
+		if (level.pitch < row_bytes)
+		{
+			Console.Error("Replacement texture pitch is smaller than its row data.");
+			return false;
+		}
+		const u64 required_size = static_cast<u64>(level.pitch) * rows;
+		if (required_size > level.data.size())
+		{
+			Console.Error("Replacement texture data does not contain every pitched row.");
+			return false;
+		}
+		return true;
+	}
+
+	static bool ValidateReplacementTextureData(const GSTextureReplacements::ReplacementTexture& texture)
+	{
+		switch (texture.format)
+		{
+			case GSTexture::Format::Color:
+			case GSTexture::Format::BC1:
+			case GSTexture::Format::BC2:
+			case GSTexture::Format::BC3:
+			case GSTexture::Format::BC7:
+			{
+				break;
+			}
+			default:
+			{
+				Console.Error("Replacement texture has an unsupported decoded format.");
+				return false;
+			}
+		}
+		const ReplacementLevelView base{.width = texture.width, .height = texture.height, .pitch = texture.pitch, .data = texture.data};
+		if (!ValidateReplacementLevel(base, texture.format))
+		{
+			return false;
+		}
+		const int max_levels = GSDevice::GetMipmapLevelsForSize(static_cast<int>(texture.width), static_cast<int>(texture.height));
+		if (texture.mips.size() >= static_cast<size_t>(max_levels))
+		{
+			Console.Error("Replacement texture has too many mipmap levels for its dimensions.");
+			return false;
+		}
+		for (size_t i = 0; i < texture.mips.size(); i++)
+		{
+			const GSTextureReplacements::ReplacementTexture::MipData& mip = texture.mips[i];
+			const u32 layer = static_cast<u32>(i) + 1U;
+			if (mip.width != std::max(1U, texture.width >> layer))
+			{
+				Console.Error("Replacement texture mipmap width does not match its level.");
+				return false;
+			}
+			if (mip.height != std::max(1U, texture.height >> layer))
+			{
+				Console.Error("Replacement texture mipmap height does not match its level.");
+				return false;
+			}
+			const ReplacementLevelView level{.width = mip.width, .height = mip.height, .pitch = mip.pitch, .data = mip.data};
+			if (!ValidateReplacementLevel(level, texture.format))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+} // namespace
+
 template <GSTexture::Format format>
 std::pair<u8, u8> GSTextureReplacements::GetBCAlphaMinMax(ReplacementTexture& rtex)
 {
 	constexpr u32 BC_BLOCK_SIZE = 4;
-	constexpr u32 BC_BLOCK_BYTES = (format == GSTexture::Format::BC1) ? 8 : 16;
+	constexpr u32 BC_BLOCK_BYTES = []() -> u32 {
+		switch (format)
+		{
+			case GSTexture::Format::BC1:
+			{
+				return 8;
+			}
+			default:
+			{
+				return 16;
+			}
+		}
+	}();
 
-	const u32 blocks_wide = (rtex.width + (BC_BLOCK_SIZE - 1)) / BC_BLOCK_SIZE;
-	const u32 blocks_high = (rtex.height + (BC_BLOCK_SIZE - 1)) / BC_BLOCK_SIZE;
+	const u32 blocks_wide = static_cast<u32>((static_cast<u64>(rtex.width) + (BC_BLOCK_SIZE - 1U)) / BC_BLOCK_SIZE);
+	const u32 blocks_high = static_cast<u32>((static_cast<u64>(rtex.height) + (BC_BLOCK_SIZE - 1U)) / BC_BLOCK_SIZE);
 
 	GSVector4i minc = GSVector4i::xffffffff();
 	GSVector4i maxc = GSVector4i::zero();
 
 	for (u32 y = 0; y < blocks_high; y++)
 	{
-		const u8* block_in = rtex.data.data() + y * rtex.pitch;
-		alignas(16) u8 block_pixels_out[BC_BLOCK_SIZE * BC_BLOCK_SIZE * sizeof(u32)];
+		const u8* block_in = rtex.data.data() + static_cast<size_t>(y) * rtex.pitch;
+		alignas(16) u8 block_pixels_out[static_cast<size_t>(BC_BLOCK_SIZE) * BC_BLOCK_SIZE * sizeof(u32)];
 
 		for (u32 x = 0; x < blocks_wide; x++, block_in += BC_BLOCK_BYTES)
 		{
 			switch (format)
 			{
 				case GSTexture::Format::BC1:
+				{
 					DecompressBlockBC1(0, 0, sizeof(u32) * BC_BLOCK_SIZE, block_in, block_pixels_out);
 					break;
+				}
 				case GSTexture::Format::BC2:
+				{
 					DecompressBlockBC2(0, 0, sizeof(u32) * BC_BLOCK_SIZE, block_in, block_pixels_out);
 					break;
+				}
 				case GSTexture::Format::BC3:
+				{
 					DecompressBlockBC3(0, 0, sizeof(u32) * BC_BLOCK_SIZE, block_in, block_pixels_out);
 					break;
+				}
 
 				case GSTexture::Format::BC7:
+				{
 					bc7decomp::unpack_bc7(block_in, reinterpret_cast<bc7decomp::color_rgba*>(block_pixels_out));
 					break;
+				}
 			}
 
 			const u8* out_ptr = block_pixels_out;
-			for (u32 i = 0; i < ((BC_BLOCK_SIZE * BC_BLOCK_SIZE * sizeof(u32)) / sizeof(GSVector4i)); i++)
+			for (size_t i = 0; i < sizeof(block_pixels_out) / sizeof(GSVector4i); i++)
 			{
 				const GSVector4i v = GSVector4i::load<true>(out_ptr);
 				out_ptr += sizeof(GSVector4i);
@@ -641,7 +938,8 @@ std::pair<u8, u8> GSTextureReplacements::GetBCAlphaMinMax(ReplacementTexture& rt
 		}
 	}
 
-	return std::make_pair<u8, u8>(static_cast<u8>(minc.minv_u32() >> 24), static_cast<u8>(maxc.maxv_u32() >> 24));
+	return std::make_pair<u8, u8>(static_cast<u8>(static_cast<u32>(minc.minv_u32()) >> 24U),
+		static_cast<u8>(static_cast<u32>(maxc.maxv_u32()) >> 24U));
 }
 
 void GSTextureReplacements::SetReplacementTextureAlphaMinMax(ReplacementTexture& rtex)
@@ -649,25 +947,35 @@ void GSTextureReplacements::SetReplacementTextureAlphaMinMax(ReplacementTexture&
 	switch (rtex.format)
 	{
 		case GSTexture::Format::BC1:
+		{
 			rtex.alpha_minmax = GetBCAlphaMinMax<GSTexture::Format::BC1>(rtex);
 			break;
+		}
 
 		case GSTexture::Format::BC2:
+		{
 			rtex.alpha_minmax = GetBCAlphaMinMax<GSTexture::Format::BC2>(rtex);
 			break;
+		}
 
 		case GSTexture::Format::BC3:
+		{
 			rtex.alpha_minmax = GetBCAlphaMinMax<GSTexture::Format::BC3>(rtex);
 			break;
+		}
 
 		case GSTexture::Format::BC7:
+		{
 			rtex.alpha_minmax = GetBCAlphaMinMax<GSTexture::Format::BC7>(rtex);
 			break;
+		}
 
 		default:
+		{
 			pxAssert(rtex.format == GSTexture::Format::Color);
 			rtex.alpha_minmax = GSGetRGBA8AlphaMinMax(rtex.data.data(), rtex.width, rtex.height, rtex.pitch);
 			break;
+		}
 	}
 }
 
@@ -678,7 +986,7 @@ std::optional<GSTextureReplacements::ReplacementTexture> GSTextureReplacements::
 	if (file.IsArchive())
 	{
 		zip_error_t ze = {};
-		auto zf = zip_open_managed(file.path.c_str(), ZIP_RDONLY, &ze);
+		const ZipArchiveHandle zf = zip_open_managed(file.path.c_str(), ZIP_RDONLY, &ze);
 		if (!zf)
 		{
 			Console.Warning("Failed to open replacement texture zip file %s: %s", file.path.c_str(), zip_error_strerror(&ze));
@@ -692,16 +1000,21 @@ std::optional<GSTextureReplacements::ReplacementTexture> GSTextureReplacements::
 		}
 		ReplacementTextureLoader loader = GetLoader(stat.name);
 		if (!loader)
+		{
 			return std::nullopt;
+		}
 		Common::Buffer buf(stat.size);
-		auto zff = zip_fopen_index_managed(zf.get(), file.archive_idx, 0);
+		const ZipFileHandle zff = zip_fopen_index_managed(zf.get(), file.archive_idx, 0);
 		if (!zff || static_cast<u64>(zip_fread(zff.get(), buf.get(), stat.size)) != stat.size)
 		{
 			if (!zff && zip_get_error(zf.get())->zip_err == ZIP_ER_COMPNOTSUPP)
+			{
 				Host::AddKeyedOSDMessage("ZipCompressionNotSupported",
 					fmt::format(TRANSLATE_FS("TextureReplacement", "Zip file {} contains replacement textures with an unsupported compression type.\n"
-					                                               "Unzip the file to use its replacement textures."), file.path),
+																   "Unzip the file to use its replacement textures."),
+						file.path),
 					Host::OSD_WARNING_DURATION);
+			}
 			Console.Warning("Failed to load replacement texture %s from zip file %s: %s", stat.name, file.path.c_str(), zip_strerror(zf.get()));
 			return std::nullopt;
 		}
@@ -716,8 +1029,10 @@ std::optional<GSTextureReplacements::ReplacementTexture> GSTextureReplacements::
 	{
 		ReplacementTextureLoader loader = GetLoader(file.path);
 		if (!loader)
+		{
 			return std::nullopt;
-		FileSystem::ManagedCFilePtr fp = FileSystem::OpenManagedCFile(file.path.c_str(), "rb");
+		}
+		const FileSystem::ManagedCFilePtr fp = FileSystem::OpenManagedCFile(file.path.c_str(), "rb");
 		CFile cfile(fp.get());
 		if (!loader(cfile, file.path.c_str(), &rtex, only_base_image))
 		{
@@ -726,77 +1041,107 @@ std::optional<GSTextureReplacements::ReplacementTexture> GSTextureReplacements::
 		}
 	}
 
+	if (!ValidateReplacementTextureData(rtex))
+	{
+		Console.Warning("Invalid decoded replacement texture from %s", file.path.c_str());
+		return std::nullopt;
+	}
 	SetReplacementTextureAlphaMinMax(rtex);
 
 	return rtex;
 }
 
-void GSTextureReplacements::QueueAsyncReplacementTextureLoad(const TextureName& name, const ReplacementFile& filename, bool mipmap, bool cache_only)
+void GSTextureReplacements::QueueAsyncReplacementTextureLoad(const std::unique_lock<std::mutex>& cache_lock,
+	const TextureName& name, const ReplacementFile& filename, bool mipmap, bool cache_only)
 {
+	if (cache_lock.mutex() != &s_replacement_texture_cache_mutex)
+	{
+		Console.Error("Replacement load queue requires the replacement cache mutex.");
+		return;
+	}
+	if (!cache_lock.owns_lock())
+	{
+		Console.Error("Replacement load queue requires an owned cache lock.");
+		return;
+	}
 	// check the pending list, so we don't queue it up multiple times
-	auto it = s_pending_async_load_textures.find(name);
+	const PendingReplacementLoadMap::const_iterator it = s_pending_async_load_textures.find(name);
 	if (it != s_pending_async_load_textures.end())
 	{
-		// remove from queue if it's cache-only, so we bump it to the front of the work items
-		if (!cache_only && it->second)
+		if (cache_only)
 		{
-			s_pending_async_load_textures.erase(it);
-		}
-		else
-		{
-			it->second &= cache_only;
 			return;
 		}
+		if (!it->second->cache_only)
+		{
+			return;
+		}
+		s_pending_async_load_textures.erase(it);
 	}
 
-	s_pending_async_load_textures.emplace(name, cache_only);
-	QueueWorkerThreadItem([name, filename, mipmap]() {
+	const std::shared_ptr<const PendingReplacementLoad> request =
+		std::make_shared<const PendingReplacementLoad>(PendingReplacementLoad{.cache_only = cache_only});
+	s_pending_async_load_textures.emplace(name, request);
+	QueueWorkerThreadItem([name, filename, mipmap, request]() {
+		{
+			const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+			const PendingReplacementLoadMap::const_iterator it = s_pending_async_load_textures.find(name);
+			if (it == s_pending_async_load_textures.end())
+			{
+				return;
+			}
+			if (it->second != request)
+			{
+				return;
+			}
+		}
 		// actually load the file, this is what will take the time
 		std::optional<ReplacementTexture> replacement(LoadReplacementTexture(filename, !mipmap));
 
-		// check the pending set, there's a race here if we disable replacements while loading otherwise
-		// also check the full replacement list, if async loading is off, it might already be in there
-		std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
-		auto it = s_pending_async_load_textures.find(name);
-		if (it == s_pending_async_load_textures.end() ||
-			s_replacement_texture_cache.find(name) != s_replacement_texture_cache.end())
+		const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+		const PendingReplacementLoadMap::const_iterator it = s_pending_async_load_textures.find(name);
+		if (it == s_pending_async_load_textures.end())
 		{
-			if (it != s_pending_async_load_textures.end())
-				s_pending_async_load_textures.erase(it);
-
 			return;
 		}
-
-		// insert into the cache and queue for later injection
-		if (replacement.has_value())
+		if (it->second != request)
 		{
-			s_replacement_texture_cache.emplace(name, std::move(replacement.value()));
-			s_async_loaded_textures.emplace_back(name, mipmap);
+			return;
 		}
-		else
+		if (s_replacement_texture_cache.find(name) != s_replacement_texture_cache.end())
 		{
-			// loading failed, so clear it from the pending list
-			s_pending_async_load_textures.erase(name);
+			s_pending_async_load_textures.erase(it);
+			return;
 		}
-	}, !cache_only);
+		if (!replacement.has_value())
+		{
+			s_pending_async_load_textures.erase(it);
+			return;
+		}
+		s_replacement_texture_cache.emplace(name, std::move(replacement.value()));
+		s_async_loaded_textures.push_back(CompletedReplacementLoad{.name = name, .mipmap = mipmap, .request = request});
+	},
+		!cache_only);
 }
 
 void GSTextureReplacements::PrecacheReplacementTextures()
 {
-	std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+	const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
 
 	// predict whether the requests will come with mipmaps
 	// TODO: This will be wrong for hw mipmap games like Jak.
 	const bool mipmap = GSConfig.HWMipmap || GSConfig.TriFilter == TriFiltering::Forced;
 
 	// pretty simple, just go through the filenames and if any aren't cached, cache them
-	for (const auto& it : s_replacement_texture_filenames)
+	for (const std::pair<const TextureName, ReplacementFile>& it : s_replacement_texture_filenames)
 	{
 		if (s_replacement_texture_cache.find(it.first) != s_replacement_texture_cache.end())
+		{
 			continue;
+		}
 
 		// precaching always goes async.. for now
-		QueueAsyncReplacementTextureLoad(it.first, it.second, mipmap, true);
+		QueueAsyncReplacementTextureLoad(lock, it.first, it.second, mipmap, true);
 	}
 }
 
@@ -805,7 +1150,7 @@ void GSTextureReplacements::ClearReplacementTextures()
 	s_replacement_texture_filenames.clear();
 	s_replacement_textures_without_clut_hash.clear();
 
-	std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+	const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
 	s_replacement_texture_cache.clear();
 	s_pending_async_load_textures.clear();
 	s_async_loaded_textures.clear();
@@ -813,6 +1158,13 @@ void GSTextureReplacements::ClearReplacementTextures()
 
 GSTexture* GSTextureReplacements::CreateReplacementTexture(const ReplacementTexture& rtex, bool mipmap)
 {
+	if (!ValidateReplacementTextureData(rtex))
+	{
+		return nullptr;
+	}
+	const int width = static_cast<int>(rtex.width);
+	const int height = static_cast<int>(rtex.height);
+
 	// can't use generated mipmaps with compressed formats, because they can't be rendered to
 	// in the future I guess we could decompress the dds and generate them... but there's no reason that modders can't generate mips in dds
 	if (mipmap && GSTexture::IsCompressedFormat(rtex.format) && rtex.mips.empty())
@@ -827,57 +1179,76 @@ GSTexture* GSTextureReplacements::CreateReplacementTexture(const ReplacementText
 				Host::OSD_WARNING_DURATION);
 			log_once = true;
 		}
-
-		mipmap = false;
 	}
 
-	GSTexture* tex = g_gs_device->CreateTexture(rtex.width, rtex.height, static_cast<int>(rtex.mips.size()) + 1, rtex.format);
+	std::unique_ptr<GSTexture> tex(g_gs_device->CreateTexture(width, height, static_cast<int>(rtex.mips.size()) + 1, rtex.format));
 	if (!tex)
+	{
+		Console.Error("Failed to create a replacement texture.");
 		return nullptr;
+	}
 
 	// upload base level
-	tex->Update(GSVector4i(0, 0, rtex.width, rtex.height), rtex.data.data(), rtex.pitch);
+	if (!tex->Update(GSVector4i(0, 0, width, height), rtex.data.data(), static_cast<int>(rtex.pitch)))
+	{
+		Console.Error("Failed to upload the replacement texture base level.");
+		return nullptr;
+	}
 
 	// and the mips if they're present in the replacement texture
-	if (!rtex.mips.empty())
+	for (size_t i = 0; i < rtex.mips.size(); i++)
 	{
-		for (u32 i = 0; i < static_cast<u32>(rtex.mips.size()); i++)
+		const ReplacementTexture::MipData& mip = rtex.mips[i];
+		const int layer = static_cast<int>(i) + 1;
+		if (!tex->Update(GSVector4i(0, 0, static_cast<int>(mip.width), static_cast<int>(mip.height)),
+				mip.data.data(), static_cast<int>(mip.pitch), layer))
 		{
-			const ReplacementTexture::MipData& mip = rtex.mips[i];
-			tex->Update(GSVector4i(0, 0, static_cast<int>(mip.width), static_cast<int>(mip.height)), mip.data.data(), mip.pitch, i + 1);
+			Console.Error("Failed to upload replacement texture mipmap level %d.", layer);
+			return nullptr;
 		}
 	}
 
-	return tex;
+	return tex.release();
 }
 
 void GSTextureReplacements::ProcessAsyncLoadedTextures()
 {
 	// this holds the lock while doing the upload, but it should be reasonably quick
-	std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
-	for (const auto& [name, mipmap] : s_async_loaded_textures)
+	const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+	for (const CompletedReplacementLoad& item : s_async_loaded_textures)
 	{
+		const TextureName& name = item.name;
+		const bool mipmap = item.mipmap;
 		// no longer pending!
-		const auto pit = s_pending_async_load_textures.find(name);
-		if (pit != s_pending_async_load_textures.end())
+		const PendingReplacementLoadMap::const_iterator pit = s_pending_async_load_textures.find(name);
+		if (pit == s_pending_async_load_textures.end())
 		{
-			const bool cache_only = pit->second;
-			s_pending_async_load_textures.erase(pit);
-
-			// if we were precaching, don't inject into the TC if we didn't actually get requested
-			if (cache_only)
-				continue;
+			continue;
+		}
+		if (pit->second != item.request)
+		{
+			continue;
+		}
+		const bool cache_only = pit->second->cache_only;
+		s_pending_async_load_textures.erase(pit);
+		if (cache_only)
+		{
+			continue;
 		}
 
 		// we should be in the cache now, lock and loaded
-		auto it = s_replacement_texture_cache.find(name);
+		const std::unordered_map<TextureName, ReplacementTexture>::const_iterator it = s_replacement_texture_cache.find(name);
 		if (it == s_replacement_texture_cache.end())
+		{
 			continue;
+		}
 
 		// upload and inject into TC
 		GSTexture* tex = CreateReplacementTexture(it->second, mipmap);
 		if (tex)
+		{
 			g_texture_cache->InjectHashCacheTexture(HashCacheKeyFromTextureName(name), tex, it->second.alpha_minmax);
+		}
 	}
 	s_async_loaded_textures.clear();
 }
@@ -888,9 +1259,11 @@ void GSTextureReplacements::DumpTexture(const GSTextureCache::HashCacheKey& hash
 	// check if it's been dumped or replaced already
 	const TextureName name(CreateTextureName(hash, level));
 	{
-		std::unique_lock<std::mutex> lock(s_dumped_textures_mutex);
+		const std::unique_lock<std::mutex> lock(s_dumped_textures_mutex);
 		if (s_dumped_textures.find(name) != s_dumped_textures.end() || s_replacement_texture_filenames.find(name) != s_replacement_texture_filenames.end())
+		{
 			return;
+		}
 
 		s_dumped_textures.insert(name);
 	}
@@ -898,7 +1271,9 @@ void GSTextureReplacements::DumpTexture(const GSTextureCache::HashCacheKey& hash
 	// already exists on disk?
 	std::string filename(GetDumpFilename(name, level));
 	if (filename.empty() || FileSystem::FileExists(filename.c_str()))
+	{
 		return;
+	}
 
 	const std::string_view title(Path::GetFileTitle(filename));
 	DevCon.WriteLn("Dumping %ux%u texture '%.*s'.", name.Width(), name.Height(), static_cast<int>(title.size()), title.data());
@@ -906,43 +1281,110 @@ void GSTextureReplacements::DumpTexture(const GSTextureCache::HashCacheKey& hash
 	// compute width/height
 	const GSLocalMemory::psm_t& psm = GSLocalMemory::m_psm[TEX0.PSM];
 	const GSVector2i& bs = psm.bs;
-	const int tw = region.HasX() ? region.GetWidth() : (1 << TEX0.TW);
-	const int th = region.HasY() ? region.GetHeight() : (1 << TEX0.TH);
+	const int tw = region.HasX() ? region.GetWidth() : static_cast<int>(1U << TEX0.TW);
+	const int th = region.HasY() ? region.GetHeight() : static_cast<int>(1U << TEX0.TH);
+	if (tw <= 0)
+	{
+		return;
+	}
+	if (th <= 0)
+	{
+		return;
+	}
 	const GSVector4i rect(region.GetRect(tw, th));
 	const GSVector4i block_rect(rect.ralign<Align_Outside>(bs));
 	const int read_width = block_rect.width();
 	const int read_height = block_rect.height();
-	const u32 pitch = static_cast<u32>(read_width) * sizeof(u32);
+	if (read_width <= 0)
+	{
+		return;
+	}
+	if (read_height <= 0)
+	{
+		return;
+	}
+	const u64 row_pitch = static_cast<u64>(read_width) * sizeof(u32);
+	if (!std::in_range<int>(row_pitch))
+	{
+		Console.Error("Texture dump row pitch exceeds the supported range.");
+		return;
+	}
+	const int pitch = static_cast<int>(row_pitch);
+	const u64 allocation_size = row_pitch * static_cast<u32>(read_height);
+	if (!std::in_range<size_t>(allocation_size))
+	{
+		Console.Error("Texture dump allocation exceeds the supported range.");
+		return;
+	}
+	const size_t buffer_size = static_cast<size_t>(allocation_size);
+	const s64 row_offset = static_cast<s64>(rect.top) - block_rect.top;
+	const s64 column_offset = static_cast<s64>(rect.left) - block_rect.left;
+	if (row_offset < 0)
+	{
+		Console.Error("Texture dump row starts outside its aligned rectangle.");
+		return;
+	}
+	if (column_offset < 0)
+	{
+		Console.Error("Texture dump column starts outside its aligned rectangle.");
+		return;
+	}
+	const u64 image_offset = static_cast<u64>(row_offset) * row_pitch + static_cast<u64>(column_offset) * sizeof(u32);
+	if (image_offset > buffer_size)
+	{
+		Console.Error("Texture dump image starts outside its buffer.");
+		return;
+	}
+	const u64 image_row_bytes = static_cast<u64>(tw) * sizeof(u32);
+	if (image_row_bytes > row_pitch)
+	{
+		Console.Error("Texture dump image row exceeds its aligned pitch.");
+		return;
+	}
+	const u64 image_size = static_cast<u64>(th - 1) * row_pitch + image_row_bytes;
+	if (image_size > buffer_size - image_offset)
+	{
+		Console.Error("Texture dump image exceeds its buffer.");
+		return;
+	}
+	const size_t buffer_offset = static_cast<size_t>(image_offset);
 
 	// use per-texture buffer so we can compress the texture asynchronously and not block the GS thread
 	// must be 32 byte aligned for ReadTexture().
-	u8* buffer = static_cast<u8*>(_aligned_malloc(pitch * static_cast<u32>(read_height), 32));
-	psm.rtx(mem, mem.GetOffset(TEX0.TBP0, TEX0.TBW, TEX0.PSM), block_rect, buffer, pitch, TEXA);
+	std::shared_ptr<u8[]> buffer(static_cast<u8*>(_aligned_malloc(buffer_size, 32)), &_aligned_free);
+	if (!buffer)
+	{
+		Console.Error("Failed to allocate the texture dump buffer.");
+		return;
+	}
+	psm.rtx(mem, mem.GetOffset(TEX0.TBP0, TEX0.TBW, TEX0.PSM), block_rect, buffer.get(), pitch, TEXA);
 
 	// okay, now we can actually dump it
-	const u32 buffer_offset = ((rect.top - block_rect.top) * pitch) + ((rect.left - block_rect.left) * sizeof(u32));
-	QueueWorkerThreadItem([filename = std::move(filename), tw, th, pitch, buffer, buffer_offset]() {
-		if (!SavePNGImage(filename.c_str(), tw, th, buffer + buffer_offset, pitch))
+	QueueWorkerThreadItem([filename = std::move(filename), tw, th, pitch,
+							  buffer = std::shared_ptr<const u8[]>(std::move(buffer)), buffer_offset]() {
+		if (!SavePNGImage(filename, static_cast<u32>(tw), static_cast<u32>(th), buffer.get() + buffer_offset, static_cast<u32>(pitch)))
+		{
 			Console.Error(fmt::format("Failed to dump texture to '{}'.", filename));
-		_aligned_free(buffer);
-	}, false);
+		}
+	},
+		false);
 }
 
 void GSTextureReplacements::ClearDumpedTextureList()
 {
-	std::unique_lock<std::mutex> lock(s_dumped_textures_mutex);
+	const std::unique_lock<std::mutex> lock(s_dumped_textures_mutex);
 	s_dumped_textures.clear();
 }
 
 u32 GSTextureReplacements::GetDumpedTextureCount()
 {
-	std::unique_lock<std::mutex> lock(s_dumped_textures_mutex);
+	const std::unique_lock<std::mutex> lock(s_dumped_textures_mutex);
 	return static_cast<u32>(s_dumped_textures.size());
 }
 
 u32 GSTextureReplacements::GetLoadedTextureCount()
 {
-	std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+	const std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
 	return static_cast<u32>(s_replacement_texture_cache.size());
 }
 
@@ -952,10 +1394,12 @@ u32 GSTextureReplacements::GetLoadedTextureCount()
 
 void GSTextureReplacements::StartWorkerThread()
 {
-	std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
+	const std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
 
 	if (s_worker_thread.joinable())
+	{
 		return;
+	}
 
 	s_worker_thread_running = true;
 	s_worker_thread = std::thread(WorkerThreadEntryPoint);
@@ -964,9 +1408,11 @@ void GSTextureReplacements::StartWorkerThread()
 void GSTextureReplacements::StopWorkerThread()
 {
 	{
-		std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
+		const std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
 		if (!s_worker_thread.joinable())
+		{
 			return;
+		}
 
 		s_worker_thread_running = false;
 		s_worker_thread_cv.notify_one();
@@ -982,7 +1428,7 @@ void GSTextureReplacements::QueueWorkerThreadItem(std::function<void()> fn, bool
 {
 	pxAssert(s_worker_thread.joinable());
 
-	std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
+	const std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
 	if (!high_priority)
 	{
 		// Low priority => throw on end.
@@ -990,7 +1436,7 @@ void GSTextureReplacements::QueueWorkerThreadItem(std::function<void()> fn, bool
 	}
 	else
 	{
-		auto iter = s_worker_thread_queue.rbegin();
+		std::deque<std::pair<std::function<void()>, bool>>::reverse_iterator iter = s_worker_thread_queue.rbegin();
 		for (; iter != s_worker_thread_queue.rend(); ++iter)
 		{
 			// Found our first high priority item?
@@ -1018,20 +1464,30 @@ void GSTextureReplacements::QueueWorkerThreadItem(std::function<void()> fn, bool
 
 void GSTextureReplacements::WorkerThreadEntryPoint()
 {
-	std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
-	while (s_worker_thread_running)
+	for (;;)
 	{
-		if (s_worker_thread_queue.empty())
 		{
-			s_worker_thread_cv.wait(lock);
-			continue;
+			std::function<void()> fn;
+			{
+				std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
+				s_worker_thread_cv.wait(lock, []() -> bool {
+					return !s_worker_thread_running || !s_worker_thread_queue.empty();
+				});
+				if (!s_worker_thread_running)
+				{
+					return;
+				}
+				fn = std::move(s_worker_thread_queue.front().first);
+				s_worker_thread_queue.pop_front();
+				s_worker_thread_busy = true;
+			}
+			fn();
 		}
-
-		std::function<void()> fn = std::move(s_worker_thread_queue.front().first);
-		s_worker_thread_queue.pop_front();
-		lock.unlock();
-		fn();
-		lock.lock();
+		{
+			const std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
+			s_worker_thread_busy = false;
+		}
+		s_worker_thread_idle_cv.notify_all();
 	}
 }
 
@@ -1039,37 +1495,60 @@ void GSTextureReplacements::SyncWorkerThread()
 {
 	std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
 	if (!s_worker_thread.joinable())
-		return;
-
-	// not the most efficient by far, but it only gets called on config changes, so whatever
-	for (;;)
 	{
-		if (s_worker_thread_queue.empty())
-			break;
-
-		lock.unlock();
-		std::this_thread::sleep_for(std::chrono::milliseconds(1));
-		lock.lock();
+		return;
 	}
+
+	s_worker_thread_idle_cv.wait(lock, []() -> bool {
+		return s_worker_thread_queue.empty() && !s_worker_thread_busy;
+	});
 }
 
 void GSTextureReplacements::CancelPendingLoadsAndDumps()
 {
-	std::unique_lock<std::mutex> lock(s_worker_thread_mutex);
-	while (!s_worker_thread_queue.empty())
-		s_worker_thread_queue.pop_back();
-	s_async_loaded_textures.clear();
-	s_pending_async_load_textures.clear();
+	std::deque<std::pair<std::function<void()>, bool>> cancelled_jobs;
+	{
+		const std::scoped_lock<std::mutex, std::mutex> lock(s_worker_thread_mutex, s_replacement_texture_cache_mutex);
+		s_worker_thread_queue.swap(cancelled_jobs);
+		s_async_loaded_textures.clear();
+		s_pending_async_load_textures.clear();
+	}
+	cancelled_jobs.clear();
+	s_worker_thread_idle_cv.notify_all();
 }
 
 bool GSTextureReplacements::CFile::Read(void* data, size_t amt)
 {
-	return std::fread(data, amt, 1, file);
+	if (!file)
+	{
+		Console.Error("Replacement texture read requires an open file.");
+		return false;
+	}
+	if (amt == 0)
+	{
+		return true;
+	}
+	if (!data)
+	{
+		Console.Error("Replacement texture read requires a destination buffer.");
+		return false;
+	}
+	return std::fread(data, 1, amt, file) == amt;
 }
 
 bool GSTextureReplacements::CFile::Seek(size_t offset)
 {
-	return std::fseek(file, offset, SEEK_SET) == 0;
+	if (!file)
+	{
+		Console.Error("Replacement texture seek requires an open file.");
+		return false;
+	}
+	if (!std::in_range<s64>(offset))
+	{
+		Console.Error("Replacement texture seek offset exceeds the supported range.");
+		return false;
+	}
+	return FileSystem::FSeek64(file, static_cast<s64>(offset), SEEK_SET) == 0;
 }
 
 s64 GSTextureReplacements::CFile::Size()
@@ -1079,8 +1558,29 @@ s64 GSTextureReplacements::CFile::Size()
 
 bool GSTextureReplacements::MemoryFile::Read(void* data, size_t amt)
 {
-	if (amt > len - pos)
+	if (pos > len)
+	{
+		Console.Error("Replacement texture memory position exceeds its buffer.");
 		return false;
+	}
+	if (amt > len - pos)
+	{
+		return false;
+	}
+	if (amt == 0)
+	{
+		return true;
+	}
+	if (!buffer)
+	{
+		Console.Error("Replacement texture memory read requires a source buffer.");
+		return false;
+	}
+	if (!data)
+	{
+		Console.Error("Replacement texture memory read requires a destination buffer.");
+		return false;
+	}
 	memcpy(data, static_cast<const u8*>(buffer) + pos, amt);
 	pos += amt;
 	return true;
@@ -1088,11 +1588,20 @@ bool GSTextureReplacements::MemoryFile::Read(void* data, size_t amt)
 
 bool GSTextureReplacements::MemoryFile::Seek(size_t offset)
 {
-	pos = std::min(offset, len);
+	if (offset > len)
+	{
+		return false;
+	}
+	pos = offset;
 	return true;
 }
 
 s64 GSTextureReplacements::MemoryFile::Size()
 {
-	return len;
+	if (!std::in_range<s64>(len))
+	{
+		Console.Error("Replacement texture memory size exceeds the supported range.");
+		return -1;
+	}
+	return static_cast<s64>(len);
 }

@@ -3,8 +3,10 @@
 
 #ifdef __APPLE__
 
-#include <string>
+#include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
 
 struct WindowInfo;
 
@@ -31,7 +33,7 @@ namespace CocoaTools
 	std::optional<std::string> GetResourcePath();
 
 	/// Create a window
-	void* CreateWindow(std::string_view title, uint32_t width, uint32_t height);
+	void* CreateWindow(std::string_view title, std::uint32_t width, std::uint32_t height);
 	/// Destroy a window
 	void DestroyWindow(void* window);
 	/// Make a WindowInfo from the given window

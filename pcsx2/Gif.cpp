@@ -13,7 +13,7 @@
 alignas(16) GIF_Fifo gif_fifo;
 alignas(16) gifStruct gif;
 
-static __fi void GifDMAInt(int cycles)
+static PCSX2_FORCE_INLINE void GifDMAInt(int cycles)
 {
 	if (dmacRegs.ctrl.MFD == MFD_GIF)
 	{
@@ -27,13 +27,13 @@ static __fi void GifDMAInt(int cycles)
 		CPU_INT(DMAC_GIF, cycles);
 	}
 }
-__fi void clearFIFOstuff(bool full)
+PCSX2_FORCE_INLINE void clearFIFOstuff(bool full)
 {
 	CSRreg.FIFO = full ? CSR_FIFO_FULL : CSR_FIFO_EMPTY;
 }
 
 //I suspect this is GS side which should really be handled by GS which also doesn't current have a fifo, but we can guess from our fifo
-static __fi void CalculateFIFOCSR()
+static PCSX2_FORCE_INLINE void CalculateFIFOCSR()
 {
 	if (gifRegs.stat.FQC >= 15)
 	{
@@ -55,6 +55,8 @@ bool CheckPaths()
 	// Can't do Path 3, so try dma again later...
 	if (!gifUnit.CanDoPath3())
 	{
+		if (DmaProfile::enabled)
+			DmaProfile::Blocked(dmacRegs.ctrl.MFD == MFD_GIF ? DMAC_MFIFO_GIF : DMAC_GIF, DmaProfile::Block::PathBusy);
 		if (!gifUnit.Path3Masked())
 		{
 			//DevCon.Warning("Path3 stalled APATH %x PSE %x DIR %x Signal %x", gifRegs.stat.APATH, gifRegs.stat.PSE, gifRegs.stat.DIR, gifUnit.gsSIGNAL.queued);
@@ -157,6 +159,8 @@ void incGifChAddr(u32 qwc)
 {
 	if (gifch.chcr.STR)
 	{
+		if (DmaProfile::enabled)
+			DmaProfile::Payload(dmacRegs.ctrl.MFD == MFD_GIF ? DMAC_MFIFO_GIF : DMAC_GIF, qwc * 16);
 		gifch.madr += qwc * 16;
 		gifch.qwc -= qwc;
 		hwDmacSrcTadrInc(gifch);
@@ -165,7 +169,7 @@ void incGifChAddr(u32 qwc)
 		DevCon.Error("incGifAddr() Error!");
 }
 
-__fi void gifCheckPathStatus(bool calledFromGIF)
+PCSX2_FORCE_INLINE void gifCheckPathStatus(bool calledFromGIF)
 {
 	// If GIF is running on it's own, let it handle its own timing.
 	if (calledFromGIF && gifch.chcr.STR)
@@ -211,7 +215,7 @@ __fi void gifCheckPathStatus(bool calledFromGIF)
 	}
 }
 
-__fi void gifInterrupt()
+PCSX2_FORCE_INLINE void gifInterrupt()
 {
 	GIF_LOG("gifInterrupt caught qwc=%d fifo=%d(%d) apath=%d oph=%d state=%d!", gifch.qwc, gifRegs.stat.FQC, gif_fifo.fifoSize, gifRegs.stat.APATH, gifRegs.stat.OPH, gifUnit.gifPath[GIF_PATH_3].state);
 	gifCheckPathStatus(false);
@@ -300,7 +304,13 @@ __fi void gifInterrupt()
 	GIF_LOG("GIF DMA End QWC in fifo %x (%x) APATH = %x OPH = %x state = %x", gifRegs.stat.FQC, gif_fifo.fifoSize, gifRegs.stat.APATH, gifRegs.stat.OPH, gifUnit.gifPath[GIF_PATH_3].state);
 }
 
-static u32 WRITERING_DMA(u32* pMem, u32 qwc)
+struct GifDmaProgress
+{
+	u32 accepted_qwc;
+	u32 cycles;
+};
+
+static GifDmaProgress WriteGifDma(u32* pMem, u32 qwc)
 {
 	const u32 originalQwc = qwc;
 
@@ -328,17 +338,20 @@ static u32 WRITERING_DMA(u32* pMem, u32 qwc)
 		{
 			size = gif_fifo.write_fifo((u32*)pMem, originalQwc); // Use original QWC here, the intermediate mode is for the GIF unit, not DMA
 			incGifChAddr(size);
-			return size;
+			return {size, EmuConfig.Speedhacks.GraphicsDmaCycles(size * BIAS)};
 		}
-		return 4; // Arbitrary value, probably won't schedule a DMA anwyay since the FIFO is full and GIF is paused
+		if (DmaProfile::enabled)
+			DmaProfile::Blocked(dmacRegs.ctrl.MFD == MFD_GIF ? DMAC_MFIFO_GIF : DMAC_GIF, DmaProfile::Block::FifoFull);
+		// Charge the existing retry delay without advancing the MFIFO source.
+		return {0, 4 * BIAS};
 	}
 
 	size = gifUnit.TransferGSPacketData(GIF_TRANS_DMA, (u8*)pMem, qwc * 16) / 16;
 	incGifChAddr(size);
-	return size;
+	return {size, EmuConfig.Speedhacks.GraphicsDmaCycles(size * BIAS)};
 }
 
-static __fi void GIFchain()
+static PCSX2_FORCE_INLINE void GIFchain()
 {
 	tDMA_TAG* pMem;
 
@@ -352,14 +365,13 @@ static __fi void GIFchain()
 		return;
 	}
 
-	const int transferred = WRITERING_DMA((u32*)pMem, gifch.qwc);
-	gif.gscycles += transferred * BIAS;
+	gif.gscycles += WriteGifDma((u32*)pMem, gifch.qwc).cycles;
 
 	if (!gifUnit.Path3Masked() || (gif_fifo.fifoSize < 16))
 		GifDMAInt(gif.gscycles);
 }
 
-static __fi bool checkTieBit(tDMA_TAG*& ptag)
+static PCSX2_FORCE_INLINE bool checkTieBit(tDMA_TAG*& ptag)
 {
 	if (gifch.chcr.TIE && ptag->IRQ)
 	{
@@ -370,7 +382,7 @@ static __fi bool checkTieBit(tDMA_TAG*& ptag)
 	return false;
 }
 
-static __fi tDMA_TAG* ReadTag()
+static PCSX2_FORCE_INLINE tDMA_TAG* ReadTag()
 {
 	tDMA_TAG* ptag = dmaGetAddr(gifch.tadr, false); // Set memory pointer to TADR
 
@@ -510,7 +522,7 @@ static u32 QWCinGIFMFIFO(u32 DrainADDR)
 	return ret;
 }
 
-static __fi bool mfifoGIFrbTransfer()
+static PCSX2_FORCE_INLINE bool mfifoGIFrbTransfer()
 {
 	const u32 qwc = std::min(QWCinGIFMFIFO(gifch.madr), gifch.qwc);
 
@@ -524,12 +536,12 @@ static __fi bool mfifoGIFrbTransfer()
 	const u32 MFIFOUntilEnd = ((dmacRegs.rbor.ADDR + dmacRegs.rbsr.RMSK + 16) - gifch.madr) >> 4;
 	const bool needWrap = MFIFOUntilEnd < qwc;
 	const u32 firstTransQWC = needWrap ? MFIFOUntilEnd : qwc;
-	const u32 transferred = WRITERING_DMA((u32*)src, firstTransQWC); // First part
+	const GifDmaProgress first = WriteGifDma((u32*)src, firstTransQWC);
 
 	gifch.madr = dmacRegs.rbor.ADDR + (gifch.madr & dmacRegs.rbsr.RMSK);
 	gifch.tadr = dmacRegs.rbor.ADDR + (gifch.tadr & dmacRegs.rbsr.RMSK);
 
-	if (needWrap && transferred == MFIFOUntilEnd)
+	if (needWrap && first.accepted_qwc == MFIFOUntilEnd)
 	{
 		src = (u8*)PSM(dmacRegs.rbor.ADDR);
 		if (src == NULL)
@@ -537,17 +549,14 @@ static __fi bool mfifoGIFrbTransfer()
 
 		// Need to do second transfer to wrap around
 		const uint secondTransQWC = qwc - MFIFOUntilEnd;
-		const u32 transferred2 = WRITERING_DMA((u32*)src, secondTransQWC); // Second part
-
-		gif.mfifocycles += (transferred2 + transferred) * 2;
+		gif.mfifocycles += WriteGifDma((u32*)src, secondTransQWC).cycles;
 	}
-	else
-		gif.mfifocycles += transferred * 2;
+	gif.mfifocycles += first.cycles;
 
 	return true;
 }
 
-static __fi void mfifoGIFchain()
+static PCSX2_FORCE_INLINE void mfifoGIFchain()
 {
 	// Is QWC = 0? if so there is nothing to transfer
 	if (gifch.qwc == 0)
@@ -591,7 +600,7 @@ static __fi void mfifoGIFchain()
 			return;
 		}
 
-		gif.mfifocycles += WRITERING_DMA((u32*)pMem, gifch.qwc) * 2;
+		gif.mfifocycles += WriteGifDma((u32*)pMem, gifch.qwc).cycles;
 	}
 
 	return;

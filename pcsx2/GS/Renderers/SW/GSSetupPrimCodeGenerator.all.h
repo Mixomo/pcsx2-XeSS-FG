@@ -8,13 +8,13 @@
 #include "GS/MultiISA.h"
 
 #if _M_SSE >= 0x501
-	#define SETUP_PRIM_VECTOR_REGISTER Xbyak::Ymm
-	#define SETUP_PRIM_USING_XMM 0
-	#define SETUP_PRIM_USING_YMM 1
+#define SETUP_PRIM_VECTOR_REGISTER Xbyak::Ymm
+#define SETUP_PRIM_USING_XMM 0
+#define SETUP_PRIM_USING_YMM 1
 #else
-	#define SETUP_PRIM_VECTOR_REGISTER Xbyak::Xmm
-	#define SETUP_PRIM_USING_XMM 1
-	#define SETUP_PRIM_USING_YMM 0
+#define SETUP_PRIM_VECTOR_REGISTER Xbyak::Xmm
+#define SETUP_PRIM_USING_XMM 1
+#define SETUP_PRIM_USING_YMM 0
 #endif
 
 MULTI_ISA_UNSHARED_START
@@ -35,7 +35,10 @@ class GSSetupPrimCodeGenerator : public GSNewCodeGenerator
 	GSScanlineSelector m_sel;
 	bool many_regs;
 
-	struct {u32 z:1, f:1, t:1, c:1;} m_en;
+	struct
+	{
+		u32 z : 1, f : 1, t : 1, c : 1;
+	} m_en;
 
 	const XYm xym0{0}, xym1{1}, xym2{2}, xym3{3}, xym4{4}, xym5{5}, xym6{6}, xym7{7}, xym8{8}, xym9{9}, xym10{10}, xym11{11}, xym12{12}, xym13{13}, xym14{14}, xym15{15};
 	const AddressReg _64_vertex, _index, _dscan, _m_local, t1;

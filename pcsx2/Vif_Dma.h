@@ -6,17 +6,20 @@
 #include "Vif.h"
 #include "Vif_Unpack.h"
 
-struct vifCode {
-   u32 addr;
-   u32 size;
-   u32 cmd;
-   u16 wl;
-   u16 cl;
+struct vifCode
+{
+	u32 addr;
+	u32 size;
+	u32 cmd;
+	u16 wl;
+	u16 cl;
 };
 
-union tBITBLTBUF {
+union tBITBLTBUF
+{
 	u64 _u64;
-	struct {
+	struct
+	{
 		u32 SBP : 14;
 		u32 _pad14 : 2;
 		u32 SBW : 6;
@@ -32,19 +35,21 @@ union tBITBLTBUF {
 	};
 };
 
-union tTRXPOS {
+union tTRXPOS
+{
 	u64 _u64;
-	struct {
+	struct
+	{
 		u32 SSAX : 11;
-		u32 _PAD1 : 5;
+		u32 pad1 : 5;
 		u32 SSAY : 11;
-		u32 _PAD2 : 5;
+		u32 pad2 : 5;
 		u32 DSAX : 11;
-		u32 _PAD3 : 5;
+		u32 pad3 : 5;
 		u32 DSAY : 11;
 		u32 DIRY : 1;
 		u32 DIRX : 1;
-		u32 _PAD4 : 3;
+		u32 pad4 : 3;
 	};
 };
 
@@ -60,24 +65,27 @@ union tTRXREG
 	};
 };
 
-struct tVIF_CTRL {
-   bool enabled;
-   u32 value;
+struct tVIF_CTRL
+{
+	bool enabled;
+	u32 value;
 };
 
 // NOTE, if debugging vif stalls, use sega classics, spyro, gt4, and taito
-struct vifStruct {
+struct vifStruct
+{
 	alignas(16) u128 MaskRow;
 	alignas(16) u128 MaskCol;
 
-	struct { // These must be together for MTVU
+	struct
+	{ // These must be together for MTVU
 		vifCode tag;
 		int cmd;
 		int pass;
 		int cl;
-		u8  usn;
+		u8 usn;
 		u8 start_aligned;
-		u8  StructEnd; // Address of this is used to calculate end of struct
+		u8 StructEnd; // Address of this is used to calculate end of struct
 	};
 
 	int irq;
@@ -94,25 +102,25 @@ struct vifStruct {
 		struct
 		{
 			tBITBLTBUF BITBLTBUF;
-			tTRXPOS    TRXPOS;
-			tTRXREG    TRXREG;
+			tTRXPOS TRXPOS;
+			tTRXREG TRXREG;
 		};
 		u64 transfer_registers[3];
 	};
 
-	u32        GSLastDownloadSize;
+	u32 GSLastDownloadSize;
 
-	tVIF_CTRL  irqoffset; // 32bit offset where next vif code is
+	tVIF_CTRL irqoffset; // 32bit offset where next vif code is
 	u32 vifpacketsize;
-	u8  inprogress;
-	u8  dmamode;
+	u8 inprogress;
+	u8 dmamode;
 
 	bool queued_program;
 	u32 queued_pc;
 	bool queued_gif_wait;
 };
 
-alignas(16) extern vifStruct  vif0, vif1;
+alignas(16) extern vifStruct vif0, vif1;
 
 _vifT extern u32 vifRead32(u32 mem);
 _vifT extern bool vifWrite32(u32 mem, u32 value);
@@ -124,17 +132,17 @@ extern void vif1Interrupt();
 extern void vif1VUFinish();
 extern void vif1Reset();
 
-typedef int FnType_VifCmdHandler(int pass, const u32 *data);
+typedef int FnType_VifCmdHandler(int pass, const u32* data);
 typedef FnType_VifCmdHandler* Fnptr_VifCmdHandler;
 
 alignas(16) extern const Fnptr_VifCmdHandler vifCmdHandler[2][128];
 
-__fi static int _limit(int a, int max)
+PCSX2_FORCE_INLINE static int vifLimit(int a, int max)
 {
 	return ((a > max) ? max : a);
 }
 
-enum VifModes
+enum VifModes : u8
 {
 	VIF_NORMAL_TO_MEM_MODE = 0,
 	VIF_NORMAL_FROM_MEM_MODE = 1,

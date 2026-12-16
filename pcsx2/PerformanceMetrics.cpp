@@ -188,11 +188,11 @@ namespace PerformanceMetrics
 		s_maximum_frame_time = std::exchange(s_maximum_frame_time_accumulator, 0.0f);
 		s_fps = static_cast<float>(s_frames_since_last_update) / time;
 		s_avg_vps.UpdateAvgFPS(s_fps);
-		s_average_gpu_time = s_accumulated_gpu_time / static_cast<float>(s_unskipped_frames_since_last_update);
+		const float interval_gpu_ms = std::exchange(s_accumulated_gpu_time, 0.0f);
+		s_average_gpu_time = interval_gpu_ms / static_cast<float>(s_unskipped_frames_since_last_update);
 		s_average_gpu_vs_invocations = static_cast<double>(s_accumulated_gpu_vs_invocations) / static_cast<double>(s_unskipped_frames_since_last_update);
 		s_average_gpu_ps_invocations = static_cast<double>(s_accumulated_gpu_ps_invocations) / static_cast<double>(s_unskipped_frames_since_last_update);
-		s_gpu_usage = s_accumulated_gpu_time / (time * 10.0f);
-		s_accumulated_gpu_time = 0.0f;
+		s_gpu_usage = interval_gpu_ms / (time * 10.0f);
 		s_accumulated_gpu_vs_invocations = 0;
 		s_accumulated_gpu_ps_invocations = 0;
 
@@ -270,10 +270,11 @@ namespace PerformanceMetrics
 				metrics.gs_thread_usage += Transform(s_gs_thread_usage);
 				metrics.gs_thread_time += Transform(s_gs_thread_time);
 				metrics.gpu_time += Transform(s_average_gpu_time);
-				;
 				metrics.gpu_usage += Transform(s_gpu_usage);
 			};
 
+			s_saved_metrics.total_gpu_ms += interval_gpu_ms;
+			s_saved_metrics.rendered_frames += s_unskipped_frames_since_last_update;
 			UpdateSavedMetrics(s_saved_metrics, false);
 			UpdateSavedMetrics(s_saved_metrics_std, true);
 
@@ -496,6 +497,15 @@ namespace PerformanceMetrics
 
 			Console.WriteLnFmt("@HWSTAT@ Frames: {} ({} samples)", metrics.frames, metrics.num_samples);
 			Console.WriteLnFmt("@HWSTAT@ Time: {:.3f} sec", metrics.time);
+			Console.WriteLnFmt("@HWSTAT@ Total GPU time: {:.3f} ms over {} rendered frames", metrics.total_gpu_ms, metrics.rendered_frames);
+			if (metrics.rendered_frames > 0)
+			{
+				Console.WriteLnFmt("@HWSTAT@ GPU time per rendered frame: {:.3f} ms", metrics.total_gpu_ms / static_cast<double>(metrics.rendered_frames));
+			}
+			if (metrics.time > 0.0f)
+			{
+				Console.WriteLnFmt("@HWSTAT@ GPU share of elapsed time: {:.3f} %", metrics.total_gpu_ms / (metrics.time * 10.0));
+			}
 			Console.WriteLnFmt("@HWSTAT@ FPS: {:.3f} ± {:.3f} ({:.3f} ± {:.3f} internal)", metrics.fps, metrics_std.fps, metrics.internal_fps, metrics_std.internal_fps);
 			Console.WriteLnFmt("@HWSTAT@ Minimum Frame Time: {:.3f} ms ({:.3f} FPS)", GetMinimumFrameTime(), 1000.0f / GetMinimumFrameTime());
 			Console.WriteLnFmt("@HWSTAT@ Average Frame Time: {:.3f} ms ({:.3f} FPS)", GetAverageFrameTime(), 1000.0f / GetAverageFrameTime());

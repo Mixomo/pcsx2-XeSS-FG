@@ -7,7 +7,7 @@
 #include "Debugger/SymbolTree/SymbolTreeModel.h"
 #include "Debugger/SymbolTree/TypeString.h"
 
-#include "common/StringUtil.h"
+#include "common/Console.h"
 
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -33,7 +33,7 @@ QWidget* SymbolTreeValueDelegate::createEditor(QWidget* parent, const QStyleOpti
 
 	const SymbolTreeDisplayOptions& display_options = tree_model->displayOptions();
 
-	SymbolTreeNode* node = tree_model->nodeFromIndex(index);
+	const SymbolTreeNode* node = tree_model->nodeFromIndex(index);
 	if (!node || !node->type.valid())
 		return nullptr;
 
@@ -44,14 +44,15 @@ QWidget* SymbolTreeValueDelegate::createEditor(QWidget* parent, const QStyleOpti
 			return;
 
 		const ccc::ast::Node& physical_type = *logical_type->physical_type(database).first;
-		QVariant value = node->readValueAsVariant(physical_type, m_cpu, database);
+		const QVariant value = node->readValueAsVariant(physical_type, m_cpu, database);
 
 		switch (physical_type.descriptor)
 		{
 			case ccc::ast::ARRAY:
 			{
 				const ccc::ast::Array& array = physical_type.as<ccc::ast::Array>();
-				const ccc::ast::Node& element_type = *array.element_type->physical_type(database).first;;
+				const ccc::ast::Node& element_type = *array.element_type->physical_type(database).first;
+				;
 
 				if (array.element_count > 0 &&
 					element_type.name == "char" &&
@@ -136,7 +137,7 @@ QWidget* SymbolTreeValueDelegate::createEditor(QWidget* parent, const QStyleOpti
 
 				for (size_t i = 0; i < enumeration.constants.size(); i++)
 				{
-					QString text = QString::fromStdString(enumeration.constants[i].second);
+					const QString text = QString::fromStdString(enumeration.constants[i].second);
 					combo_box->addItem(text, enumeration.constants[i].first);
 					if (enumeration.constants[i].first == value.toInt())
 					{
@@ -151,7 +152,7 @@ QWidget* SymbolTreeValueDelegate::createEditor(QWidget* parent, const QStyleOpti
 					// add an extra item to the combo box representing the
 					// current value so that the first named constant isn't
 					// written back to VM memory accidentally.
-					QString text = display_options.signedIntegerToString(value.toInt(), 32);
+					const QString text = display_options.signedIntegerToString(value.toInt(), {.bits = 32});
 					combo_box->insertItem(0, text, value.toInt());
 					combo_box->setCurrentIndex(0);
 				}
@@ -191,10 +192,12 @@ void SymbolTreeValueDelegate::setModelData(QWidget* editor, QAbstractItemModel* 
 		return;
 
 	const SymbolTreeModel* tree_model = qobject_cast<const SymbolTreeModel*>(index.model());
+	if (!tree_model)
+		return;
 	if (!model)
 		return;
 
-	SymbolTreeNode* node = tree_model->nodeFromIndex(index);
+	const SymbolTreeNode* node = tree_model->nodeFromIndex(index);
 	if (!node || !node->type.valid())
 		return;
 
@@ -213,7 +216,7 @@ void SymbolTreeValueDelegate::setModelData(QWidget* editor, QAbstractItemModel* 
 				const ccc::ast::Array& array = physical_type.as<ccc::ast::Array>();
 				const ccc::ast::Node& element_type = *array.element_type->physical_type(database).first;
 
-				QLineEdit* line_edit = qobject_cast<QLineEdit*>(editor);
+				const QLineEdit* line_edit = qobject_cast<const QLineEdit*>(editor);
 
 				if (array.element_count > 0 &&
 					element_type.name == "char" &&
@@ -237,8 +240,12 @@ void SymbolTreeValueDelegate::setModelData(QWidget* editor, QAbstractItemModel* 
 					case ccc::ast::BuiltInClass::UNSIGNED_32:
 					case ccc::ast::BuiltInClass::UNSIGNED_64:
 					{
-						auto line_edit = qobject_cast<SymbolTreeIntegerLineEdit*>(editor);
-						Q_ASSERT(line_edit);
+						SymbolTreeIntegerLineEdit* const line_edit = qobject_cast<SymbolTreeIntegerLineEdit*>(editor);
+						if (!line_edit)
+						{
+							Console.Error("Symbol tree editor received an incompatible widget or model.");
+							return;
+						}
 
 						std::optional<u64> i = line_edit->unsignedValue();
 						if (i.has_value())
@@ -251,8 +258,12 @@ void SymbolTreeValueDelegate::setModelData(QWidget* editor, QAbstractItemModel* 
 					case ccc::ast::BuiltInClass::SIGNED_32:
 					case ccc::ast::BuiltInClass::SIGNED_64:
 					{
-						auto line_edit = qobject_cast<SymbolTreeIntegerLineEdit*>(editor);
-						Q_ASSERT(line_edit);
+						SymbolTreeIntegerLineEdit* const line_edit = qobject_cast<SymbolTreeIntegerLineEdit*>(editor);
+						if (!line_edit)
+						{
+							Console.Error("Symbol tree editor received an incompatible widget or model.");
+							return;
+						}
 
 						std::optional<s64> i = line_edit->signedValue();
 						if (i.has_value())
@@ -262,18 +273,27 @@ void SymbolTreeValueDelegate::setModelData(QWidget* editor, QAbstractItemModel* 
 					}
 					case ccc::ast::BuiltInClass::BOOL_8:
 					{
-						QCheckBox* check_box = qobject_cast<QCheckBox*>(editor);
+						const QCheckBox* check_box = qobject_cast<const QCheckBox*>(editor);
+						if (!check_box)
+						{
+							Console.Error("Symbol tree editor received an incompatible widget or model.");
+							return;
+						}
 						value = check_box->isChecked();
 
 						break;
 					}
 					case ccc::ast::BuiltInClass::FLOAT_32:
 					{
-						QLineEdit* line_edit = qobject_cast<QLineEdit*>(editor);
-						Q_ASSERT(line_edit);
+						const QLineEdit* line_edit = qobject_cast<const QLineEdit*>(editor);
+						if (!line_edit)
+						{
+							Console.Error("Symbol tree editor received an incompatible widget or model.");
+							return;
+						}
 
-						bool ok;
-						float f = line_edit->text().toFloat(&ok);
+						bool ok = false;
+						const float f = line_edit->text().toFloat(&ok);
 						if (ok)
 							value = f;
 
@@ -281,11 +301,15 @@ void SymbolTreeValueDelegate::setModelData(QWidget* editor, QAbstractItemModel* 
 					}
 					case ccc::ast::BuiltInClass::FLOAT_64:
 					{
-						QLineEdit* line_edit = qobject_cast<QLineEdit*>(editor);
-						Q_ASSERT(line_edit);
+						const QLineEdit* line_edit = qobject_cast<const QLineEdit*>(editor);
+						if (!line_edit)
+						{
+							Console.Error("Symbol tree editor received an incompatible widget or model.");
+							return;
+						}
 
-						bool ok;
-						double d = line_edit->text().toDouble(&ok);
+						bool ok = false;
+						const double d = line_edit->text().toDouble(&ok);
 						if (ok)
 							value = d;
 
@@ -299,8 +323,12 @@ void SymbolTreeValueDelegate::setModelData(QWidget* editor, QAbstractItemModel* 
 			}
 			case ccc::ast::ENUM:
 			{
-				QComboBox* combo_box = qobject_cast<QComboBox*>(editor);
-				Q_ASSERT(combo_box);
+				const QComboBox* combo_box = qobject_cast<const QComboBox*>(editor);
+				if (!combo_box)
+				{
+					Console.Error("Symbol tree editor received an incompatible widget or model.");
+					return;
+				}
 
 				value = combo_box->currentData().toInt();
 
@@ -309,11 +337,15 @@ void SymbolTreeValueDelegate::setModelData(QWidget* editor, QAbstractItemModel* 
 			case ccc::ast::POINTER_OR_REFERENCE:
 			case ccc::ast::POINTER_TO_DATA_MEMBER:
 			{
-				QLineEdit* line_edit = qobject_cast<QLineEdit*>(editor);
-				Q_ASSERT(line_edit);
+				const QLineEdit* line_edit = qobject_cast<const QLineEdit*>(editor);
+				if (!line_edit)
+				{
+					Console.Error("Symbol tree editor received an incompatible widget or model.");
+					return;
+				}
 
-				bool ok;
-				qulonglong address = line_edit->text().toUInt(&ok, 16);
+				bool ok = false;
+				const qulonglong address = line_edit->text().toUInt(&ok, 16);
 				if (ok)
 					value = address;
 
@@ -364,7 +396,7 @@ QWidget* SymbolTreeLocationDelegate::createEditor(QWidget* parent, const QStyleO
 	if (!model)
 		return nullptr;
 
-	SymbolTreeNode* node = model->nodeFromIndex(index);
+	const SymbolTreeNode* node = model->nodeFromIndex(index);
 	if (!node || !node->symbol.valid() || !node->symbol.is_flag_set(ccc::WITH_ADDRESS_MAP))
 		return nullptr;
 
@@ -383,12 +415,16 @@ void SymbolTreeLocationDelegate::setEditorData(QWidget* editor, const QModelInde
 	if (!model)
 		return;
 
-	SymbolTreeNode* node = model->nodeFromIndex(index);
+	const SymbolTreeNode* node = model->nodeFromIndex(index);
 	if (!node || !node->symbol.valid())
 		return;
 
 	QLineEdit* line_edit = qobject_cast<QLineEdit*>(editor);
-	Q_ASSERT(line_edit);
+	if (!line_edit)
+	{
+		Console.Error("Symbol tree editor received an incompatible widget or model.");
+		return;
+	}
 
 	m_cpu.GetSymbolGuardian().Read([&](const ccc::SymbolDatabase& database) {
 		const ccc::Symbol* symbol = node->symbol.lookup_symbol(database);
@@ -412,13 +448,27 @@ void SymbolTreeLocationDelegate::setModelData(QWidget* editor, QAbstractItemMode
 	if (!node || !node->symbol.valid() || !node->symbol.is_flag_set(ccc::WITH_ADDRESS_MAP))
 		return;
 
-	QLineEdit* line_edit = qobject_cast<QLineEdit*>(editor);
-	Q_ASSERT(line_edit);
+	const QLineEdit* line_edit = qobject_cast<const QLineEdit*>(editor);
+	if (!line_edit)
+	{
+		Console.Error("Symbol tree editor received an incompatible widget or model.");
+		return;
+	}
 
 	SymbolTreeModel* symbol_tree_model = qobject_cast<SymbolTreeModel*>(model);
-	Q_ASSERT(symbol_tree_model);
+	if (!symbol_tree_model)
+	{
+		Console.Error("Symbol tree editor received an incompatible widget or model.");
+		return;
+	}
 
-	bool ok;
+	if (m_alignment == 0)
+	{
+		Console.Error("Symbol tree location editor has zero alignment.");
+		return;
+	}
+
+	bool ok = false;
 	u32 address = line_edit->text().toUInt(&ok, 16);
 	if (!ok)
 		return;
@@ -457,7 +507,7 @@ QWidget* SymbolTreeTypeDelegate::createEditor(QWidget* parent, const QStyleOptio
 	if (!tree_model)
 		return nullptr;
 
-	SymbolTreeNode* node = tree_model->nodeFromIndex(index);
+	const SymbolTreeNode* node = tree_model->nodeFromIndex(index);
 	if (!node || !node->symbol.valid())
 		return nullptr;
 
@@ -473,12 +523,16 @@ void SymbolTreeTypeDelegate::setEditorData(QWidget* editor, const QModelIndex& i
 	if (!tree_model)
 		return;
 
-	SymbolTreeNode* node = tree_model->nodeFromIndex(index);
+	const SymbolTreeNode* node = tree_model->nodeFromIndex(index);
 	if (!node || !node->symbol.valid())
 		return;
 
 	QLineEdit* line_edit = qobject_cast<QLineEdit*>(editor);
-	Q_ASSERT(line_edit);
+	if (!line_edit)
+	{
+		Console.Error("Symbol tree editor received an incompatible widget or model.");
+		return;
+	}
 
 	m_cpu.GetSymbolGuardian().Read([&](const ccc::SymbolDatabase& database) {
 		const ccc::Symbol* symbol = node->symbol.lookup_symbol(database);
@@ -502,11 +556,19 @@ void SymbolTreeTypeDelegate::setModelData(QWidget* editor, QAbstractItemModel* m
 	if (!node || !node->symbol.valid())
 		return;
 
-	QLineEdit* line_edit = qobject_cast<QLineEdit*>(editor);
-	Q_ASSERT(line_edit);
+	const QLineEdit* line_edit = qobject_cast<const QLineEdit*>(editor);
+	if (!line_edit)
+	{
+		Console.Error("Symbol tree editor received an incompatible widget or model.");
+		return;
+	}
 
 	SymbolTreeModel* symbol_tree_model = qobject_cast<SymbolTreeModel*>(model);
-	Q_ASSERT(symbol_tree_model);
+	if (!symbol_tree_model)
+	{
+		Console.Error("Symbol tree editor received an incompatible widget or model.");
+		return;
+	}
 
 	QString error_message;
 	m_cpu.GetSymbolGuardian().ReadWrite([&](ccc::SymbolDatabase& database) {
@@ -551,7 +613,7 @@ std::optional<u64> SymbolTreeIntegerLineEdit::unsignedValue()
 
 void SymbolTreeIntegerLineEdit::setUnsignedValue(u64 value)
 {
-	setText(m_display_options.unsignedIntegerToString(value, m_size_bits));
+	setText(m_display_options.unsignedIntegerToString(value, {.bits = static_cast<u32>(m_size_bits)}));
 }
 
 std::optional<s64> SymbolTreeIntegerLineEdit::signedValue()
@@ -561,7 +623,7 @@ std::optional<s64> SymbolTreeIntegerLineEdit::signedValue()
 
 void SymbolTreeIntegerLineEdit::setSignedValue(s64 value)
 {
-	setText(m_display_options.signedIntegerToString(value, m_size_bits));
+	setText(m_display_options.signedIntegerToString(value, {.bits = static_cast<u32>(m_size_bits)}));
 }
 
-#include "moc_SymbolTreeDelegates.cpp"
+#include "moc_SymbolTreeDelegates.cpp" // NOLINT(bugprone-suspicious-include): Qt requires the generated meta-object definitions.

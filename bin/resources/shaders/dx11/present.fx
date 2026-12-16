@@ -182,7 +182,7 @@ float3 Fetch(float2 pos, float2 off)
 	}
 	else
 	{
-		return ToLinear(Texture.Sample(TextureSampler, pos.xy).rgb);
+		return ToLinear(Texture.Sample(TextureSampler, lerp(u_source_rect.xy, u_source_rect.zw, pos)).rgb);
 	}
 }
 
@@ -415,9 +415,8 @@ float4 LottesCRTPass(float4 fragcoord)
 {
 	float4 color;
 	fragcoord -= u_target_rect;
-	float2 inSize = u_target_resolution - (2 * u_target_rect.xy);
 
-	float2 pos = Warp(fragcoord.xy / inSize);
+	float2 pos = Warp(fragcoord.xy / u_target_size);
 	color.rgb = Tri(pos);
 	color.rgb += Bloom(pos) * BloomAmount;
 #if UseShadowMask
@@ -460,21 +459,25 @@ PS_OUTPUT ps_automagical_supersampling(PS_INPUT input)
 {
 	PS_OUTPUT output;
 
-	float2 ratio = (u_source_size / u_target_size) * 0.5;
-	float2 steps = floor(ratio);
-	float3 col = sample_c(input.t).rgb;
-	float div = 1;
-
-	for (float y = 0; y < steps.y; y++)
+	float2 scale = u_source_size / u_target_size;
+	if (u_source_size.x < 2.0 * u_target_size.x && u_source_size.y < 2.0 * u_target_size.y)
 	{
-		for (float x = 0; x < steps.x; x++)
-		{
-			float2 offset = float2(x,y) - ratio * 0.5;
-			col += sample_c(input.t + offset * u_rcp_source_resolution * 2.0).rgb;
-			div++;
-		}
+		output.c = float4(sample_c(input.t).rgb, 1.0);
+		return output;
 	}
 
-	output.c = float4(col / div, 1);
+	// Keep one sample on axes below 2:1 and cover each downsampled axis independently.
+	float2 taps = max(floor(scale * 0.5), 1.0 + step(2.0 * u_target_size, u_source_size));
+	float2 spacing = (scale / taps) * u_rcp_source_resolution;
+	float3 color = float3(0.0, 0.0, 0.0);
+	for (int y = 0; y < int(taps.y); y++)
+	{
+		for (int x = 0; x < int(taps.x); x++)
+		{
+			float2 offset = (float2(x, y) + 0.5) - taps * 0.5;
+			color += sample_c(input.t + offset * spacing).rgb;
+		}
+	}
+	output.c = float4(color / (taps.x * taps.y), 1.0);
 	return output;
 }

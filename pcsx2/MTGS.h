@@ -20,7 +20,7 @@ namespace MTGS
 {
 	using AsyncCallType = std::function<void()>;
 
-	enum class Command : u32
+	enum class Command : u8
 	{
 		GIFPath1,
 		GIFPath2,
@@ -87,7 +87,7 @@ namespace MTGS
 	static const uint RingBufferSizeFactor = 19;
 
 	// size of the ringbuffer in simd128's.
-	static const uint RingBufferSize = 1 << RingBufferSizeFactor;
+	static const uint RingBufferSize = 1u << RingBufferSizeFactor;
 
 	// Mask to apply to ring buffer indices to wrap the pointer from end to
 	// start (the wrapping is what makes it a ringbuffer, yo!)

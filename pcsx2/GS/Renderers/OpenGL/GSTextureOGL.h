@@ -6,20 +6,34 @@
 #include "GS/Renderers/Common/GSTexture.h"
 
 #include "glad/gl.h"
+#include <optional>
+
+class GLStreamBuffer;
 
 class GSTextureOGL final : public GSTexture
 {
 private:
 	GLuint m_texture_id = 0; // the texture id
 
-	// Avoid alignment constrain
-	//GSVector4i m_r;
-	int m_r_x = 0;
-	int m_r_y = 0;
-	int m_r_w = 0;
-	int m_r_h = 0;
-	int m_layer = 0;
-	u32 m_map_offset = 0;
+	struct UploadLayout
+	{
+		GSVector4i rect;
+		u32 pitch;
+		u32 size;
+		u32 row_bytes;
+		u32 rows;
+		u32 block_size;
+		u32 unit_bytes;
+	};
+	struct UploadMapping
+	{
+		UploadLayout layout;
+		GLStreamBuffer* buffer;
+		u32 offset;
+		int layer;
+	};
+	std::optional<UploadMapping> m_upload_mapping;
+	bool GetUploadLayout(const GSVector4i* rect, int layer, UploadLayout& layout) const;
 
 	// internal opengl format/type/alignment
 	GLenum m_gl_format = 0;
@@ -31,10 +45,10 @@ public:
 	explicit GSTextureOGL(Usage usage, int width, int height, int levels, Format format);
 	~GSTextureOGL() override;
 
-	__fi GLenum GetIntFormat() const { return m_int_format; }
-	__fi GLenum GetIntType() const { return m_int_type; }
-	__fi u32 GetIntShift() const { return m_int_shift; }
-	__fi u32 GetGLFormat() const { return m_gl_format; }
+	PCSX2_FORCE_INLINE GLenum GetIntFormat() const { return m_int_format; }
+	PCSX2_FORCE_INLINE GLenum GetIntType() const { return m_int_type; }
+	PCSX2_FORCE_INLINE u32 GetIntShift() const { return m_int_shift; }
+	PCSX2_FORCE_INLINE u32 GetGLFormat() const { return m_gl_format; }
 
 	void* GetNativeHandle() const override;
 
@@ -56,8 +70,8 @@ public:
 		return (m_int_type == GL_UNSIGNED_BYTE || m_int_type == GL_UNSIGNED_SHORT || m_int_type == GL_UNSIGNED_INT);
 	}
 
-	__fi u32 GetID() { return m_texture_id; }
-	__fi u32 GetGLFormat() { return m_gl_format; }
+	PCSX2_FORCE_INLINE u32 GetID() { return m_texture_id; }
+	PCSX2_FORCE_INLINE u32 GetGLFormat() { return m_gl_format; }
 };
 
 class GSDownloadTextureOGL final : public GSDownloadTexture
@@ -80,6 +94,13 @@ public:
 
 private:
 	GSDownloadTextureOGL(u32 width, u32 height, GSTexture::Format format);
+	enum class ReadbackState : u8
+	{
+		Unavailable,
+		Pending,
+		Ready
+	};
+	ReadbackState m_readback_state = ReadbackState::Unavailable;
 
 	GLuint m_buffer_id = 0;
 	u32 m_buffer_size = 0;

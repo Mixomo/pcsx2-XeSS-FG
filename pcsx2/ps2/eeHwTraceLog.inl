@@ -8,28 +8,36 @@
 #define eeAddrInRange(name, addr) \
 	(addr >= EEMemoryMap::name##_Start && addr < EEMemoryMap::name##_End)
 
-static __ri bool _eelog_enabled( u32 addr )
+static PCSX2_RELEASE_INLINE bool _eelog_enabled(u32 addr)
 {
 	// Selective enable/disable ability for specific register maps
-	if (eeAddrInRange(RCNT0, addr)) return false;
-	if (eeAddrInRange(RCNT1, addr)) return true;
-	if (eeAddrInRange(RCNT2, addr)) return true;
-	if (eeAddrInRange(RCNT3, addr)) return true;
+	if (eeAddrInRange(RCNT0, addr))
+		return false;
+	if (eeAddrInRange(RCNT1, addr))
+		return true;
+	if (eeAddrInRange(RCNT2, addr))
+		return true;
+	if (eeAddrInRange(RCNT3, addr))
+		return true;
 
-	if (eeAddrInRange(SBUS, addr)) return false;
+	if (eeAddrInRange(SBUS, addr))
+		return false;
 
 	// INTC!
-	if (addr == INTC_STAT || addr == INTC_MASK) return false;
+	if (addr == INTC_STAT || addr == INTC_MASK)
+		return false;
 
 	return true;
 }
 
-template< typename T>
-static __ri const char* _eelog_GetHwName( u32 addr, T val )
+template <typename T>
+static PCSX2_RELEASE_INLINE const char* _eelog_GetHwName(u32 addr, T val)
 {
-#define EasyCase(label) case label: return #label
+#define EasyCase(label) \
+	case label: \
+		return #label
 
-	switch( addr )
+	switch (addr)
 	{
 		//  Counters!
 		EasyCase(RCNT0_COUNT);
@@ -214,7 +222,8 @@ static __ri const char* _eelog_GetHwName( u32 addr, T val )
 	}
 
 #define EasyZone(zone) \
-	if ((addr >= EEMemoryMap::zone##_Start) && (addr < EEMemoryMap::zone##_End)) return #zone
+	if ((addr >= EEMemoryMap::zone##_Start) && (addr < EEMemoryMap::zone##_End)) \
+	return #zone
 
 #define EasyZoneR(zone) \
 	EasyZone(zone) "_reserved"
@@ -222,9 +231,11 @@ static __ri const char* _eelog_GetHwName( u32 addr, T val )
 	// Nothing discovered/handled : Check for "zoned" registers -- registers mirrored
 	// across large sections of memory (FIFOs mainly).
 
-	EasyZone(VIF0_FIFO);	EasyZone(VIF1_FIFO);	EasyZone(GIF_FIFO);
+	EasyZone(VIF0_FIFO);
+	EasyZone(VIF1_FIFO);
+	EasyZone(GIF_FIFO);
 
-	if( (addr >= EEMemoryMap::IPU_FIFO_Start) && (addr < EEMemoryMap::IPU_FIFO_End) )
+	if ((addr >= EEMemoryMap::IPU_FIFO_Start) && (addr < EEMemoryMap::IPU_FIFO_End))
 	{
 		return (addr & 0x10) ? "IPUin_FIFO" : "IPUout_FIFO";
 	}
@@ -233,31 +244,47 @@ static __ri const char* _eelog_GetHwName( u32 addr, T val )
 	// return 0 when read.  To assist in having useful logs, we determine the general
 	// "zone" of the register address and return the zone name in the unknown string.
 
-	EasyZoneR(RCNT0);	EasyZoneR(RCNT1);
-	EasyZoneR(RCNT2);	EasyZoneR(RCNT3);
+	EasyZoneR(RCNT0);
+	EasyZoneR(RCNT1);
+	EasyZoneR(RCNT2);
+	EasyZoneR(RCNT3);
 
-	EasyZoneR(IPU);		EasyZoneR(GIF);
-	EasyZoneR(VIF0);	EasyZoneR(VIF1);
-	EasyZoneR(VIF0dma);	EasyZoneR(VIF1dma);
-	EasyZoneR(GIFdma);	EasyZoneR(fromIPU);	EasyZoneR(toIPU);
-	EasyZoneR(SIF0dma);	EasyZoneR(SIF1dma);	EasyZoneR(SIF2dma);
-	EasyZoneR(fromSPR);	EasyZoneR(toSPR);
+	EasyZoneR(IPU);
+	EasyZoneR(GIF);
+	EasyZoneR(VIF0);
+	EasyZoneR(VIF1);
+	EasyZoneR(VIF0dma);
+	EasyZoneR(VIF1dma);
+	EasyZoneR(GIFdma);
+	EasyZoneR(fromIPU);
+	EasyZoneR(toIPU);
+	EasyZoneR(SIF0dma);
+	EasyZoneR(SIF1dma);
+	EasyZoneR(SIF2dma);
+	EasyZoneR(fromSPR);
+	EasyZoneR(toSPR);
 
-	EasyZoneR(DMAC);	EasyZoneR(INTC);
-	EasyZoneR(SIO);		EasyZoneR(SBUS);
-	EasyZoneR(MCH);		EasyZoneR(DMACext);
+	EasyZoneR(DMAC);
+	EasyZoneR(INTC);
+	EasyZoneR(SIO);
+	EasyZoneR(SBUS);
+	EasyZoneR(MCH);
+	EasyZoneR(DMACext);
 
 	// If we get this far it's an *unknown* register; plain and simple.
 
 	return NULL; //"Unknown";
 }
 
-template< typename T>
-static __ri void eeHwTraceLog( u32 addr, T val, bool mode )
+template <typename T>
+static PCSX2_RELEASE_INLINE void eeHwTraceLog(u32 addr, T val, bool mode)
 {
-	if (!IsDevBuild) return;
-	if (!EmuConfig.Trace.Enabled) return;
-	if (!_eelog_enabled(addr)) return;
+	if (!IsDevBuild)
+		return;
+	if (!EmuConfig.Trace.Enabled)
+		return;
+	if (!_eelog_enabled(addr))
+		return;
 
 	std::string labelStr(fmt::format("Hw{}{}", mode ? "Read" : "Write", sizeof(T) * 8));
 	std::string valStr;
@@ -285,8 +312,8 @@ static __ri void eeHwTraceLog( u32 addr, T val, bool mode )
 
 	static const char* temp = "%-12s @ 0x%08X/%-16s %s %s";
 
-	if( const char* regname = _eelog_GetHwName<T>( addr, val ) )
-		HW_LOG( temp, labelStr.c_str(), addr, regname, mode ? "->" : "<-", valStr.c_str() );
+	if (const char* regname = _eelog_GetHwName<T>(addr, val))
+		HW_LOG(temp, labelStr.c_str(), addr, regname, mode ? "->" : "<-", valStr.c_str());
 	else
-		UnknownHW_LOG( temp, labelStr.c_str(), addr, "Unknown", mode ? "->" : "<-", valStr.c_str() );
+		UnknownHW_LOG(temp, labelStr.c_str(), addr, "Unknown", mode ? "->" : "<-", valStr.c_str());
 }

@@ -5,6 +5,8 @@
 
 #include "common/Pcsx2Defs.h"
 
+void iopInvalidateDmaRange(u32 offset, u32 bytes);
+
 extern void psxDma2(u32 madr, u32 bcr, u32 chcr);
 extern void psxDma3(u32 madr, u32 bcr, u32 chcr);
 extern void psxDma6(u32 madr, u32 bcr, u32 chcr);

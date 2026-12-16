@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -43,6 +44,7 @@ public:
 		bool vk_ext_full_screen_exclusive : 1;
 		bool vk_ext_line_rasterization : 1;
 		bool vk_swapchain_maintenance1 : 1;
+		bool vk_present_timing : 1;
 		bool vk_swapchain_maintenance1_is_khr : 1;
 		bool vk_khr_driver_properties : 1;
 		bool vk_khr_shader_non_semantic_info : 1;
@@ -52,36 +54,37 @@ public:
 	};
 
 	// Global state accessors
-	__fi VkInstance GetVulkanInstance() const { return m_instance; }
-	__fi VkPhysicalDevice GetPhysicalDevice() const { return m_physical_device; }
-	__fi VkDevice GetDevice() const { return m_device; }
-	__fi VmaAllocator GetAllocator() const { return m_allocator; }
-	__fi u32 GetGraphicsQueueFamilyIndex() const { return m_graphics_queue_family_index; }
-	__fi u32 GetPresentQueueFamilyIndex() const { return m_present_queue_family_index; }
-	__fi const VkPhysicalDeviceProperties& GetDeviceProperties() const { return m_device_properties; }
-	__fi const OptionalExtensions& GetOptionalExtensions() const { return m_optional_extensions; }
+	PCSX2_FORCE_INLINE VkInstance GetVulkanInstance() const { return m_instance; }
+	PCSX2_FORCE_INLINE VkPhysicalDevice GetPhysicalDevice() const { return m_physical_device; }
+	PCSX2_FORCE_INLINE VkDevice GetDevice() const { return m_device; }
+	std::optional<LocalMemoryBudget> GetLocalMemoryBudget() const override;
+	PCSX2_FORCE_INLINE VmaAllocator GetAllocator() const { return m_allocator; }
+	PCSX2_FORCE_INLINE u32 GetGraphicsQueueFamilyIndex() const { return m_graphics_queue_family_index; }
+	PCSX2_FORCE_INLINE u32 GetPresentQueueFamilyIndex() const { return m_present_queue_family_index; }
+	PCSX2_FORCE_INLINE const VkPhysicalDeviceProperties& GetDeviceProperties() const { return m_device_properties; }
+	PCSX2_FORCE_INLINE const OptionalExtensions& GetOptionalExtensions() const { return m_optional_extensions; }
 
 	// The interaction between raster order attachment access and fbfetch is unclear.
-	__fi bool UseFeedbackLoopLayout() const
+	PCSX2_FORCE_INLINE bool UseFeedbackLoopLayout() const
 	{
 		return m_optional_extensions.vk_ext_attachment_feedback_loop_layout && !m_features.framebuffer_fetch;
 	}
 
 	// Helpers for getting constants
-	__fi u32 GetBufferCopyOffsetAlignment() const
+	PCSX2_FORCE_INLINE u32 GetBufferCopyOffsetAlignment() const
 	{
 		return static_cast<u32>(m_device_properties.limits.optimalBufferCopyOffsetAlignment);
 	}
-	__fi u32 GetBufferCopyRowPitchAlignment() const
+	PCSX2_FORCE_INLINE u32 GetBufferCopyRowPitchAlignment() const
 	{
 		return static_cast<u32>(m_device_properties.limits.optimalBufferCopyRowPitchAlignment);
 	}
 
 	/// Returns true if running on an NVIDIA GPU.
-	__fi bool IsDeviceNVIDIA() const { return (m_device_properties.vendorID == 0x10DE); }
+	PCSX2_FORCE_INLINE bool IsDeviceNVIDIA() const { return (m_device_properties.vendorID == 0x10DE); }
 
 	/// Returns true if running on an AMD GPU.
-	__fi bool IsDeviceAMD() const { return (m_device_properties.vendorID == 0x1002); }
+	PCSX2_FORCE_INLINE bool IsDeviceAMD() const { return (m_device_properties.vendorID == 0x1002); }
 
 	// Creates a simple render pass.
 	VkRenderPass GetRenderPass(
@@ -101,8 +104,8 @@ public:
 
 	// These command buffers are allocated per-frame. They are valid until the command buffer
 	// is submitted, after that you should call these functions again.
-	__fi VkCommandBuffer GetCurrentCommandBuffer() const { return m_current_command_buffer; }
-	__fi VKStreamBuffer& GetTextureUploadBuffer() { return m_texture_stream_buffer; }
+	PCSX2_FORCE_INLINE VkCommandBuffer GetCurrentCommandBuffer() const { return m_current_command_buffer; }
+	PCSX2_FORCE_INLINE VKStreamBuffer& GetTextureUploadBuffer() { return m_texture_stream_buffer; }
 	VkCommandBuffer GetCurrentInitCommandBuffer();
 
 	/// Allocates a descriptor set from the pool reserved for the current frame.
@@ -113,7 +116,7 @@ public:
 
 	// Gets the fence that will be signaled when the currently executing command buffer is
 	// queued and executed. Do not wait for this fence before the buffer is executed.
-	__fi VkFence GetCurrentCommandBufferFence() const { return m_frame_resources[m_current_frame].fence; }
+	PCSX2_FORCE_INLINE VkFence GetCurrentCommandBufferFence() const { return m_frame_resources[m_current_frame].fence; }
 
 	// Fence "counters" are used to track which commands have been completed by the GPU.
 	// If the last completed fence counter is greater or equal to N, it means that the work
@@ -163,7 +166,7 @@ private:
 	// Allocates a temporary CPU staging buffer, fires the callback with it to populate, then copies to a GPU buffer.
 	bool AllocatePreinitializedGPUBuffer(u32 size, VkBuffer* gpu_buffer, VmaAllocation* gpu_allocation,
 		VkBufferUsageFlags gpu_usage, const std::function<void(void*)>& fill_callback);
-	
+
 	// Helper function for uploading indices.
 	void UploadIndices(VKStreamBuffer& buffer, const void* index, size_t count);
 
@@ -230,7 +233,7 @@ private:
 		std::array<VkCommandBuffer, 2> command_buffers{VK_NULL_HANDLE, VK_NULL_HANDLE};
 		VkFence fence = VK_NULL_HANDLE;
 		u64 fence_counter = 0;
-		s32 spin_id = -1;
+		std::optional<ReadbackSpinManager::DrawId> spin_id;
 		u32 submit_timestamp = 0;
 		bool init_buffer_used = false;
 		bool needs_fence_wait = false;
@@ -315,6 +318,7 @@ private:
 
 	u32 m_max_framebuffer_width = 0;
 	u32 m_max_framebuffer_height = 0;
+
 public:
 	enum class ResourceType
 	{
@@ -350,6 +354,8 @@ public:
 				u32 rt : 1;
 				u32 ds_as_rt : 1;
 				u32 ds : 1;
+				// fg-exp: kept before the u8 enum field so MSVC packs it in the same u32 unit.
+				u32 independent_color_source : 1;
 				FeedbackLoopFlags feedback_loop_flags : 3;
 			};
 
@@ -362,10 +368,10 @@ public:
 		GSHWDrawConfig::ColorMaskSelector cms;
 		u8 pad;
 
-		__fi bool operator==(const PipelineSelector& p) const { return BitEqual(*this, p); }
-		__fi bool operator!=(const PipelineSelector& p) const { return !BitEqual(*this, p); }
+		PCSX2_FORCE_INLINE bool operator==(const PipelineSelector& p) const { return BitEqual(*this, p); }
+		PCSX2_FORCE_INLINE bool operator!=(const PipelineSelector& p) const { return !BitEqual(*this, p); }
 
-		__fi PipelineSelector() { std::memset(this, 0, sizeof(*this)); }
+		PCSX2_FORCE_INLINE PipelineSelector() { std::memset(this, 0, sizeof(*this)); }
 
 		__fi bool IsRTFeedbackLoop() const { return ::IsRTFeedbackLoop(feedback_loop_flags); }
 		__fi bool IsDepthFeedbackLoop() const { return ::IsDepthFeedbackLoop(feedback_loop_flags); }
@@ -440,7 +446,8 @@ private:
 	std::vector<VkPipeline> m_convert;
 	std::array<VkPipeline, static_cast<int>(PresentShader::Count)> m_present{};
 	std::array<VkPipeline, 2> m_merge{};
-	std::array<VkPipeline, NUM_INTERLACE_SHADERS> m_interlace{};
+	static constexpr int DIRECT_FIELD_PIPELINE = NUM_INTERLACE_SHADERS;
+	std::array<VkPipeline, NUM_INTERLACE_SHADERS + 1> m_interlace{};
 	VkPipeline m_colclip_setup_pipelines[2][2] = {}; // [depth][feedback_loop]
 	VkPipeline m_colclip_finish_pipelines[2][2] = {}; // [depth][feedback_loop]
 	VkRenderPass m_primid_image_setup_render_passes[2][2] = {}; // [depth][clear]
@@ -459,7 +466,7 @@ private:
 	}
 
 	std::unordered_map<u32, VkShaderModule> m_tfx_vertex_shaders;
-	std::unordered_map<GSHWDrawConfig::PSSelector, VkShaderModule, GSHWDrawConfig::PSSelectorHash>
+	std::array<std::unordered_map<GSHWDrawConfig::PSSelector, VkShaderModule, GSHWDrawConfig::PSSelectorHash>, 2>
 		m_tfx_fragment_shaders;
 	std::unordered_map<PipelineSelector, VkPipeline, PipelineSelectorHash> m_tfx_pipelines;
 
@@ -488,6 +495,8 @@ private:
 
 	void DoMerge(GSTexture* sTex[3], GSVector4* sRect, GSTexture* dTex, GSVector4* dRect, const GSRegPMODE& PMODE,
 		const GSRegEXTBUF& EXTBUF, u32 c, const Filter filter) final;
+	bool DoMergeDisplayField(GSTexture* source, const GSVector4& src, const GSVector4& dst, GSTexture* history,
+		const GSVector2i& size, int index, u32 background) override;
 	void DoInterlace(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
 		ShaderInterlace shader, Filter filter, const InterlaceConstantBuffer& cb) final;
 	void DoShadeBoost(GSTexture* sTex, GSTexture* dTex, const float params[4]) final;
@@ -500,7 +509,7 @@ private:
 	void ClearSamplerCache() final;
 
 	VkShaderModule GetTFXVertexShader(GSHWDrawConfig::VSSelector sel);
-	VkShaderModule GetTFXFragmentShader(const GSHWDrawConfig::PSSelector& sel);
+	VkShaderModule GetTFXFragmentShader(const GSHWDrawConfig::PSSelector& sel, bool independent_color_source);
 	VkPipeline CreateTFXPipeline(const PipelineSelector& p);
 	VkPipeline GetTFXPipeline(const PipelineSelector& p);
 
@@ -533,11 +542,12 @@ protected:
 		ShaderConvertSelector shader, Filter filter) override;
 	virtual void DoStretchRect(GSTexture* sTex, const GSVector4& sRect, const GSVector4& dRect,
 		PresentShader shader, Filter filter) override;
+
 public:
 	GSDeviceVK();
 	~GSDeviceVK() override;
 
-	__fi static GSDeviceVK* GetInstance() { return static_cast<GSDeviceVK*>(g_gs_device.get()); }
+	PCSX2_FORCE_INLINE static GSDeviceVK* GetInstance() { return static_cast<GSDeviceVK*>(g_gs_device.get()); }
 
 	// Returns a list of Vulkan-compatible GPUs.
 	using GPUList = std::vector<std::pair<VkPhysicalDevice, GSAdapterInfo>>;
@@ -628,7 +638,7 @@ public:
 	void IASetIndexBuffer(const void* index, size_t count);
 	void VSSetIndexBuffer(const void* index, size_t count);
 
-	void PSSetROVs(GSTexture* rt, GSTexture* ds, bool write_rt, bool write_ds);
+	void PSSetROVs(GSTexture* rt, GSTexture* ds, const GSHWDrawConfig& config);
 	void PSSetShaderResource(int i, GSTexture* sr, bool check_state, ResourceType type = ResourceType::SRV);
 	void PSSetSampler(GSHWDrawConfig::SamplerSelector sel);
 
@@ -724,12 +734,12 @@ private:
 		DIRTY_FLAG_TFX_TEXTURE_DEPTH_ROV = (DIRTY_FLAG_TFX_TEXTURE_0 << 6),
 
 		DIRTY_FLAG_TFX_TEXTURES = DIRTY_FLAG_TFX_TEXTURE_TEX | DIRTY_FLAG_TFX_TEXTURE_PALETTE |
-		                          DIRTY_FLAG_TFX_TEXTURE_RT | DIRTY_FLAG_TFX_TEXTURE_PRIMID |
-		                          DIRTY_FLAG_TFX_TEXTURE_DEPTH | DIRTY_FLAG_TFX_TEXTURE_RT_ROV |
-		                          DIRTY_FLAG_TFX_TEXTURE_DEPTH_ROV,
+			DIRTY_FLAG_TFX_TEXTURE_RT | DIRTY_FLAG_TFX_TEXTURE_PRIMID |
+			DIRTY_FLAG_TFX_TEXTURE_DEPTH | DIRTY_FLAG_TFX_TEXTURE_RT_ROV |
+			DIRTY_FLAG_TFX_TEXTURE_DEPTH_ROV,
 
 		DIRTY_BASE_STATE = DIRTY_FLAG_INDEX_BUFFER | DIRTY_FLAG_PIPELINE | DIRTY_FLAG_VIEWPORT | DIRTY_FLAG_SCISSOR |
-		                   DIRTY_FLAG_BLEND_CONSTANTS | DIRTY_FLAG_LINE_WIDTH,
+			DIRTY_FLAG_BLEND_CONSTANTS | DIRTY_FLAG_LINE_WIDTH,
 		DIRTY_TFX_STATE = DIRTY_BASE_STATE | DIRTY_FLAG_TFX_TEXTURES,
 		DIRTY_UTILITY_STATE = DIRTY_BASE_STATE | DIRTY_FLAG_UTILITY_TEXTURE,
 		DIRTY_CONSTANT_BUFFER_STATE = DIRTY_FLAG_VS_CONSTANT_BUFFER | DIRTY_FLAG_PS_CONSTANT_BUFFER | DIRTY_FLAG_VS_PUSH_CONSTANTS,
@@ -757,6 +767,8 @@ private:
 
 	FramebufferInfo m_current_framebuffer;
 	VkRenderPass m_current_render_pass = VK_NULL_HANDLE;
+	GSVector4i m_rov_access_area = GSVector4i::zero();
+	bool m_shared_rov_interlock = false;
 	GSVector4i m_current_render_pass_area = GSVector4i::zero();
 
 	GSVector4i m_scissor = GSVector4i::zero();

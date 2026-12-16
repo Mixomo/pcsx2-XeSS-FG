@@ -5,6 +5,8 @@
 
 #include "common/Pcsx2Defs.h"
 
+#include <memory>
+#include <span>
 #include <thread>
 #include <mutex>
 #include <atomic>
@@ -45,15 +47,27 @@ protected:
 	virtual bool Open2(std::string filename, Error* error) = 0;
 	/// AsyncFileReader precache but ThreadedFileReader needs prep work first
 	virtual bool Precache2(ProgressCallback* progress, Error* error);
+	virtual std::span<const u8> GetDecodedPrecache() const { return {}; }
 	/// AsyncFileReader close but ThreadedFileReader needs prep work first
 	virtual void Close2() = 0;
 	/// Checks system memory, to ensure that precaching would not exceed a reasonable amount.
 	bool CheckAvailableMemoryForPrecaching(u64 required_size, Error* error);
 
+	// Logical bytes in the decoded image. Sparse block dumps have no full image.
+	virtual u64 GetImageSize() const { return 0; }
 	ThreadedFileReader();
+	std::atomic_bool m_profile_reads{false};
 
 private:
-	int m_amtRead;
+	int m_amtRead = 0;
+	std::unique_ptr<u8[]> m_imageCache;
+	size_t m_imageCapacity = 0;
+	u64 m_imageSize = 0;
+	u64 m_warmedBytes = 0;
+	u64 m_cacheHitBytes = 0;
+	u64 m_warmReadTicks = 0;
+	bool m_warming = false;
+	void WarmOneChunk(std::unique_lock<std::mutex>& lock);
 	/// Pointer to read into
 	/// If null when m_requestSize > 0, indicates a request for readahead only
 	std::atomic<void*> m_requestPtr{nullptr};
@@ -116,6 +130,9 @@ public:
 
 
 	bool Open(std::string filename, Error* error);
+	void SetReadProfiling(bool enabled) { m_profile_reads.store(enabled, std::memory_order_relaxed); }
+	bool IsSectorCached(u32 sector);
+	void StartBackgroundPrecache();
 	bool Precache(ProgressCallback* progress, Error* error);
 	int ReadSync(void* pBuffer, u32 sector, u32 count);
 	void BeginRead(void* pBuffer, u32 sector, u32 count);

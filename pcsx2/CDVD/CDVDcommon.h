@@ -6,6 +6,7 @@
 #include "common/Pcsx2Defs.h"
 
 #include <array>
+#include <span>
 #include <string>
 
 class Error;
@@ -131,7 +132,15 @@ typedef s32 (*_CDVDgetBuffer)(u8* buffer);
 typedef s32 (*_CDVDreadSubQ)(u32 lsn, cdvdSubQ* subq);
 typedef s32 (*_CDVDgetTN)(cdvdTN* Buffer);
 typedef s32 (*_CDVDgetTD)(u8 Track, cdvdTD* Buffer);
-typedef s32 (*_CDVDgetTOC)(void* toc);
+enum class CdvdTocSize : u16
+{
+	None = 0,
+	Cd = 1024,
+	Dvd = 2048
+};
+using CdvdTocBuffer = std::span<u8, static_cast<size_t>(CdvdTocSize::Dvd)>;
+// Return the initialized prefix, including any bytes cleared before a media error.
+using _CDVDgetTOC = CdvdTocSize (*)(CdvdTocBuffer toc);
 typedef s32 (*_CDVDgetDiskType)();
 typedef s32 (*_CDVDgetTrayStatus)();
 typedef s32 (*_CDVDctrlTrayOpen)();
@@ -201,6 +210,9 @@ extern CDVD_SourceType CDVDsys_GetSourceType();
 extern void CDVDsys_ClearFiles();
 
 extern bool DoCDVDopen(Error* error);
+extern void CDVDSetImageReadProfiling(bool enabled);
+extern bool CDVDIsImageSectorCached(u32 sector);
+extern void CDVDStartBackgroundPrecache();
 extern bool DoCDVDprecache(ProgressCallback* progress, Error* error);
 extern void DoCDVDclose();
 extern s32 DoCDVDreadSector(u8* buffer, u32 lsn, int mode);

@@ -162,23 +162,23 @@ public:
 	void shrink_to_fit();
 
 	// gets the size of the string
-	__fi u32 length() const { return m_length; }
-	__fi bool empty() const { return (m_length == 0); }
+	PCSX2_FORCE_INLINE u32 length() const { return m_length; }
+	PCSX2_FORCE_INLINE bool empty() const { return (m_length == 0); }
 
 	// gets the maximum number of bytes we can write to the string, currently
-	__fi u32 buffer_size() const { return m_buffer_size; }
+	PCSX2_FORCE_INLINE u32 buffer_size() const { return m_buffer_size; }
 
 	// gets a constant pointer to the C string
-	__fi const char* c_str() const { return m_buffer; }
+	PCSX2_FORCE_INLINE const char* c_str() const { return m_buffer; }
 
 	// gets a writable char array, do not write more than reserve characters to it.
-	__fi char* data() { return m_buffer; }
+	PCSX2_FORCE_INLINE char* data() { return m_buffer; }
 
 	// returns the end of the string (pointer is past the last character)
-	__fi const char* end_ptr() const { return m_buffer + m_length; }
+	PCSX2_FORCE_INLINE const char* end_ptr() const { return m_buffer + m_length; }
 
 	// STL adapters
-	__fi void push_back(value_type val) { append(val); }
+	PCSX2_FORCE_INLINE void push_back(value_type val) { append(val); }
 
 	// returns a string view for this string
 	std::string_view view() const;
@@ -187,27 +187,27 @@ public:
 	std::string_view substr(s32 offset, s32 count) const;
 
 	// accessor operators
-	__fi operator const char*() const { return c_str(); }
-	__fi operator char*() { return data(); }
-	__fi operator std::string_view() const { return view(); }
+	PCSX2_FORCE_INLINE operator const char*() const { return c_str(); }
+	PCSX2_FORCE_INLINE operator char*() { return data(); }
+	PCSX2_FORCE_INLINE operator std::string_view() const { return view(); }
 
 	// comparative operators
-	__fi bool operator==(const char* str) const { return equals(str); }
-	__fi bool operator==(const SmallStringBase& str) const { return equals(str); }
-	__fi bool operator==(const std::string_view str) const { return equals(str); }
-	__fi bool operator==(const std::string& str) const { return equals(str); }
-	__fi bool operator!=(const char* str) const { return !equals(str); }
-	__fi bool operator!=(const SmallStringBase& str) const { return !equals(str); }
-	__fi bool operator!=(const std::string_view str) const { return !equals(str); }
-	__fi bool operator!=(const std::string& str) const { return !equals(str); }
-	__fi bool operator<(const char* str) const { return (compare(str) < 0); }
-	__fi bool operator<(const SmallStringBase& str) const { return (compare(str) < 0); }
-	__fi bool operator<(const std::string_view str) const { return (compare(str) < 0); }
-	__fi bool operator<(const std::string& str) const { return (compare(str) < 0); }
-	__fi bool operator>(const char* str) const { return (compare(str) > 0); }
-	__fi bool operator>(const SmallStringBase& str) const { return (compare(str) > 0); }
-	__fi bool operator>(const std::string_view str) const { return (compare(str) > 0); }
-	__fi bool operator>(const std::string& str) const { return (compare(str) > 0); }
+	PCSX2_FORCE_INLINE bool operator==(const char* str) const { return equals(str); }
+	PCSX2_FORCE_INLINE bool operator==(const SmallStringBase& str) const { return equals(str); }
+	PCSX2_FORCE_INLINE bool operator==(const std::string_view str) const { return equals(str); }
+	PCSX2_FORCE_INLINE bool operator==(const std::string& str) const { return equals(str); }
+	PCSX2_FORCE_INLINE bool operator!=(const char* str) const { return !equals(str); }
+	PCSX2_FORCE_INLINE bool operator!=(const SmallStringBase& str) const { return !equals(str); }
+	PCSX2_FORCE_INLINE bool operator!=(const std::string_view str) const { return !equals(str); }
+	PCSX2_FORCE_INLINE bool operator!=(const std::string& str) const { return !equals(str); }
+	PCSX2_FORCE_INLINE bool operator<(const char* str) const { return (compare(str) < 0); }
+	PCSX2_FORCE_INLINE bool operator<(const SmallStringBase& str) const { return (compare(str) < 0); }
+	PCSX2_FORCE_INLINE bool operator<(const std::string_view str) const { return (compare(str) < 0); }
+	PCSX2_FORCE_INLINE bool operator<(const std::string& str) const { return (compare(str) < 0); }
+	PCSX2_FORCE_INLINE bool operator>(const char* str) const { return (compare(str) > 0); }
+	PCSX2_FORCE_INLINE bool operator>(const SmallStringBase& str) const { return (compare(str) > 0); }
+	PCSX2_FORCE_INLINE bool operator>(const std::string_view str) const { return (compare(str) > 0); }
+	PCSX2_FORCE_INLINE bool operator>(const std::string& str) const { return (compare(str) > 0); }
 
 	SmallStringBase& operator=(const SmallStringBase& copy);
 	SmallStringBase& operator=(const char* str);
@@ -234,81 +234,81 @@ template <u32 L>
 class SmallStackString : public SmallStringBase
 {
 public:
-	__fi SmallStackString() { init(); }
+	PCSX2_FORCE_INLINE SmallStackString() { init(); }
 
-	__fi SmallStackString(const char* str)
+	PCSX2_FORCE_INLINE SmallStackString(const char* str)
 	{
 		init();
 		assign(str);
 	}
 
-	__fi SmallStackString(const char* str, u32 length)
+	PCSX2_FORCE_INLINE SmallStackString(const char* str, u32 length)
 	{
 		init();
 		assign(str, length);
 	}
 
-	__fi SmallStackString(const SmallStringBase& copy)
+	PCSX2_FORCE_INLINE SmallStackString(const SmallStringBase& copy)
 	{
 		init();
 		assign(copy);
 	}
 
-	__fi SmallStackString(SmallStringBase&& move)
+	PCSX2_FORCE_INLINE SmallStackString(SmallStringBase&& move)
 	{
 		init();
 		assign(move);
 	}
 
-	__fi SmallStackString(const SmallStackString& copy)
+	PCSX2_FORCE_INLINE SmallStackString(const SmallStackString& copy)
 	{
 		init();
 		assign(copy);
 	}
 
-	__fi SmallStackString(SmallStackString&& move)
+	PCSX2_FORCE_INLINE SmallStackString(SmallStackString&& move)
 	{
 		init();
 		assign(move);
 	}
 
-	__fi SmallStackString(const std::string_view sv)
+	PCSX2_FORCE_INLINE SmallStackString(const std::string_view sv)
 	{
 		init();
 		assign(sv);
 	}
 
-	__fi SmallStackString& operator=(const SmallStringBase& copy)
+	PCSX2_FORCE_INLINE SmallStackString& operator=(const SmallStringBase& copy)
 	{
 		assign(copy);
 		return *this;
 	}
 
-	__fi SmallStackString& operator=(SmallStringBase&& move)
+	PCSX2_FORCE_INLINE SmallStackString& operator=(SmallStringBase&& move)
 	{
 		assign(move);
 		return *this;
 	}
 
-	__fi SmallStackString& operator=(const SmallStackString& copy)
+	PCSX2_FORCE_INLINE SmallStackString& operator=(const SmallStackString& copy)
 	{
 		assign(copy);
 		return *this;
 	}
 
-	__fi SmallStackString& operator=(SmallStackString&& move)
+	PCSX2_FORCE_INLINE SmallStackString& operator=(SmallStackString&& move)
 	{
 		assign(move);
 		return *this;
 	}
 
-	__fi SmallStackString& operator=(const std::string_view sv)
+	PCSX2_FORCE_INLINE SmallStackString& operator=(const std::string_view sv)
 	{
 		assign(sv);
 		return *this;
 	}
 
-	__fi SmallStackString& operator=(const char* str)
+	PCSX2_FORCE_INLINE SmallStackString& operator=(const char* str)
 	{
 		assign(str);
 		return *this;
@@ -325,7 +325,7 @@ public:
 private:
 	char m_stack_buffer[L + 1];
 
-	__fi void init()
+	PCSX2_FORCE_INLINE void init()
 	{
 		m_buffer = m_stack_buffer;
 		m_buffer_size = L + 1;
@@ -359,7 +359,7 @@ SmallStackString<L> SmallStackString<L>::from_sprintf(const char* format, ...)
 
 template <u32 L>
 template <typename... T>
-__fi SmallStackString<L> SmallStackString<L>::from_format(fmt::format_string<T...> fmt, T&&... args)
+PCSX2_FORCE_INLINE SmallStackString<L> SmallStackString<L>::from_format(fmt::format_string<T...> fmt, T&&... args)
 {
 	SmallStackString<L> ret;
 	fmt::vformat_to(std::back_inserter(ret), fmt.get(), fmt::make_format_args(args...));
@@ -367,7 +367,7 @@ __fi SmallStackString<L> SmallStackString<L>::from_format(fmt::format_string<T..
 }
 
 template <u32 L>
-__fi SmallStackString<L> SmallStackString<L>::from_vformat(fmt::string_view fmt, fmt::format_args args)
+PCSX2_FORCE_INLINE SmallStackString<L> SmallStackString<L>::from_vformat(fmt::string_view fmt, fmt::format_args args)
 {
 	SmallStackString<L> ret;
 	fmt::vformat_to(std::back_inserter(ret), fmt, args);
@@ -379,13 +379,13 @@ using TinyString = SmallStackString<64>;
 using SmallString = SmallStackString<256>;
 
 template <typename... T>
-__fi void SmallStringBase::append_format(fmt::format_string<T...> fmt, T&&... args)
+PCSX2_FORCE_INLINE void SmallStringBase::append_format(fmt::format_string<T...> fmt, T&&... args)
 {
 	fmt::vformat_to(std::back_inserter(*this), fmt.get(), fmt::make_format_args(args...));
 }
 
 template <typename... T>
-__fi void SmallStringBase::prepend_format(fmt::format_string<T...> fmt, T&&... args)
+PCSX2_FORCE_INLINE void SmallStringBase::prepend_format(fmt::format_string<T...> fmt, T&&... args)
 {
 	TinyString str;
 	fmt::vformat_to(std::back_inserter(str), fmt.get(), fmt::make_format_args(args...));
@@ -393,7 +393,7 @@ __fi void SmallStringBase::prepend_format(fmt::format_string<T...> fmt, T&&... a
 }
 
 template <typename... T>
-__fi void SmallStringBase::format(fmt::format_string<T...> fmt, T&&... args)
+PCSX2_FORCE_INLINE void SmallStringBase::format(fmt::format_string<T...> fmt, T&&... args)
 {
 	clear();
 	fmt::vformat_to(std::back_inserter(*this), fmt.get(), fmt::make_format_args(args...));

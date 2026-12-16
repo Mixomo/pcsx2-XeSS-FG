@@ -13,13 +13,28 @@
 class INISettingsInterface final : public SettingsInterface
 {
 public:
+	enum class SavePolicy : u8
+	{
+		SaveOnDestruction,
+		Explicit,
+	};
+
+	enum class LoadStatus : u8
+	{
+		Loaded,
+		Missing,
+		Failed,
+	};
+
 	INISettingsInterface(std::string filename);
+	INISettingsInterface(std::string filename, const SavePolicy save_policy);
 	~INISettingsInterface() override;
 
 	const std::string& GetFileName() const { return m_filename; }
 	bool IsDirty() const { return m_dirty; }
 
 	bool Load();
+	[[nodiscard]] LoadStatus LoadWithStatus(Error* const error = nullptr);
 	bool Save(Error* error = nullptr) override;
 
 	void Clear() override;
@@ -64,5 +79,6 @@ public:
 private:
 	std::string m_filename;
 	CSimpleIniA m_ini;
+	const SavePolicy m_save_policy;
 	bool m_dirty = false;
 };

@@ -4,7 +4,7 @@
 #pragma once
 #include "Vif.h"
 
-enum VURegFlags
+enum VURegFlags : u8
 {
 	REG_STATUS_FLAG = 16,
 	REG_MAC_FLAG = 17,
@@ -26,7 +26,7 @@ enum VURegFlags
 //#define INT_VUSTALLHACK //some games work without those, big speedup
 //#define INT_VUDOUBLEHACK
 
-enum VUStatus
+enum VUStatus : u8
 {
 	VU_Ready = 0,
 	VU_Run = 1,
@@ -71,7 +71,7 @@ struct REG_VI
 		u8 UC[4];
 	};
 	u32 padding[3]; // needs padding to make them 128bit; VU0 maps VU1's VI regs as 128bits to addr 0x4xx0 in
-		// VU0 mem, with only lower 16 bits valid, and the upper 112bits are hardwired to 0 (cottonvibes)
+	// VU0 mem, with only lower 16 bits valid, and the upper 112bits are hardwired to 0 (cottonvibes)
 };
 
 //#define VUFLAG_BREAKONMFLAG		0x00000001
@@ -128,8 +128,8 @@ struct alignas(16) VURegs
 
 	// flags/cycle are needed by VIF dma code, so they have to be here (for now)
 	// We may replace these by accessors in the future, if merited.
-	u64 cycle;
 	u32 flags;
+	u64 cycle;
 
 	// Current opcode being interpreted or recompiled (this var is used by Interps
 	// but not microVU.  Would like to have it local to their respective classes... someday)
@@ -141,7 +141,6 @@ struct alignas(16) VURegs
 	u32 branch;
 	u32 branchpc;
 	u32 delaybranchpc;
-	bool takedelaybranch;
 	u32 ebit;
 	u32 pending_q;
 	u32 pending_p;
@@ -161,15 +160,14 @@ struct alignas(16) VURegs
 	u8* Mem;
 	u8* Micro;
 
+	u64 xgkicklastcycle;
 	u32 xgkickaddr;
 	u32 xgkickdiff;
 	u32 xgkicksizeremaining;
-	u64 xgkicklastcycle;
 	u32 xgkickcyclecount;
 	u32 xgkickenable;
 	u32 xgkickendpacket;
 
-	u8 VIBackupCycles;
 	u32 VIOldValue;
 	u32 VIRegNumber;
 
@@ -183,6 +181,9 @@ struct alignas(16) VURegs
 	u32 ialureadpos;
 	u32 ialuwritepos;
 	u32 ialucount;
+
+	bool takedelaybranch;
+	u8 VIBackupCycles;
 
 	VURegs()
 	{
@@ -199,7 +200,7 @@ struct alignas(16) VURegs
 	}
 };
 
-enum VUPipeState
+enum VUPipeState : u8
 {
 	VUPIPE_NONE = 0,
 	VUPIPE_FMAC,
@@ -217,11 +218,11 @@ extern VURegs vuRegs[2];
 static VURegs& VU0 = vuRegs[0];
 static VURegs& VU1 = vuRegs[1];
 
-// Do not use __fi here because it fires 'multiple definition' error in GCC
+// Do not use PCSX2_FORCE_INLINE here because it fires 'multiple definition' error in GCC
 inline bool VURegs::IsVU1() const { return this == &vuRegs[1]; }
 inline bool VURegs::IsVU0() const { return this == &vuRegs[0]; }
 
 extern void vuMemAllocate();
 extern void vuMemReset();
 extern void vuMemRelease();
-extern u32* GET_VU_MEM(VURegs* VU, u32 addr);
+extern u32* GET_VU_MEM(const VURegs* VU, u32 addr);

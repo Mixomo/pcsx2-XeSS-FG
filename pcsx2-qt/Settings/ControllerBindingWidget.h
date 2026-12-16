@@ -39,10 +39,10 @@ public:
 
 	QIcon getIcon() const;
 
-	__fi ControllerSettingsWindow* getDialog() const { return m_dialog; }
-	__fi const std::string& getConfigSection() const { return m_config_section; }
-	__fi Pad::ControllerType getControllerType() const { return m_controller_type; }
-	__fi u32 getPortNumber() const { return m_port_number; }
+	PCSX2_FORCE_INLINE ControllerSettingsWindow* getDialog() const { return m_dialog; }
+	PCSX2_FORCE_INLINE const std::string& getConfigSection() const { return m_config_section; }
+	PCSX2_FORCE_INLINE Pad::ControllerType getControllerType() const { return m_controller_type; }
+	PCSX2_FORCE_INLINE u32 getPortNumber() const { return m_port_number; }
 
 private Q_SLOTS:
 	void onTypeChanged();
@@ -160,10 +160,10 @@ public:
 	ControllerBindingWidget_Base(ControllerBindingWidget* parent);
 	virtual ~ControllerBindingWidget_Base();
 
-	__fi ControllerSettingsWindow* getDialog() const { return static_cast<ControllerBindingWidget*>(parent())->getDialog(); }
-	__fi const std::string& getConfigSection() const { return static_cast<ControllerBindingWidget*>(parent())->getConfigSection(); }
-	__fi Pad::ControllerType getControllerType() const { return static_cast<ControllerBindingWidget*>(parent())->getControllerType(); }
-	__fi u32 getPortNumber() const { return static_cast<ControllerBindingWidget*>(parent())->getPortNumber(); }
+	PCSX2_FORCE_INLINE ControllerSettingsWindow* getDialog() const { return static_cast<ControllerBindingWidget*>(parent())->getDialog(); }
+	PCSX2_FORCE_INLINE const std::string& getConfigSection() const { return static_cast<ControllerBindingWidget*>(parent())->getConfigSection(); }
+	PCSX2_FORCE_INLINE Pad::ControllerType getControllerType() const { return static_cast<ControllerBindingWidget*>(parent())->getControllerType(); }
+	PCSX2_FORCE_INLINE u32 getPortNumber() const { return static_cast<ControllerBindingWidget*>(parent())->getPortNumber(); }
 
 	virtual QIcon getIcon() const;
 
@@ -279,10 +279,10 @@ public:
 
 	QIcon getIcon() const;
 
-	__fi ControllerSettingsWindow* getDialog() const { return m_dialog; }
-	__fi const std::string& getConfigSection() const { return m_config_section; }
-	__fi const std::string& getDeviceType() const { return m_device_type; }
-	__fi u32 getPortNumber() const { return m_port_number; }
+	PCSX2_FORCE_INLINE ControllerSettingsWindow* getDialog() const { return m_dialog; }
+	PCSX2_FORCE_INLINE const std::string& getConfigSection() const { return m_config_section; }
+	PCSX2_FORCE_INLINE const std::string& getDeviceType() const { return m_device_type; }
+	PCSX2_FORCE_INLINE u32 getPortNumber() const { return m_port_number; }
 
 private Q_SLOTS:
 	void onTypeChanged();
@@ -319,10 +319,10 @@ public:
 	USBBindingWidget(USBDeviceWidget* parent);
 	~USBBindingWidget() override;
 
-	__fi ControllerSettingsWindow* getDialog() const { return static_cast<USBDeviceWidget*>(parent())->getDialog(); }
-	__fi const std::string& getConfigSection() const { return static_cast<USBDeviceWidget*>(parent())->getConfigSection(); }
-	__fi const std::string& getDeviceType() const { return static_cast<USBDeviceWidget*>(parent())->getDeviceType(); }
-	__fi u32 getPortNumber() const { return static_cast<USBDeviceWidget*>(parent())->getPortNumber(); }
+	PCSX2_FORCE_INLINE ControllerSettingsWindow* getDialog() const { return static_cast<USBDeviceWidget*>(parent())->getDialog(); }
+	PCSX2_FORCE_INLINE const std::string& getConfigSection() const { return static_cast<USBDeviceWidget*>(parent())->getConfigSection(); }
+	PCSX2_FORCE_INLINE const std::string& getDeviceType() const { return static_cast<USBDeviceWidget*>(parent())->getDeviceType(); }
+	PCSX2_FORCE_INLINE u32 getPortNumber() const { return static_cast<USBDeviceWidget*>(parent())->getPortNumber(); }
 
 	QIcon getIcon() const;
 

@@ -71,7 +71,7 @@ void V_VolumeSlide::DebugDump(FILE* dump, const char* title, const char* nameLR)
 {
 	fprintf(dump, "%s Volume for %s Channel:\t%x\n"
 				  "  - Value:     %x\n",
-			title, nameLR, Reg_VOL, Value);
+		title, nameLR, Reg_VOL, Value);
 }
 
 void V_VolumeSlideLR::DebugDump(FILE* dump, const char* title)
@@ -174,20 +174,20 @@ void SPU2::DoFullDump()
 							  "     - Rm: %x\n"
 							  "     - Phase: %x\n"
 							  "     - Value: %x\n",
-						Cores[c].Voices[v].ADSR.regADSR1,
-						Cores[c].Voices[v].ADSR.regADSR2,
-						Cores[c].Voices[v].ADSR.AttackShift,
-						Cores[c].Voices[v].ADSR.AttackStep,
-						Cores[c].Voices[v].ADSR.AttackMode,
-						Cores[c].Voices[v].ADSR.DecayShift,
-						Cores[c].Voices[v].ADSR.SustainLevel,
-						Cores[c].Voices[v].ADSR.SustainShift,
-						Cores[c].Voices[v].ADSR.SustainStep,
-						Cores[c].Voices[v].ADSR.SustainMode,
-						Cores[c].Voices[v].ADSR.ReleaseShift,
-						Cores[c].Voices[v].ADSR.ReleaseMode,
-						Cores[c].Voices[v].ADSR.Phase,
-						Cores[c].Voices[v].ADSR.Value);
+					Cores[c].Voices[v].ADSR.regADSR1,
+					Cores[c].Voices[v].ADSR.regADSR2,
+					Cores[c].Voices[v].ADSR.AttackShift,
+					Cores[c].Voices[v].ADSR.AttackStep,
+					Cores[c].Voices[v].ADSR.AttackMode,
+					Cores[c].Voices[v].ADSR.DecayShift,
+					Cores[c].Voices[v].ADSR.SustainLevel,
+					Cores[c].Voices[v].ADSR.SustainShift,
+					Cores[c].Voices[v].ADSR.SustainStep,
+					Cores[c].Voices[v].ADSR.SustainMode,
+					Cores[c].Voices[v].ADSR.ReleaseShift,
+					Cores[c].Voices[v].ADSR.ReleaseMode,
+					Cores[c].Voices[v].ADSR.Phase,
+					Cores[c].Voices[v].ADSR.Value);
 
 				fprintf(dump, "  - Pitch:     %x\n", Cores[c].Voices[v].Pitch);
 				fprintf(dump, "  - Modulated: %s\n", Cores[c].Voices[v].Modulated ? "Yes" : "No");
@@ -258,12 +258,12 @@ void SPU2::DoFullDump()
 static const char* ParamNames[8] = {"VOLL", "VOLR", "PITCH", "ADSR1", "ADSR2", "ENVX", "VOLXL", "VOLXR"};
 static const char* AddressNames[6] = {"SSAH", "SSAL", "LSAH", "LSAL", "NAXH", "NAXL"};
 
-__forceinline static void _RegLog_(const char* action, int level, const char* RName, u32 mem, u32 core, u16 value)
+PCSX2_FORCE_INLINE static void _RegLog_(const char* action, int level, const char* RName, u32 mem, u32 core, u16 value)
 {
 	if (level > 1)
 	{
 		SPU2::FileLog("[%10d] SPU2 %s mem %08x (core %d, register %s) value %04x\n",
-				Cycles, action, mem, core, RName, value);
+			Cycles, action, mem, core, RName, value);
 	}
 }
 
@@ -509,11 +509,11 @@ void SPU2::WriteRegLog(const char* action, u32 rmem, u16 value)
 				RegLog(2, "EEAH", rmem, core, value);
 				break;
 
-#define LOG_REVB_REG(n, t)                  \
-	case R_##n:                             \
+#define LOG_REVB_REG(n, t) \
+	case R_##n: \
 		RegLog(2, t "H", mem, core, value); \
-		break;                              \
-	case (R_##n + 2):                       \
+		break; \
+	case (R_##n + 2): \
 		RegLog(2, t "L", mem, core, value); \
 		break;
 

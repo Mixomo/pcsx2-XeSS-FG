@@ -4,16 +4,18 @@
 #pragma once
 
 #include <deque>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "common/Assertions.h"
 
 class Error;
 
-enum class FreezeAction
+enum class FreezeAction : u8
 {
 	Load,
 	Save,
@@ -27,6 +29,11 @@ enum class FreezeAction
 // This informs the auto updater that the users savestates will be invalidated.
 
 static const u32 g_SaveVersion = (0x9A5D << 16) | 0x0000;
+// Older readers reject states that require a guest hardware configuration.
+static constexpr u32 STATE_HAS_GUEST_HARDWARE = 0x8000u;
+static constexpr u32 STATE_HAS_PS1_CD_CURSOR = 0x4000u;
+static constexpr u32 STATE_FORMAT_FLAGS = STATE_HAS_GUEST_HARDWARE | STATE_HAS_PS1_CD_CURSOR;
+static_assert((g_SaveVersion & STATE_FORMAT_FLAGS) == 0);
 
 
 // the freezing data between submodules and core
@@ -57,7 +64,18 @@ extern std::unique_ptr<SaveStateScreenshotData> SaveState_SaveScreenshot();
 extern bool SaveState_ZipToDisk(
 	std::unique_ptr<ArchiveEntryList> srclist, std::unique_ptr<SaveStateScreenshotData> screenshot,
 	const char* filename, Error* error);
-extern bool SaveState_ReadScreenshot(const std::string& filename, u32* out_width, u32* out_height, std::vector<u32>* out_pixels);
+[[nodiscard]] extern std::optional<SaveStateScreenshotData> SaveState_ReadScreenshot(const std::string& filename);
+// fg-exp: the older form, still used by the upstream fullscreen UI.
+inline bool SaveState_ReadScreenshot(const std::string& filename, u32* width, u32* height, std::vector<u32>* pixels)
+{
+	std::optional<SaveStateScreenshotData> data = SaveState_ReadScreenshot(filename);
+	if (!data)
+		return false;
+	*width = data->width;
+	*height = data->height;
+	*pixels = std::move(data->pixels);
+	return true;
+}
 extern bool SaveState_UnzipFromDisk(const std::string& filename, Error* error);
 
 // --------------------------------------------------------------------------------------
@@ -74,9 +92,9 @@ public:
 protected:
 	VmStateBuffer& m_memory;
 
-	u32 m_version = 0;		// version of the savestate being loaded.
+	u32 m_version = 0; // version of the savestate being loaded.
 
-	int m_idx = 0;			// current read/write index of the allocation
+	int m_idx = 0; // current read/write index of the allocation
 
 	bool m_error = false; // error occurred while reading/writing
 
@@ -84,14 +102,14 @@ public:
 	SaveStateBase(VmStateBuffer& memblock);
 	virtual ~SaveStateBase() = default;
 
-	__fi bool HasError() const { return m_error; }
-	__fi bool IsOkay() const { return !m_error; }
+	PCSX2_FORCE_INLINE bool HasError() const { return m_error; }
+	PCSX2_FORCE_INLINE bool IsOkay() const { return !m_error; }
 
 	// Gets the version of savestate that this object is acting on.
 	// The version refers to the low 16 bits only (high 16 bits classifies Pcsx2 build types)
 	u32 GetVersion() const
 	{
-		return (m_version & 0xffff);
+		return m_version & 0xffffu & ~STATE_FORMAT_FLAGS;
 	}
 
 	bool FreezeBios();
@@ -99,28 +117,71 @@ public:
 
 	// Loads or saves an arbitrary data type.  Usable on atomic types, structs, and arrays.
 	// For dynamically allocated pointers use FreezeMem instead.
-	template<typename T>
-	void Freeze( T& data )
+	template <typename T>
+	void Freeze(T& data)
 	{
-		FreezeMem( const_cast<void*>((void*)&data), sizeof( T ) );
+		static_assert(sizeof(T) <= static_cast<size_t>(std::numeric_limits<int>::max()));
+		FreezeMem(const_cast<void*>(static_cast<const void*>(std::addressof(data))), static_cast<int>(sizeof(T)));
 	}
 
 	// FreezeLegacy can be used to load structures short of their full size, which is
 	// useful for loading structures that have had new stuff added since a previous version.
-	template<typename T>
-	void FreezeLegacy( T& data, int sizeOfNewStuff )
+	template <typename T>
+	void FreezeLegacy(T& data, int sizeOfNewStuff)
 	{
-		FreezeMem( &data, sizeof( T ) - sizeOfNewStuff );
+		static_assert(sizeof(T) <= static_cast<size_t>(std::numeric_limits<int>::max()));
+		if (sizeOfNewStuff < 0)
+		{
+			SetError("Legacy omitted-byte count is negative.");
+			return;
+		}
+		const size_t omitted_bytes = static_cast<size_t>(sizeOfNewStuff);
+		if (omitted_bytes > sizeof(T))
+		{
+			SetError("Legacy omitted-byte count exceeds the object size.");
+			return;
+		}
+		FreezeMem(std::addressof(data), static_cast<int>(sizeof(T) - omitted_bytes));
 	}
 
-	void PrepBlock( int size );
+	[[nodiscard]] bool PrepBlock(size_t size);
 
 	template <typename T>
 	void FreezeDeque(std::deque<T>& q)
 	{
+		if (m_error)
+		{
+			return;
+		}
+		constexpr size_t maximum_count = static_cast<size_t>(std::numeric_limits<int>::max()) / sizeof(T);
+		const size_t source_count = IsSaving() ? q.size() : 0;
+		if (source_count > maximum_count)
+		{
+			SetError("Deque element count exceeds the buffer byte-count limit.");
+			return;
+		}
 		// overwritten when loading
-		u32 count = static_cast<u32>(q.size());
+		u32 count = static_cast<u32>(source_count);
 		Freeze(count);
+		if (m_error)
+		{
+			return;
+		}
+		if (static_cast<size_t>(count) > maximum_count)
+		{
+			SetError("Serialized deque element count exceeds the buffer byte-count limit.");
+			return;
+		}
+		if (count > q.max_size())
+		{
+			SetError("Serialized deque element count exceeds container capacity.");
+			return;
+		}
+		const size_t byte_count = sizeof(T) * static_cast<size_t>(count);
+		if (!PrepBlock(byte_count))
+		{
+			return;
+		}
 
 		// have to use a temp array, because deque doesn't have a contiguous block of memory
 		std::unique_ptr<T[]> temp;
@@ -131,67 +192,61 @@ public:
 			{
 				u32 pos = 0;
 				for (const T& it : q)
+				{
 					temp[pos++] = it;
+				}
 			}
 
-			FreezeMem(temp.get(), static_cast<int>(sizeof(T) * count));
+			FreezeMem(temp.get(), static_cast<int>(byte_count));
+		}
+		if (m_error)
+		{
+			return;
 		}
 
 		if (IsLoading())
 		{
 			q.clear();
 			for (u32 i = 0; i < count; i++)
+			{
 				q.push_back(temp[i]);
+			}
 		}
 	}
 
-	void FreezeString(std::string& s)
-	{
-		// overwritten when loading
-		u32 length = static_cast<u32>(s.length());
-		Freeze(length);
-
-		if (IsLoading())
-			s.resize(length);
-
-		FreezeMem(s.data(), length);
-	}
+	void FreezeString(std::string& s);
 
 	uint GetCurrentPos() const
 	{
 		return m_idx;
 	}
 
-	u8* GetBlockPtr()
-	{
-		return &m_memory[m_idx];
-	}
+	u8* GetBlockPtr();
 
-	void CommitBlock( int size )
-	{
-		m_idx += size;
-	}
+	void CommitBlock(size_t size);
 
 	// Freezes an identifier value into the savestate for troubleshooting purposes.
 	// Identifiers can be used to determine where in a savestate that data has become
 	// skewed (if the value does not match then the error occurs somewhere prior to that
 	// position).
-	bool FreezeTag( const char* src );
+	bool FreezeTag(const char* src);
 
 	// Returns true if this object is a StateLoading type object.
 	bool IsLoading() const { return !IsSaving(); }
 
 	// Loads or saves a memory block.
-	virtual void FreezeMem( void* data, int size )=0;
+	virtual void FreezeMem(void* data, int size) = 0;
 
 	// Returns true if this object is a StateSaving type object.
-	virtual bool IsSaving() const=0;
+	virtual bool IsSaving() const = 0;
 
 public:
 	// note: gsFreeze() needs to be public because of the GSState recorder.
 	bool gsFreeze();
 
 protected:
+	void SetError(std::string_view message);
+
 	bool vmFreeze();
 	bool mtvuFreeze();
 	bool rcntFreeze();
@@ -210,7 +265,7 @@ protected:
 	bool sprFreeze();
 
 	bool sioFreeze();
-	bool cdrFreeze();
+	bool cdrFreeze(Error* error);
 	bool cdvdFreeze();
 	bool psxRcntFreeze();
 	bool deci2Freeze();
@@ -230,9 +285,9 @@ protected:
 class ArchiveEntry final
 {
 protected:
-	std::string	m_filename;
-	uptr		m_dataidx;
-	size_t		m_datasize;
+	std::string m_filename;
+	uptr m_dataidx;
+	size_t m_datasize;
 
 public:
 	ArchiveEntry(std::string filename)
@@ -279,14 +334,21 @@ class ArchiveEntryList final
 {
 public:
 	using VmStateBuffer = std::vector<u8>;
-	DeclareNoncopyableObject(ArchiveEntryList);
+
+public:
+	ArchiveEntryList(const ArchiveEntryList&) = delete;
+	ArchiveEntryList& operator=(const ArchiveEntryList&) = delete;
 
 protected:
 	std::vector<ArchiveEntry> m_list;
 	VmStateBuffer m_data;
 
 public:
-	ArchiveEntryList() = default;
+	const u32 save_version;
+	explicit ArchiveEntryList(u32 version)
+		: save_version(version)
+	{
+	}
 	~ArchiveEntryList() = default;
 
 	const VmStateBuffer& GetBuffer() const
@@ -350,7 +412,7 @@ public:
 class memLoadingState final : public SaveStateBase
 {
 public:
-	memLoadingState(const VmStateBuffer& load_from);
+	memLoadingState(const VmStateBuffer& load_from, u32 version = g_SaveVersion);
 	~memLoadingState() override = default;
 
 	void FreezeMem(void* data, int size) override;

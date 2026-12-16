@@ -7,15 +7,18 @@
 #include "Assertions.h"
 #include "Console.h"
 #include "StringUtil.h"
-#include "Path.h"
+#include "ScopedGuard.h"
 #include "ProgressCallback.h"
 
 #include <algorithm>
+#include <bit>
 #include <cerrno>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <numeric>
+#include <utility>
 
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -46,6 +49,15 @@
 #include <unistd.h>
 #endif
 
+namespace
+{
+	struct SymbolicLinkPaths
+	{
+		const char* const link;
+		const char* const target;
+	};
+} // namespace
+
 #ifdef _WIN32
 
 static std::time_t ConvertFileTimeToUnixTime(const FILETIME& ft)
@@ -54,7 +66,7 @@ static std::time_t ConvertFileTimeToUnixTime(const FILETIME& ft)
 	static constexpr s64 WINDOWS_TICK = 10000000;
 	static constexpr s64 SEC_TO_UNIX_EPOCH = 11644473600LL;
 
-	const s64 full = static_cast<s64>((static_cast<u64>(ft.dwHighDateTime) << 32) | static_cast<u64>(ft.dwLowDateTime));
+	const s64 full = static_cast<s64>((static_cast<u64>(ft.dwHighDateTime) << 32u) | static_cast<u64>(ft.dwLowDateTime));
 	return static_cast<std::time_t>(full / WINDOWS_TICK - SEC_TO_UNIX_EPOCH);
 }
 
@@ -71,7 +83,9 @@ static inline bool FileSystemCharacterIsSane(char32_t c, bool strip_slashes)
 #ifdef _WIN32
 	// https://docs.microsoft.com/en-gb/windows/win32/fileio/naming-a-file?redirectedfrom=MSDN#naming-conventions
 	if ((c == U'/' || c == U'\\') && strip_slashes)
+	{
 		return false;
+	}
 
 	if (c == U'<' || c == U'>' || c == U':' || c == U'"' || c == U'|' || c == U'?' || c == U'*' || c == 0 ||
 		c <= static_cast<char32_t>(31))
@@ -80,16 +94,22 @@ static inline bool FileSystemCharacterIsSane(char32_t c, bool strip_slashes)
 	}
 #else
 	if (c == '/' && strip_slashes)
+	{
 		return false;
+	}
 
 	// drop asterisks too, they make globbing annoying
 	if (c == '*')
+	{
 		return false;
+	}
 
 	// macos doesn't allow colons, apparently
 #ifdef __APPLE__
 	if (c == U':')
+	{
 		return false;
+	}
 #endif
 #endif
 
@@ -100,7 +120,9 @@ template <typename T>
 static inline void PathAppendString(std::string& dst, const T& src)
 {
 	if (dst.capacity() < (dst.length() + src.length()))
+	{
 		dst.reserve(dst.length() + src.length());
+	}
 
 	bool last_separator = (!dst.empty() && dst.back() == FS_OSPATH_SEPARATOR_CHARACTER);
 
@@ -127,7 +149,9 @@ static inline void PathAppendString(std::string& dst, const T& src)
 #endif
 		{
 			if (last_separator)
+			{
 				continue;
+			}
 			last_separator = true;
 			dst.push_back(FS_OSPATH_SEPARATOR_CHARACTER);
 		}
@@ -148,15 +172,17 @@ std::string Path::SanitizeFileName(const std::string_view str, bool strip_slashe
 	while (pos < str.length())
 	{
 		char32_t ch;
-		pos += StringUtil::DecodeUTF8(str, pos, &ch);
+		pos += StringUtil::DecodeUTF8(str, pos, ch);
 		ch = FileSystemCharacterIsSane(ch, strip_slashes) ? ch : U'_';
 		StringUtil::EncodeAndAppendUTF8(ret, ch);
 	}
 
 #ifdef _WIN32
 	// Windows: Can't end filename with a period.
-	if (ret.length() > 0 && ret.back() == '.')
+	if (!ret.empty() && ret.back() == '.')
+	{
 		ret.back() = '_';
+	}
 #endif
 
 	return ret;
@@ -181,15 +207,17 @@ void Path::SanitizeFileName(std::string* str, bool strip_slashes /* = true */)
 	while (pos < len)
 	{
 		char32_t ch;
-		pos += StringUtil::DecodeUTF8(str_copy + pos, pos - len, &ch);
+		pos += StringUtil::DecodeUTF8(str_copy + pos, len - pos, ch);
 		ch = FileSystemCharacterIsSane(ch, strip_slashes) ? ch : U'_';
 		StringUtil::EncodeAndAppendUTF8(*str, ch);
 	}
 
 #ifdef _WIN32
 	// Windows: Can't end filename with a period.
-	if (str->length() > 0 && str->back() == '.')
+	if (!str->empty() && str->back() == '.')
+	{
 		str->back() = '_';
+	}
 #endif
 }
 
@@ -200,15 +228,19 @@ bool Path::IsValidFileName(const std::string_view str, bool allow_slashes)
 	while (pos < len)
 	{
 		char32_t ch;
-		pos += StringUtil::DecodeUTF8(str.data() + pos, pos - len, &ch);
+		pos += StringUtil::DecodeUTF8(str.data() + pos, len - pos, ch);
 		if (!FileSystemCharacterIsSane(ch, !allow_slashes))
+		{
 			return false;
+		}
 	}
 
 #ifdef _WIN32
 	// Windows: Can't end filename with a period.
 	if (len > 0 && str.back() == '.')
+	{
 		return false;
+	}
 #endif
 
 	return true;
@@ -220,13 +252,17 @@ bool FileSystem::GetWin32Path(std::wstring* dest, std::string_view str)
 {
 	// Just convert to wide if it's a relative path, MAX_PATH still applies.
 	if (!Path::IsAbsolute(str))
+	{
 		return StringUtil::UTF8StringToWideString(*dest, str);
+	}
 
 	// PathCchCanonicalizeEx() thankfully takes care of everything.
 	// But need to widen the string first, avoid the stack allocation.
 	int wlen = MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.length()), nullptr, 0);
 	if (wlen <= 0) [[unlikely]]
+	{
 		return false;
+	}
 
 	// So copy it to a temp wide buffer first.
 	wchar_t* wstr_buf = static_cast<wchar_t*>(_malloca(sizeof(wchar_t) * (static_cast<size_t>(wlen) + 1)));
@@ -268,7 +304,9 @@ std::wstring FileSystem::GetWin32Path(std::string_view str)
 {
 	std::wstring ret;
 	if (!GetWin32Path(&ret, str))
+	{
 		ret.clear();
+	}
 	return ret;
 }
 
@@ -279,7 +317,7 @@ bool Path::IsAbsolute(const std::string_view path)
 #ifdef _WIN32
 	return (path.length() >= 3 && ((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) &&
 			   path[1] == ':' && (path[2] == '/' || path[2] == '\\')) ||
-		   (path.length() >= 3 && path[0] == '\\' && path[1] == '\\');
+	       (path.length() >= 3 && path[0] == '\\' && path[1] == '\\');
 #else
 	return (path.length() >= 1 && path[0] == '/');
 #endif
@@ -298,11 +336,15 @@ std::string Path::RealPath(const std::string_view path)
 		components = Path::SplitNativePath(buf);
 	}
 	else
+	{
 		components = Path::SplitNativePath(path);
+	}
 
 	std::string realpath;
 	if (components.empty())
+	{
 		return realpath;
+	}
 
 	// Different to path because relative.
 	realpath.reserve(std::accumulate(components.begin(), components.end(), static_cast<size_t>(0),
@@ -334,44 +376,68 @@ std::string Path::RealPath(const std::string_view path)
 		{
 			realpath.append(comp);
 		}
-		if (test_symlink)
+		if (!test_symlink)
 		{
-			DWORD attribs;
-			if (FileSystem::GetWin32Path(&wrealpath, realpath) &&
-				(attribs = GetFileAttributesW(wrealpath.c_str())) != INVALID_FILE_ATTRIBUTES)
-			{
-				// if not a link, go to the next component
-				if (attribs & FILE_ATTRIBUTE_REPARSE_POINT)
-				{
-					const HANDLE hFile =
-						CreateFileW(wrealpath.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-							nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-					if (hFile != INVALID_HANDLE_VALUE)
-					{
-						// is a link! resolve it.
-						DWORD ret = GetFinalPathNameByHandleW(hFile, symlink_buf.data(), static_cast<DWORD>(symlink_buf.size()),
-							FILE_NAME_NORMALIZED);
-						if (ret > symlink_buf.size())
-						{
-							symlink_buf.resize(ret);
-							ret = GetFinalPathNameByHandleW(hFile, symlink_buf.data(), static_cast<DWORD>(symlink_buf.size()),
-								FILE_NAME_NORMALIZED);
-						}
-						if (ret != 0)
-							StringUtil::WideStringToUTF8String(realpath, std::wstring_view(symlink_buf.data(), ret));
-						else
-							test_symlink = false;
-
-						CloseHandle(hFile);
-					}
-				}
-			}
-			else
-			{
-				// not a file or link
-				test_symlink = false;
-			}
+			continue;
 		}
+		if (!FileSystem::GetWin32Path(&wrealpath, realpath))
+		{
+			test_symlink = false;
+			continue;
+		}
+		const DWORD attribs = GetFileAttributesW(wrealpath.c_str());
+		if (attribs == INVALID_FILE_ATTRIBUTES)
+		{
+			test_symlink = false;
+			continue;
+		}
+		if (!(attribs & FILE_ATTRIBUTE_REPARSE_POINT))
+		{
+			continue;
+		}
+
+		const HANDLE hFile = CreateFileW(wrealpath.c_str(), FILE_READ_ATTRIBUTES,
+			FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+		if (hFile == INVALID_HANDLE_VALUE)
+		{
+			continue;
+		}
+		auto release_link = [hFile]() noexcept {
+			if (!CloseHandle(hFile))
+			{
+				Console.Error("Failed to close symbolic-link probe handle (Win32 error %u).", static_cast<u32>(GetLastError()));
+			}
+		};
+		const ScopedGuard<decltype(release_link)> link_guard(std::move(release_link));
+		if (!std::in_range<DWORD>(symlink_buf.size()))
+		{
+			test_symlink = false;
+			continue;
+		}
+
+		DWORD ret = GetFinalPathNameByHandleW(hFile, symlink_buf.data(), static_cast<DWORD>(symlink_buf.size()), FILE_NAME_NORMALIZED);
+		if (ret >= symlink_buf.size())
+		{
+			symlink_buf.resize(ret);
+			ret = GetFinalPathNameByHandleW(hFile, symlink_buf.data(), static_cast<DWORD>(symlink_buf.size()), FILE_NAME_NORMALIZED);
+		}
+		if (ret == 0)
+		{
+			test_symlink = false;
+			continue;
+		}
+		if (ret >= symlink_buf.size())
+		{
+			test_symlink = false;
+			continue;
+		}
+		std::string resolved_path;
+		if (!StringUtil::WideStringToUTF8String(resolved_path, std::wstring_view(symlink_buf.data(), ret)))
+		{
+			test_symlink = false;
+			continue;
+		}
+		realpath = std::move(resolved_path);
 	}
 
 	// GetFinalPathNameByHandleW() adds a \\?\ prefix, so remove it.
@@ -406,7 +472,9 @@ std::string Path::RealPath(const std::string_view path)
 
 		basepath = realpath;
 		if (realpath.empty() || realpath.back() != FS_OSPATH_SEPARATOR_CHARACTER)
+		{
 			realpath.push_back(FS_OSPATH_SEPARATOR_CHARACTER);
+		}
 		realpath.append(comp);
 
 		// Check if the last component added is a symlink
@@ -447,7 +515,9 @@ std::string Path::RealPath(const std::string_view path)
 					// symlink is relative to the directory of the symlink
 					realpath = basepath;
 					if (realpath.empty() || realpath.back() != FS_OSPATH_SEPARATOR_CHARACTER)
+					{
 						realpath.push_back(FS_OSPATH_SEPARATOR_CHARACTER);
+					}
 					realpath.append(symlink);
 				}
 				else
@@ -479,7 +549,9 @@ std::string Path::ToNativePath(const std::string_view path)
 	if (ret.length() > 1)
 	{
 		while (ret.back() == FS_OSPATH_SEPARATOR_CHARACTER)
+		{
 			ret.pop_back();
+		}
 	}
 
 	return ret;
@@ -492,7 +564,7 @@ void Path::ToNativePath(std::string* path)
 
 std::string Path::Canonicalize(const std::string_view path)
 {
-	std::vector<std::string_view> components = Path::SplitNativePath(path);
+	const std::vector<std::string_view> components = Path::SplitNativePath(path);
 	std::vector<std::string_view> new_components;
 	new_components.reserve(components.size());
 	for (const std::string_view& component : components)
@@ -501,20 +573,26 @@ std::string Path::Canonicalize(const std::string_view path)
 		{
 			// current directory, so it can be skipped, unless it's the only component
 			if (components.size() == 1)
-				new_components.push_back(std::move(component));
+			{
+				new_components.push_back(component);
+			}
 		}
 		else if (component == "..")
 		{
 			// parent directory, pop one off if we're not at the beginning, otherwise preserve.
 			if (!new_components.empty())
+			{
 				new_components.pop_back();
+			}
 			else
-				new_components.push_back(std::move(component));
+			{
+				new_components.push_back(component);
+			}
 		}
 		else
 		{
 			// anything else, preserve
-			new_components.push_back(std::move(component));
+			new_components.push_back(component);
 		}
 	}
 
@@ -541,9 +619,13 @@ std::string Path::MakeRelative(const std::string_view path, const std::string_vi
 		for (size_t i = 0; i < path_components.size() && i < relative_components.size(); i++)
 		{
 			if (path_components[i] == relative_components[i])
+			{
 				num_same++;
+			}
 			else
+			{
 				break;
+			}
 		}
 
 		// we need at least one same component
@@ -552,11 +634,15 @@ std::string Path::MakeRelative(const std::string_view path, const std::string_vi
 			// from the relative_to directory, back up to the start of the common components
 			const size_t num_ups = relative_components.size() - num_same;
 			for (size_t i = 0; i < num_ups; i++)
+			{
 				new_components.emplace_back("..");
+			}
 
 			// and add the remainder of the path components
 			for (size_t i = num_same; i < path_components.size(); i++)
-				new_components.push_back(std::move(path_components[i]));
+			{
+				new_components.push_back(path_components[i]);
+			}
 		}
 		else
 		{
@@ -577,28 +663,36 @@ std::string_view Path::GetExtension(const std::string_view path)
 {
 	const std::string_view::size_type pos = path.rfind('.');
 	if (pos == std::string_view::npos)
+	{
 		return std::string_view();
+	}
 	else
+	{
 		return path.substr(pos + 1);
+	}
 }
 
 std::string_view Path::StripExtension(const std::string_view path)
 {
 	const std::string_view::size_type pos = path.rfind('.');
 	if (pos == std::string_view::npos)
+	{
 		return path;
+	}
 
 	return path.substr(0, pos);
 }
 
-std::string Path::ReplaceExtension(const std::string_view path, const std::string_view new_extension)
+std::string Path::ReplaceExtension(const ExtensionReplacement& replacement)
 {
-	const std::string_view::size_type pos = path.rfind('.');
+	const std::string_view::size_type pos = replacement.path.rfind('.');
 	if (pos == std::string_view::npos)
-		return std::string(path);
+	{
+		return std::string(replacement.path);
+	}
 
-	std::string ret(path, 0, pos + 1);
-	ret.append(new_extension);
+	std::string ret(replacement.path, 0, pos + 1);
+	ret.append(replacement.new_extension);
 	return ret;
 }
 
@@ -606,16 +700,22 @@ static std::string_view::size_type GetLastSeperatorPosition(const std::string_vi
 {
 	std::string_view::size_type last_separator = filename.rfind('/');
 	if (include_separator && last_separator != std::string_view::npos)
+	{
 		last_separator++;
+	}
 
 #if defined(_WIN32)
 	std::string_view::size_type other_last_separator = filename.rfind('\\');
 	if (other_last_separator != std::string_view::npos)
 	{
 		if (include_separator)
+		{
 			other_last_separator++;
+		}
 		if (last_separator == std::string_view::npos || other_last_separator > last_separator)
+		{
 			last_separator = other_last_separator;
+		}
 	}
 #endif
 
@@ -626,7 +726,9 @@ std::string_view Path::GetDirectory(const std::string_view path)
 {
 	const std::string::size_type pos = GetLastSeperatorPosition(path, false);
 	if (pos == std::string_view::npos)
+	{
 		return {};
+	}
 
 	return path.substr(0, pos);
 }
@@ -635,7 +737,9 @@ std::string_view Path::GetFileName(const std::string_view path)
 {
 	const std::string_view::size_type pos = GetLastSeperatorPosition(path, true);
 	if (pos == std::string_view::npos)
+	{
 		return path;
+	}
 
 	return path.substr(pos);
 }
@@ -645,7 +749,9 @@ std::string_view Path::GetFileTitle(const std::string_view path)
 	const std::string_view filename(GetFileName(path));
 	const std::string::size_type pos = filename.rfind('.');
 	if (pos == std::string_view::npos)
+	{
 		return filename;
+	}
 
 	return filename.substr(0, pos);
 }
@@ -691,13 +797,19 @@ std::string Path::AppendDirectory(const std::string_view path, const std::string
 
 		ret.reserve(path.length() + new_dir.length() + 1);
 		if (pos != std::string_view::npos)
+		{
 			PathAppendString(ret, path.substr(0, pos));
+		}
 
 		while (!ret.empty() && ret.back() == FS_OSPATH_SEPARATOR_CHARACTER)
+		{
 			ret.pop_back();
+		}
 
 		if (!ret.empty())
+		{
 			ret += FS_OSPATH_SEPARATOR_CHARACTER;
+		}
 
 		PathAppendString(ret, new_dir);
 
@@ -738,7 +850,9 @@ std::vector<std::string_view> Path::SplitWindowsPath(const std::string_view path
 
 	// preserve unc paths
 	if (path.size() > 2 && path[0] == '\\' && path[1] == '\\')
+	{
 		pos = 2;
+	}
 
 	while (pos < path.size())
 	{
@@ -750,14 +864,18 @@ std::vector<std::string_view> Path::SplitWindowsPath(const std::string_view path
 
 		// skip consecutive separators
 		if (pos != start)
+		{
 			parts.push_back(path.substr(start, pos - start));
+		}
 
 		pos++;
 		start = pos;
 	}
 
 	if (start != pos)
+	{
 		parts.push_back(path.substr(start));
+	}
 
 	return parts;
 }
@@ -788,14 +906,18 @@ std::vector<std::string_view> Path::SplitNativePath(const std::string_view path)
 		// for unix, we create an empty element at the beginning when it's an absolute path
 		// that way, when it's re-joined later, we preserve the starting slash.
 		if (pos != start || pos == 0)
+		{
 			parts.push_back(path.substr(start, pos - start));
+		}
 
 		pos++;
 		start = pos;
 	}
 
 	if (start != pos)
+	{
 		parts.push_back(path.substr(start));
+	}
 
 	return parts;
 #endif
@@ -826,7 +948,9 @@ std::vector<std::string> FileSystem::GetRootDirectoryList()
 #else
 	const char* home_path = std::getenv("HOME");
 	if (home_path)
+	{
 		results.push_back(home_path);
+	}
 
 	results.push_back("/");
 #endif
@@ -834,14 +958,16 @@ std::vector<std::string> FileSystem::GetRootDirectoryList()
 	return results;
 }
 
-std::string Path::BuildRelativePath(const std::string_view filename, const std::string_view new_filename)
+std::string Path::BuildRelativePath(const RelativePathReplacement& replacement)
 {
 	std::string new_string;
 
-	std::string_view::size_type pos = GetLastSeperatorPosition(filename, true);
+	const std::string_view::size_type pos = GetLastSeperatorPosition(replacement.filename, true);
 	if (pos != std::string_view::npos)
-		new_string.assign(filename, 0, pos);
-	new_string.append(new_filename);
+	{
+		new_string.assign(replacement.filename, 0, pos);
+	}
+	new_string.append(replacement.new_filename);
 	return new_string;
 }
 
@@ -852,85 +978,87 @@ std::string Path::Combine(const std::string_view base, const std::string_view ne
 
 	PathAppendString(ret, base);
 	while (!ret.empty() && ret.back() == FS_OSPATH_SEPARATOR_CHARACTER)
+	{
 		ret.pop_back();
+	}
 
 	ret += FS_OSPATH_SEPARATOR_CHARACTER;
 	PathAppendString(ret, next);
 	while (!ret.empty() && ret.back() == FS_OSPATH_SEPARATOR_CHARACTER)
+	{
 		ret.pop_back();
+	}
 
 	return ret;
 }
 
 
-std::string Path::URLEncode(std::string_view str)
+std::string Path::URLEncode(const std::string_view str)
 {
+	constexpr std::string_view hex_digits = "0123456789abcdef";
 	std::string ret;
 	ret.reserve(str.length() + ((str.length() + 3) / 4) * 3);
 
-	for (size_t i = 0, l = str.size(); i < l; i++)
+	for (size_t i = 0; i < str.size(); i++)
 	{
 		const char c = str[i];
 		if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_' ||
 			c == '.' || c == '!' || c == '~' || c == '*' || c == '\'' || c == '(' || c == ')')
 		{
 			ret.push_back(c);
+			continue;
 		}
-		else
-		{
-			ret.push_back('%');
 
-			const unsigned char n1 = static_cast<unsigned char>(c) >> 4;
-			const unsigned char n2 = static_cast<unsigned char>(c) & 0x0F;
-			ret.push_back((n1 >= 10) ? ('a' + (n1 - 10)) : ('0' + n1));
-			ret.push_back((n2 >= 10) ? ('a' + (n2 - 10)) : ('0' + n2));
-		}
+		ret.push_back('%');
+		const u32 value = static_cast<u8>(c);
+		const u32 n1 = value >> 4u;
+		const u32 n2 = value & 0x0Fu;
+		ret.push_back(hex_digits[n1]);
+		ret.push_back(hex_digits[n2]);
 	}
 
 	return ret;
 }
 
-std::string Path::URLDecode(std::string_view str)
+std::string Path::URLDecode(const std::string_view str)
 {
+	constexpr size_t hex_digit_count = 2;
+	constexpr int hex_base = 16;
 	std::string ret;
 	ret.reserve(str.length());
 
-	for (size_t i = 0, l = str.size(); i < l; i++)
+	for (size_t i = 0; i < str.size(); i++)
 	{
 		const char c = str[i];
-		if (c == '+')
+		if (c != '%')
 		{
 			ret.push_back(c);
+			continue;
 		}
-		else if (c == '%')
+		if (str.size() - i < hex_digit_count + 1)
 		{
-			if ((i + 2) >= str.length())
-				break;
+			ret.push_back(c);
+			continue;
+		}
 
-			const char clower = str[i + 1];
-			const char cupper = str[i + 2];
-			const unsigned char lower =
-				(clower >= '0' && clower <= '9') ?
-					static_cast<unsigned char>(clower - '0') :
-					((clower >= 'a' && clower <= 'f') ?
-							static_cast<unsigned char>(clower - 'a') :
-							((clower >= 'A' && clower <= 'F') ? static_cast<unsigned char>(clower - 'A') : 0));
-			const unsigned char upper =
-				(cupper >= '0' && cupper <= '9') ?
-					static_cast<unsigned char>(cupper - '0') :
-					((cupper >= 'a' && cupper <= 'f') ?
-							static_cast<unsigned char>(cupper - 'a') :
-							((cupper >= 'A' && cupper <= 'F') ? static_cast<unsigned char>(cupper - 'A') : 0));
-			const char dch = static_cast<char>(lower | (upper << 4));
-			ret.push_back(dch);
-		}
-		else
+		std::string_view remainder;
+		const std::optional<u8> value = StringUtil::FromChars<u8>(str.substr(i + 1, hex_digit_count), hex_base, &remainder);
+		if (!value)
 		{
 			ret.push_back(c);
+			continue;
 		}
+		if (!remainder.empty())
+		{
+			ret.push_back(c);
+			continue;
+		}
+
+		ret.push_back(std::bit_cast<char>(*value));
+		i += hex_digit_count;
 	}
 
-	return std::string(str);
+	return ret;
 }
 
 std::string Path::CreateFileURL(std::string_view path)
@@ -1001,7 +1129,9 @@ std::FILE* FileSystem::OpenCFile(const char* filename, const char* mode, Error* 
 #else
 	std::FILE* fp = std::fopen(filename, mode);
 	if (!fp)
+	{
 		Error::SetErrno(error, errno);
+	}
 	return fp;
 #endif
 }
@@ -1012,15 +1142,15 @@ std::FILE* FileSystem::OpenCFileTryIgnoreCase(const char* filename, const char* 
 	return OpenCFile(filename, mode, error);
 #else
 	std::FILE* fp = std::fopen(filename, mode);
-	const auto cur_errno = errno;
+	const int cur_errno = errno;
 
 	if (!fp)
 	{
-		const auto dir = std::string(Path::GetDirectory(filename));
+		const std::string dir(Path::GetDirectory(filename));
 		FindResultsArray files;
-		if (FindFiles(dir.c_str(), "*", FILESYSTEM_FIND_FILES | FILESYSTEM_FIND_HIDDEN_FILES, &files))
+		if (FindFiles(dir.c_str(), "*", static_cast<u32>(FILESYSTEM_FIND_FILES) | static_cast<u32>(FILESYSTEM_FIND_HIDDEN_FILES), &files))
 		{
-			for (auto& file : files)
+			for (const FILESYSTEM_FIND_DATA& file : files)
 			{
 				if (StringUtil::compareNoCase(file.FileName, filename))
 				{
@@ -1031,24 +1161,41 @@ std::FILE* FileSystem::OpenCFileTryIgnoreCase(const char* filename, const char* 
 		}
 	}
 	if (!fp)
+	{
 		Error::SetErrno(error, cur_errno);
+	}
 	return fp;
 #endif
 }
 
 
-int FileSystem::OpenFDFile(const char* filename, int flags, int mode, Error* error)
+int FileSystem::OpenFDFile(const char* const filename, const int flags, const int mode, Error* const error)
 {
 #ifdef _WIN32
+	if (!filename)
+	{
+		Error::SetStringView(error, "Cannot open file descriptor: filename is null.");
+		return -1;
+	}
 	const std::wstring wfilename = GetWin32Path(filename);
-	if (!wfilename.empty())
-		return _wopen(wfilename.c_str(), flags, mode);
+	if (wfilename.empty())
+	{
+		Error::SetStringView(error, "Cannot open file descriptor: path conversion produced an empty path.");
+		return -1;
+	}
 
-	return -1;
+	const int fd = _wopen(wfilename.c_str(), flags, mode);
+	if (fd < 0)
+	{
+		Error::SetErrno(error, errno);
+	}
+	return fd;
 #else
 	const int fd = open(filename, flags, mode);
 	if (fd < 0)
+	{
 		Error::SetErrno(error, errno);
+	}
 	return fd;
 #endif
 }
@@ -1063,49 +1210,78 @@ FileSystem::ManagedCFilePtr FileSystem::OpenManagedCFileTryIgnoreCase(const char
 	return ManagedCFilePtr(OpenCFileTryIgnoreCase(filename, mode, error));
 }
 
-std::FILE* FileSystem::OpenSharedCFile(const char* filename, const char* mode, FileShareMode share_mode, Error* error)
+std::FILE* FileSystem::OpenSharedCFile(const SharedFileOpenRequest& request, Error* const error)
 {
-#ifdef _WIN32
-	const std::wstring wfilename = GetWin32Path(filename);
-	const std::wstring wmode = StringUtil::UTF8StringToWideString(mode);
-	if (wfilename.empty() || wmode.empty())
-		return nullptr;
-
-	int share_flags = 0;
-	switch (share_mode)
+	if (!request.filename)
 	{
-		case FileShareMode::DenyNone:
-			share_flags = _SH_DENYNO;
-			break;
-		case FileShareMode::DenyRead:
-			share_flags = _SH_DENYRD;
-			break;
-		case FileShareMode::DenyWrite:
-			share_flags = _SH_DENYWR;
-			break;
-		case FileShareMode::DenyReadWrite:
-		default:
-			share_flags = _SH_DENYRW;
-			break;
+		Error::SetStringView(error, "Cannot open shared file: filename is null.");
+		return nullptr;
+	}
+	if (!request.mode)
+	{
+		Error::SetStringView(error, "Cannot open shared file: mode is null.");
+		return nullptr;
+	}
+#ifdef _WIN32
+	const std::wstring wfilename = GetWin32Path(request.filename);
+	if (wfilename.empty())
+	{
+		Error::SetStringView(error, "Cannot open shared file: path conversion produced an empty path.");
+		return nullptr;
+	}
+	const std::wstring wmode = StringUtil::UTF8StringToWideString(request.mode);
+	if (wmode.empty())
+	{
+		Error::SetStringView(error, "Cannot open shared file: mode conversion produced an empty mode.");
+		return nullptr;
 	}
 
-	std::FILE* fp = _wfsopen(wfilename.c_str(), wmode.c_str(), share_flags);
-	if (fp)
-		return fp;
+	int share_flags = 0;
+	switch (request.share_mode)
+	{
+		case FileShareMode::DenyNone:
+		{
+			share_flags = _SH_DENYNO;
+			break;
+		}
+		case FileShareMode::DenyRead:
+		{
+			share_flags = _SH_DENYRD;
+			break;
+		}
+		case FileShareMode::DenyWrite:
+		{
+			share_flags = _SH_DENYWR;
+			break;
+		}
+		case FileShareMode::DenyReadWrite:
+		default:
+		{
+			share_flags = _SH_DENYRW;
+			break;
+		}
+	}
 
-	Error::SetErrno(error, errno);
-	return nullptr;
-#else
-	std::FILE* fp = std::fopen(filename, mode);
+	std::FILE* const fp = _wfsopen(wfilename.c_str(), wmode.c_str(), share_flags);
 	if (!fp)
+	{
 		Error::SetErrno(error, errno);
+		return nullptr;
+	}
+	return fp;
+#else
+	std::FILE* const fp = std::fopen(request.filename, request.mode);
+	if (!fp)
+	{
+		Error::SetErrno(error, errno);
+	}
 	return fp;
 #endif
 }
 
-FileSystem::ManagedCFilePtr FileSystem::OpenManagedSharedCFile(const char* filename, const char* mode, FileShareMode share_mode, Error* error)
+FileSystem::ManagedCFilePtr FileSystem::OpenManagedSharedCFile(const SharedFileOpenRequest& request, Error* const error)
 {
-	return ManagedCFilePtr(OpenSharedCFile(filename, mode, share_mode, error));
+	return ManagedCFilePtr(OpenSharedCFile(request, error));
 }
 
 int FileSystem::FSeek64(std::FILE* fp, s64 offset, int whence)
@@ -1135,7 +1311,9 @@ s64 FileSystem::FSize64(std::FILE* fp)
 		{
 			const s64 size = FTell64(fp);
 			if (FSeek64(fp, pos, SEEK_SET) == 0)
+			{
 				return size;
+			}
 		}
 	}
 
@@ -1146,7 +1324,9 @@ s64 FileSystem::GetPathFileSize(const char* Path)
 {
 	FILESYSTEM_STAT_DATA sd;
 	if (!StatFile(Path, &sd))
+	{
 		return -1;
+	}
 
 	return sd.Size;
 }
@@ -1155,16 +1335,20 @@ std::optional<std::time_t> FileSystem::GetFileTimestamp(const char* path)
 {
 	FILESYSTEM_STAT_DATA sd;
 	if (!StatFile(path, &sd))
+	{
 		return std::nullopt;
+	}
 
 	return sd.ModificationTime;
 }
 
 std::optional<std::vector<u8>> FileSystem::ReadBinaryFile(const char* filename)
 {
-	ManagedCFilePtr fp = OpenManagedCFile(filename, "rb");
+	const ManagedCFilePtr fp = OpenManagedCFile(filename, "rb");
 	if (!fp)
+	{
 		return std::nullopt;
+	}
 
 	return ReadBinaryFile(fp.get());
 }
@@ -1173,21 +1357,27 @@ std::optional<std::vector<u8>> FileSystem::ReadBinaryFile(std::FILE* fp)
 {
 	const s64 size = FSize64(fp);
 	if (size < 0)
+	{
 		return std::nullopt;
+	}
 
 	std::fseek(fp, 0, SEEK_SET);
 	std::vector<u8> res(static_cast<size_t>(size));
 	if (size > 0 && std::fread(res.data(), 1u, static_cast<size_t>(size), fp) != static_cast<size_t>(size))
+	{
 		return std::nullopt;
+	}
 
 	return res;
 }
 
 std::optional<std::string> FileSystem::ReadFileToString(const char* filename)
 {
-	ManagedCFilePtr fp = OpenManagedCFile(filename, "rb");
+	const ManagedCFilePtr fp = OpenManagedCFile(filename, "rb");
 	if (!fp)
+	{
 		return std::nullopt;
+	}
 
 	return ReadFileToString(fp.get());
 }
@@ -1196,40 +1386,64 @@ std::optional<std::string> FileSystem::ReadFileToString(std::FILE* fp)
 {
 	const s64 size = FSize64(fp);
 	if (size < 0)
+	{
 		return std::nullopt;
+	}
 
 	std::fseek(fp, 0, SEEK_SET);
 	std::string res;
 	res.resize(static_cast<size_t>(size));
 	// NOTE - assumes mode 'rb', for example, this will fail over missing Windows carriage return bytes
 	if (size > 0 && std::fread(res.data(), 1u, static_cast<size_t>(size), fp) != static_cast<size_t>(size))
+	{
 		return std::nullopt;
+	}
 
 	return res;
 }
 
-bool FileSystem::WriteBinaryFile(const char* filename, const void* data, size_t data_length)
+bool FileSystem::WriteBinaryFile(const char* const filename, const void* const data, const size_t data_length)
 {
+	if (!filename)
+	{
+		return false;
+	}
+	if (data_length != 0 && !data)
+	{
+		return false;
+	}
+
 	ManagedCFilePtr fp = OpenManagedCFile(filename, "wb");
 	if (!fp)
+	{
 		return false;
-
-	if (data_length > 0 && std::fwrite(data, 1u, data_length, fp.get()) != data_length)
+	}
+	const size_t written = (data_length != 0) ? std::fwrite(data, 1u, data_length, fp.get()) : 0;
+	const bool write_failed = (std::ferror(fp.get()) != 0);
+	const int flush_result = std::fflush(fp.get());
+	const int close_result = std::fclose(fp.release());
+	if (written != data_length)
+	{
 		return false;
-
+	}
+	if (write_failed)
+	{
+		return false;
+	}
+	if (flush_result != 0)
+	{
+		return false;
+	}
+	if (close_result != 0)
+	{
+		return false;
+	}
 	return true;
 }
 
-bool FileSystem::WriteStringToFile(const char* filename, const std::string_view sv)
+bool FileSystem::WriteStringToFile(const char* const filename, const std::string_view sv)
 {
-	ManagedCFilePtr fp = OpenManagedCFile(filename, "wb");
-	if (!fp)
-		return false;
-
-	if (sv.length() > 0 && std::fwrite(sv.data(), 1u, sv.length(), fp.get()) != sv.length())
-		return false;
-
-	return true;
+	return WriteBinaryFile(filename, sv.data(), sv.length());
 }
 
 size_t FileSystem::ReadFileWithProgress(std::FILE* fp, void* dst, size_t length,
@@ -1249,7 +1463,9 @@ size_t FileSystem::ReadFileWithPartialProgress(std::FILE* fp, void* dst, size_t 
 	while (done < length)
 	{
 		if (progress->IsCancelled())
+		{
 			break;
+		}
 
 		const size_t read_size = std::min(length - done, chunk_size);
 		if (std::fread(static_cast<u8*>(dst) + done, read_size, 1, fp) != 1)
@@ -1266,74 +1482,161 @@ size_t FileSystem::ReadFileWithPartialProgress(std::FILE* fp, void* dst, size_t 
 }
 
 #ifdef _WIN32
-static std::span<const u8> MapBinaryFileForRead(HANDLE handle)
+static std::span<const u8> MapBinaryFileForRead(const HANDLE handle)
 {
 	LARGE_INTEGER size;
-	if (!GetFileSizeEx(handle, &size) || size.QuadPart == 0)
+	if (!GetFileSizeEx(handle, &size))
+	{
 		return {};
-	HANDLE mapping = CreateFileMappingW(handle, nullptr, PAGE_READONLY, size.HighPart, size.LowPart, nullptr);
+	}
+	if (size.QuadPart <= 0)
+	{
+		return {};
+	}
+	if (!std::in_range<size_t>(size.QuadPart))
+	{
+		return {};
+	}
+
+	const HANDLE mapping = CreateFileMappingW(handle, nullptr, PAGE_READONLY, size.HighPart, size.LowPart, nullptr);
 	if (!mapping)
+	{
 		return {};
-	void* ptr = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
-	CloseHandle(mapping);
+	}
+	auto release_mapping = [mapping]() noexcept {
+		if (!CloseHandle(mapping))
+		{
+			Console.Error("Failed to close read-only mapping handle (Win32 error %u).", static_cast<u32>(GetLastError()));
+		}
+	};
+	const ScopedGuard<decltype(release_mapping)> mapping_guard(std::move(release_mapping));
+	const void* const ptr = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
+	if (!ptr)
+	{
+		return {};
+	}
 	return {static_cast<const u8*>(ptr), static_cast<size_t>(size.QuadPart)};
 }
 #else
-static std::span<const u8> MapBinaryFileForRead(int fd)
+static std::span<const u8> MapBinaryFileForRead(const int fd)
 {
 	struct stat s;
-	if (0 != fstat(fd, &s) || s.st_size == 0)
+	if (fstat(fd, &s) != 0)
+	{
 		return {};
-	size_t size = static_cast<size_t>(s.st_size);
-	void* ptr = mmap(nullptr, size, PROT_READ, MAP_FILE | MAP_SHARED, fd, 0);
+	}
+	if (s.st_size <= 0)
+	{
+		return {};
+	}
+	if (!std::in_range<size_t>(s.st_size))
+	{
+		return {};
+	}
+
+	const size_t size = static_cast<size_t>(s.st_size);
+	const void* const ptr = mmap(nullptr, size, PROT_READ, MAP_FILE | MAP_SHARED, fd, 0);
 	if (ptr == MAP_FAILED)
+	{
 		return {};
+	}
 	return {static_cast<const u8*>(ptr), size};
 }
 #endif
 
-std::span<const u8> FileSystem::MapBinaryFileForRead(const char* path)
+std::span<const u8> FileSystem::MapBinaryFileForRead(const char* const path)
 {
+	if (!path)
+	{
+		return {};
+	}
 #ifdef _WIN32
 	const std::wstring wpath = GetWin32Path(path);
-	HANDLE handle = CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+	const HANDLE handle = CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
 	if (handle == INVALID_HANDLE_VALUE)
+	{
 		return {};
-	std::span<const u8> result = ::MapBinaryFileForRead(handle);
-	CloseHandle(handle);
-	return result;
+	}
+	auto release_file = [handle]() noexcept {
+		if (!CloseHandle(handle))
+		{
+			Console.Error("Failed to close read-only mapping file (Win32 error %u).", static_cast<u32>(GetLastError()));
+		}
+	};
+	const ScopedGuard<decltype(release_file)> file_guard(std::move(release_file));
+	return ::MapBinaryFileForRead(handle);
 #else
-	int fd = open(path, O_RDONLY);
-	if (fd <= 0)
+	const int fd = open(path, O_RDONLY);
+	if (fd < 0)
+	{
 		return {};
-	std::span<const u8> result = ::MapBinaryFileForRead(fd);
-	close(fd);
-	return result;
+	}
+	auto release_file = [fd]() noexcept {
+		if (close(fd) != 0)
+		{
+			Console.Error("Failed to close read-only mapping file (errno %d).", errno);
+		}
+	};
+	const ScopedGuard<decltype(release_file)> file_guard(std::move(release_file));
+	return ::MapBinaryFileForRead(fd);
 #endif
 }
 
-std::span<const u8> FileSystem::MapBinaryFileForRead(std::FILE* fp)
+std::span<const u8> FileSystem::MapBinaryFileForRead(std::FILE* const fp)
 {
+	if (!fp)
+	{
+		return {};
+	}
 #ifdef _WIN32
-	return ::MapBinaryFileForRead(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(fp))));
+	const int fd = _fileno(fp);
+	if (fd < 0)
+	{
+		return {};
+	}
+	const std::intptr_t native_handle = _get_osfhandle(fd);
+	if (native_handle == -1)
+	{
+		return {};
+	}
+	// The CRT exposes its native Windows handle as intptr_t.
+	// NOLINTNEXTLINE(performance-no-int-to-ptr)
+	return ::MapBinaryFileForRead(reinterpret_cast<HANDLE>(native_handle));
 #else
-	return ::MapBinaryFileForRead(fileno(fp));
+	const int fd = fileno(fp);
+	if (fd < 0)
+	{
+		return {};
+	}
+	return ::MapBinaryFileForRead(fd);
 #endif
 }
 
-void FileSystem::UnmapFile(std::span<const u8> file)
+void FileSystem::UnmapFile(const std::span<const u8> file)
 {
+	if (file.empty())
+	{
+		return;
+	}
 #ifdef _WIN32
-	UnmapViewOfFile(const_cast<u8*>(file.data()));
+	if (!UnmapViewOfFile(file.data()))
+	{
+		Console.Error("Failed to unmap read-only file (Win32 error %u).", static_cast<u32>(GetLastError()));
+	}
 #else
-	munmap(const_cast<u8*>(file.data()), file.size());
+	if (munmap(const_cast<u8*>(file.data()), file.size()) != 0)
+	{
+		Console.Error("Failed to unmap read-only file (errno %d).", errno);
+	}
 #endif
 }
 
 bool FileSystem::EnsureDirectoryExists(const char* path, bool recursive, Error* error)
 {
 	if (FileSystem::DirectoryExists(path))
+	{
 		return true;
+	}
 
 	// if it fails to create, we're not going to be able to use it anyway
 	return FileSystem::CreateDirectoryPath(path, recursive, error);
@@ -1342,24 +1645,30 @@ bool FileSystem::EnsureDirectoryExists(const char* path, bool recursive, Error* 
 bool FileSystem::RecursiveDeleteDirectory(const char* path)
 {
 	FindResultsArray results;
-	if (FindFiles(path, "*", FILESYSTEM_FIND_FILES | FILESYSTEM_FIND_FOLDERS | FILESYSTEM_FIND_HIDDEN_FILES, &results))
+	if (FindFiles(path, "*", static_cast<u32>(FILESYSTEM_FIND_FILES) | static_cast<u32>(FILESYSTEM_FIND_FOLDERS) | static_cast<u32>(FILESYSTEM_FIND_HIDDEN_FILES), &results))
 	{
 		for (const FILESYSTEM_FIND_DATA& fd : results)
 		{
 			if (IsSymbolicLink(fd.FileName.c_str()))
 			{
 				if (!DeleteSymbolicLink(fd.FileName.c_str()))
+				{
 					return false;
+				}
 			}
-			else if ((fd.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY))
+			else if ((fd.Attributes & static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY)))
 			{
 				if (!RecursiveDeleteDirectory(fd.FileName.c_str()))
+				{
 					return false;
+				}
 			}
 			else
 			{
 				if (!DeleteFilePath(fd.FileName.c_str()))
+				{
 					return false;
+				}
 			}
 		}
 	}
@@ -1373,15 +1682,21 @@ bool FileSystem::CopyFilePath(const char* source, const char* destination, bool 
 	// TODO: There's technically a race here between checking and opening the file..
 	// But fopen doesn't specify any way to say "don't create if it exists"...
 	if (!replace && FileExists(destination))
+	{
 		return false;
+	}
 
-	auto in_fp = OpenManagedCFile(source, "rb");
+	const ManagedCFilePtr in_fp = OpenManagedCFile(source, "rb");
 	if (!in_fp)
+	{
 		return false;
+	}
 
-	auto out_fp = OpenManagedCFile(destination, "wb");
+	ManagedCFilePtr out_fp = OpenManagedCFile(destination, "wb");
 	if (!out_fp)
+	{
 		return false;
+	}
 
 	u8 buf[4096];
 	while (!std::feof(in_fp.get()))
@@ -1416,11 +1731,17 @@ static u32 TranslateWin32Attributes(u32 Win32Attributes)
 	u32 r = 0;
 
 	if (Win32Attributes & FILE_ATTRIBUTE_DIRECTORY)
-		r |= FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY;
+	{
+		r |= static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY);
+	}
 	if (Win32Attributes & FILE_ATTRIBUTE_READONLY)
-		r |= FILESYSTEM_FILE_ATTRIBUTE_READ_ONLY;
+	{
+		r |= static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_READ_ONLY);
+	}
 	if (Win32Attributes & FILE_ATTRIBUTE_COMPRESSED)
-		r |= FILESYSTEM_FILE_ATTRIBUTE_COMPRESSED;
+	{
+		r |= static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_COMPRESSED);
+	}
 
 	return r;
 }
@@ -1429,15 +1750,21 @@ static u32 RecursiveFindFiles(const char* origin_path, const char* parent_path, 
 	u32 flags, FileSystem::FindResultsArray* results, std::vector<std::string>& visited, ProgressCallback* cancel)
 {
 	if (cancel && cancel->IsCancelled())
+	{
 		return 0;
+	}
 
 	std::string search_dir;
 	if (path)
 	{
 		if (parent_path)
+		{
 			search_dir = fmt::format("{}\\{}\\{}\\*", origin_path, parent_path, path);
+		}
 		else
+		{
 			search_dir = fmt::format("{}\\{}\\*", origin_path, path);
+		}
 	}
 	else
 	{
@@ -1451,7 +1778,9 @@ static u32 RecursiveFindFiles(const char* origin_path, const char* parent_path, 
 
 	const HANDLE hFind = FindFirstFileW(FileSystem::GetWin32Path(search_dir).c_str(), &wfd);
 	if (hFind == INVALID_HANDLE_VALUE)
+	{
 		return 0;
+	}
 
 	// small speed optimization for '*' case
 	bool hasWildCards = false;
@@ -1466,37 +1795,51 @@ static u32 RecursiveFindFiles(const char* origin_path, const char* parent_path, 
 	// iterate results
 	do
 	{
-		if (wfd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN && !(flags & FILESYSTEM_FIND_HIDDEN_FILES))
+		if (wfd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN && !(flags & static_cast<u32>(FILESYSTEM_FIND_HIDDEN_FILES)))
+		{
 			continue;
+		}
 
 		if (wfd.cFileName[0] == L'.')
 		{
 			if (wfd.cFileName[1] == L'\0' || (wfd.cFileName[1] == L'.' && wfd.cFileName[2] == L'\0'))
+			{
 				continue;
+			}
 		}
 
 		if (!StringUtil::WideStringToUTF8String(utf8_filename, wfd.cFileName))
+		{
 			continue;
+		}
 
 		FILESYSTEM_FIND_DATA outData;
 		outData.Attributes = 0;
 
 		if (wfd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
 		{
-			if (flags & FILESYSTEM_FIND_RECURSIVE)
+			if (flags & static_cast<u32>(FILESYSTEM_FIND_RECURSIVE))
 			{
 				// check that we're not following an infinite symbolic link loop
 				std::string real_recurse_dir;
 				if (parent_path)
+				{
 					real_recurse_dir = Path::RealPath(fmt::format("{}\\{}\\{}\\{}", origin_path, parent_path, path, utf8_filename));
+				}
 				else if (path)
+				{
 					real_recurse_dir = Path::RealPath(fmt::format("{}\\{}\\{}", origin_path, path, utf8_filename));
+				}
 				else
+				{
 					real_recurse_dir = Path::RealPath(fmt::format("{}\\{}", origin_path, utf8_filename));
+				}
 				if (real_recurse_dir.empty() || std::find(visited.begin(), visited.end(), real_recurse_dir) == visited.end())
 				{
 					if (!real_recurse_dir.empty())
+					{
 						visited.push_back(std::move(real_recurse_dir));
+					}
 
 					// recurse into this directory
 					if (parent_path)
@@ -1511,55 +1854,83 @@ static u32 RecursiveFindFiles(const char* origin_path, const char* parent_path, 
 				}
 			}
 
-			if (!(flags & FILESYSTEM_FIND_FOLDERS))
+			if (!(flags & static_cast<u32>(FILESYSTEM_FIND_FOLDERS)))
+			{
 				continue;
+			}
 
-			outData.Attributes |= FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY;
+			outData.Attributes |= static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY);
 		}
 		else
 		{
-			if (!(flags & FILESYSTEM_FIND_FILES))
+			if (!(flags & static_cast<u32>(FILESYSTEM_FIND_FILES)))
+			{
 				continue;
+			}
 		}
 
 		if (wfd.dwFileAttributes & FILE_ATTRIBUTE_READONLY)
-			outData.Attributes |= FILESYSTEM_FILE_ATTRIBUTE_READ_ONLY;
+		{
+			outData.Attributes |= static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_READ_ONLY);
+		}
 
 		// match the filename
 		if (hasWildCards)
 		{
-			if (!wildCardMatchAll && !StringUtil::WildcardMatch(utf8_filename.c_str(), pattern))
+			if (!wildCardMatchAll && !StringUtil::WildcardMatch(StringUtil::WildcardMatchInput{.subject = utf8_filename.c_str(), .mask = pattern, .case_sensitivity = StringUtil::CaseSensitivity::Insensitive}))
+			{
 				continue;
+			}
 		}
 		else
 		{
 			if (std::strcmp(utf8_filename.c_str(), pattern) != 0)
+			{
 				continue;
+			}
 		}
 
 		// add file to list
-		if (!(flags & FILESYSTEM_FIND_RELATIVE_PATHS))
+		if (!(flags & static_cast<u32>(FILESYSTEM_FIND_RELATIVE_PATHS)))
 		{
 			if (parent_path)
+			{
 				outData.FileName = fmt::format("{}\\{}\\{}\\{}", origin_path, parent_path, path, utf8_filename);
+			}
 			else if (path)
+			{
 				outData.FileName = fmt::format("{}\\{}\\{}", origin_path, path, utf8_filename);
+			}
 			else
+			{
 				outData.FileName = fmt::format("{}\\{}", origin_path, utf8_filename);
+			}
 		}
 		else
 		{
 			if (parent_path)
+			{
 				outData.FileName = fmt::format("{}\\{}\\{}", parent_path, path, utf8_filename);
+			}
 			else if (path)
+			{
 				outData.FileName = fmt::format("{}\\{}", path, utf8_filename);
+			}
 			else
+			{
 				outData.FileName = utf8_filename;
+			}
 		}
 
 		outData.CreationTime = ConvertFileTimeToUnixTime(wfd.ftCreationTime);
 		outData.ModificationTime = ConvertFileTimeToUnixTime(wfd.ftLastWriteTime);
-		outData.Size = (static_cast<u64>(wfd.nFileSizeHigh) << 32) | static_cast<u64>(wfd.nFileSizeLow);
+		const u64 file_size = (static_cast<u64>(wfd.nFileSizeHigh) << 32u) | static_cast<u64>(wfd.nFileSizeLow);
+		if (!std::in_range<s64>(file_size))
+		{
+			Console.Error("Skipping file with a size outside the signed 64-bit range: %s.", outData.FileName.c_str());
+			continue;
+		}
+		outData.Size = static_cast<s64>(file_size);
 
 		nFiles++;
 		results->push_back(std::move(outData));
@@ -1573,33 +1944,41 @@ bool FileSystem::FindFiles(const char* path, const char* pattern, u32 flags, Fin
 {
 	// has a path
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	// clear result array
-	if (!(flags & FILESYSTEM_FIND_KEEP_ARRAY))
+	if (!(flags & static_cast<u32>(FILESYSTEM_FIND_KEEP_ARRAY)))
+	{
 		results->clear();
+	}
 
 	// add self if recursive, we don't want to visit it twice
 	std::vector<std::string> visited;
-	if (flags & FILESYSTEM_FIND_RECURSIVE)
+	if (flags & static_cast<u32>(FILESYSTEM_FIND_RECURSIVE))
 	{
 		std::string real_path = Path::RealPath(path);
 		if (!real_path.empty())
+		{
 			visited.push_back(std::move(real_path));
+		}
 	}
 
 	// enter the recursive function
 	if (RecursiveFindFiles(path, nullptr, nullptr, pattern, flags, results, visited, cancel) == 0)
+	{
 		return false;
+	}
 
-	if (flags & FILESYSTEM_FIND_SORT_BY_NAME)
+	if (flags & static_cast<u32>(FILESYSTEM_FIND_SORT_BY_NAME))
 	{
 		std::sort(results->begin(), results->end(), [](const FILESYSTEM_FIND_DATA& lhs, const FILESYSTEM_FIND_DATA& rhs) {
 			// directories first
-			if ((lhs.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY) !=
-				(rhs.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY))
+			if ((lhs.Attributes & static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY)) !=
+				(rhs.Attributes & static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY)))
 			{
-				return ((lhs.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY) != 0);
+				return ((lhs.Attributes & static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY)) != 0);
 			}
 
 			return (StringUtil::Strcasecmp(lhs.FileName.c_str(), rhs.FileName.c_str()) < 0);
@@ -1628,16 +2007,22 @@ bool FileSystem::StatFile(const char* path, struct stat* st)
 {
 	// has a path
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	// convert to wide string
 	const std::wstring wpath = GetWin32Path(path);
 	if (wpath.empty())
+	{
 		return false;
+	}
 
 	struct _stat64 st64;
 	if (_wstat64(wpath.c_str(), &st64) != 0)
+	{
 		return false;
+	}
 
 	TranslateStat64(st, st64);
 	return true;
@@ -1647,11 +2032,15 @@ bool FileSystem::StatFile(std::FILE* fp, struct stat* st)
 {
 	const int fd = _fileno(fp);
 	if (fd < 0)
+	{
 		return false;
+	}
 
 	struct _stat64 st64;
 	if (_fstat64(fd, &st64) != 0)
+	{
 		return false;
+	}
 
 	TranslateStat64(st, st64);
 	return true;
@@ -1661,17 +2050,23 @@ bool FileSystem::StatFile(const char* path, FILESYSTEM_STAT_DATA* sd)
 {
 	// has a path
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	// convert to wide string
 	const std::wstring wpath = GetWin32Path(path);
 	if (wpath.empty())
+	{
 		return false;
+	}
 
 	// determine attributes for the path. if it's a directory, things have to be handled differently..
-	DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
+	const DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
 	if (fileAttributes == INVALID_FILE_ATTRIBUTES)
+	{
 		return false;
+	}
 
 	// test if it is a directory
 	HANDLE hFile;
@@ -1688,7 +2083,9 @@ bool FileSystem::StatFile(const char* path, FILESYSTEM_STAT_DATA* sd)
 
 	// createfile succeded?
 	if (hFile == INVALID_HANDLE_VALUE)
+	{
 		return false;
+	}
 
 	// use GetFileInformationByHandle
 	BY_HANDLE_FILE_INFORMATION bhfi;
@@ -1705,7 +2102,7 @@ bool FileSystem::StatFile(const char* path, FILESYSTEM_STAT_DATA* sd)
 	sd->Attributes = TranslateWin32Attributes(bhfi.dwFileAttributes);
 	sd->CreationTime = ConvertFileTimeToUnixTime(bhfi.ftCreationTime);
 	sd->ModificationTime = ConvertFileTimeToUnixTime(bhfi.ftLastWriteTime);
-	sd->Size = static_cast<s64>(((u64)bhfi.nFileSizeHigh) << 32 | (u64)bhfi.nFileSizeLow);
+	sd->Size = static_cast<s64>((static_cast<u64>(bhfi.nFileSizeHigh) << 32u) | static_cast<u64>(bhfi.nFileSizeLow));
 	return true;
 }
 
@@ -1713,24 +2110,34 @@ bool FileSystem::StatFile(std::FILE* fp, FILESYSTEM_STAT_DATA* sd)
 {
 	const int fd = _fileno(fp);
 	if (fd < 0)
+	{
 		return false;
+	}
 
 	struct _stat64 st;
 	if (_fstat64(fd, &st) != 0)
+	{
 		return false;
+	}
 
 	// parse attributes
 	sd->CreationTime = st.st_ctime;
 	sd->ModificationTime = st.st_mtime;
 	sd->Attributes = 0;
 	if ((st.st_mode & _S_IFMT) == _S_IFDIR)
-		sd->Attributes |= FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY;
+	{
+		sd->Attributes |= static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY);
+	}
 
 	// parse size
 	if ((st.st_mode & _S_IFMT) == _S_IFREG)
+	{
 		sd->Size = st.st_size;
+	}
 	else
+	{
 		sd->Size = 0;
+	}
 
 	return true;
 }
@@ -1739,44 +2146,64 @@ bool FileSystem::FileExists(const char* path)
 {
 	// has a path
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	// convert to wide string
 	const std::wstring wpath = GetWin32Path(path);
 	if (wpath.empty())
+	{
 		return false;
+	}
 
 	// determine attributes for the path. if it's a directory, things have to be handled differently..
-	DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
+	const DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
 	if (fileAttributes == INVALID_FILE_ATTRIBUTES)
+	{
 		return false;
+	}
 
 	if (fileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+	{
 		return false;
+	}
 	else
+	{
 		return true;
+	}
 }
 
 bool FileSystem::DirectoryExists(const char* path)
 {
 	// has a path
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	// convert to wide string
 	const std::wstring wpath = GetWin32Path(path);
 	if (wpath.empty())
+	{
 		return false;
+	}
 
 	// determine attributes for the path. if it's a directory, things have to be handled differently..
-	DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
+	const DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
 	if (fileAttributes == INVALID_FILE_ATTRIBUTES)
+	{
 		return false;
+	}
 
 	if (fileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+	{
 		return true;
+	}
 	else
+	{
 		return false;
+	}
 }
 
 bool FileSystem::DirectoryIsEmpty(const char* path)
@@ -1788,14 +2215,18 @@ bool FileSystem::DirectoryIsEmpty(const char* path)
 	HANDLE hFind = FindFirstFileW(wpath.c_str(), &wfd);
 
 	if (hFind == INVALID_HANDLE_VALUE)
+	{
 		return true;
+	}
 
 	do
 	{
 		if (wfd.cFileName[0] == L'.')
 		{
 			if (wfd.cFileName[1] == L'\0' || (wfd.cFileName[1] == L'.' && wfd.cFileName[2] == L'\0'))
+			{
 				continue;
+			}
 		}
 
 		FindClose(hFind);
@@ -1819,7 +2250,9 @@ bool FileSystem::CreateDirectoryPath(const char* Path, bool Recursive, Error* er
 
 	// try just flat-out, might work if there's no other segments that have to be made
 	if (CreateDirectoryW(wpath.c_str(), nullptr))
+	{
 		return true;
+	}
 
 	// check error
 	DWORD lastError = GetLastError();
@@ -1828,7 +2261,9 @@ bool FileSystem::CreateDirectoryPath(const char* Path, bool Recursive, Error* er
 		// check the attributes
 		const u32 Attributes = GetFileAttributesW(wpath.c_str());
 		if (Attributes != INVALID_FILE_ATTRIBUTES && Attributes & FILE_ATTRIBUTE_DIRECTORY)
+		{
 			return true;
+		}
 	}
 
 	if (!Recursive)
@@ -1974,7 +2409,7 @@ std::string FileSystem::GetProgramPath()
 
 	for (;;)
 	{
-		DWORD nChars = GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
+		const DWORD nChars = GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
 		if (nChars == static_cast<DWORD>(buffer.size()) && GetLastError() == ERROR_INSUFFICIENT_BUFFER)
 		{
 			buffer.resize(buffer.size() * 2);
@@ -1991,15 +2426,19 @@ std::string FileSystem::GetProgramPath()
 
 std::string FileSystem::GetWorkingDirectory()
 {
-	DWORD required_size = GetCurrentDirectoryW(0, nullptr);
+	const DWORD required_size = GetCurrentDirectoryW(0, nullptr);
 	if (!required_size)
+	{
 		return {};
+	}
 
 	std::wstring buffer;
 	buffer.resize(required_size - 1);
 
 	if (!GetCurrentDirectoryW(static_cast<DWORD>(buffer.size() + 1), buffer.data()))
+	{
 		return {};
+	}
 
 	return StringUtil::WideStringToUTF8String(buffer);
 }
@@ -2015,7 +2454,9 @@ bool FileSystem::SetPathCompression(const char* path, bool enable)
 	const std::wstring wpath = GetWin32Path(path);
 	const DWORD attrs = GetFileAttributesW(wpath.c_str());
 	if (attrs == INVALID_FILE_ATTRIBUTES)
+	{
 		return false;
+	}
 
 	const bool isCompressed = (attrs & FILE_ATTRIBUTE_COMPRESSED) != 0;
 	if (enable == isCompressed)
@@ -2035,12 +2476,14 @@ bool FileSystem::SetPathCompression(const char* path, bool enable)
 		flags,
 		nullptr);
 	if (handle == INVALID_HANDLE_VALUE)
+	{
 		return false;
+	}
 
 	DWORD bytesReturned = 0;
 	DWORD compressMode = enable ? COMPRESSION_FORMAT_DEFAULT : COMPRESSION_FORMAT_NONE;
 
-	bool result = DeviceIoControl(
+	const bool result = DeviceIoControl(
 		handle, FSCTL_SET_COMPRESSION,
 		&compressMode, 2, nullptr, 0,
 		&bytesReturned, nullptr);
@@ -2049,24 +2492,45 @@ bool FileSystem::SetPathCompression(const char* path, bool enable)
 	return result;
 }
 
-bool FileSystem::CreateSymLink(const char* link, const char* target)
+static bool CreateSymLinkForPaths(const SymbolicLinkPaths& paths)
 {
+	if (!paths.link)
+	{
+		Console.Error("Cannot create symbolic link: link path is null. Skipping link creation.");
+		return false;
+	}
+	if (!paths.target)
+	{
+		Console.Error("Cannot create symbolic link: target path is null. Skipping link creation.");
+		return false;
+	}
 	// convert to wide string
-	const std::wstring wlink = GetWin32Path(link);
+	const std::wstring wlink = FileSystem::GetWin32Path(paths.link);
 	if (wlink.empty())
+	{
 		return false;
+	}
 
-	const std::wstring wtarget = GetWin32Path(target);
+	const std::wstring wtarget = FileSystem::GetWin32Path(paths.target);
 	if (wtarget.empty())
+	{
 		return false;
+	}
 
 	// check if it's a directory
 	DWORD flags = 0;
-	if (DirectoryExists(target))
+	if (FileSystem::DirectoryExists(paths.target))
+	{
 		flags |= SYMBOLIC_LINK_FLAG_DIRECTORY;
+	}
 
 	// create the symbolic link
 	return CreateSymbolicLinkW(wlink.c_str(), wtarget.c_str(), flags) != 0;
+}
+
+bool FileSystem::CreateSymLink(const char* const link, const char* const target)
+{
+	return CreateSymLinkForPaths(SymbolicLinkPaths{.link = link, .target = target});
 }
 
 bool FileSystem::IsSymbolicLink(const char* path)
@@ -2074,12 +2538,16 @@ bool FileSystem::IsSymbolicLink(const char* path)
 	// convert to wide string
 	const std::wstring wpath = GetWin32Path(path);
 	if (wpath.empty())
+	{
 		return false;
+	}
 
 	// determine attributes for the path
 	const DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
 	if (fileAttributes == INVALID_FILE_ATTRIBUTES)
+	{
 		return false;
+	}
 
 	return fileAttributes & FILE_ATTRIBUTE_REPARSE_POINT;
 }
@@ -2124,15 +2592,21 @@ static u32 RecursiveFindFiles(const char* OriginPath, const char* ParentPath, co
 	u32 Flags, FileSystem::FindResultsArray* pResults, std::vector<std::string>& visited, ProgressCallback* cancel)
 {
 	if (cancel && cancel->IsCancelled())
+	{
 		return 0;
+	}
 
 	std::string tempStr;
 	if (Path)
 	{
 		if (ParentPath)
+		{
 			tempStr = fmt::format("{}/{}/{}", OriginPath, ParentPath, Path);
+		}
 		else
+		{
 			tempStr = fmt::format("{}/{}", OriginPath, Path);
+		}
 	}
 	else
 	{
@@ -2141,7 +2615,9 @@ static u32 RecursiveFindFiles(const char* OriginPath, const char* ParentPath, co
 
 	DIR* pDir = opendir(tempStr.c_str());
 	if (!pDir)
+	{
 		return 0;
+	}
 
 	// small speed optimization for '*' case
 	bool hasWildCards = false;
@@ -2160,37 +2636,51 @@ static u32 RecursiveFindFiles(const char* OriginPath, const char* ParentPath, co
 		if (pDirEnt->d_name[0] == '.')
 		{
 			if (pDirEnt->d_name[1] == '\0' || (pDirEnt->d_name[1] == '.' && pDirEnt->d_name[2] == '\0'))
+			{
 				continue;
+			}
 
-			if (!(Flags & FILESYSTEM_FIND_HIDDEN_FILES))
+			if (!(Flags & static_cast<u32>(FILESYSTEM_FIND_HIDDEN_FILES)))
+			{
 				continue;
+			}
 		}
 
 		std::string full_path;
 		if (ParentPath)
+		{
 			full_path = fmt::format("{}/{}/{}/{}", OriginPath, ParentPath, Path, pDirEnt->d_name);
+		}
 		else if (Path)
+		{
 			full_path = fmt::format("{}/{}/{}", OriginPath, Path, pDirEnt->d_name);
+		}
 		else
+		{
 			full_path = fmt::format("{}/{}", OriginPath, pDirEnt->d_name);
+		}
 
 		FILESYSTEM_FIND_DATA outData;
 		outData.Attributes = 0;
 
 		struct stat sDir;
 		if (stat(full_path.c_str(), &sDir) < 0)
+		{
 			continue;
+		}
 
 		if (S_ISDIR(sDir.st_mode))
 		{
-			if (Flags & FILESYSTEM_FIND_RECURSIVE)
+			if (Flags & static_cast<u32>(FILESYSTEM_FIND_RECURSIVE))
 			{
 				// check that we're not following an infinite symbolic link loop
 				if (std::string real_recurse_dir = Path::RealPath(full_path);
 					real_recurse_dir.empty() || std::find(visited.begin(), visited.end(), real_recurse_dir) == visited.end())
 				{
 					if (!real_recurse_dir.empty())
+					{
 						visited.push_back(std::move(real_recurse_dir));
+					}
 
 					// recurse into this directory
 					if (ParentPath)
@@ -2205,15 +2695,19 @@ static u32 RecursiveFindFiles(const char* OriginPath, const char* ParentPath, co
 				}
 			}
 
-			if (!(Flags & FILESYSTEM_FIND_FOLDERS))
+			if (!(Flags & static_cast<u32>(FILESYSTEM_FIND_FOLDERS)))
+			{
 				continue;
+			}
 
-			outData.Attributes |= FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY;
+			outData.Attributes |= static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY);
 		}
 		else
 		{
-			if (!(Flags & FILESYSTEM_FIND_FILES))
+			if (!(Flags & static_cast<u32>(FILESYSTEM_FIND_FILES)))
+			{
 				continue;
+			}
 		}
 
 		outData.Size = static_cast<u64>(sDir.st_size);
@@ -2223,28 +2717,38 @@ static u32 RecursiveFindFiles(const char* OriginPath, const char* ParentPath, co
 		// match the filename
 		if (hasWildCards)
 		{
-			if (!wildCardMatchAll && !StringUtil::WildcardMatch(pDirEnt->d_name, Pattern))
+			if (!wildCardMatchAll && !StringUtil::WildcardMatch(StringUtil::WildcardMatchInput{.subject = pDirEnt->d_name, .mask = Pattern, .case_sensitivity = StringUtil::CaseSensitivity::Insensitive}))
+			{
 				continue;
+			}
 		}
 		else
 		{
 			if (std::strcmp(pDirEnt->d_name, Pattern) != 0)
+			{
 				continue;
+			}
 		}
 
 		// add file to list
-		if (!(Flags & FILESYSTEM_FIND_RELATIVE_PATHS))
+		if (!(Flags & static_cast<u32>(FILESYSTEM_FIND_RELATIVE_PATHS)))
 		{
 			outData.FileName = std::move(full_path);
 		}
 		else
 		{
 			if (ParentPath)
+			{
 				outData.FileName = fmt::format("{}/{}/{}", ParentPath, Path, pDirEnt->d_name);
+			}
 			else if (Path)
+			{
 				outData.FileName = fmt::format("{}/{}", Path, pDirEnt->d_name);
+			}
 			else
+			{
 				outData.FileName = pDirEnt->d_name;
+			}
 		}
 
 		nFiles++;
@@ -2259,33 +2763,41 @@ bool FileSystem::FindFiles(const char* path, const char* pattern, u32 flags, Fin
 {
 	// has a path
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	// clear result array
-	if (!(flags & FILESYSTEM_FIND_KEEP_ARRAY))
+	if (!(flags & static_cast<u32>(FILESYSTEM_FIND_KEEP_ARRAY)))
+	{
 		results->clear();
+	}
 
 	// add self if recursive, we don't want to visit it twice
 	std::vector<std::string> visited;
-	if (flags & FILESYSTEM_FIND_RECURSIVE)
+	if (flags & static_cast<u32>(FILESYSTEM_FIND_RECURSIVE))
 	{
 		std::string real_path = Path::RealPath(path);
 		if (!real_path.empty())
+		{
 			visited.push_back(std::move(real_path));
+		}
 	}
 
 	// enter the recursive function
 	if (RecursiveFindFiles(path, nullptr, nullptr, pattern, flags, results, visited, cancel) == 0)
+	{
 		return false;
+	}
 
-	if (flags & FILESYSTEM_FIND_SORT_BY_NAME)
+	if (flags & static_cast<u32>(FILESYSTEM_FIND_SORT_BY_NAME))
 	{
 		std::sort(results->begin(), results->end(), [](const FILESYSTEM_FIND_DATA& lhs, const FILESYSTEM_FIND_DATA& rhs) {
 			// directories first
-			if ((lhs.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY) !=
-				(rhs.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY))
+			if ((lhs.Attributes & static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY)) !=
+				(rhs.Attributes & static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY)))
 			{
-				return ((lhs.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY) != 0);
+				return ((lhs.Attributes & static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY)) != 0);
 			}
 
 			return (StringUtil::Strcasecmp(lhs.FileName.c_str(), rhs.FileName.c_str()) < 0);
@@ -2304,7 +2816,9 @@ bool FileSystem::StatFile(std::FILE* fp, struct stat* st)
 {
 	const int fd = fileno(fp);
 	if (fd < 0)
+	{
 		return false;
+	}
 
 	return fstat(fd, st) == 0;
 }
@@ -2313,25 +2827,35 @@ bool FileSystem::StatFile(const char* path, FILESYSTEM_STAT_DATA* sd)
 {
 	// has a path
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	// stat file
 	struct stat sysStatData;
 	if (stat(path, &sysStatData) < 0)
+	{
 		return false;
+	}
 
 	// parse attributes
 	sd->CreationTime = sysStatData.st_ctime;
 	sd->ModificationTime = sysStatData.st_mtime;
 	sd->Attributes = 0;
 	if (S_ISDIR(sysStatData.st_mode))
-		sd->Attributes |= FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY;
+	{
+		sd->Attributes |= static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY);
+	}
 
 	// parse size
 	if (S_ISREG(sysStatData.st_mode))
+	{
 		sd->Size = sysStatData.st_size;
+	}
 	else
+	{
 		sd->Size = 0;
+	}
 
 	// ok
 	return true;
@@ -2341,25 +2865,35 @@ bool FileSystem::StatFile(std::FILE* fp, FILESYSTEM_STAT_DATA* sd)
 {
 	const int fd = fileno(fp);
 	if (fd < 0)
+	{
 		return false;
+	}
 
 	// stat file
 	struct stat sysStatData;
 	if (fstat(fd, &sysStatData) < 0)
+	{
 		return false;
+	}
 
 	// parse attributes
 	sd->CreationTime = sysStatData.st_ctime;
 	sd->ModificationTime = sysStatData.st_mtime;
 	sd->Attributes = 0;
 	if (S_ISDIR(sysStatData.st_mode))
-		sd->Attributes |= FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY;
+	{
+		sd->Attributes |= static_cast<u32>(FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY);
+	}
 
 	// parse size
 	if (S_ISREG(sysStatData.st_mode))
+	{
 		sd->Size = sysStatData.st_size;
+	}
 	else
+	{
 		sd->Size = 0;
+	}
 
 	// ok
 	return true;
@@ -2369,41 +2903,59 @@ bool FileSystem::FileExists(const char* path)
 {
 	// has a path
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	// stat file
 	struct stat sysStatData;
 	if (stat(path, &sysStatData) < 0)
+	{
 		return false;
+	}
 
 	if (S_ISDIR(sysStatData.st_mode))
+	{
 		return false;
+	}
 	else
+	{
 		return true;
+	}
 }
 
 bool FileSystem::DirectoryExists(const char* path)
 {
 	// has a path
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	// stat file
 	struct stat sysStatData;
 	if (stat(path, &sysStatData) < 0)
+	{
 		return false;
+	}
 
 	if (S_ISDIR(sysStatData.st_mode))
+	{
 		return true;
+	}
 	else
+	{
 		return false;
+	}
 }
 
 bool FileSystem::DirectoryIsEmpty(const char* path)
 {
 	DIR* pDir = opendir(path);
 	if (pDir == nullptr)
+	{
 		return true;
+	}
 
 	// iterate results
 	struct dirent* pDirEnt;
@@ -2412,7 +2964,9 @@ bool FileSystem::DirectoryIsEmpty(const char* path)
 		if (pDirEnt->d_name[0] == '.')
 		{
 			if (pDirEnt->d_name[1] == '\0' || (pDirEnt->d_name[1] == '.' && pDirEnt->d_name[2] == '\0'))
+			{
 				continue;
+			}
 		}
 
 		closedir(pDir);
@@ -2428,11 +2982,15 @@ bool FileSystem::CreateDirectoryPath(const char* path, bool recursive, Error* er
 	// has a path
 	const size_t pathLength = std::strlen(path);
 	if (pathLength == 0)
+	{
 		return false;
+	}
 
 	// try just flat-out, might work if there's no other segments that have to be made
 	if (mkdir(path, 0777) == 0)
+	{
 		return true;
+	}
 
 	// check error
 	int lastError = errno;
@@ -2441,7 +2999,9 @@ bool FileSystem::CreateDirectoryPath(const char* path, bool recursive, Error* er
 		// check the attributes
 		struct stat sysStatData;
 		if (stat(path, &sysStatData) == 0 && S_ISDIR(sysStatData.st_mode))
+		{
 			return true;
+		}
 	}
 
 	if (!recursive)
@@ -2547,11 +3107,15 @@ bool FileSystem::RenamePath(const char* old_path, const char* new_path, Error* e
 bool FileSystem::DeleteDirectory(const char* path)
 {
 	if (path[0] == '\0')
+	{
 		return false;
+	}
 
 	struct stat sysStatData;
 	if (stat(path, &sysStatData) != 0 || !S_ISDIR(sysStatData.st_mode))
+	{
 		return false;
+	}
 
 	return (rmdir(path) == 0);
 }
@@ -2565,7 +3129,9 @@ std::string FileSystem::GetPackagePath()
 
 	// Check if we are running inside appimage. If so, return the path to the appimage instead.
 	if (const char* appimage_path = getenv("APPIMAGE"))
+	{
 		return std::string(appimage_path);
+	}
 
 	// Otherwise, find the executable file directly
 	return GetProgramPath();
@@ -2632,7 +3198,9 @@ std::string FileSystem::GetProgramPath()
 	size_t cb = sizeof(buffer) - 1;
 	int res = sysctl(mib, std::size(mib), buffer, &cb, nullptr, 0);
 	if (res != 0)
+	{
 		return {};
+	}
 
 	buffer[cb] = '\0';
 	return buffer;
@@ -2648,7 +3216,9 @@ std::string FileSystem::GetWorkingDirectory()
 	while (!getcwd(buffer.data(), buffer.size()))
 	{
 		if (errno != ERANGE)
+		{
 			return {};
+		}
 
 		buffer.resize(buffer.size() * 2);
 	}
@@ -2667,16 +3237,33 @@ bool FileSystem::SetPathCompression(const char* path, bool enable)
 	return false;
 }
 
-bool FileSystem::CreateSymLink(const char* link, const char* target)
+static bool CreateSymLinkForPaths(const SymbolicLinkPaths& paths)
 {
-	return symlink(target, link) == 0;
+	if (!paths.link)
+	{
+		Console.Error("Cannot create symbolic link: link path is null. Skipping link creation.");
+		return false;
+	}
+	if (!paths.target)
+	{
+		Console.Error("Cannot create symbolic link: target path is null. Skipping link creation.");
+		return false;
+	}
+	return symlink(paths.target, paths.link) == 0;
+}
+
+bool FileSystem::CreateSymLink(const char* const link, const char* const target)
+{
+	return CreateSymLinkForPaths(SymbolicLinkPaths{.link = link, .target = target});
 }
 
 bool FileSystem::IsSymbolicLink(const char* path)
 {
 	struct stat sysStatData;
 	if (lstat(path, &sysStatData) < 0)
+	{
 		return false;
+	}
 
 	return S_ISLNK(sysStatData.st_mode);
 }
@@ -2721,7 +3308,9 @@ FileSystem::POSIXLock::POSIXLock(std::FILE* fp)
 FileSystem::POSIXLock::~POSIXLock()
 {
 	if (m_fd >= 0)
+	{
 		lockf(m_fd, F_ULOCK, m_fd);
+	}
 }
 
 #endif

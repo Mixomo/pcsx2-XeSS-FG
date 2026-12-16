@@ -154,6 +154,9 @@ namespace VMManager
 static constexpr u32 SETTINGS_VERSION = 1;
 
 static std::unique_ptr<INISettingsInterface> s_game_settings_interface;
+static std::optional<VMManager::Internal::GuestHardwareSettings> s_state_hardware;
+static VMManager::Internal::GuestHardwareSettings s_configured_hardware;
+
 static std::unique_ptr<INISettingsInterface> s_input_settings_interface;
 
 static bool s_log_block_system_console = false;
@@ -243,7 +246,7 @@ bool VMManager::PerformEarlyHardwareChecks(const char** error)
 #elif defined(ARCH_ARM64)
 	// Check page size. If it doesn't match, it is a fatal error.
 	const size_t runtime_host_page_size = HostSys::GetRuntimePageSize();
-	if (__pagesize != runtime_host_page_size)
+	if (HostPageSize != runtime_host_page_size)
 	{
 		*error = "Page size mismatch. This build cannot run on your system.\n\n" COMMON_DOWNLOAD_MESSAGE;
 		return false;
@@ -283,7 +286,9 @@ void VMManager::SetState(VMState state)
 		if (paused)
 		{
 			if (THREAD_VU1)
+			{
 				vu1Thread.WaitVU();
+			}
 			MTGS::WaitGS(false);
 			InputManager::PauseVibration();
 		}
@@ -331,44 +336,46 @@ bool VMManager::HasValidOrInitializingVM()
 
 std::string VMManager::GetDiscPath()
 {
-	std::unique_lock lock(s_info_mutex);
+	const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 	return CDVDsys_GetFile(CDVDsys_GetSourceType());
 }
 
 std::string VMManager::GetDiscSerial()
 {
-	std::unique_lock lock(s_info_mutex);
+	const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 	return s_disc_serial;
 }
 
 std::string VMManager::GetDiscELF()
 {
-	std::unique_lock lock(s_info_mutex);
+	const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 	return s_disc_elf;
 }
 
 std::string VMManager::GetTitle(bool prefer_en)
 {
-	std::unique_lock lock(s_info_mutex);
+	const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 	std::string out = s_title;
 	if (prefer_en && !s_title_en_search.empty())
 	{
-		size_t pos = out.find(s_title_en_search);
+		const size_t pos = out.find(s_title_en_search);
 		if (pos != out.npos)
+		{
 			out.replace(pos, s_title_en_search.size(), s_title_en_replace);
+		}
 	}
 	return out;
 }
 
 u32 VMManager::GetDiscCRC()
 {
-	std::unique_lock lock(s_info_mutex);
+	const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 	return s_disc_crc;
 }
 
 std::string VMManager::GetDiscVersion()
 {
-	std::unique_lock lock(s_info_mutex);
+	const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 	return s_disc_version;
 }
 
@@ -403,7 +410,9 @@ bool VMManager::Internal::CPUThreadInitialize()
 	FPControlRegister::SetCurrent(FPControlRegister::GetDefault());
 
 	if (!cpuinfo_initialize())
+	{
 		Console.Error("cpuinfo_initialize() failed.");
+	}
 
 #ifdef _M_X86
 	x86Emitter::use_avx = g_cpu.vectorISA >= ProcessorFeatures::VectorISA::AVX;
@@ -426,16 +435,22 @@ bool VMManager::Internal::CPUThreadInitialize()
 	LoadSettings();
 
 	if (EmuConfig.Achievements.Enabled)
+	{
 		Achievements::Initialize();
+	}
 
 	ReloadPINE();
 
 	if (EmuConfig.EnableDiscordPresence)
+	{
 		InitializeDiscordPresence();
+	}
 
 	// Check for advanced settings status and warn the user if its enabled
 	if (Host::GetBaseBoolSettingValue("UI", "ShowAdvancedSettings", false))
+	{
 		Console.Warning("Settings: Advanced Settings are enabled; only proceed if you know what you're doing! No support will be provided if you have the option enabled.");
+	}
 
 	return true;
 }
@@ -495,9 +510,11 @@ void VMManager::UpdateLoggingSettings(SettingsInterface& si)
 	const bool file_logging_enabled = s_log_force_file_log || si.GetBoolValue("Logging", "EnableFileLogging", true);
 
 	if (system_console_enabled != Log::IsConsoleOutputEnabled())
+	{
 		Log::SetConsoleOutputLevel(system_console_enabled ? level : LOGLEVEL_NONE);
+	}
 
-		// Debug console only exists on Windows.
+	// Debug console only exists on Windows.
 #ifdef _WIN32
 	const bool debug_console_enabled = IsDebuggerPresent() && si.GetBoolValue("Logging", "EnableDebugConsole", false);
 	Log::SetDebugOutputLevel(debug_console_enabled ? level : LOGLEVEL_NONE);
@@ -553,7 +570,7 @@ void VMManager::SetDefaultLoggingSettings(SettingsInterface& si)
 
 bool VMManager::Internal::CheckSettingsVersion()
 {
-	SettingsInterface* bsi = Host::Internal::GetBaseSettingsLayer();
+	const SettingsInterface* const bsi = Host::Internal::GetBaseSettingsLayer();
 
 	uint settings_version;
 	return (bsi->GetUIntValue("UI", "SettingsVersion", &settings_version) && settings_version == SETTINGS_VERSION);
@@ -571,20 +588,26 @@ void VMManager::Internal::LoadStartupSettings()
 #ifdef ENABLE_RAINTEGRATION
 	// RAIntegration switch must happen before the UI is created.
 	if (Host::GetBaseBoolSettingValue("Achievements", "UseRAIntegration", false))
+	{
 		Achievements::SwitchToRAIntegration();
+	}
 #endif
 }
 
 void VMManager::SetDefaultSettings(
 	SettingsInterface& si, bool folders, bool core, bool controllers, bool hotkeys, bool ui)
 {
-	FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
+	const FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
 
 	if (si.GetUIntValue("UI", "SettingsVersion", 0u) != SETTINGS_VERSION)
+	{
 		si.SetUIntValue("UI", "SettingsVersion", SETTINGS_VERSION);
+	}
 
 	if (folders)
+	{
 		EmuFolders::SetDefaults(si);
+	}
 	if (core)
 	{
 		Pcsx2Config temp_config;
@@ -603,9 +626,71 @@ void VMManager::SetDefaultSettings(
 		USB::SetDefaultConfiguration(&si);
 	}
 	if (hotkeys)
+	{
 		Pad::SetDefaultHotkeyConfig(si);
+	}
 	if (ui)
+	{
 		Host::SetDefaultUISettings(si);
+	}
+}
+
+static void ApplyGuestHardware(const VMManager::Internal::GuestHardwareSettings& hardware)
+{
+	EmuConfig.Cpu.EnhancedHardware = hardware.enhanced;
+	EmuConfig.GS.GuestTexturePort = hardware.enhanced;
+	EmuConfig.Cpu.ExtraMemory = hardware.extra_memory;
+	EmuConfig.Speedhacks.EECycleRate = hardware.ee_cycle_rate;
+	EmuConfig.Speedhacks.EECycleSkip = hardware.ee_cycle_skip;
+	EmuConfig.Speedhacks.IOPClockRate = hardware.iop_clock_rate;
+	EmuConfig.Speedhacks.VU0ClockRate = hardware.vu0_clock_rate;
+	EmuConfig.Speedhacks.VU1ClockRate = hardware.vu1_clock_rate;
+	EmuConfig.Speedhacks.FastGraphicsDMA = hardware.fast_graphics_dma;
+	EmuConfig.Speedhacks.DiscReadRate = hardware.disc_read_rate;
+	EmuConfig.Speedhacks.DiscSeekRate = hardware.disc_seek_rate;
+}
+
+static void ResolveGuestHardware()
+{
+	EmuConfig.GS.GuestTexturePort = EmuConfig.Cpu.EnhancedHardware;
+	if (!EmuConfig.Cpu.EnhancedHardware)
+	{
+		EmuConfig.Speedhacks.EECycleRate = std::min(EmuConfig.Speedhacks.EECycleRate, Pcsx2Config::SpeedhackOptions::MAX_LEGACY_EE_CYCLE_RATE);
+		EmuConfig.Speedhacks.IOPClockRate = 0;
+		EmuConfig.Speedhacks.VU0ClockRate = 0;
+		EmuConfig.Speedhacks.VU1ClockRate = 0;
+		EmuConfig.Speedhacks.FastGraphicsDMA = false;
+		EmuConfig.Speedhacks.DiscReadRate = 0;
+		EmuConfig.Speedhacks.DiscSeekRate = 0;
+	}
+	s_configured_hardware = {EmuConfig.Cpu.EnhancedHardware, EmuConfig.Cpu.ExtraMemory,
+		EmuConfig.Speedhacks.EECycleRate, EmuConfig.Speedhacks.EECycleSkip, EmuConfig.Speedhacks.IOPClockRate,
+		EmuConfig.Speedhacks.VU0ClockRate, EmuConfig.Speedhacks.VU1ClockRate, EmuConfig.Speedhacks.FastGraphicsDMA,
+		EmuConfig.Speedhacks.DiscReadRate, EmuConfig.Speedhacks.DiscSeekRate};
+	if (s_state_hardware)
+		ApplyGuestHardware(*s_state_hardware);
+}
+
+std::optional<VMManager::Internal::GuestHardwareSettings> VMManager::Internal::ExchangeStateHardware(
+	std::optional<GuestHardwareSettings> hardware)
+{
+	const auto previous = s_state_hardware;
+	s_state_hardware = hardware;
+	if (hardware || previous)
+	{
+		const bool old_texture_port = EmuConfig.GS.GuestTexturePort;
+		ApplyGuestHardware(hardware.value_or(s_configured_hardware));
+		if (old_texture_port != EmuConfig.GS.GuestTexturePort && MTGS::IsOpen())
+			MTGS::ApplySettings();
+		static constexpr const char* disc_rates[] = {"1x", "2x", "4x", "8x", "cached", "16x", "32x", "128x", "uncapped"};
+		Console.WriteLn("Guest hardware from %s: extended RAM %s, EE cycle rate %d, cycle skip %u, VU0/VU1/IOP rate selectors %u/%u/%u, graphics DMA %ux, optical read/seek %s/%s.",
+			hardware ? "save state" : "configured settings", EmuConfig.Cpu.ExtraMemory ? "on" : "off",
+			static_cast<int>(EmuConfig.Speedhacks.EECycleRate), static_cast<unsigned>(EmuConfig.Speedhacks.EECycleSkip),
+			static_cast<unsigned>(EmuConfig.Speedhacks.VU0ClockRate), static_cast<unsigned>(EmuConfig.Speedhacks.VU1ClockRate),
+			static_cast<unsigned>(EmuConfig.Speedhacks.IOPClockRate), EmuConfig.Speedhacks.FastGraphicsDMA ? 2u : 1u,
+			disc_rates[EmuConfig.Speedhacks.DiscReadRate], disc_rates[EmuConfig.Speedhacks.DiscSeekRate]);
+	}
+	return previous;
 }
 
 void VMManager::LoadSettings()
@@ -613,10 +698,10 @@ void VMManager::LoadSettings()
 	// Switch the rounding mode back to the system default for loading settings.
 	// We might have a different mode, because this can be called during setting updates while a VM is active,
 	// and the rounding mode has an impact on the conversion of floating-point values to/from strings.
-	FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
+	const FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
 
 	std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
-	SettingsInterface* si = Host::GetSettingsInterface();
+	SettingsInterface* const si = Host::GetSettingsInterface();
 	LoadCoreSettings(*si);
 	Pad::LoadConfig(*si);
 	Host::LoadSettings(*si, lock);
@@ -629,29 +714,34 @@ void VMManager::LoadSettings()
 		WarnAboutUnsafeSettings();
 		ApplyGameFixes();
 	}
+	ResolveGuestHardware();
 }
 
 void VMManager::ReloadInputSources()
 {
-	FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
+	const FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
 	std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
-	SettingsInterface* si = Host::GetSettingsInterface();
+	SettingsInterface* const si = Host::GetSettingsInterface();
 	InputManager::ReloadSources(*si, lock);
 
 	// skip loading bindings if we're not running, since it'll get done on startup anyway
 	if (HasValidVM())
+	{
 		LoadInputBindings(*si, lock);
+	}
 }
 
 void VMManager::ReloadInputBindings(bool force)
 {
 	// skip loading bindings if we're not running, since it'll get done on startup anyway
 	if (!force && !HasValidVM())
+	{
 		return;
+	}
 
-	FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
+	const FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
 	std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
-	SettingsInterface* si = Host::GetSettingsInterface();
+	SettingsInterface* const si = Host::GetSettingsInterface();
 	LoadInputBindings(*si, lock);
 }
 
@@ -705,17 +795,23 @@ void VMManager::LoadInputBindings(SettingsInterface& si, std::unique_lock<std::m
 bool VMManager::HasAnyBindingsForPad(const SettingsInterface& si, u32 port)
 {
 	if (port >= Pad::NUM_CONTROLLER_PORTS)
+	{
 		return false;
+	}
 
 	const std::string section = Pad::GetConfigSection(port);
 	const Pad::ControllerInfo* info = Pad::GetConfigControllerType(si, section.c_str(), port);
 	if (!info || info->type == Pad::ControllerType::NotConnected)
+	{
 		return false;
+	}
 
 	for (const InputBindingInfo& binding : info->bindings)
 	{
 		if (!si.GetStringList(section.c_str(), binding.name).empty())
+		{
 			return true;
+		}
 	}
 
 	return false;
@@ -723,10 +819,12 @@ bool VMManager::HasAnyBindingsForPad(const SettingsInterface& si, u32 port)
 
 void VMManager::WarnAboutUnconfiguredController()
 {
-	std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
-	SettingsInterface* si = Host::GetSettingsInterface();
+	const std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
+	const SettingsInterface* const si = Host::GetSettingsInterface();
 	if (!si || HasAnyBindingsForPad(*si, 0))
+	{
 		return;
+	}
 
 	Host::AddIconOSDMessage("ControllerNotConfigured", ICON_FA_GAMEPAD,
 		TRANSLATE_STR("VMManager", "Controller 1 has no input bindings configured."), Host::OSD_WARNING_DURATION);
@@ -746,7 +844,9 @@ void VMManager::ApplyGameFixes()
 
 	const GameDatabaseSchema::GameEntry* game = GameDatabase::findGame(s_disc_serial);
 	if (!game)
+	{
 		return;
+	}
 
 	game->applyGameFixes(EmuConfig, EmuConfig.EnableGameFixes);
 	game->applyGSHardwareFixes(EmuConfig.GS);
@@ -764,7 +864,9 @@ void VMManager::ApplySettings()
 	if (GetState() == VMState::Running)
 	{
 		if (THREAD_VU1)
+		{
 			vu1Thread.WaitVU();
+		}
 		MTGS::WaitGS(false);
 	}
 
@@ -787,7 +889,9 @@ void VMManager::ApplyCoreSettings()
 	if (GetState() == VMState::Running)
 	{
 		if (THREAD_VU1)
+		{
 			vu1Thread.WaitVU();
+		}
 		MTGS::WaitGS(false);
 	}
 
@@ -798,11 +902,12 @@ void VMManager::ApplyCoreSettings()
 	EmuConfig.CopyRuntimeConfig(old_config);
 
 	{
-		FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
-		std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
+		const FPControlRegisterBackup fpcr_backup(FPControlRegister::GetDefault());
+		const std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
 		LoadCoreSettings(*Host::GetSettingsInterface());
 		WarnAboutUnsafeSettings();
 		ApplyGameFixes();
+		ResolveGuestHardware();
 	}
 
 	CheckForConfigChanges(old_config);
@@ -811,7 +916,9 @@ void VMManager::ApplyCoreSettings()
 bool VMManager::ReloadGameSettings()
 {
 	if (!UpdateGameSettingsLayer())
+	{
 		return false;
+	}
 
 	// Patches must come first, because they can affect aspect ratio/interlacing.
 	Patch::UpdateActivePatches(true, false, true, HasValidVM());
@@ -823,7 +930,9 @@ std::string VMManager::GetGameSettingsPath(const std::string_view game_serial, u
 {
 	// Game settings override via -gamecfg command line flag
 	if (!s_game_settings_override.empty())
+	{
 		return s_game_settings_override;
+	}
 
 	std::string sanitized_serial(Path::SanitizeFileName(game_serial));
 
@@ -837,7 +946,9 @@ std::string VMManager::GetDiscOverrideFromGameSettings(const std::string& elf_pa
 	std::string iso_path;
 	ElfObject elfo;
 	if (!elfo.OpenFile(elf_path, false, nullptr))
+	{
 		return iso_path;
+	}
 
 	const u32 crc = elfo.GetCRC();
 	if (crc != 0)
@@ -847,7 +958,9 @@ std::string VMManager::GetDiscOverrideFromGameSettings(const std::string& elf_pa
 		{
 			iso_path = si.GetStringValue("EmuCore", "DiscPath");
 			if (!iso_path.empty())
+			{
 				Console.WriteLn(fmt::format("Disc override for ELF at '{}' is '{}'", elf_path, iso_path));
+			}
 		}
 	}
 
@@ -871,7 +984,7 @@ std::string VMManager::GetDebuggerSettingsFilePath(const std::string_view game_s
 	std::string path;
 	if (!game_serial.empty() && game_crc != 0)
 	{
-		auto lock = Host::GetSettingsLock();
+		const std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
 		return Path::Combine(EmuFolders::DebuggerSettings, fmt::format("{}_{:08X}.json", game_serial, game_crc));
 	}
 	return path;
@@ -890,14 +1003,16 @@ void VMManager::Internal::UpdateEmuFolders()
 	const std::string old_textures_directory(EmuFolders::Textures);
 	const std::string old_videos_directory(EmuFolders::Videos);
 
-	auto lock = Host::GetSettingsLock();
+	const std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
 	EmuFolders::LoadConfig(*Host::Internal::GetBaseSettingsLayer());
 	EmuFolders::EnsureFoldersExist();
 
 	if (VMManager::HasValidVM())
 	{
 		if (EmuFolders::Cheats != old_cheats_directory || EmuFolders::Patches != old_patches_directory)
+		{
 			Patch::ReloadPatches(s_disc_serial, s_current_crc, true, false, true, true);
+		}
 
 		if (EmuFolders::MemoryCards != old_memcards_directory)
 		{
@@ -910,21 +1025,27 @@ void VMManager::Internal::UpdateEmuFolders()
 			AutoEject::SetAll();
 
 			if (!GSDumpReplayer::IsReplayingDump())
+			{
 				FileMcd_Reopen(memcardFilters.empty() ? s_disc_serial : memcardFilters);
+			}
 		}
 
 		if (EmuFolders::Textures != old_textures_directory)
 		{
 			MTGS::RunOnGSThread([]() {
 				if (VMManager::HasValidVM())
+				{
 					GSTextureReplacements::ReloadReplacementMap();
+				}
 			});
 		}
 
 		if (EmuFolders::Videos != old_videos_directory)
 		{
 			if (VMManager::HasValidVM())
+			{
 				MTGS::RunOnGSThread(&GSEndCapture);
+			}
 		}
 	}
 }
@@ -934,7 +1055,9 @@ void VMManager::RequestDisplaySize(float scale /*= 0.0f*/)
 	int iwidth, iheight;
 	GSgetInternalResolution(&iwidth, &iheight);
 	if (iwidth <= 0 || iheight <= 0)
+	{
 		return;
+	}
 
 	// scale x not y for aspect ratio
 	float x_scale;
@@ -942,11 +1065,17 @@ void VMManager::RequestDisplaySize(float scale /*= 0.0f*/)
 	{
 		case AspectRatioType::RAuto4_3_3_2:
 			if (EmuConfig.CurrentCustomAspectRatio > 0.f)
+			{
 				x_scale = EmuConfig.CurrentCustomAspectRatio / (static_cast<float>(iwidth) / static_cast<float>(iheight));
+			}
 			else if (GSgetDisplayMode() == GSVideoMode::SDTV_480P)
+			{
 				x_scale = (3.0f / 2.0f) / (static_cast<float>(iwidth) / static_cast<float>(iheight));
+			}
 			else
+			{
 				x_scale = (4.0f / 3.0f) / (static_cast<float>(iwidth) / static_cast<float>(iheight));
+			}
 			break;
 		case AspectRatioType::R4_3:
 			x_scale = (4.0f / 3.0f) / (static_cast<float>(iwidth) / static_cast<float>(iheight));
@@ -984,7 +1113,7 @@ std::string VMManager::GetSerialForGameSettings()
 {
 	// If we're running an ELF, we don't want to use the serial for any ISO override
 	// for game settings, since the game settings is where we define the override.
-	std::unique_lock lock(s_info_mutex);
+	const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 	return s_elf_override.empty() ? std::string(s_disc_serial) : std::string();
 }
 
@@ -1018,12 +1147,16 @@ bool VMManager::UpdateGameSettingsLayer()
 
 	std::string input_profile_name;
 	if (new_interface)
+	{
 		new_interface->GetStringValue("EmuCore", "InputProfileName", &input_profile_name);
+	}
 
 	if (!s_game_settings_interface && !new_interface && s_input_profile_name == input_profile_name)
+	{
 		return false;
+	}
 
-	auto lock = Host::GetSettingsLock();
+	std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
 	Host::Internal::SetGameSettingsLayer(new_interface.get(), lock);
 	s_game_settings_interface = std::move(new_interface);
 
@@ -1034,7 +1167,7 @@ bool VMManager::UpdateGameSettingsLayer()
 		if (FileSystem::FileExists(filename.c_str()))
 		{
 			Console.WriteLn("Loading input profile from '%s'...", filename.c_str());
-			input_interface = std::make_unique<INISettingsInterface>(std::move(filename));
+			input_interface = std::make_unique<INISettingsInterface>(filename);
 			if (!input_interface->Load())
 			{
 				Console.Error("Failed to parse input profile ini '%s'", input_interface->GetFileName().c_str());
@@ -1060,7 +1193,7 @@ void VMManager::UpdateDiscDetails(bool booting)
 	std::string memcardFilters;
 	{
 		// Only need to protect writes with the mutex.
-		std::unique_lock lock(s_info_mutex);
+		const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 		const std::string old_serial = std::move(s_disc_serial);
 		const u32 old_crc = s_disc_crc;
 		bool serial_is_valid = false;
@@ -1098,7 +1231,9 @@ void VMManager::UpdateDiscDetails(bool booting)
 
 		// If we're booting an ELF, use its CRC, not the disc (if any).
 		if (!s_elf_override.empty())
+		{
 			s_disc_crc = cdvdGetElfCRC(s_elf_override);
+		}
 
 		if (!booting && s_disc_serial == old_serial && s_disc_crc == old_crc)
 		{
@@ -1121,7 +1256,7 @@ void VMManager::UpdateDiscDetails(bool booting)
 					s_title_en_replace = game->name_en;
 				}
 
-				std::string game_title = custom_title.empty() ? game->name : std::move(custom_title);
+				std::string game_title = custom_title.empty() ? game->name : custom_title;
 
 				// Append the ELF override if we're using it with a disc.
 				if (!s_elf_override.empty())
@@ -1150,11 +1285,17 @@ void VMManager::UpdateDiscDetails(bool booting)
 		if (title.empty())
 		{
 			if (!s_disc_serial.empty())
+			{
 				title = fmt::format("{} [?]", s_disc_serial);
+			}
 			else if (!s_disc_elf.empty())
+			{
 				title = fmt::format("{} [?]", Path::GetFileName(IsoReader::RemoveVersionIdentifierFromPath(s_disc_elf)));
+			}
 			else
+			{
 				title = TRANSLATE_STR("VMManager", "Unknown Game");
+			}
 		}
 
 		s_title = std::move(title);
@@ -1175,7 +1316,9 @@ void VMManager::UpdateDiscDetails(bool booting)
 
 	ReportGameChangeToHost();
 	if (MTGS::IsOpen())
+	{
 		MTGS::GameChanged();
+	}
 
 	if (!GSDumpReplayer::IsReplayingDump())
 	{
@@ -1188,7 +1331,7 @@ void VMManager::UpdateDiscDetails(bool booting)
 
 void VMManager::ClearDiscDetails()
 {
-	std::unique_lock lock(s_info_mutex);
+	const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 	s_disc_crc = 0;
 	s_title = {};
 	s_disc_version = {};
@@ -1219,7 +1362,9 @@ void VMManager::UpdateELFInfo(std::string elf_path)
 	if (elf_path.empty() || !cdvdLoadElf(&elfo, elf_path, false, &error))
 	{
 		if (!elf_path.empty())
+		{
 			Console.Error(fmt::format("Failed to read ELF being loaded: {}: {}", elf_path, error.GetDescription()));
+		}
 
 		s_elf_path = {};
 		s_elf_text_range = {};
@@ -1252,7 +1397,7 @@ void VMManager::ReportGameChangeToHost()
 	const u32 crc_to_report = HasBootedELF() ? s_current_crc : 0;
 	const bool prefer_english = Host::GetBaseBoolSettingValue("UI", "PreferEnglishGameList", false);
 	const std::string game_title = GetTitle(prefer_english);
-	FullscreenUI::GameChanged(disc_path, s_disc_serial, game_title, s_disc_crc, crc_to_report);
+	FullscreenUI::GameChanged(game_title, disc_path, s_disc_serial, s_disc_crc, crc_to_report);
 	Host::OnGameChanged(game_title, s_elf_override, disc_path, s_disc_serial, s_disc_crc, crc_to_report);
 }
 
@@ -1313,7 +1458,7 @@ bool VMManager::AutoDetectSource(const std::string& filename, Error* error)
 void VMManager::PrecacheCDVDFile()
 {
 	Error error;
-	std::unique_ptr<ProgressCallback> progress = Host::CreateHostProgressCallback();
+	const std::unique_ptr<ProgressCallback> progress = Host::CreateHostProgressCallback();
 	if (!DoCDVDprecache(progress.get(), &error))
 	{
 		if (progress->IsCancelled())
@@ -1337,23 +1482,27 @@ void VMManager::InitializeAsync(
 	VMBootDoneCallback done_callback)
 {
 	Error error;
-	VMBootResult result = VMManager::Initialize(boot_params, &error);
+	const VMBootResult result = VMManager::Initialize(boot_params, &error);
 
 	if (result == VMBootResult::PromptDisableHardcoreMode)
 	{
 		std::string reason;
 		if (DebugInterface::getPauseOnEntry())
+		{
 			reason = TRANSLATE_STR("VMManager", "Boot and Debug");
+		}
 		else
+		{
 			reason = TRANSLATE_STR("VMManager", "Resuming state");
+		}
 
 		hardcore_disable_callback(reason,
 			[boot_params, done_callback = std::move(done_callback)]() {
-				VMBootParameters new_boot_params = std::move(boot_params);
+				VMBootParameters new_boot_params = boot_params;
 				new_boot_params.disable_achievements_hardcore_mode = true;
 
 				Error error;
-				VMBootResult result = VMManager::Initialize(new_boot_params, &error);
+				const VMBootResult result = VMManager::Initialize(new_boot_params, &error);
 				done_callback(result, error);
 			});
 
@@ -1384,10 +1533,13 @@ VMBootResult VMManager::Initialize(const VMBootParameters& boot_params, Error* e
 
 	ScopedGuard close_state = [] {
 		if (GSDumpReplayer::IsReplayingDump())
+		{
 			GSDumpReplayer::Shutdown();
+		}
 
 		s_elf_override = {};
 		s_game_settings_override = {};
+		s_state_hardware.reset();
 		ClearELFInfo();
 		ClearDiscDetails();
 
@@ -1406,7 +1558,9 @@ VMBootResult VMManager::Initialize(const VMBootParameters& boot_params, Error* e
 
 	s_elf_override = boot_params.elf_override;
 	if (!boot_params.save_state.empty())
+	{
 		state_to_load = boot_params.save_state;
+	}
 
 	// if we're loading an indexed save state, we need to get the serial/crc from the disc.
 	if (boot_params.state_index.has_value())
@@ -1428,7 +1582,9 @@ VMBootResult VMManager::Initialize(const VMBootParameters& boot_params, Error* e
 	}
 
 	if (!cdvdLock(error))
+	{
 		return VMBootResult::StartupFailure;
+	}
 
 	ScopedGuard unlock_cdvd = &cdvdUnlock;
 
@@ -1451,7 +1607,9 @@ VMBootResult VMManager::Initialize(const VMBootParameters& boot_params, Error* e
 	{
 		// Automatic type detection of boot parameter based on filename.
 		if (!AutoDetectSource(boot_params.filename, error))
+		{
 			return VMBootResult::StartupFailure;
+		}
 	}
 
 	ScopedGuard close_cdvd_files(&CDVDsys_ClearFiles);
@@ -1507,6 +1665,9 @@ VMBootResult VMManager::Initialize(const VMBootParameters& boot_params, Error* e
 
 	// Figure out which game we're running! This also loads game settings.
 	UpdateDiscDetails(true);
+	CDVDSetImageReadProfiling(EmuConfig.CdvdVerboseReads);
+	if (EmuConfig.CdvdBackgroundPrecache && !EmuConfig.CdvdPrecache)
+		CDVDStartBackgroundPrecache();
 
 	ScopedGuard close_memcards(&FileMcd_EmuClose);
 
@@ -1542,19 +1703,31 @@ VMBootResult VMManager::Initialize(const VMBootParameters& boot_params, Error* e
 	// the user allowed HC mode to be disabled, because otherwise we'll ResetHardcoreMode()
 	// and send ourselves into an infinite loop.
 	if (boot_params.disable_achievements_hardcore_mode || GSDumpReplayer::IsReplayingDump())
+	{
 		Achievements::DisableHardcoreMode();
+	}
 	else
+	{
 		Achievements::ResetHardcoreMode(true);
+	}
 
 	if (Achievements::IsHardcoreModeActive() && (!state_to_load.empty() || DebugInterface::getPauseOnEntry()))
+	{
 		return VMBootResult::PromptDisableHardcoreMode;
+	}
 
 	if (boot_params.start_unlimited.value_or(false))
+	{
 		s_limiter_mode = LimiterModeType::Unlimited;
+	}
 	else if (boot_params.start_turbo.value_or(false))
+	{
 		s_limiter_mode = LimiterModeType::Turbo;
+	}
 	else
+	{
 		s_limiter_mode = LimiterModeType::Nominal;
+	}
 
 	s_target_speed = GetTargetSpeedForLimiterMode(s_limiter_mode);
 	s_use_vsync_for_timing = false;
@@ -1580,7 +1753,9 @@ VMBootResult VMManager::Initialize(const VMBootParameters& boot_params, Error* e
 
 	ScopedGuard close_gs = []() {
 		if (!s_gs_open_on_initialize)
+		{
 			MTGS::WaitForClose();
+		}
 	};
 
 	Console.WriteLn("Opening SPU2...");
@@ -1664,7 +1839,9 @@ VMBootResult VMManager::Initialize(const VMBootParameters& boot_params, Error* e
 	close_state.Cancel();
 
 	if (EmuConfig.CdvdPrecache)
+	{
 		PrecacheCDVDFile();
+	}
 
 	hwReset();
 
@@ -1701,12 +1878,14 @@ void VMManager::Shutdown(bool save_resume_state)
 
 	// sync everything
 	if (THREAD_VU1)
+	{
 		vu1Thread.WaitVU();
+	}
 	MTGS::WaitGS();
 
 	if (!GSDumpReplayer::IsReplayingDump() && save_resume_state)
 	{
-		std::string resume_file_name(GetCurrentSaveStateFileName(-1));
+		const std::string resume_file_name(GetCurrentSaveStateFileName(-1));
 		if (!resume_file_name.empty())
 		{
 			DoSaveState(resume_file_name.c_str(), -1, true, false, [](const std::string& error) {
@@ -1718,16 +1897,19 @@ void VMManager::Shutdown(bool save_resume_state)
 
 	// end input recording before clearing state
 	if (g_InputRecording.isActive())
+	{
 		g_InputRecording.stop();
+	}
 
 	SaveSessionTime(s_disc_serial);
 	s_elf_override = {};
 	s_game_settings_override = {};
+	s_state_hardware.reset();
 	ClearELFInfo();
 	CDVDsys_ClearFiles();
 
 	{
-		std::unique_lock lock(s_info_mutex);
+		const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 		ClearDiscDetails();
 	}
 
@@ -1772,9 +1954,13 @@ void VMManager::Shutdown(bool save_resume_state)
 	DEV9shutdown();
 
 	if (GSDumpReplayer::IsReplayingDump())
+	{
 		GSDumpReplayer::Shutdown();
+	}
 	else
+	{
 		cdvdSaveNVRAM();
+	}
 
 	cdvdUnlock();
 
@@ -1821,11 +2007,15 @@ void VMManager::Reset()
 	}
 
 	if (!Achievements::ConfirmSystemReset())
+	{
 		return;
+	}
 
 	// Re-enforce hardcode mode constraints if we're now enabling it.
 	if (!GSDumpReplayer::IsReplayingDump() && Achievements::ResetHardcoreMode(false))
+	{
 		ApplySettings();
+	}
 
 	vu1Thread.WaitVU();
 	vu1Thread.Reset();
@@ -1834,7 +2024,9 @@ void VMManager::Reset()
 	const bool elf_was_changed = (s_current_crc != 0);
 	ClearELFInfo();
 	if (elf_was_changed)
+	{
 		HandleELFChange(false);
+	}
 
 	Achievements::ResetClient();
 
@@ -1856,42 +2048,60 @@ void VMManager::Reset()
 
 	// If we were paused, state won't be resetting, so don't flip back to running.
 	if (s_state.load(std::memory_order_acquire) == VMState::Resetting)
+	{
 		s_state.store(VMState::Running, std::memory_order_release);
+	}
 }
 
 bool SaveStateBase::vmFreeze()
 {
-	const u32 prev_crc = s_current_crc;
-	const std::string prev_elf = s_elf_path;
-	const bool prev_elf_executed = s_elf_executed;
-	Freeze(s_current_crc);
-	FreezeString(s_elf_path);
-	Freeze(s_elf_executed);
-
-	// We have to test all the variables here, because we could be loading a state created during ELF load, after the ELF has loaded.
-	if (IsLoading())
+	u32 state_crc = s_current_crc;
+	std::string state_elf_path = s_elf_path;
+	bool state_elf_executed = s_elf_executed;
+	Freeze(state_crc);
+	FreezeString(state_elf_path);
+	Freeze(state_elf_executed);
+	if (!IsOkay())
 	{
-		// Might need new ELF info.
-		if (s_elf_path != prev_elf)
-		{
-			if (s_elf_path.empty())
-			{
-				// Shouldn't have executed a non-existant ELF.. unless you load state created from a deleted ELF override I guess.
-				if (s_elf_executed)
-					Console.Error("Somehow executed a non-existant ELF");
-				VMManager::ClearELFInfo();
-			}
-			else
-			{
-				VMManager::UpdateELFInfo(std::move(s_elf_path));
-			}
-		}
-
-		if (s_current_crc != prev_crc || s_elf_path != prev_elf || s_elf_executed != prev_elf_executed)
-			VMManager::HandleELFChange(true);
+		return false;
+	}
+	if (!IsLoading())
+	{
+		return true;
 	}
 
-	return IsOkay();
+	const u32 prev_crc = s_current_crc;
+	const std::string prev_elf = std::move(s_elf_path);
+	const bool prev_elf_executed = s_elf_executed;
+	s_current_crc = state_crc;
+	s_elf_path = std::move(state_elf_path);
+	s_elf_executed = state_elf_executed;
+
+	// We have to test all the variables here, because we could be loading a state created during ELF load, after the ELF has loaded.
+	// Might need new ELF info.
+	if (s_elf_path != prev_elf)
+	{
+		if (s_elf_path.empty())
+		{
+			// Shouldn't have executed a non-existant ELF.. unless you load state created from a deleted ELF override I guess.
+			if (s_elf_executed)
+			{
+				Console.Error("Somehow executed a non-existant ELF");
+			}
+			VMManager::ClearELFInfo();
+		}
+		else
+		{
+			VMManager::UpdateELFInfo(std::move(s_elf_path));
+		}
+	}
+
+	if (s_current_crc != prev_crc || s_elf_path != prev_elf || s_elf_executed != prev_elf_executed)
+	{
+		VMManager::HandleELFChange(true);
+	}
+
+	return true;
 }
 
 std::string VMManager::GetSaveStateFileName(const char* game_serial, u32 game_crc, s32 slot, bool backup)
@@ -1900,11 +2110,17 @@ std::string VMManager::GetSaveStateFileName(const char* game_serial, u32 game_cr
 	if (std::strlen(game_serial) > 0)
 	{
 		if (slot < 0)
+		{
 			filename = fmt::format("{} ({:08X}).resume.p2s", game_serial, game_crc);
+		}
 		else if (backup)
+		{
 			filename = fmt::format("{} ({:08X}).{:02d}.p2s.backup", game_serial, game_crc, slot);
+		}
 		else
+		{
 			filename = fmt::format("{} ({:08X}).{:02d}.p2s", game_serial, game_crc, slot);
+		}
 
 		filename = Path::Combine(EmuFolders::Savestates, filename);
 	}
@@ -1920,20 +2136,22 @@ std::string VMManager::GetSaveStateFileName(const char* filename, s32 slot, bool
 	std::string serial;
 	u32 crc;
 	if (GameList::GetSerialAndCRCForFilename(filename, &serial, &crc))
+	{
 		ret = GetSaveStateFileName(serial.c_str(), crc, slot, backup);
+	}
 
 	return ret;
 }
 
 bool VMManager::HasSaveStateInSlot(const char* game_serial, u32 game_crc, s32 slot)
 {
-	std::string filename(GetSaveStateFileName(game_serial, game_crc, slot));
+	const std::string filename(GetSaveStateFileName(game_serial, game_crc, slot));
 	return (!filename.empty() && FileSystem::FileExists(filename.c_str()));
 }
 
 std::string VMManager::GetCurrentSaveStateFileName(s32 slot, bool backup)
 {
-	std::unique_lock lock(s_info_mutex);
+	const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 	return GetSaveStateFileName(s_disc_serial.c_str(), s_disc_crc, slot, backup);
 }
 
@@ -1948,7 +2166,9 @@ bool VMManager::DoLoadState(const char* filename, Error* error)
 	Host::OnSaveStateLoading(filename);
 
 	if (!SaveState_UnzipFromDisk(filename, error))
+	{
 		return false;
+	}
 
 	Host::OnSaveStateLoaded(filename, true);
 	if (g_InputRecording.isActive())
@@ -1995,7 +2215,7 @@ void VMManager::DoSaveState(const char* filename, s32 slot_for_message, bool zip
 	if (zip_on_thread)
 	{
 		// lock order here is important; the thread could exit before we resume here.
-		std::unique_lock lock(s_save_state_threads_mutex);
+		const std::unique_lock<std::mutex> lock(s_save_state_threads_mutex);
 		s_save_state_threads.emplace_back(&VMManager::ZipSaveStateOnThread, std::move(elist), std::move(screenshot),
 			std::string(filename), slot_for_message, std::move(error_callback));
 	}
@@ -2014,7 +2234,7 @@ void VMManager::ZipSaveState(std::unique_ptr<ArchiveEntryList> elist,
 	std::unique_ptr<SaveStateScreenshotData> screenshot, const char* filename,
 	s32 slot_for_message, std::function<void(const std::string&)> error_callback)
 {
-	Common::Timer timer;
+	const Common::Timer timer;
 
 	Error error;
 	if (!SaveState_ZipToDisk(std::move(elist), std::move(screenshot), filename, &error))
@@ -2041,9 +2261,9 @@ void VMManager::ZipSaveStateOnThread(std::unique_ptr<ArchiveEntryList> elist,
 		std::move(elist), std::move(screenshot), filename.c_str(), slot_for_message, std::move(error_callback));
 
 	// remove ourselves from the thread list. if we're joining, we might not be in there.
-	const auto this_id = std::this_thread::get_id();
-	std::unique_lock lock(s_save_state_threads_mutex);
-	for (auto it = s_save_state_threads.begin(); it != s_save_state_threads.end(); ++it)
+	const std::thread::id this_id = std::this_thread::get_id();
+	const std::unique_lock<std::mutex> lock(s_save_state_threads_mutex);
+	for (std::deque<std::thread>::iterator it = s_save_state_threads.begin(); it != s_save_state_threads.end(); ++it)
 	{
 		if (it->get_id() == this_id)
 		{
@@ -2056,7 +2276,7 @@ void VMManager::ZipSaveStateOnThread(std::unique_ptr<ArchiveEntryList> elist,
 
 void VMManager::WaitForSaveStateFlush()
 {
-	std::unique_lock lock(s_save_state_threads_mutex);
+	std::unique_lock<std::mutex> lock(s_save_state_threads_mutex);
 	while (!s_save_state_threads.empty())
 	{
 		// take a thread from the list and join with it. it won't self detatch then, but that's okay,
@@ -2078,13 +2298,17 @@ u32 VMManager::DeleteSaveStates(const char* game_serial, u32 game_crc, bool also
 	{
 		std::string filename(GetSaveStateFileName(game_serial, game_crc, i));
 		if (FileSystem::FileExists(filename.c_str()) && FileSystem::DeleteFilePath(filename.c_str()))
+		{
 			deleted++;
+		}
 
 		if (also_backups)
 		{
 			filename += ".backup";
 			if (FileSystem::FileExists(filename.c_str()) && FileSystem::DeleteFilePath(filename.c_str()))
+			{
 				deleted++;
+			}
 		}
 	}
 
@@ -2142,7 +2366,9 @@ bool VMManager::LoadStateFromSlot(s32 slot, bool backup, Error* error)
 	}
 
 	if (!DoLoadState(filename.c_str(), error))
+	{
 		return false;
+	}
 
 	if (backup)
 	{
@@ -2210,7 +2436,9 @@ LimiterModeType VMManager::GetLimiterMode()
 void VMManager::SetLimiterMode(LimiterModeType type)
 {
 	if (s_limiter_mode == type)
+	{
 		return;
+	}
 
 	s_limiter_mode = type;
 	UpdateTargetSpeed();
@@ -2224,7 +2452,9 @@ float VMManager::GetTargetSpeed()
 float VMManager::GetTargetSpeedForLimiterMode(LimiterModeType mode)
 {
 	if (EmuConfig.EnableFastBootFastForward && VMManager::Internal::IsFastBootInProgress())
+	{
 		return 0.0f;
+	}
 
 	switch (s_limiter_mode)
 	{
@@ -2320,7 +2550,9 @@ void VMManager::Internal::NudgeFrameLimiter(s64 ns)
 void VMManager::Internal::Throttle(bool vsync_start)
 {
 	if (s_target_speed == 0.0f || s_use_vsync_for_timing)
+	{
 		return;
+	}
 
 	const u64 uExpectedEnd =
 		s_limiter_frame_start +
@@ -2381,7 +2613,9 @@ void VMManager::Internal::FrameRateChanged()
 void VMManager::FrameAdvance(u32 num_frames /*= 1*/)
 {
 	if (!HasValidVM())
+	{
 		return;
+	}
 
 	if (Achievements::IsHardcoreModeActive())
 	{
@@ -2402,7 +2636,9 @@ bool VMManager::ChangeDisc(CDVD_SourceType source, std::string path)
 
 	CDVDsys_ChangeSource(source);
 	if (!path.empty())
+	{
 		CDVDsys_SetFile(source, path);
+	}
 
 	Error error;
 	const bool result = DoCDVDopen(&error);
@@ -2411,8 +2647,10 @@ bool VMManager::ChangeDisc(CDVD_SourceType source, std::string path)
 		if (source == CDVD_SourceType::NoDisc)
 		{
 			if (old_path.empty())
+			{
 				Host::AddIconOSDMessage("ChangeDisc", ICON_FA_COMPACT_DISC, TRANSLATE_SV("VMManager", "No disc to remove."),
 					Host::OSD_INFO_DURATION);
+			}
 			else
 			{
 				Host::AddIconOSDMessage("ChangeDisc", ICON_FA_COMPACT_DISC, TRANSLATE_SV("VMManager", "Disc removed."),
@@ -2437,7 +2675,9 @@ bool VMManager::ChangeDisc(CDVD_SourceType source, std::string path)
 			Host::OSD_ERROR_DURATION);
 		CDVDsys_ChangeSource(old_type);
 		if (!old_path.empty())
-			CDVDsys_SetFile(old_type, std::move(old_path));
+		{
+			CDVDsys_SetFile(old_type, old_path);
+		}
 		if (!DoCDVDopen(&error))
 		{
 			Host::AddIconOSDMessage("ChangeDisc", ICON_FA_COMPACT_DISC,
@@ -2451,22 +2691,31 @@ bool VMManager::ChangeDisc(CDVD_SourceType source, std::string path)
 	cdvd.Tray.cdvdActionSeconds = 1;
 	cdvd.Tray.trayState = CDVD_DISC_OPEN;
 	UpdateDiscDetails(false);
+	CDVDSetImageReadProfiling(EmuConfig.CdvdVerboseReads);
+	if (EmuConfig.CdvdBackgroundPrecache)
+		CDVDStartBackgroundPrecache();
 	return result;
 }
 
 bool VMManager::SetELFOverride(std::string path)
 {
 	if (!HasValidVM() || (!path.empty() && !FileSystem::FileExists(path.c_str())))
+	{
 		return false;
+	}
 
 	s_elf_override = std::move(path);
 	UpdateDiscDetails(false);
 
 	s_fast_boot_requested = !s_elf_override.empty() || EmuConfig.EnableFastBoot;
 	if (s_elf_override.empty())
+	{
 		Hle_ClearHostRoot();
+	}
 	else
+	{
 		Hle_SetHostRoot(s_elf_override.c_str());
+	}
 
 	Reset();
 	return true;
@@ -2475,10 +2724,14 @@ bool VMManager::SetELFOverride(std::string path)
 bool VMManager::ChangeGSDump(const std::string& path)
 {
 	if (!HasValidVM() || !GSDumpReplayer::IsReplayingDump() || !IsGSDumpFileName(path))
+	{
 		return false;
+	}
 
 	if (!GSDumpReplayer::ChangeDump(path.c_str()))
+	{
 		return false;
+	}
 
 	UpdateDiscDetails(false);
 	return true;
@@ -2512,7 +2765,9 @@ bool VMManager::IsDiscFileName(const std::string_view path)
 	for (const char* test_extension : extensions)
 	{
 		if (StringUtil::EndsWithNoCase(path, test_extension))
+		{
 			return true;
+		}
 	}
 
 	return false;
@@ -2529,14 +2784,21 @@ inline void LogUserPowerPlan()
 	wil::unique_any<GUID*, decltype(&::LocalFree), ::LocalFree> pPwrGUID;
 	DWORD ret = PowerGetActiveScheme(NULL, pPwrGUID.put());
 	if (ret != ERROR_SUCCESS)
+	{
 		return;
+	}
 
-	UCHAR aBuffer[2048];
-	DWORD aBufferSize = sizeof(aBuffer);
-	ret = PowerReadFriendlyName(NULL, pPwrGUID.get(), &NO_SUBGROUP_GUID, NULL, aBuffer, &aBufferSize);
-	std::string friendlyName(StringUtil::WideStringToUTF8String((wchar_t*)aBuffer));
+	constexpr size_t friendly_name_buffer_bytes = 2048;
+	wchar_t friendly_name_buffer[friendly_name_buffer_bytes / sizeof(wchar_t)] = {};
+	DWORD friendly_name_buffer_size = sizeof(friendly_name_buffer);
+	ret = PowerReadFriendlyName(NULL, pPwrGUID.get(), &NO_SUBGROUP_GUID, NULL,
+		reinterpret_cast<UCHAR*>(friendly_name_buffer), &friendly_name_buffer_size);
 	if (ret != ERROR_SUCCESS)
+	{
 		return;
+	}
+	const std::wstring_view friendly_name_view(friendly_name_buffer, std::size(friendly_name_buffer));
+	const std::string friendlyName(StringUtil::WideStringToUTF8String(friendly_name_view.substr(0, friendly_name_view.find(L'\0'))));
 
 	DWORD acMax = 0, acMin = 0, dcMax = 0, dcMin = 0;
 
@@ -2544,7 +2806,9 @@ inline void LogUserPowerPlan()
 		PowerReadACValueIndex(NULL, pPwrGUID.get(), &GUID_PROCESSOR_SETTINGS_SUBGROUP, &GUID_PROCESSOR_THROTTLE_MINIMUM, &acMin) ||
 		PowerReadDCValueIndex(NULL, pPwrGUID.get(), &GUID_PROCESSOR_SETTINGS_SUBGROUP, &GUID_PROCESSOR_THROTTLE_MAXIMUM, &dcMax) ||
 		PowerReadDCValueIndex(NULL, pPwrGUID.get(), &GUID_PROCESSOR_SETTINGS_SUBGROUP, &GUID_PROCESSOR_THROTTLE_MINIMUM, &dcMin))
+	{
 		return;
+	}
 
 	Console.WriteLnFmt(
 		"  Power Profile    = '{}'\n"
@@ -2562,7 +2826,9 @@ void LogGPUCapabilities()
 #if defined(_WIN32)
 	wil::com_ptr_nothrow<IDXGIFactory1> pFactory;
 	if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(pFactory.put()))))
+	{
 		return;
+	}
 
 	UINT i = 0;
 	wil::com_ptr_nothrow<IDXGIAdapter> pAdapter;
@@ -2572,14 +2838,15 @@ void LogGPUCapabilities()
 		LARGE_INTEGER umdver;
 		if (SUCCEEDED(pAdapter->GetDesc(&desc)) && SUCCEEDED(pAdapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &umdver)))
 		{
+			const u64 driver_version = static_cast<u64>(umdver.QuadPart);
 			Console.WriteLnFmt(
 				"  GPU              = {}\n"
 				"  Driver Version   = {}.{}.{}.{}\n",
 				StringUtil::WideStringToUTF8String(desc.Description),
-				umdver.QuadPart >> 48,
-				(umdver.QuadPart >> 32) & 0xFFFF,
-				(umdver.QuadPart >> 16) & 0xFFFF,
-				umdver.QuadPart & 0xFFFF);
+				driver_version >> 48u,
+				(driver_version >> 32u) & 0xFFFFu,
+				(driver_version >> 16u) & 0xFFFFu,
+				driver_version & 0xFFFFu);
 
 			i++;
 		}
@@ -2673,10 +2940,10 @@ void VMManager::LogCPUCapabilities()
 		"  Available RAM    = {} MB ({:.2f} GB)\n"
 		"  Physical RAM     = {} MB ({:.2f} GB)\n",
 		GetOSVersionString(),
-		GetAvailablePhysicalMemory() / _1mb,
-		static_cast<double>(GetAvailablePhysicalMemory()) / static_cast<double>(_1gb),
-		GetPhysicalMemory() / _1mb,
-		static_cast<double>(GetPhysicalMemory()) / static_cast<double>(_1gb));
+		GetAvailablePhysicalMemory() / Size1MiB,
+		static_cast<double>(GetAvailablePhysicalMemory()) / static_cast<double>(Size1GiB),
+		GetPhysicalMemory() / Size1MiB,
+		static_cast<double>(GetPhysicalMemory()) / static_cast<double>(Size1GiB));
 
 	const CPUInfo& cpuinfo = GetCPUInfo();
 	Console.WriteLnFmt("  Processor        = {}", cpuinfo.name);
@@ -2690,14 +2957,22 @@ void VMManager::LogCPUCapabilities()
 #ifdef ARCH_X86
 	std::string extensions;
 	if (g_cpu.vectorISA >= ProcessorFeatures::VectorISA::AVX)
+	{
 		extensions += "AVX ";
+	}
 	if (g_cpu.vectorISA >= ProcessorFeatures::VectorISA::AVX2)
+	{
 		extensions += "AVX2 ";
+	}
 	if (g_cpu.vectorISA >= ProcessorFeatures::VectorISA::AVX512F)
+	{
 		extensions += "AVX512F ";
+	}
 #ifdef ARCH_ARM64
 	if (cpuinfo_has_arm_neon())
+	{
 		extensions += "NEON ";
+	}
 #endif
 
 	StringUtil::StripWhitespace(&extensions);
@@ -2709,12 +2984,12 @@ void VMManager::LogCPUCapabilities()
 
 #ifdef ARCH_ARM64
 	const size_t runtime_cache_line_size = HostSys::GetRuntimeCacheLineSize();
-	if (__cachelinesize != runtime_cache_line_size)
+	if (HostCacheLineSize != runtime_cache_line_size)
 	{
 		// Not fatal, but does have performance implications.
 		WARNING_LOG(
 			"Cache line size mismatch. This build was compiled with {} byte lines, but the system has {} byte lines.",
-			__cachelinesize, runtime_cache_line_size);
+			HostCacheLineSize, runtime_cache_line_size);
 	}
 #endif
 
@@ -2760,7 +3035,9 @@ void VMManager::ShutdownCPUProviders()
 	// See the comment in the InitializeCPUProviders for an explaination why we
 	// still need to manage the MTVU thread.
 	if (vu1Thread.IsOpen())
+	{
 		vu1Thread.WaitVU();
+	}
 #endif
 }
 
@@ -2798,7 +3075,9 @@ void VMManager::Internal::ClearCPUExecutionCaches()
 #ifdef _M_X86 // TODO(Stenzek): Remove me once EE/VU/IOP recs are added.
 	// mVU's VU0 needs to be properly initialized for macro mode even if it's not used for micro mode!
 	if (CHECK_EEREC && !EmuConfig.Cpu.Recompiler.EnableVU0)
+	{
 		CpuMicroVU0.Reset();
+	}
 #endif
 
 	CpuVU0->Reset();
@@ -2838,7 +3117,9 @@ void VMManager::IdlePollUpdate()
 void VMManager::SetPaused(bool paused)
 {
 	if (!HasValidVM())
+	{
 		return;
+	}
 
 	Console.WriteLn(paused ? "(VMManager) Pausing..." : "(VMManager) Resuming...");
 	SetState(paused ? VMState::Paused : VMState::Running);
@@ -2848,7 +3129,9 @@ GSVSyncMode VMManager::GetEffectiveVSyncMode()
 {
 	// Vsync off => always disabled.
 	if (!EmuConfig.GS.VsyncEnable)
+	{
 		return GSVSyncMode::Disabled;
+	}
 
 	// If there's no VM, or we're using vsync for timing, then we always use double-buffered (blocking).
 	// Try to keep the same present mode whether we're running or not, since it'll avoid flicker.
@@ -2891,13 +3174,17 @@ std::string VMManager::Internal::GetCurrentRegion()
 void VMManager::Internal::DisableFastBoot()
 {
 	if (!s_fast_boot_requested)
+	{
 		return;
+	}
 
 	s_fast_boot_requested = false;
 
 	// Stop fast forwarding boot if enabled.
 	if (EmuConfig.EnableFastBootFastForward && !s_elf_executed)
+	{
 		UpdateTargetSpeed();
+	}
 }
 
 bool VMManager::Internal::HasBootedELF()
@@ -2940,7 +3227,9 @@ void VMManager::Internal::ELFLoadingOnCPUThread(std::string elf_path)
 void VMManager::Internal::EntryPointCompilingOnCPUThread()
 {
 	if (s_elf_executed)
+	{
 		return;
+	}
 
 	const bool reset_speed_limiter = (EmuConfig.EnableFastBootFastForward && IsFastBootInProgress());
 
@@ -3024,12 +3313,16 @@ void VMManager::CheckForCPUConfigChanges(const Pcsx2Config& old_config)
 	}
 
 	Console.WriteLn("Updating CPU configuration...");
+	if (old_config.Speedhacks.IOPClockRate != EmuConfig.Speedhacks.IOPClockRate)
+		iopClockPhase = 0;
 	FPControlRegister::SetCurrent(EmuConfig.Cpu.FPUFPCR);
 	Internal::ClearCPUExecutionCaches();
 	memBindConditionalHandlers();
 
 	if (EmuConfig.Cpu.Recompiler.EnableFastmem != old_config.Cpu.Recompiler.EnableFastmem)
+	{
 		vtlb_ResetFastmem();
+	}
 
 	// did we toggle recompilers?
 	if (EmuConfig.Cpu.CpusChanged(old_config.Cpu))
@@ -3044,7 +3337,9 @@ void VMManager::CheckForCPUConfigChanges(const Pcsx2Config& old_config)
 void VMManager::CheckForGSConfigChanges(const Pcsx2Config& old_config)
 {
 	if (EmuConfig.GS == old_config.GS)
+	{
 		return;
+	}
 
 	Console.WriteLn("Updating GS configuration...");
 
@@ -3070,7 +3365,9 @@ void VMManager::CheckForGSConfigChanges(const Pcsx2Config& old_config)
 void VMManager::CheckForEmulationSpeedConfigChanges(const Pcsx2Config& old_config)
 {
 	if (EmuConfig.EmulationSpeed == old_config.EmulationSpeed)
+	{
 		return;
+	}
 
 	Console.WriteLn("Updating emulation speed configuration");
 	UpdateTargetSpeed();
@@ -3091,13 +3388,17 @@ void VMManager::CheckForPatchConfigChanges(const Pcsx2Config& old_config)
 	// This is a bit messy, because the patch config update happens after the settings are loaded,
 	// if we disable widescreen patches, we have to reload the original settings again.
 	if (Patch::ReloadPatchAffectingOptions())
+	{
 		MTGS::ApplySettings();
+	}
 }
 
 void VMManager::CheckForDEV9ConfigChanges(const Pcsx2Config& old_config)
 {
 	if (EmuConfig.DEV9 == old_config.DEV9)
+	{
 		return;
+	}
 
 	DEV9CheckChanges(old_config);
 }
@@ -3117,7 +3418,9 @@ void VMManager::CheckForMemoryCardConfigChanges(const Pcsx2Config& old_config)
 	}
 
 	if (!changed)
+	{
 		return;
+	}
 
 	Console.WriteLn("Updating memory card configuration");
 
@@ -3138,15 +3441,21 @@ void VMManager::CheckForMemoryCardConfigChanges(const Pcsx2Config& old_config)
 	// force reindexing, mc folder code is janky
 	std::string sioSerial;
 	{
-		std::unique_lock lock(s_info_mutex);
+		const std::unique_lock<std::recursive_mutex> lock(s_info_mutex);
 		if (const GameDatabaseSchema::GameEntry* game = GameDatabase::findGame(s_disc_serial))
+		{
 			sioSerial = game->memcardFiltersAsString();
+		}
 		if (sioSerial.empty())
+		{
 			sioSerial = s_disc_serial;
+		}
 	}
 
 	if (!GSDumpReplayer::IsReplayingDump())
+	{
 		FileMcd_Reopen(sioSerial);
+	}
 }
 
 void VMManager::CheckForMiscConfigChanges(const Pcsx2Config& old_config)
@@ -3158,14 +3467,20 @@ void VMManager::CheckForMiscConfigChanges(const Pcsx2Config& old_config)
 	}
 
 	if (EmuConfig.InhibitScreensaver != old_config.InhibitScreensaver)
+	{
 		UpdateInhibitScreensaver(EmuConfig.InhibitScreensaver && VMManager::GetState() == VMState::Running);
+	}
 
 	if (EmuConfig.EnableDiscordPresence != old_config.EnableDiscordPresence)
 	{
 		if (EmuConfig.EnableDiscordPresence)
+		{
 			InitializeDiscordPresence();
+		}
 		else
+		{
 			ShutdownDiscordPresence();
+		}
 	}
 
 	if (HasValidVM() && (EmuConfig.EnableThreadPinning != old_config.EnableThreadPinning ||
@@ -3180,6 +3495,10 @@ void VMManager::CheckForConfigChanges(const Pcsx2Config& old_config)
 	if (HasValidVM())
 	{
 		CheckForCPUConfigChanges(old_config);
+		if (EmuConfig.CdvdVerboseReads != old_config.CdvdVerboseReads)
+		{
+			CDVDSetImageReadProfiling(EmuConfig.CdvdVerboseReads);
+		}
 		CheckForEmulationSpeedConfigChanges(old_config);
 		CheckForPatchConfigChanges(old_config);
 		SPU2::CheckForConfigChanges(old_config);
@@ -3191,10 +3510,14 @@ void VMManager::CheckForConfigChanges(const Pcsx2Config& old_config)
 	// For the big picture UI, we still need to update GS settings, since it's running,
 	// and we don't update its config when we start the VM.
 	if (HasValidVM() || MTGS::IsOpen())
+	{
 		CheckForGSConfigChanges(old_config);
+	}
 
 	if (EmuConfig.Achievements != old_config.Achievements)
+	{
 		Achievements::UpdateSettings(old_config.Achievements);
+	}
 
 	FullscreenUI::CheckForConfigChanges(old_config);
 
@@ -3206,13 +3529,17 @@ void VMManager::CheckForConfigChanges(const Pcsx2Config& old_config)
 void VMManager::ReloadPatches(bool reload_files, bool reload_enabled_list, bool verbose, bool verbose_if_changed)
 {
 	if (!HasValidVM())
+	{
 		return;
+	}
 
 	Patch::ReloadPatches(s_disc_serial, HasBootedELF() ? s_current_crc : 0, reload_files, reload_enabled_list, verbose, verbose_if_changed);
 
 	// Might change widescreen mode.
 	if (Patch::ReloadPatchAffectingOptions())
+	{
 		ApplyCoreSettings();
+	}
 }
 
 void VMManager::EnforceAchievementsChallengeModeSettings()
@@ -3224,7 +3551,9 @@ void VMManager::EnforceAchievementsChallengeModeSettings()
 
 	static constexpr auto ClampSpeed = [](float& rate) {
 		if (rate > 0.0f && rate < 1.0f)
+		{
 			rate = 1.0f;
+		}
 	};
 
 	// Can't use slow motion.
@@ -3261,7 +3590,7 @@ void VMManager::LogUnsafeSettingsToConsole(const std::string& messages)
 	std::string console_messages(messages);
 	for (;;)
 	{
-		const std::string::size_type pos = console_messages.find("\xef");
+		const std::string::size_type pos = console_messages.find('\xef');
 		if (pos != std::string::npos)
 		{
 			console_messages.erase(pos, pos + 3);
@@ -3278,10 +3607,12 @@ void VMManager::LogUnsafeSettingsToConsole(const std::string& messages)
 void VMManager::WarnAboutUnsafeSettings()
 {
 	if (!EmuConfig.WarnAboutUnsafeSettings)
+	{
 		return;
+	}
 
 	std::string messages;
-	auto append = [&messages](const char* icon, const std::string_view msg) {
+	const auto append = [&messages](const char* icon, const std::string_view msg) {
 		messages += icon;
 		messages += ' ';
 		messages += msg;
@@ -3289,7 +3620,9 @@ void VMManager::WarnAboutUnsafeSettings()
 	};
 
 	if (EmuConfig.Speedhacks.fastCDVD)
+	{
 		append(ICON_FA_COMPACT_DISC, TRANSLATE_SV("VMManager", "Fast CDVD is enabled, this may break games."));
+	}
 	if (EmuConfig.Speedhacks.EECycleRate != 0 || EmuConfig.Speedhacks.EECycleSkip != 0)
 	{
 		append(ICON_FA_GAUGE_SIMPLE_HIGH,
@@ -3456,14 +3789,20 @@ void VMManager::WarnAboutUnsafeSettings()
 				"VMManager", "Compatibility Patches are not enabled. Compatibility with some games may be affected."));
 	}
 	if (EmuConfig.GS.FramerateNTSC != Pcsx2Config::GSOptions::DEFAULT_FRAME_RATE_NTSC)
+	{
 		append(ICON_FA_TV, TRANSLATE_SV("VMManager", "Frame rate for NTSC is not default. This may break some games."));
+	}
 	if (EmuConfig.GS.FrameratePAL != Pcsx2Config::GSOptions::DEFAULT_FRAME_RATE_PAL)
+	{
 		append(ICON_FA_TV, TRANSLATE_SV("VMManager", "Frame rate for PAL is not default. This may break some games."));
+	}
 
 	if (!messages.empty())
 	{
 		if (messages.back() == '\n')
+		{
 			messages.pop_back();
+		}
 
 		LogUnsafeSettingsToConsole(messages);
 		Host::AddKeyedOSDMessage("unsafe_settings_warning", std::move(messages), Host::OSD_WARNING_DURATION);
@@ -3510,7 +3849,9 @@ void VMManager::WarnAboutUnsafeSettings()
 			TRANSLATE_SV("VMManager", "INTC Spin Detection is not enabled, this may reduce performance."));
 	}
 	if (!EmuConfig.Cpu.Recompiler.EnableFastmem)
+	{
 		append(ICON_FA_CIRCLE_EXCLAMATION, TRANSLATE_SV("VMManager", "Fastmem is not enabled, this will reduce performance."));
+	}
 	if (!EmuConfig.Speedhacks.vu1Instant)
 	{
 		append(ICON_FA_CIRCLE_EXCLAMATION,
@@ -3525,7 +3866,9 @@ void VMManager::WarnAboutUnsafeSettings()
 	if (!messages.empty())
 	{
 		if (messages.back() == '\n')
+		{
 			messages.pop_back();
+		}
 
 		LogUnsafeSettingsToConsole(messages);
 		Host::AddKeyedOSDMessage("performance_settings_warning", std::move(messages), Host::OSD_WARNING_DURATION);
@@ -3539,19 +3882,27 @@ void VMManager::WarnAboutUnsafeSettings()
 void VMManager::UpdateInhibitScreensaver(bool inhibit)
 {
 	if (s_screensaver_inhibited == inhibit)
+	{
 		return;
+	}
 
 	if (Common::InhibitScreensaver(inhibit))
+	{
 		s_screensaver_inhibited = inhibit;
+	}
 	else if (inhibit)
+	{
 		Console.Warning("Failed to inhibit screen saver.");
+	}
 }
 
 void VMManager::SaveSessionTime(const std::string& prev_serial)
 {
 	// Don't save time when running dumps, just messes up your list.
 	if (GSDumpReplayer::IsReplayingDump())
+	{
 		return;
+	}
 
 	if (!prev_serial.empty())
 	{
@@ -3577,7 +3928,9 @@ static bool s_timer_resolution_increased = false;
 void VMManager::SetTimerResolutionIncreased(bool enabled)
 {
 	if (s_timer_resolution_increased == enabled)
+	{
 		return;
+	}
 
 	if (enabled)
 	{
@@ -3633,7 +3986,9 @@ static void InitializeProcessorList()
 		// Ignore hyperthreads/SMT. They're not helpful for pinning.
 		const cpuinfo_processor* proc = cpuinfo_get_processor(i);
 		if (!proc || proc->smt_id != 0)
+		{
 			continue;
+		}
 
 		processors.push_back(proc);
 	}
@@ -3746,7 +4101,9 @@ void VMManager::SetEmuThreadAffinities()
 {
 	const bool new_pin_enable = (GetState() != VMState::Shutdown && EmuConfig.EnableThreadPinning);
 	if (s_thread_affinities_set == new_pin_enable)
+	{
 		return;
+	}
 
 	s_thread_affinities_set = EmuConfig.EnableThreadPinning;
 
@@ -3762,7 +4119,9 @@ void VMManager::SetEmuThreadAffinities()
 	if (!new_pin_enable || s_processor_list.size() < (mtvu ? 3 : 2))
 	{
 		if (new_pin_enable)
+		{
 			ERROR_LOG("Insufficient processors for thread pinning.");
+		}
 
 		MTGS::GetThreadHandle().SetAffinity(0);
 		vu1Thread.GetThreadHandle().SetAffinity(0);
@@ -3827,18 +4186,24 @@ void VMManager::ReloadPINE()
 	const bool needs_reinit = (EmuConfig.EnablePINE != PINEServer::IsInitialized() ||
 							   PINEServer::GetSlot() != EmuConfig.PINESlot);
 	if (!needs_reinit)
+	{
 		return;
+	}
 
 	PINEServer::Deinitialize();
 
 	if (EmuConfig.EnablePINE)
+	{
 		PINEServer::Initialize(EmuConfig.PINESlot);
+	}
 }
 
 void VMManager::InitializeDiscordPresence()
 {
 	if (s_discord_presence_active)
+	{
 		return;
+	}
 
 	DiscordEventHandlers handlers = {};
 	Discord_Initialize(s_discord_presence_app_id, &handlers, 0, nullptr);
@@ -3850,7 +4215,9 @@ void VMManager::InitializeDiscordPresence()
 void VMManager::ShutdownDiscordPresence()
 {
 	if (!s_discord_presence_active)
+	{
 		return;
+	}
 
 	Discord_ClearPresence();
 	Discord_RunCallbacks();
@@ -3861,15 +4228,21 @@ void VMManager::ShutdownDiscordPresence()
 void VMManager::UpdateDiscordPresence(bool update_session_time)
 {
 	if (!s_discord_presence_active)
+	{
 		return;
+	}
 
 	if (update_session_time)
+	{
 		s_discord_presence_time_epoch = std::time(nullptr);
+	}
 
 	std::string rp_title;
 	const bool prefer_english = Host::GetBaseBoolSettingValue("UI", "PreferEnglishGameList", false);
 	if (!s_title.empty())
+	{
 		rp_title = GetTitle(prefer_english);
+	}
 
 	// https://discord.com/developers/docs/rich-presence/how-to#updating-presence-update-presence-payload-fields
 	DiscordRichPresence rp = {};
@@ -3878,7 +4251,9 @@ void VMManager::UpdateDiscordPresence(bool update_session_time)
 	rp.startTimestamp = s_discord_presence_time_epoch;
 
 	if (rp_title.empty())
+	{
 		rp.details = TRANSLATE("VMManager", "No Game Running");
+	}
 	else
 	{
 		rp.details = rp_title.c_str();
@@ -3887,7 +4262,7 @@ void VMManager::UpdateDiscordPresence(bool update_session_time)
 
 	std::string state_string;
 
-	auto lock = Achievements::GetLock();
+	const std::unique_lock<std::recursive_mutex> lock = Achievements::GetLock();
 
 	if (Achievements::HasActiveGame() && Achievements::HasAchievementsOrLeaderboards())
 	{
@@ -3898,7 +4273,9 @@ void VMManager::UpdateDiscordPresence(bool update_session_time)
 		}
 
 		if (Achievements::HasRichPresence())
+		{
 			rp.state = (state_string = StringUtil::Ellipsise(Achievements::GetRichPresenceString(), 128)).c_str();
+		}
 	}
 
 	Discord_UpdatePresence(&rp);
@@ -3908,14 +4285,16 @@ void VMManager::UpdateDiscordPresence(bool update_session_time)
 void VMManager::PollDiscordPresence()
 {
 	if (!s_discord_presence_active)
+	{
 		return;
+	}
 
 	Discord_RunCallbacks();
 }
 
 bool VMManager::WriteBytesToEESIORXFIFO(const std::span<const u8> data)
 {
-	if(ee_sio_rx_fifo.size() + data.size() > 1024)
+	if (ee_sio_rx_fifo.size() + data.size() > 1024)
 	{
 		Console.Warning("EE RX FIFO is full, not appending more bytes.");
 		return false;

@@ -56,6 +56,14 @@ AudioStream::AudioStream(u32 sample_rate, const AudioStreamParameters& parameter
 
 AudioStream::~AudioStream()
 {
+	if (m_playbackCallbacks)
+	{
+		const double mean_queue_ms = (1000.0 * static_cast<double>(m_queuedFrameSum)) /
+			(static_cast<double>(m_playbackCallbacks) * m_sample_rate);
+		INFO_LOG("Audio playback: {} output frames, mean emulator queue {:.2f} ms, {} underruns, "
+		         "{} missing frames at underrun, {} silence frames while refilling.",
+			m_playbackFrames, mean_queue_ms, m_underruns, m_missingFrames, m_refillFrames);
+	}
 	DestroyBuffer();
 }
 
@@ -205,8 +213,8 @@ const char* AudioStream::GetExpansionModeName(AudioExpansionMode mode)
 const char* AudioStream::GetExpansionModeDisplayName(AudioExpansionMode mode)
 {
 	return (static_cast<u32>(mode) < s_expansion_mode_display_names.size()) ?
-			   Host::TranslateToCString("AudioStream", s_expansion_mode_display_names[static_cast<u32>(mode)]) :
-			   "";
+	           Host::TranslateToCString("AudioStream", s_expansion_mode_display_names[static_cast<u32>(mode)]) :
+	           "";
 }
 
 std::optional<AudioExpansionMode> AudioStream::ParseExpansionMode(const char* name)
@@ -232,6 +240,9 @@ void AudioStream::ReadFrames(SampleType* samples, u32 num_frames)
 	const u32 available_frames = GetBufferedFramesRelaxed();
 	u32 frames_to_read = num_frames;
 	u32 silence_frames = 0;
+	++m_playbackCallbacks;
+	m_playbackFrames += num_frames;
+	m_queuedFrameSum += available_frames;
 
 	if (m_filling)
 	{
@@ -240,6 +251,7 @@ void AudioStream::ReadFrames(SampleType* samples, u32 num_frames)
 
 		if (available_frames < toFill)
 		{
+			m_refillFrames += num_frames;
 			silence_frames = num_frames;
 			frames_to_read = 0;
 		}
@@ -252,7 +264,9 @@ void AudioStream::ReadFrames(SampleType* samples, u32 num_frames)
 
 	if (available_frames < frames_to_read)
 	{
+		++m_underruns;
 		silence_frames = frames_to_read - available_frames;
+		m_missingFrames += silence_frames;
 		frames_to_read = available_frames;
 		m_filling = true;
 
@@ -293,24 +307,14 @@ void AudioStream::ReadFrames(SampleType* samples, u32 num_frames)
 		{
 			// super basic resampler - spread the input samples evenly across the output samples. will sound like ass and have
 			// aliasing, but better than popping by inserting silence.
-			const u32 increment =
-				static_cast<u32>(65536.0f * (static_cast<float>(frames_to_read) / static_cast<float>(num_frames)));
+			const u32 increment = static_cast<u32>((static_cast<u64>(frames_to_read) << 16) / num_frames);
 
-			SampleType* resample_ptr =
-				static_cast<SampleType*>(alloca(frames_to_read * m_output_channels * sizeof(SampleType)));
-			std::memcpy(resample_ptr, samples, frames_to_read * m_output_channels * sizeof(SampleType));
-
-			SampleType* out_ptr = samples;
-			const u32 copy_stride = sizeof(SampleType) * m_output_channels;
-			u32 resample_subpos = 0;
-			for (u32 i = 0; i < num_frames; i++)
+			// Expand backwards so each source frame survives until its last use.
+			const size_t stride = m_output_channels;
+			for (u32 out = num_frames - 1; out > 0; --out)
 			{
-				std::memcpy(out_ptr, resample_ptr, copy_stride);
-				out_ptr += m_output_channels;
-
-				resample_subpos += increment;
-				resample_ptr += (resample_subpos >> 16) * m_output_channels;
-				resample_subpos %= 65536u;
+				const u32 source = static_cast<u32>((static_cast<u64>(out) * increment) >> 16);
+				std::memcpy(samples + out * stride, samples + source * stride, stride * sizeof(SampleType));
 			}
 
 			LOG_UNDERRUN("Audio buffer underflow, resampled {} frames to {}", frames_to_read, num_frames);
@@ -587,7 +591,7 @@ void AudioStream::WriteChunk(const SampleType* chunk)
 }
 
 template <class T>
-__fi static bool IsInRange(const T& val, const T& min, const T& max)
+PCSX2_FORCE_INLINE static bool IsInRange(const T& val, const T& min, const T& max)
 {
 	return (min <= val && val <= max);
 }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
-#define _PC_	// disables MIPS opcode macros.
+#define MIPS_PC // disables MIPS opcode macros.
 
 #include "R3000A.h"
 #include "Common.h"
@@ -12,7 +12,7 @@ _sif sif2;
 
 static bool done = false;
 
-static __fi void Sif2Init()
+static PCSX2_FORCE_INLINE void Sif2Init()
 {
 	SIF_LOG("SIF2 DMA start... free %x iop busy %x", sif2.fifo.sif_free(), sif2.iop.busy);
 	done = false;
@@ -20,18 +20,21 @@ static __fi void Sif2Init()
 	sif2.iop.cycles = 0;
 }
 
-__fi bool WriteFifoSingleWord()
+PCSX2_FORCE_INLINE bool WriteFifoSingleWord()
 {
 	// There's some data ready to transfer into the fifo..
 
 	SIF_LOG("Write Single word to SIF2 Fifo");
 
 	sif2.fifo.write((u32*)&psxHu32(HW_PS1_GPU_DATA), 1);
-	if (sif2.fifo.size > 0) psxHu32(0x1000f300) &= ~0x4000000;
+	if (sif2.fifo.size > 0)
+	{
+		psxHu32(0x1000f300) &= ~0x4000000;
+	}
 	return true;
 }
 
-__fi bool ReadFifoSingleWord()
+PCSX2_FORCE_INLINE bool ReadFifoSingleWord()
 {
 	u32 ptag[4];
 
@@ -41,17 +44,23 @@ __fi bool ReadFifoSingleWord()
 
 	sif2.fifo.read((u32*)&ptag[0], 1);
 	psHu32(0x1000f3e0) = ptag[0];
-	if (sif2.fifo.size == 0) psxHu32(0x1000f300) |= 0x4000000;
-	if (sif2.iop.busy && sif2.fifo.size <= 8)SIF2Dma();
+	if (sif2.fifo.size == 0)
+	{
+		psxHu32(0x1000f300) |= 0x4000000;
+	}
+	if (sif2.iop.busy && sif2.fifo.size <= 8)
+	{
+		SIF2Dma();
+	}
 	return true;
 }
 
 // Write from Fifo to EE.
-static __fi bool WriteFifoToEE()
+static PCSX2_FORCE_INLINE bool WriteFifoToEE()
 {
 	const int readSize = std::min((s32)sif2dma.qwc, sif2.fifo.size >> 2);
 
-	tDMA_TAG *ptag;
+	tDMA_TAG* ptag;
 
 	//SIF_LOG(" EE SIF doing transfer %04Xqw to %08X", readSize, sif2dma.madr);
 	SIF_LOG("Write Fifo to EE: ----------- %lX of %lX", readSize << 2, sif2dma.qwc << 2);
@@ -69,34 +78,39 @@ static __fi bool WriteFifoToEE()
 	//Cpu->Clear(sif2dma.madr, readSize*4);
 
 	sif2dma.madr += readSize << 4;
-	sif2.ee.cycles += readSize;	// fixme : BIAS is factored in above
+	sif2.ee.cycles += readSize; // fixme : BIAS is factored in above
 	sif2dma.qwc -= readSize;
 
 	return true;
 }
 
 // Write IOP to Fifo.
-static __fi bool WriteIOPtoFifo()
+static PCSX2_FORCE_INLINE bool WriteIOPtoFifo()
 {
 	// There's some data ready to transfer into the fifo..
 	const int writeSize = std::min(sif2.iop.counter, sif2.fifo.sif_free());
 
 	SIF_LOG("Write IOP to Fifo: +++++++++++ %lX of %lX", writeSize, sif2.iop.counter);
 
-	sif2.fifo.write((u32*)iopPhysMem(hw_dma2.madr), writeSize);
-	hw_dma2.madr += writeSize << 2;
+	sif2.fifo.writeFromIop(hw_dma2.madr, writeSize);
 
 	// iop is 1/8th the clock rate of the EE and psxcycles is in words (not quadwords).
-	sif2.iop.cycles += (writeSize >> 2)/* * BIAS*/;		// fixme : should be >> 4
+	sif2.iop.cycles += (writeSize >> 2) /* * BIAS*/; // fixme : should be >> 4
 	sif2.iop.counter -= writeSize;
 	//PSX_INT(IopEvt_SIF2, sif2.iop.cycles);
-	if (sif2.iop.counter == 0) hw_dma2.madr = sif2data & 0xffffff;
-	if (sif2.fifo.size > 0) psxHu32(0x1000f300) &= ~0x4000000;
+	if (sif2.iop.counter == 0)
+	{
+		hw_dma2.madr = sif2data & 0xffffff;
+	}
+	if (sif2.fifo.size > 0)
+	{
+		psxHu32(0x1000f300) &= ~0x4000000;
+	}
 	return true;
 }
 
 // Read Fifo into an ee tag, transfer it to sif2dma, and process it.
-static __fi bool ProcessEETag()
+static PCSX2_FORCE_INLINE bool ProcessEETag()
 {
 	alignas(16) static u32 tag[4];
 	tDMA_TAG& ptag(*(tDMA_TAG*)tag);
@@ -118,24 +132,28 @@ static __fi bool ProcessEETag()
 
 	switch (ptag.ID)
 	{
-	case TAG_CNT:	break;
+		case TAG_CNT:
+			break;
 
-	case TAG_CNTS:
-		break;
+		case TAG_CNTS:
+			break;
 
-	case TAG_END:
-		sif2.ee.end = true;
-		break;
+		case TAG_END:
+			sif2.ee.end = true;
+			break;
 	}
 	return true;
 }
 
 // Read Fifo into an iop tag, and transfer it to hw_dma9. And presumably process it.
-static __fi bool ProcessIOPTag()
+static PCSX2_FORCE_INLINE bool ProcessIOPTag()
 {
 	//sif2.iop.data = *(sifData *)iopPhysMem(hw_dma2.madr); //comment this out and replace words below
 	// Process DMA tag at hw_dma9.tadr
-	if (HW_DMA2_CHCR & 0x400) DevCon.Warning("First bit %x", sif2.iop.data.data);
+	if (HW_DMA2_CHCR & 0x400)
+	{
+		DevCon.Warning("First bit %x", sif2.iop.data.data);
+	}
 
 	sif2.iop.data.words = sif2.iop.data.data >> 24; // Round up to nearest 4.
 
@@ -145,7 +163,7 @@ static __fi bool ProcessIOPTag()
 	// We're only copying the first 24 bits.  Bits 30 and 31 (checked below) are Stop/IRQ bits.
 
 	//psxHu32(HW_PS1_GPU_DATA) += 4;
-	sif2.iop.counter =  (HW_DMA2_BCR_H16 * HW_DMA2_BCR_L16); //makes it do more stuff?? //sif2words;
+	sif2.iop.counter = (HW_DMA2_BCR_H16 * HW_DMA2_BCR_L16); //makes it do more stuff?? //sif2words;
 	/*if (HW_DMA2_CHCR & 0x400)
 	{
 		if (sif2.iop.counter == 0) hw_dma2.madr = sif2data & 0xFFFFFF;
@@ -153,14 +171,15 @@ static __fi bool ProcessIOPTag()
 	}
 	else hw_dma2.madr += 2;
 	// IOP tags have an IRQ bit and an End of Transfer bit:
-	if ((sif2data & 0xFFFFFF) == 0xFFFFFF || (HW_DMA2_CHCR & 0x200)) */sif2.iop.end = true;
+	if ((sif2data & 0xFFFFFF) == 0xFFFFFF || (HW_DMA2_CHCR & 0x200)) */
+	sif2.iop.end = true;
 	DevCon.Warning("SIF2 IOP Tag: madr=%lx, counter=%lx (%08X_%08X)", hw_dma2.madr, sif2.iop.counter, sif2words, sif2data);
 
 	return true;
 }
 
 // Stop transferring ee, and signal an interrupt.
-static __fi void EndEE()
+static PCSX2_FORCE_INLINE void EndEE()
 {
 	SIF_LOG("Sif2: End EE");
 	sif2.ee.end = false;
@@ -171,11 +190,11 @@ static __fi void EndEE()
 		sif2.ee.cycles = 1;
 	}
 
-	CPU_INT(DMAC_SIF2, sif2.ee.cycles*BIAS);
+	CPU_INT(DMAC_SIF2, sif2.ee.cycles * BIAS);
 }
 
 // Stop transferring iop, and signal an interrupt.
-static __fi void EndIOP()
+static PCSX2_FORCE_INLINE void EndIOP()
 {
 	SIF_LOG("Sif2: End IOP");
 	sif2data = 0;
@@ -194,7 +213,7 @@ static __fi void EndIOP()
 }
 
 // Handle the EE transfer.
-static __fi void HandleEETransfer()
+static PCSX2_FORCE_INLINE void HandleEETransfer()
 {
 	if (!sif2dma.chcr.STR)
 	{
@@ -268,7 +287,7 @@ static __fi void HandleEETransfer()
 // SIF - 8 = 0 (pos=12)
 // SIF2 DMA end...
 
-static __fi void HandleIOPTransfer()
+static PCSX2_FORCE_INLINE void HandleIOPTransfer()
 {
 	if (sif2.iop.counter <= 0) // If there's no more to transfer
 	{
@@ -292,11 +311,14 @@ static __fi void HandleIOPTransfer()
 		{
 			WriteIOPtoFifo();
 		}
-		else DevCon.Warning("Nothing free!");
+		else
+		{
+			DevCon.Warning("Nothing free!");
+		}
 	}
 }
 
-static __fi void Sif2End()
+static PCSX2_FORCE_INLINE void Sif2End()
 {
 	psHu32(SBUS_F240) &= ~0x80;
 	psHu32(SBUS_F240) &= ~0x8000;
@@ -305,7 +327,7 @@ static __fi void Sif2End()
 }
 
 // Transfer IOP to EE, putting data in the fifo as an intermediate step.
-__fi void SIF2Dma()
+PCSX2_FORCE_INLINE void SIF2Dma()
 {
 	int BusyCheck = 0;
 	Sif2Init();
@@ -331,12 +353,12 @@ __fi void SIF2Dma()
 				HandleEETransfer();
 			}
 		}
-	} while (/*!done && */BusyCheck > 0); // Substituting (sif2.ee.busy || sif2.iop.busy) breaks things.
+	} while (/*!done && */ BusyCheck > 0); // Substituting (sif2.ee.busy || sif2.iop.busy) breaks things.
 
 	Sif2End();
 }
 
-__fi void  sif2Interrupt()
+PCSX2_FORCE_INLINE void sif2Interrupt()
 {
 	if (!sif2.iop.end || sif2.iop.counter > 0)
 	{
@@ -349,13 +371,13 @@ __fi void  sif2Interrupt()
 	psxDmaInterrupt2(2);
 }
 
-__fi void  EEsif2Interrupt()
+PCSX2_FORCE_INLINE void EEsif2Interrupt()
 {
 	hwDmacIrq(DMAC_SIF2);
 	sif2dma.chcr.STR = false;
 }
 
-__fi void dmaSIF2()
+PCSX2_FORCE_INLINE void dmaSIF2()
 {
 	DevCon.Warning("SIF2 EE CHCR %x", sif2dma.chcr._u32);
 	SIF_LOG("dmaSIF2%s", sif2dma.cmqt_to_str().c_str());
@@ -382,5 +404,4 @@ __fi void dmaSIF2()
 	//sif2.ee.end = false;
 
 	SIF2Dma();
-
 }

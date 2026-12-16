@@ -25,6 +25,7 @@ class FastList
 {
 	friend class FastListIterator<T>;
 	friend class FastListReverseIterator<T>;
+
 private:
 	// The index of the first element of the list is m_buffer[0].next_index
 	//     The first Element<T> of the list has prev_index equal to 0
@@ -46,13 +47,13 @@ private:
 	u16* m_free_indexes_stack;
 
 public:
-	__forceinline FastList()
+	PCSX2_FORCE_INLINE FastList()
 	{
 		m_buffer = nullptr;
 		clear();
 	}
 
-	__forceinline ~FastList()
+	PCSX2_FORCE_INLINE ~FastList()
 	{
 		_aligned_free(m_buffer);
 	}
@@ -83,7 +84,7 @@ public:
 	}
 
 	// Insert the element in front of the list and return its position in m_buffer
-	__forceinline u16 InsertFront(const T& data)
+	PCSX2_FORCE_INLINE u16 InsertFront(const T& data)
 	{
 		if (Full())
 		{
@@ -97,38 +98,38 @@ public:
 		return free_index;
 	}
 
-	__forceinline void push_front(const T& data)
+	PCSX2_FORCE_INLINE void push_front(const T& data)
 	{
 		InsertFront(data);
 	}
 
-	__forceinline const T& back() const
+	PCSX2_FORCE_INLINE const T& back() const
 	{
 		return m_buffer[LastIndex()].data;
 	}
 
-	__forceinline void pop_back()
+	PCSX2_FORCE_INLINE void pop_back()
 	{
 		EraseIndex(LastIndex());
 	}
 
-	__forceinline u16 size() const
+	PCSX2_FORCE_INLINE u16 size() const
 	{
 		return m_free_indexes_stack_top;
 	}
 
-	__forceinline bool empty() const
+	PCSX2_FORCE_INLINE bool empty() const
 	{
 		return size() == 0;
 	}
 
-	__forceinline void EraseIndex(const u16 index)
+	PCSX2_FORCE_INLINE void EraseIndex(const u16 index)
 	{
 		ListRemove(index);
 		m_free_indexes_stack[--m_free_indexes_stack_top] = index;
 	}
 
-	__forceinline void MoveFront(const u16 index)
+	PCSX2_FORCE_INLINE void MoveFront(const u16 index)
 	{
 		if (FirstIndex() != index)
 		{
@@ -137,66 +138,74 @@ public:
 		}
 	}
 
-	__forceinline const FastListIterator<T> begin() const
+	// Returns mutable element data for an index produced and owned by this list.
+	PCSX2_FORCE_INLINE T& MutableData(const u16 index)
+	{
+		return m_buffer[index].data;
+	}
+
+	PCSX2_FORCE_INLINE const FastListIterator<T> begin() const
 	{
 		return FastListIterator<T>(this, FirstIndex());
 	}
 
-	__forceinline const FastListIterator<T> end() const
+	PCSX2_FORCE_INLINE const FastListIterator<T> end() const
 	{
 		return FastListIterator<T>(this, 0);
 	}
 
-	__forceinline FastListIterator<T> erase(FastListIterator<T> i)
+	PCSX2_FORCE_INLINE FastListIterator<T> erase(FastListIterator<T> i)
 	{
 		EraseIndex(i.Index());
 		return ++i;
 	}
 
-	__forceinline const FastListReverseIterator<T> rbegin() const {
+	PCSX2_FORCE_INLINE const FastListReverseIterator<T> rbegin() const
+	{
 		return FastListReverseIterator<T>(this, LastIndex());
 	}
 
-	__forceinline const FastListReverseIterator<T> rend() const {
+	PCSX2_FORCE_INLINE const FastListReverseIterator<T> rend() const
+	{
 		return FastListReverseIterator<T>(this, 0);
 	}
 
 private:
 	// Accessed by FastListIterator<T> using class friendship
-	__forceinline const T& Data(const u16 index) const
+	PCSX2_FORCE_INLINE const T& Data(const u16 index) const
 	{
 		return m_buffer[index].data;
 	}
 
 	// Accessed by FastListIterator<T> using class friendship
-	__forceinline u16 NextIndex(const u16 index) const
+	PCSX2_FORCE_INLINE u16 NextIndex(const u16 index) const
 	{
 		return m_buffer[index].next_index;
 	}
 
 	// Accessed by FastListIterator<T> using class friendship
-	__forceinline u16 PrevIndex(const u16 index) const
+	PCSX2_FORCE_INLINE u16 PrevIndex(const u16 index) const
 	{
 		return m_buffer[index].prev_index;
 	}
 
-	__forceinline u16 FirstIndex() const
+	PCSX2_FORCE_INLINE u16 FirstIndex() const
 	{
 		return m_buffer[0].next_index;
 	}
 
-	__forceinline u16 LastIndex() const
+	PCSX2_FORCE_INLINE u16 LastIndex() const
 	{
 		return m_buffer[0].prev_index;
 	}
 
-	__forceinline bool Full() const
+	PCSX2_FORCE_INLINE bool Full() const
 	{
 		// The minus one is due to the presence of the auxiliary element
 		return size() == m_capacity - 1;
 	}
 
-	__forceinline void ListInsertFront(const u16 index)
+	PCSX2_FORCE_INLINE void ListInsertFront(const u16 index)
 	{
 		// Update prev / next indexes to add m_buffer[index] to the chain
 		Element<T>& head = m_buffer[0];
@@ -206,7 +215,7 @@ private:
 		head.next_index = index;
 	}
 
-	__forceinline void ListRemove(const u16 index)
+	PCSX2_FORCE_INLINE void ListRemove(const u16 index)
 	{
 		// Update prev / next indexes to remove m_buffer[index] from the chain
 		const Element<T>& to_remove = m_buffer[index];
@@ -250,31 +259,31 @@ private:
 	u16 m_index;
 
 public:
-	__forceinline FastListIterator(const FastList<T>* fastlist, const u16 index)
+	PCSX2_FORCE_INLINE FastListIterator(const FastList<T>* fastlist, const u16 index)
 	{
 		m_fastlist = fastlist;
 		m_index = index;
 	}
 
-	__forceinline bool operator!=(const FastListIterator<T>& other) const
+	PCSX2_FORCE_INLINE bool operator!=(const FastListIterator<T>& other) const
 	{
 		return (m_index != other.m_index);
 	}
 
-	__forceinline bool operator==(const FastListIterator<T>& other) const
+	PCSX2_FORCE_INLINE bool operator==(const FastListIterator<T>& other) const
 	{
 		return (m_index == other.m_index);
 	}
 
 	// Prefix increment
-	__forceinline const FastListIterator<T>& operator++()
+	PCSX2_FORCE_INLINE const FastListIterator<T>& operator++()
 	{
 		m_index = m_fastlist->NextIndex(m_index);
 		return *this;
 	}
 
 	// Postfix increment
-	__forceinline const FastListIterator<T> operator++(int)
+	PCSX2_FORCE_INLINE const FastListIterator<T> operator++(int)
 	{
 		FastListIterator<T> copy(*this);
 		++(*this);
@@ -282,26 +291,26 @@ public:
 	}
 
 	// Prefix decrement
-	__forceinline const FastListIterator<T>& operator--()
+	PCSX2_FORCE_INLINE const FastListIterator<T>& operator--()
 	{
 		m_index = m_fastlist->PrevIndex(m_index);
 		return *this;
 	}
 
 	// Postfix decrement
-	__forceinline const FastListIterator<T> operator--(int)
+	PCSX2_FORCE_INLINE const FastListIterator<T> operator--(int)
 	{
 		FastListIterator<T> copy(*this);
 		--(*this);
 		return copy;
 	}
 
-	__forceinline const T& operator*() const
+	PCSX2_FORCE_INLINE const T& operator*() const
 	{
 		return m_fastlist->Data(m_index);
 	}
 
-	__forceinline u16 Index() const
+	PCSX2_FORCE_INLINE u16 Index() const
 	{
 		return m_index;
 	}
@@ -316,50 +325,59 @@ private:
 	u16 m_index;
 
 public:
-	__forceinline FastListReverseIterator(const FastList<T>* fastlist, const u16 index) {
+	PCSX2_FORCE_INLINE FastListReverseIterator(const FastList<T>* fastlist, const u16 index)
+	{
 		m_fastlist = fastlist;
 		m_index = index;
 	}
 
-	__forceinline bool operator!=(const FastListReverseIterator<T>& other) const {
+	PCSX2_FORCE_INLINE bool operator!=(const FastListReverseIterator<T>& other) const
+	{
 		return (m_index != other.m_index);
 	}
 
-	__forceinline bool operator==(const FastListReverseIterator<T>& other) const {
+	PCSX2_FORCE_INLINE bool operator==(const FastListReverseIterator<T>& other) const
+	{
 		return (m_index == other.m_index);
 	}
 
 	// Prefix increment
-	__forceinline const FastListReverseIterator<T>& operator++() {
+	PCSX2_FORCE_INLINE const FastListReverseIterator<T>& operator++()
+	{
 		m_index = m_fastlist->PrevIndex(m_index);
 		return *this;
 	}
 
 	// Postfix increment
-	__forceinline const FastListReverseIterator<T> operator++(int) {
+	PCSX2_FORCE_INLINE const FastListReverseIterator<T> operator++(int)
+	{
 		FastListReverseIterator<T> copy(*this);
 		++(*this);
 		return copy;
 	}
 
 	// Prefix decrement
-	__forceinline const FastListReverseIterator<T>& operator--() {
+	PCSX2_FORCE_INLINE const FastListReverseIterator<T>& operator--()
+	{
 		m_index = m_fastlist->NextIndex(m_index);
 		return *this;
 	}
 
 	// Postfix decrement
-	__forceinline const FastListReverseIterator<T> operator--(int) {
+	PCSX2_FORCE_INLINE const FastListReverseIterator<T> operator--(int)
+	{
 		FastListReverseIterator<T> copy(*this);
 		--(*this);
 		return copy;
 	}
 
-	__forceinline const T& operator*() const {
+	PCSX2_FORCE_INLINE const T& operator*() const
+	{
 		return m_fastlist->Data(m_index);
 	}
 
-	__forceinline u16 Index() const {
+	PCSX2_FORCE_INLINE u16 Index() const
+	{
 		return m_index;
 	}
 };

@@ -9,12 +9,12 @@
 #include "DEV9/DEV9.h"
 #include "IopHw.h"
 
-uptr *psxMemWLUT = nullptr;
-const uptr *psxMemRLUT = nullptr;
+uptr* psxMemWLUT = nullptr;
+const uptr* psxMemRLUT = nullptr;
 
 IopVM_MemoryAllocMess* iopMem = nullptr;
 
-alignas(__pagealignsize) u8 iopHw[Ps2MemSize::IopHardware];
+alignas(PageAlignmentSize) u8 iopHw[Ps2MemSize::IopHardware];
 
 void iopMemAlloc()
 {
@@ -52,7 +52,7 @@ void iopMemReset()
 	// at 0x0, 0x8000, and 0xa000:
 	for (int i = 0; i < 0x0080; i++)
 	{
-		u32 mask = (Ps2MemSize::ExposedIopRam / _64kb) - 1;
+		u32 mask = (Ps2MemSize::ExposedIopRam / Size64KiB) - 1;
 		psxMemWLUT[i + 0x0000] = (uptr)&iopMem->Main[(i & mask) << 16];
 
 		// RLUTs, accessed through WLUT.
@@ -102,11 +102,14 @@ u8 iopMemRead8(u32 mem)
 
 	if (t == 0x1f80)
 	{
-		switch( mem & 0xf000 )
+		switch (mem & 0xf000)
 		{
-			case 0x1000: return IopMemory::iopHwRead8_Page1(mem);
-			case 0x3000: return IopMemory::iopHwRead8_Page3(mem);
-			case 0x8000: return IopMemory::iopHwRead8_Page8(mem);
+			case 0x1000:
+				return IopMemory::iopHwRead8_Page1(mem);
+			case 0x3000:
+				return IopMemory::iopHwRead8_Page3(mem);
+			case 0x8000:
+				return IopMemory::iopHwRead8_Page8(mem);
 
 			default:
 				return psxHu8(mem);
@@ -121,7 +124,7 @@ u8 iopMemRead8(u32 mem)
 		const u8* p = (const u8*)(psxMemRLUT[mem >> 16]);
 		if (p != NULL)
 		{
-			return *(const u8 *)(p + (mem & 0xffff));
+			return *(const u8*)(p + (mem & 0xffff));
 		}
 		else
 		{
@@ -140,11 +143,14 @@ u16 iopMemRead16(u32 mem)
 
 	if (t == 0x1f80)
 	{
-		switch( mem & 0xf000 )
+		switch (mem & 0xf000)
 		{
-			case 0x1000: return IopMemory::iopHwRead16_Page1(mem);
-			case 0x3000: return IopMemory::iopHwRead16_Page3(mem);
-			case 0x8000: return IopMemory::iopHwRead16_Page8(mem);
+			case 0x1000:
+				return IopMemory::iopHwRead16_Page1(mem);
+			case 0x3000:
+				return IopMemory::iopHwRead16_Page3(mem);
+			case 0x8000:
+				return IopMemory::iopHwRead16_Page8(mem);
 
 			default:
 				return psxHu16(mem);
@@ -158,28 +164,28 @@ u16 iopMemRead16(u32 mem)
 			if (t == 0x1d00)
 			{
 				u16 ret;
-				switch(mem & 0xF0)
+				switch (mem & 0xF0)
 				{
-				case 0x00:
-					ret= psHu16(SBUS_F200);
-					break;
-				case 0x10:
-					ret= psHu16(SBUS_F210);
-					break;
-				case 0x40:
-					ret= psHu16(SBUS_F240) | 0x0002;
-					break;
-				case 0x60:
-					ret = 0;
-					break;
-				default:
-					ret = psxHu16(mem);
-					break;
+					case 0x00:
+						ret = psHu16(SBUS_F200);
+						break;
+					case 0x10:
+						ret = psHu16(SBUS_F210);
+						break;
+					case 0x40:
+						ret = psHu16(SBUS_F240) | 0x0002;
+						break;
+					case 0x60:
+						ret = 0;
+						break;
+					default:
+						ret = psxHu16(mem);
+						break;
 				}
 				//SIF_LOG("Sif reg read %x value %x", mem, ret);
 				return ret;
 			}
-			return *(const u16 *)(p + (mem & 0xffff));
+			return *(const u16*)(p + (mem & 0xffff));
 		}
 		else
 		{
@@ -200,16 +206,20 @@ u32 iopMemRead32(u32 mem)
 
 	if (t == 0x1f80)
 	{
-		switch( mem & 0xf000 )
+		switch (mem & 0xf000)
 		{
-			case 0x1000: return IopMemory::iopHwRead32_Page1(mem);
-			case 0x3000: return IopMemory::iopHwRead32_Page3(mem);
-			case 0x8000: return IopMemory::iopHwRead32_Page8(mem);
+			case 0x1000:
+				return IopMemory::iopHwRead32_Page1(mem);
+			case 0x3000:
+				return IopMemory::iopHwRead32_Page3(mem);
+			case 0x8000:
+				return IopMemory::iopHwRead32_Page8(mem);
 
 			default:
 				return psxHu32(mem);
 		}
-	} else
+	}
+	else
 	{
 		//see also Hw.c
 		const u8* p = (const u8*)(psxMemRLUT[mem >> 16]);
@@ -218,35 +228,35 @@ u32 iopMemRead32(u32 mem)
 			if (t == 0x1d00)
 			{
 				u32 ret;
-				switch(mem & 0x8F0)
+				switch (mem & 0x8F0)
 				{
-				case 0x00:
-					ret= psHu32(SBUS_F200);
-					break;
-				case 0x10:
-					ret= psHu32(SBUS_F210);
-					break;
-				case 0x20:
-					ret= psHu32(SBUS_F220);
-					break;
-				case 0x30:	// EE Side
-					ret= psHu32(SBUS_F230);
-					break;
-				case 0x40:
-					ret= psHu32(SBUS_F240) | 0xF0000002;
-					break;
-				case 0x60:
-					ret = 0;
-					break;
+					case 0x00:
+						ret = psHu32(SBUS_F200);
+						break;
+					case 0x10:
+						ret = psHu32(SBUS_F210);
+						break;
+					case 0x20:
+						ret = psHu32(SBUS_F220);
+						break;
+					case 0x30: // EE Side
+						ret = psHu32(SBUS_F230);
+						break;
+					case 0x40:
+						ret = psHu32(SBUS_F240) | 0xF0000002;
+						break;
+					case 0x60:
+						ret = 0;
+						break;
 
-				default:
-					ret = psxHu32(mem);
-					break;
+					default:
+						ret = psxHu32(mem);
+						break;
 				}
 				//SIF_LOG("Sif reg read %x value %x", mem, ret);
 				return ret;
 			}
-			return *(const u32 *)(p + (mem & 0xffff));
+			return *(const u32*)(p + (mem & 0xffff));
 		}
 		else
 		{
@@ -264,15 +274,21 @@ void iopMemWrite8(u32 mem, u8 value)
 
 	if (t == 0x1f80)
 	{
-		switch( mem & 0xf000 )
+		switch (mem & 0xf000)
 		{
-			case 0x1000: IopMemory::iopHwWrite8_Page1(mem,value); break;
-			case 0x3000: IopMemory::iopHwWrite8_Page3(mem,value); break;
-			case 0x8000: IopMemory::iopHwWrite8_Page8(mem,value); break;
+			case 0x1000:
+				IopMemory::iopHwWrite8_Page1(mem, value);
+				break;
+			case 0x3000:
+				IopMemory::iopHwWrite8_Page3(mem, value);
+				break;
+			case 0x8000:
+				IopMemory::iopHwWrite8_Page8(mem, value);
+				break;
 
 			default:
 				psxHu8(mem) = value;
-			break;
+				break;
 		}
 	}
 	else if (t == 0x1f40)
@@ -281,11 +297,11 @@ void iopMemWrite8(u32 mem, u8 value)
 	}
 	else
 	{
-		u8* p = (u8 *)(psxMemWLUT[mem >> 16]);
-		if (p != NULL && !(psxRegs.CP0.n.Status & 0x10000) )
+		u8* p = (u8*)(psxMemWLUT[mem >> 16]);
+		if (p != NULL && !(psxRegs.CP0.n.Status & 0x10000))
 		{
-			*(u8  *)(p + (mem & 0xffff)) = value;
-			psxCpu->Clear(mem&~3, 1);
+			*(u8*)(p + (mem & 0xffff)) = value;
+			psxCpu->Clear(mem & ~3, 1);
 		}
 		else
 		{
@@ -297,7 +313,8 @@ void iopMemWrite8(u32 mem, u8 value)
 			}
 			if (t == 0x1000)
 			{
-				DEV9write8(mem, value); return;
+				DEV9write8(mem, value);
+				return;
 			}
 			PSXMEM_LOG("err sb %8.8lx = %x", mem, value);
 		}
@@ -311,24 +328,32 @@ void iopMemWrite16(u32 mem, u16 value)
 
 	if (t == 0x1f80)
 	{
-		switch( mem & 0xf000 )
+		switch (mem & 0xf000)
 		{
-			case 0x1000: IopMemory::iopHwWrite16_Page1(mem,value); break;
-			case 0x3000: IopMemory::iopHwWrite16_Page3(mem,value); break;
-			case 0x8000: IopMemory::iopHwWrite16_Page8(mem,value); break;
+			case 0x1000:
+				IopMemory::iopHwWrite16_Page1(mem, value);
+				break;
+			case 0x3000:
+				IopMemory::iopHwWrite16_Page3(mem, value);
+				break;
+			case 0x8000:
+				IopMemory::iopHwWrite16_Page8(mem, value);
+				break;
 
 			default:
 				psxHu16(mem) = value;
 				break;
 		}
-	} else
+	}
+	else
 	{
-		u8* p = (u8 *)(psxMemWLUT[mem >> 16]);
-		if (p != NULL && !(psxRegs.CP0.n.Status & 0x10000) )
+		u8* p = (u8*)(psxMemWLUT[mem >> 16]);
+		if (p != NULL && !(psxRegs.CP0.n.Status & 0x10000))
 		{
-			if( t==0x1D00 ) Console.WriteLn("sw16 [0x%08X]=0x%08X", mem, value);
-			*(u16 *)(p + (mem & 0xffff)) = value;
-			psxCpu->Clear(mem&~3, 1);
+			if (t == 0x1D00)
+				Console.WriteLn("sw16 [0x%08X]=0x%08X", mem, value);
+			*(u16*)(p + (mem & 0xffff)) = value;
+			psxCpu->Clear(mem & ~3, 1);
 		}
 		else
 		{
@@ -344,14 +369,14 @@ void iopMemWrite16(u32 mem, u16 value)
 					{
 						u32 temp = value & 0xF0;
 						// write to ps2 mem
-						if(value & 0x20 || value & 0x80)
+						if (value & 0x20 || value & 0x80)
 						{
 							psHu16(SBUS_F240) &= ~0xF000;
 							psHu16(SBUS_F240) |= 0x2000;
 						}
 
 
-						if(psHu16(SBUS_F240) & temp)
+						if (psHu16(SBUS_F240) & temp)
 							psHu16(SBUS_F240) &= ~temp;
 						else
 							psHu16(SBUS_F240) |= temp;
@@ -364,13 +389,18 @@ void iopMemWrite16(u32 mem, u16 value)
 #if PSX_EXTRALOGS
 				DevCon.Warning("IOP 16 Write to %x value %x", mem, value);
 #endif
-				psxSu16(mem) = value; return;
+				psxSu16(mem) = value;
+				return;
 			}
-			if (t == 0x1F90) {
-				SPU2write(mem, value); return;
+			if (t == 0x1F90)
+			{
+				SPU2write(mem, value);
+				return;
 			}
-			if (t == 0x1000) {
-				DEV9write16(mem, value); return;
+			if (t == 0x1000)
+			{
+				DEV9write16(mem, value);
+				return;
 			}
 			PSXMEM_LOG("err sh %8.8lx = %x", mem, value);
 		}
@@ -384,24 +414,31 @@ void iopMemWrite32(u32 mem, u32 value)
 
 	if (t == 0x1f80)
 	{
-		switch( mem & 0xf000 )
+		switch (mem & 0xf000)
 		{
-			case 0x1000: IopMemory::iopHwWrite32_Page1(mem,value); break;
-			case 0x3000: IopMemory::iopHwWrite32_Page3(mem,value); break;
-			case 0x8000: IopMemory::iopHwWrite32_Page8(mem,value); break;
+			case 0x1000:
+				IopMemory::iopHwWrite32_Page1(mem, value);
+				break;
+			case 0x3000:
+				IopMemory::iopHwWrite32_Page3(mem, value);
+				break;
+			case 0x8000:
+				IopMemory::iopHwWrite32_Page8(mem, value);
+				break;
 
 			default:
 				psxHu32(mem) = value;
-			break;
+				break;
 		}
-	} else
+	}
+	else
 	{
 		//see also Hw.c
-		u8* p = (u8 *)(psxMemWLUT[mem >> 16]);
-		if( p != NULL && !(psxRegs.CP0.n.Status & 0x10000) )
+		u8* p = (u8*)(psxMemWLUT[mem >> 16]);
+		if (p != NULL && !(psxRegs.CP0.n.Status & 0x10000))
 		{
-			*(u32 *)(p + (mem & 0xffff)) = value;
-			psxCpu->Clear(mem&~3, 1);
+			*(u32*)(p + (mem & 0xffff)) = value;
+			psxCpu->Clear(mem & ~3, 1);
 		}
 		else
 		{
@@ -410,22 +447,22 @@ void iopMemWrite32(u32 mem, u32 value)
 				MEM_LOG("iop Sif reg write %x value %x", mem, value);
 				switch (mem & 0x8f0)
 				{
-					case 0x00:		// EE write path (EE/IOP readable)
-						return;		// this is the IOP, so read-only (do nothing)
+					case 0x00: // EE write path (EE/IOP readable)
+						return; // this is the IOP, so read-only (do nothing)
 
-					case 0x10:		// IOP write path (EE/IOP readable)
+					case 0x10: // IOP write path (EE/IOP readable)
 						psHu32(SBUS_F210) = value;
 						return;
 
-					case 0x20:		// Bits cleared when written from IOP.
+					case 0x20: // Bits cleared when written from IOP.
 						psHu32(SBUS_F220) &= ~value;
 						return;
 
-					case 0x30:		// bits set when written from IOP
+					case 0x30: // bits set when written from IOP
 						psHu32(SBUS_F230) |= value;
 						return;
 
-					case 0x40:		// Control Register
+					case 0x40: // Control Register
 					{
 						u32 temp = value & 0xF0;
 						if (value & 0x20 || value & 0x80)
@@ -445,7 +482,6 @@ void iopMemWrite32(u32 mem, u32 value)
 					case 0x60:
 						psHu32(SBUS_F260) = 0;
 						return;
-
 				}
 #if PSX_EXTRALOGS
 				DevCon.Warning("IOP 32 Write to %x value %x", mem, value);
@@ -459,7 +495,8 @@ void iopMemWrite32(u32 mem, u32 value)
 			}
 			else if (t == 0x1000)
 			{
-				DEV9write32(mem, value); return;
+				DEV9write32(mem, value);
+				return;
 			}
 		}
 	}
@@ -600,7 +637,6 @@ bool IOPMemoryInterface::Write32(u32 address, u32 value)
 bool IOPMemoryInterface::Write64(u32 address, u64 value)
 {
 	return false;
-
 }
 bool IOPMemoryInterface::Write128(u32 address, u128 value)
 {

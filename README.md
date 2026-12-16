@@ -1,4 +1,4 @@
-# PCSX2 with Xe Frame Generation
+# PCSX2 with XeSS Frame Generation
 
 > [!NOTE]
 > **Disclaimer**
@@ -32,6 +32,7 @@ The goal is a safe "set and forget" setup: turn it on and play. Everything else 
 | Right-click menu on the game with every frame generation option (pauses the game while it is open) | Game window |
 | Hotkeys | Settings → Hotkeys |
 | Interface texts of the fork translated to 37 languages. Machine translated, needs proper testing; the statistics overlay is in English only | — |
+| Improvements from the [PCSX2 Performance Fork](https://github.com/LWTS-Dev/pcsx2-performance): EE/VU/IOP overclocks, faster disc reads, Ordered Alpha Test, adaptive texture cache, Vulkan changes and more. Every option is off by default; see *Changelog* | Settings → Advanced, Graphics |
 | Local build with `build.bat` (GitHub workflows removed) | Repository root |
 
 Known issues:
@@ -71,6 +72,8 @@ A PS2 game has no such vectors. Its engine never computes per-pixel velocity. Bu
 
 ![GTASA](assets/FGMVD.gif)
 *XeFG X3: 50 fps > 150 fps | motion vectors debug views | Grand Theft Auto: San Andreas - Rockstar Games - All Rights Reserved.*
+
+[A short gameplay video recorded at 180 fps](https://drive.google.com/file/d/1AuOfWIX0BB_wo5CXWJNKZq8bG1Un46br/view?usp=drive_link)* *a high-refresh rate monitor is required to display the video correctly after the download | captured with [OpenREC](https://github.com/Mixomo/OpenREC)*
 
 **Intel Xe Frame Generation (XeFG)** was chosen because:
 
@@ -170,6 +173,22 @@ Once XeFG is set up for 3x or more it can't go back to 2x without recreating the
 - **Debug views:** motion vectors, depth, motion source and XeFG tags.
 - **`Documents/PCSX2/logs/framegen.log`:** a summary every second while frame generation is on, overwritten every session: speed and thread loads (`[perf]`), rendered and displayed frames (`[xefg]`), spacing (`[pacing]`), display and VRR (`[present]`, `[display]`), latency (`[latency]`) and matching (`[mv N]`).
 
+## Changelog
+
+### 2026-12-13
+
+- **[PCSX2 Performance Fork](https://github.com/LWTS-Dev/pcsx2-performance) integrated.** Its changes were merged on top of this fork and the newer official PCSX2 code:
+  - **CPU and memory:** Enhanced Hardware profile, with EE cycle rate up to 600%, and VU0, VU1 and IOP clocks up to 500%. Also Double Graphics DMA Bandwidth, Extra Memory, and recompiler, VIF, DMA and IOP fixes.
+  - **Disc:** faster read and seek rates (up to uncapped), and an optional background disc cache. The normal *Precache disc into RAM* option still works and has priority.
+  - **Graphics:** Ordered Alpha Test (ROV, also on Direct3D 12), adaptive texture cache, and a readback fix.
+  - **Vulkan:** all the fork's changes. Draws that use ROV share one render pass while their areas don't overlap, ROV shaders that don't read their own target run outside the pixel interlock, and the interlaced display writes its field directly. There are also present timing, upload heap, spin queue and swap chain changes. Frame generation is still Direct3D 12 only; the Vulkan changes need proper testing.
+  - Kept from the official code instead of the performance fork: the FPU recompiler and the Big Picture interface, where the fork only had cosmetic changes.
+- **All these options are off by default and should be chosen per game.** Measured on the 11 test games with everything on except Extra Memory:
+  - Games limited by the emulated hardware gain a lot (one went from 46 to 60 fps, another from 30 to 60 fps).
+  - **Without frame generation** (Vulkan), all 11 games ran at about 100% speed with every option on, Black included (60 fps).
+  - **With frame generation, in some heavy games such as Black, they are counterproductive.** Black already runs at 60 fps without them (100% speed). With all of them on plus frame generation it drops to 81-95%, depending on the EE clock. There is no single culprit: the costs of the VU1 overclock, the adaptive texture cache and the Enhanced Hardware profile add up on the CPU threads with the motion vector work. Turning off any one of them brings it back to about 100%. For these games, leave the options off with per-game settings when using frame generation.
+- **Extra Memory** makes save states from builds without it fail to load (32 MB against 128 MB).
+
 ## Building and updating
 
 Requirements: Visual Studio 2022 17.10 or later (or 2026) with MSVC x64, and Git for Windows. The script downloads everything else (CMake, Ninja, dependencies, Intel XeSS SDK).
@@ -211,6 +230,7 @@ Follow the license of each part:
 ## Credits
 
 - **The [PCSX2 team](https://pcsx2.net) and [contributors](https://github.com/PCSX2/pcsx2/graphs/contributors)**, authors of [the emulator](https://github.com/PCSX2/pcsx2) all of this is built on.
+- **[LWTS-Dev](https://github.com/LWTS-Dev)'s [PCSX2 Performance Fork](https://github.com/LWTS-Dev/pcsx2-performance)** (GPL v3), for the CPU, disc, graphics and Vulkan improvements integrated into this fork.
 - **Intel**, for XeSS Frame Generation and XeLL ([Intel XeSS SDK](https://github.com/intel/xess)).
 - **[Coldwood1026](https://github.com/Coldwood1026)'s [OptiScaler fork](https://github.com/Coldwood1026/OptiScalerDp4aUnlock)** ([source pull request](https://github.com/Dedushque/OptiScaler/pull/1)), for the XeFG multi frame generation unlock and pacing method, and the original [OptiScaler](https://github.com/optiscaler/OptiScaler) project.
 - **PCSX2's [Crowdin translators](https://crowdin.com/project/pcsx2-emulator)**, for the original UI translations.

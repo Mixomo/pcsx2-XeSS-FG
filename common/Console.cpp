@@ -9,11 +9,13 @@
 
 #include "fmt/format.h"
 
+#include <atomic>
 #include <mutex>
 #include <vector>
 
 #ifdef _WIN32
-#include "common/RedtapeWindows.h"
+// Configures the Windows 10 SDK boundary, lean headers and NOMINMAX.
+#include "common/RedtapeWindows.h" // IWYU pragma: keep
 #else
 #include <unistd.h>
 #endif
@@ -43,25 +45,26 @@ namespace Log
 
 	static void ExecuteCallbacks(LOGLEVEL level, ConsoleColors color, std::string_view message);
 
-	static Common::Timer::Value s_start_timestamp = Common::Timer::GetCurrentValue();
+	static const Common::Timer::Value s_start_timestamp = Common::Timer::GetCurrentValue();
 
-	static LOGLEVEL s_max_level = LOGLEVEL_NONE;
-	static LOGLEVEL s_console_level = LOGLEVEL_NONE;
-	static LOGLEVEL s_debug_level = LOGLEVEL_NONE;
-	static LOGLEVEL s_file_level = LOGLEVEL_NONE;
-	static LOGLEVEL s_host_level = LOGLEVEL_NONE;
-	static bool s_log_timestamps = true;
+	static std::atomic<LOGLEVEL> s_max_level{LOGLEVEL_NONE};
+	static std::atomic<LOGLEVEL> s_console_level{LOGLEVEL_NONE};
+	static std::atomic<LOGLEVEL> s_debug_level{LOGLEVEL_NONE};
+	static std::atomic<LOGLEVEL> s_file_level{LOGLEVEL_NONE};
+	static std::atomic<LOGLEVEL> s_host_level{LOGLEVEL_NONE};
+	static std::atomic<bool> s_log_timestamps{true};
+	static std::mutex s_settings_mutex;
 
 	static FileSystem::ManagedCFilePtr s_file_handle;
 	static std::string s_file_path;
 	static std::mutex s_file_mutex;
 
-	static HostCallbackType s_host_callback;
+	static std::atomic<HostCallbackType> s_host_callback{nullptr};
 
 #ifdef _WIN32
-	static HANDLE s_hConsoleStdIn = NULL;
-	static HANDLE s_hConsoleStdOut = NULL;
-	static HANDLE s_hConsoleStdErr = NULL;
+	static std::atomic<HANDLE> s_hConsoleStdIn{nullptr};
+	static std::atomic<HANDLE> s_hConsoleStdOut{nullptr};
+	static std::atomic<HANDLE> s_hConsoleStdErr{nullptr};
 #endif
 } // namespace Log
 
@@ -70,7 +73,7 @@ float Log::GetCurrentMessageTime()
 	return static_cast<float>(Common::Timer::ConvertValueToSeconds(Common::Timer::GetCurrentValue() - s_start_timestamp));
 }
 
-__ri void Log::WriteToConsole(LOGLEVEL level, ConsoleColors color, std::string_view message)
+PCSX2_RELEASE_INLINE void Log::WriteToConsole(LOGLEVEL level, ConsoleColors color, std::string_view message)
 {
 	static constexpr std::string_view s_ansi_color_codes[ConsoleColors_Count] = {
 		"\033[0m"sv, // default
@@ -108,15 +111,21 @@ __ri void Log::WriteToConsole(LOGLEVEL level, ConsoleColors color, std::string_v
 	SmallStackString<BUFFER_SIZE> buffer;
 	buffer.reserve(static_cast<u32>(32 + message.length()));
 	if (supports_color_codes)
+	{
 		buffer.append(s_ansi_color_codes[color]);
+	}
 
 	if (s_log_timestamps)
+	{
 		buffer.append_format(TIMESTAMP_FORMAT_STRING, Log::GetCurrentMessageTime());
+	}
 
 	buffer.append(message);
 
 	if (supports_color_codes)
+	{
 		buffer.append(s_ansi_color_codes[Color_Default]);
+	}
 	buffer.append('\n');
 
 #ifdef _WIN32
@@ -131,19 +140,25 @@ __ri void Log::WriteToConsole(LOGLEVEL level, ConsoleColors color, std::string_v
 		wmessage_buflen = static_cast<int>(buffer.length());
 		wmessage_buf = static_cast<wchar_t*>(std::malloc(static_cast<size_t>(wmessage_buflen) * sizeof(wchar_t)));
 		if (!wmessage_buf)
+		{
 			return;
+		}
 	}
 
 	const int wmessage_size = MultiByteToWideChar(CP_UTF8, 0, buffer.data(), static_cast<int>(buffer.length()), wmessage_buf, wmessage_buflen);
 	if (wmessage_size <= 0)
+	{
 		goto cleanup;
+	}
 
 	DWORD chars_written;
 	WriteConsoleW(hOutput, wmessage_buf, static_cast<DWORD>(wmessage_size), &chars_written, nullptr);
 
 cleanup:
 	if (wmessage_buf != wbuf)
+	{
 		std::free(wmessage_buf);
+	}
 #else
 	write(fd, buffer.data(), buffer.length());
 #endif
@@ -154,10 +169,34 @@ bool Log::IsConsoleOutputEnabled()
 	return (s_console_level > LOGLEVEL_NONE);
 }
 
+
+#ifdef _WIN32
+namespace
+{
+	void EnableVirtualTerminalProcessing(const HANDLE console)
+	{
+		DWORD old_mode = 0;
+		if (!GetConsoleMode(console, &old_mode))
+		{
+			return;
+		}
+		if ((old_mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0)
+		{
+			return;
+		}
+
+		SetConsoleMode(console, old_mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+	}
+} // namespace
+#endif
+
 void Log::SetConsoleOutputLevel(LOGLEVEL level)
 {
+	const std::lock_guard<std::mutex> settings_lock(s_settings_mutex);
 	if (s_console_level == level)
+	{
 		return;
+	}
 
 	const bool was_enabled = (s_console_level > LOGLEVEL_NONE);
 	const bool now_enabled = (level > LOGLEVEL_NONE);
@@ -165,22 +204,14 @@ void Log::SetConsoleOutputLevel(LOGLEVEL level)
 	UpdateMaxLevel();
 
 	if (was_enabled == now_enabled)
+	{
 		return;
+	}
 
 	// Worst that happens here is we write to a bad handle..
 
 #if defined(_WIN32)
-	static constexpr auto enable_virtual_terminal_processing = [](HANDLE hConsole) {
-		DWORD old_mode;
-		if (!GetConsoleMode(hConsole, &old_mode))
-			return;
 
-		// already enabled?
-		if (old_mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING)
-			return;
-
-		SetConsoleMode(hConsole, old_mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
-	};
 
 	// On windows, no console is allocated by default on a windows based application
 	static bool console_was_allocated = false;
@@ -198,14 +229,16 @@ void Log::SetConsoleOutputLevel(LOGLEVEL level)
 		{
 			// Attach to the parent console if we're running from a command window
 			if (!AttachConsole(ATTACH_PARENT_PROCESS) && !AllocConsole())
+			{
 				return;
+			}
 
 			s_hConsoleStdIn = GetStdHandle(STD_INPUT_HANDLE);
 			s_hConsoleStdOut = GetStdHandle(STD_OUTPUT_HANDLE);
 			s_hConsoleStdErr = GetStdHandle(STD_ERROR_HANDLE);
 
-			enable_virtual_terminal_processing(s_hConsoleStdOut);
-			enable_virtual_terminal_processing(s_hConsoleStdErr);
+			EnableVirtualTerminalProcessing(s_hConsoleStdOut.load());
+			EnableVirtualTerminalProcessing(s_hConsoleStdErr.load());
 
 			std::FILE* fp;
 			freopen_s(&fp, "CONIN$", "r", stdin);
@@ -246,7 +279,7 @@ void Log::SetConsoleOutputLevel(LOGLEVEL level)
 #endif
 }
 
-__ri void Log::WriteToDebug(LOGLEVEL level, ConsoleColors color, std::string_view message)
+PCSX2_RELEASE_INLINE void Log::WriteToDebug(LOGLEVEL level, ConsoleColors color, std::string_view message)
 {
 #ifdef _WIN32
 	static constexpr size_t BUFFER_SIZE = 512;
@@ -260,7 +293,9 @@ __ri void Log::WriteToDebug(LOGLEVEL level, ConsoleColors color, std::string_vie
 		wmessage_buflen = static_cast<int>(message.length());
 		wmessage_buf = static_cast<wchar_t*>(std::malloc((static_cast<size_t>(wmessage_buflen) + 2) * sizeof(wchar_t)));
 		if (!wmessage_buf)
+		{
 			return;
+		}
 	}
 
 	int wmessage_size = 0;
@@ -268,7 +303,9 @@ __ri void Log::WriteToDebug(LOGLEVEL level, ConsoleColors color, std::string_vie
 	{
 		wmessage_size = MultiByteToWideChar(CP_UTF8, 0, message.data(), static_cast<int>(message.length()), wmessage_buf, wmessage_buflen);
 		if (wmessage_size <= 0)
+		{
 			goto cleanup;
+		}
 	}
 
 	wmessage_buf[wmessage_size++] = L'\n';
@@ -277,7 +314,9 @@ __ri void Log::WriteToDebug(LOGLEVEL level, ConsoleColors color, std::string_vie
 
 cleanup:
 	if (wmessage_buf != wbuf)
+	{
 		std::free(wmessage_buf);
+	}
 #endif
 }
 
@@ -292,20 +331,23 @@ bool Log::IsDebugOutputAvailable()
 
 bool Log::IsDebugOutputEnabled()
 {
-	return (s_console_level > LOGLEVEL_NONE);
+	return (s_debug_level > LOGLEVEL_NONE);
 }
 
 void Log::SetDebugOutputLevel(LOGLEVEL level)
 {
+	const std::lock_guard<std::mutex> settings_lock(s_settings_mutex);
 	s_debug_level = level;
 	UpdateMaxLevel();
 }
 
-__ri void Log::WriteToFile(LOGLEVEL level, ConsoleColors color, std::string_view message)
+PCSX2_RELEASE_INLINE void Log::WriteToFile(LOGLEVEL level, ConsoleColors color, std::string_view message)
 {
-	std::unique_lock lock(s_file_mutex);
+	const std::unique_lock<std::mutex> lock(s_file_mutex);
 	if (!s_file_handle) [[unlikely]]
+	{
 		return;
+	}
 
 	if (!message.empty()) [[likely]]
 	{
@@ -341,7 +383,8 @@ bool Log::IsFileOutputEnabled()
 
 bool Log::SetFileOutputLevel(LOGLEVEL level, std::string path)
 {
-	std::unique_lock lock(s_file_mutex);
+	const std::lock_guard<std::mutex> settings_lock(s_settings_mutex);
+	const std::unique_lock<std::mutex> lock(s_file_mutex);
 
 	const bool was_enabled = (s_file_level > LOGLEVEL_NONE);
 	const bool new_enabled = (level > LOGLEVEL_NONE && !path.empty());
@@ -352,7 +395,7 @@ bool Log::SetFileOutputLevel(LOGLEVEL level, std::string path)
 			if (!s_file_handle || s_file_path != path)
 			{
 				s_file_handle.reset();
-				s_file_handle = FileSystem::OpenManagedSharedCFile(path.c_str(), "wb", FileSystem::FileShareMode::DenyWrite);
+				s_file_handle = FileSystem::OpenManagedSharedCFile(FileSystem::SharedFileOpenRequest{.filename = path.c_str(), .mode = "wb", .share_mode = FileSystem::FileShareMode::DenyWrite});
 				if (s_file_handle)
 				{
 					s_file_path = std::move(path);
@@ -362,7 +405,9 @@ bool Log::SetFileOutputLevel(LOGLEVEL level, std::string path)
 					s_file_path = {};
 
 					if (IsConsoleOutputEnabled())
+					{
 						WriteToConsole(LOGLEVEL_ERROR, Color_StrongRed, TinyString::from_format("Failed to open log file '{}'", path));
+					}
 				}
 			}
 		}
@@ -380,7 +425,7 @@ bool Log::SetFileOutputLevel(LOGLEVEL level, std::string path)
 
 std::FILE* Log::GetFileLogHandle()
 {
-	std::unique_lock lock(s_file_mutex);
+	const std::unique_lock<std::mutex> lock(s_file_mutex);
 	return s_file_handle.get();
 }
 
@@ -391,6 +436,7 @@ bool Log::IsHostOutputEnabled()
 
 void Log::SetHostOutputLevel(LOGLEVEL level, HostCallbackType callback)
 {
+	const std::lock_guard<std::mutex> settings_lock(s_settings_mutex);
 	s_host_callback = callback;
 	s_host_level = callback ? level : LOGLEVEL_NONE;
 	UpdateMaxLevel();
@@ -403,6 +449,7 @@ bool Log::AreTimestampsEnabled()
 
 void Log::SetTimestampsEnabled(bool enabled)
 {
+	const std::lock_guard<std::mutex> settings_lock(s_settings_mutex);
 	s_log_timestamps = enabled;
 }
 
@@ -411,9 +458,9 @@ LOGLEVEL Log::GetMaxLevel()
 	return s_max_level;
 }
 
-__ri void Log::UpdateMaxLevel()
+PCSX2_RELEASE_INLINE void Log::UpdateMaxLevel()
 {
-	s_max_level = std::max(s_console_level, std::max(s_debug_level, std::max(s_file_level, s_host_level)));
+	s_max_level = std::max(s_console_level.load(), std::max(s_debug_level.load(), std::max(s_file_level.load(), s_host_level.load())));
 }
 
 void Log::ExecuteCallbacks(LOGLEVEL level, ConsoleColors color, std::string_view message)
@@ -428,12 +475,16 @@ void Log::ExecuteCallbacks(LOGLEVEL level, ConsoleColors color, std::string_view
 		{
 			std::string_view message_line;
 			if (start_pos != end_pos)
+			{
 				message_line = message.substr(start_pos, (end_pos == std::string_view::npos) ? end_pos : end_pos - start_pos);
+			}
 
 			ExecuteCallbacks(level, color, message_line);
 
 			if (end_pos == std::string_view::npos)
+			{
 				return;
+			}
 
 			start_pos = end_pos + 1;
 			end_pos = message.find('\n', start_pos);
@@ -443,27 +494,40 @@ void Log::ExecuteCallbacks(LOGLEVEL level, ConsoleColors color, std::string_view
 
 	pxAssert(level > LOGLEVEL_NONE);
 	if (level <= s_console_level)
+	{
 		WriteToConsole(level, color, message);
+	}
 
 	if (level <= s_debug_level)
+	{
 		WriteToDebug(level, color, message);
+	}
 
 	if (level <= s_file_level)
-		WriteToFile(level, color, message);
-
-	if (level <= s_host_level)
 	{
-		// double check in case of race here
-		const HostCallbackType callback = s_host_callback;
-		if (callback)
-			s_host_callback(level, color, message);
+		WriteToFile(level, color, message);
 	}
+
+	if (level > s_host_level)
+	{
+		return;
+	}
+
+	const HostCallbackType callback = s_host_callback.load();
+	if (callback == nullptr)
+	{
+		return;
+	}
+
+	callback(level, color, message);
 }
 
 void Log::Write(LOGLEVEL level, ConsoleColors color, std::string_view message)
 {
 	if (level > s_max_level)
+	{
 		return;
+	}
 
 	ExecuteCallbacks(level, color, message);
 }
@@ -479,7 +543,9 @@ void Log::Writef(LOGLEVEL level, ConsoleColors color, const char* format, ...)
 void Log::Writev(LOGLEVEL level, ConsoleColors color, const char* format, va_list ap)
 {
 	if (level > s_max_level)
+	{
 		return;
+	}
 
 	std::va_list ap_copy;
 	va_copy(ap_copy, ap);
@@ -496,14 +562,18 @@ void Log::Writev(LOGLEVEL level, ConsoleColors color, const char* format, va_lis
 		char buffer[512];
 		const int len = std::vsnprintf(buffer, std::size(buffer), format, ap);
 		if (len > 0)
+		{
 			ExecuteCallbacks(level, color, std::string_view(buffer, static_cast<size_t>(len)));
+		}
 	}
 	else
 	{
 		char* buffer = new char[required_size + 1];
 		const int len = std::vsnprintf(buffer, required_size + 1, format, ap);
 		if (len > 0)
+		{
 			ExecuteCallbacks(level, color, std::string_view(buffer, static_cast<size_t>(len)));
+		}
 		delete[] buffer;
 	}
 }
@@ -511,7 +581,9 @@ void Log::Writev(LOGLEVEL level, ConsoleColors color, const char* format, va_lis
 void Log::WriteFmtArgs(LOGLEVEL level, ConsoleColors color, fmt::string_view fmt, fmt::format_args args)
 {
 	if (level > s_max_level)
+	{
 		return;
+	}
 
 	fmt::memory_buffer buffer;
 	fmt::vformat_to(std::back_inserter(buffer), fmt, args);

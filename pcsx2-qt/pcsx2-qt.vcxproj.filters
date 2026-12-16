@@ -274,6 +274,9 @@
     <ClCompile Include="Debugger\ThreadView.cpp">
       <Filter>Debugger</Filter>
     </ClCompile>
+    <ClCompile Include="Settings\SettingsPageLayout.cpp">
+      <Filter>Settings</Filter>
+    </ClCompile>
     <ClCompile Include="Settings\SettingsWidget.cpp">
       <Filter>Settings</Filter>
     </ClCompile>
@@ -301,6 +304,9 @@
       <Filter>Settings</Filter>
     </ClInclude>
     <ClInclude Include="Settings\MemoryCardConvertWorker.h">
+      <Filter>Settings</Filter>
+    </ClInclude>
+    <ClInclude Include="Settings\SettingsPageLayout.h">
       <Filter>Settings</Filter>
     </ClInclude>
     <ClInclude Include="Settings\OsdFontPickerDialog.h">

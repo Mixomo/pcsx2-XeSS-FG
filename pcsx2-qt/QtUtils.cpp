@@ -37,28 +37,31 @@
 #endif
 
 #include <algorithm>
-#include <array>
+#include <cmath>
 #include <cstdlib>
-#include <map>
+#include <cstring>
+#include <limits>
+#include <utility>
 
 #include "common/CocoaTools.h"
 #include "common/Console.h"
 #include "common/FileSystem.h"
 #include "common/Path.h"
 #include "common/StringUtil.h"
+#ifndef _WIN32
 #include "pcsx2/Config.h"
+#endif
 #include "QtHost.h"
 
 #if defined(_WIN32)
-#include "common/RedtapeWindows.h"
-#include "common/RedtapeWilCom.h"
+#include "common/RedtapeWindows.h" // IWYU pragma: keep
+#include "common/RedtapeWilCom.h" // IWYU pragma: keep
 #include <Shlobj.h>
 #include <shobjidl.h>
 #include <comdef.h>
 #else
 #include <sys/stat.h>
 #include <cerrno>
-#include <cstring>
 #endif
 
 namespace QtUtils
@@ -161,15 +164,31 @@ namespace QtUtils
 		if (!pm || pm->width() <= 0 || pm->height() <= 0)
 			return;
 
-		if (dpr <= 0.0)
+		if (!std::isfinite(dpr) || dpr <= 0.0)
 		{
 			Console.ErrorFmt("resizeAndScalePixmap: Invalid device pixel ratio ({}) - pixmap will be null", dpr);
 			*pm = QPixmap();
 			return;
 		}
 
-		const int dpr_expected_width = qRound(expected_width * dpr);
-		const int dpr_expected_height = qRound(expected_height * dpr);
+		if (expected_width <= 0 || expected_height <= 0)
+		{
+			*pm = QPixmap();
+			return;
+		}
+
+		const qreal max_dimension = static_cast<qreal>(std::numeric_limits<int>::max());
+		const QSizeF physical_size(static_cast<qreal>(expected_width) * dpr, static_cast<qreal>(expected_height) * dpr);
+		if (!std::isfinite(physical_size.width()) || !std::isfinite(physical_size.height()) ||
+			physical_size.width() > max_dimension || physical_size.height() > max_dimension)
+		{
+			Console.Error("resizeAndScalePixmap: Physical dimensions exceed the supported range.");
+			*pm = QPixmap();
+			return;
+		}
+
+		const int dpr_expected_width = std::max(qRound(physical_size.width()), 1);
+		const int dpr_expected_height = std::max(qRound(physical_size.height()), 1);
 
 		if (pm->width() == dpr_expected_width &&
 			pm->height() == dpr_expected_height &&
@@ -191,11 +210,22 @@ namespace QtUtils
 		}
 
 		QPixmap final_pixmap(dpr_expected_width, dpr_expected_height);
+		if (final_pixmap.isNull())
+		{
+			Console.Error("resizeAndScalePixmap: Failed to allocate the output pixmap.");
+			*pm = QPixmap();
+			return;
+		}
 		final_pixmap.setDevicePixelRatio(dpr);
 		final_pixmap.fill(Qt::transparent);
 
 		QPainter painter;
-		painter.begin(&final_pixmap);
+		if (!painter.begin(&final_pixmap))
+		{
+			Console.Error("resizeAndScalePixmap: Failed to begin painting.");
+			*pm = QPixmap();
+			return;
+		}
 		painter.setRenderHint(QPainter::Antialiasing, true);
 		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 		painter.setOpacity(opacity / 100.0f);
@@ -209,22 +239,30 @@ namespace QtUtils
 			case ScalingMode::Fit:
 			case ScalingMode::Fill:
 			{
-				auto const aspect_mode = (scaling_mode == ScalingMode::Fit) ?
-				                             Qt::KeepAspectRatio :
-				                             Qt::KeepAspectRatioByExpanding;
+				const Qt::AspectRatioMode aspect_mode = (scaling_mode == ScalingMode::Fit) ?
+				                                            Qt::KeepAspectRatio :
+				                                            Qt::KeepAspectRatioByExpanding;
 
 				QSizeF scaledSize(pm->width(), pm->height());
 				scaledSize.scale(dpr_expected_width, dpr_expected_height, aspect_mode);
+				if (!std::isfinite(scaledSize.width()) || !std::isfinite(scaledSize.height()) ||
+					scaledSize.width() <= 0.0 || scaledSize.height() <= 0.0 ||
+					scaledSize.width() > max_dimension || scaledSize.height() > max_dimension)
+				{
+					Console.Error("resizeAndScalePixmap: Scaled dimensions exceed the supported range.");
+					*pm = QPixmap();
+					return;
+				}
 
 				*pm = pm->scaled(
-					qRound(scaledSize.width()),
-					qRound(scaledSize.height()),
+					std::max(qRound(scaledSize.width()), 1),
+					std::max(qRound(scaledSize.height()), 1),
 					Qt::IgnoreAspectRatio,
 					Qt::SmoothTransformation);
 
 				const QRectF scaledSrcRect(0, 0, pm->width(), pm->height());
 
-				QSizeF logicalSize = pm->size() / dpr;
+				const QSizeF logicalSize = pm->size() / dpr;
 				QRectF destRect(QPointF(0, 0), logicalSize);
 
 				destRect.moveCenter(painterRect.center());
@@ -256,16 +294,26 @@ namespace QtUtils
 				if (tileWidth <= 0 || tileHeight <= 0)
 					break;
 
+				if (!std::isfinite(tileWidth) || !std::isfinite(tileHeight) ||
+					tileWidth > max_dimension || tileHeight > max_dimension)
+				{
+					Console.Error("resizeAndScalePixmap: Tile dimensions exceed the supported range.");
+					*pm = QPixmap();
+					return;
+				}
+
 				if (pm->devicePixelRatio() == dpr)
 				{
-					QBrush tileBrush(*pm);
+					const QBrush tileBrush(*pm);
 					painter.fillRect(painterRect, tileBrush);
 				}
 				else
 				{
-					QPixmap tileSource = pm->scaled(tileWidth, tileHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+					const int tile_width = std::max(static_cast<int>(tileWidth), 1);
+					const int tile_height = std::max(static_cast<int>(tileHeight), 1);
+					QPixmap tileSource = pm->scaled(tile_width, tile_height, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 					tileSource.setDevicePixelRatio(dpr);
-					QBrush tileBrush(tileSource);
+					const QBrush tileBrush(tileSource);
 					painter.fillRect(painterRect, tileBrush);
 				}
 				break;
@@ -280,7 +328,7 @@ namespace QtUtils
 	void ShowInFileExplorer(QWidget* parent, const QFileInfo& file)
 	{
 #if defined(_WIN32)
-		std::wstring wstr = QDir::toNativeSeparators(file.absoluteFilePath()).toStdWString();
+		const std::wstring wstr = QDir::toNativeSeparators(file.absoluteFilePath()).toStdWString();
 		bool ok = false;
 		if (PIDLIST_ABSOLUTE pidl = ILCreateFromPath(wstr.c_str()))
 		{
@@ -324,7 +372,18 @@ namespace QtUtils
 
 	void OpenURL(QWidget* parent, const char* url)
 	{
-		return OpenURL(parent, QUrl::fromEncoded(QByteArray(url, static_cast<int>(std::strlen(url)))));
+		if (!url)
+		{
+			Console.Error("OpenURL: URL is null.");
+			return;
+		}
+		const std::size_t url_size = std::strlen(url);
+		if (!std::in_range<qsizetype>(url_size))
+		{
+			Console.Error("OpenURL: URL exceeds the supported range.");
+			return;
+		}
+		return OpenURL(parent, QUrl::fromEncoded(QByteArray(url, static_cast<qsizetype>(url_size))));
 	}
 
 	void OpenURL(QWidget* parent, const QString& url)
@@ -334,7 +393,16 @@ namespace QtUtils
 
 	QString StringViewToQString(const std::string_view str)
 	{
-		return str.empty() ? QString() : QString::fromUtf8(str.data(), str.size());
+		if (str.empty())
+			return QString();
+
+		if (!std::in_range<qsizetype>(str.size()))
+		{
+			Console.Error("StringViewToQString: String exceeds the supported range.");
+			return QString();
+		}
+
+		return QString::fromUtf8(str.data(), static_cast<qsizetype>(str.size()));
 	}
 
 	void SetWidgetFontForInheritedSetting(QWidget* widget, bool inherited)
@@ -347,18 +415,34 @@ namespace QtUtils
 		}
 	}
 
-	void BindLabelToSlider(QSlider* slider, QLabel* label, float range /*= 1.0f*/)
+	void BindLabelToSlider(const QSlider* slider, QLabel* label, float range /*= 1.0f*/)
 	{
-		auto update_label = [label, range](int new_value) {
-			label->setText(QString::number(static_cast<int>(new_value) / range));
+		if (!slider)
+		{
+			Console.Error("BindLabelToSlider: Slider is null.");
+			return;
+		}
+		if (!label)
+		{
+			Console.Error("BindLabelToSlider: Label is null.");
+			return;
+		}
+		if (!std::isfinite(range) || range == 0.0f)
+		{
+			Console.Error("BindLabelToSlider: Scale must be finite and nonzero.");
+			return;
+		}
+
+		const auto update_label = [label, range](int new_value) {
+			label->setText(QString::number(static_cast<float>(new_value) / range));
 		};
 		update_label(slider->value());
-		QObject::connect(slider, &QSlider::valueChanged, label, std::move(update_label));
+		QObject::connect(slider, &QSlider::valueChanged, label, update_label);
 	}
 
 	void SetWindowResizeable(QWidget* widget, bool resizeable)
 	{
-		if (QMainWindow* window = qobject_cast<QMainWindow*>(widget); window)
+		if (const QMainWindow* const window = qobject_cast<const QMainWindow*>(widget); window)
 		{
 			// update status bar grip if present
 			if (QStatusBar* sb = window->statusBar(); sb)
@@ -427,15 +511,28 @@ namespace QtUtils
 		window->resize(width, height);
 	}
 
-	QString AbstractItemModelToCSV(QAbstractItemModel* model, int role, bool useQuotes)
+	static QString QuoteCSVField(const QString& field)
 	{
+		QString escaped(field);
+		escaped.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+		return QStringLiteral("\"%1\"").arg(escaped);
+	}
+
+	QString AbstractItemModelToCSV(const QAbstractItemModel* model, int role, bool useQuotes)
+	{
+		if (!model)
+		{
+			Console.Error("AbstractItemModelToCSV: Model is null.");
+			return QString();
+		}
+
 		QString csv;
 		// Header
 		for (int col = 0; col < model->columnCount(); col++)
 		{
 			// Encapsulate value in quotes so that commas don't break the column count.
-			QString headerLine = model->headerData(col, Qt::Horizontal, Qt::DisplayRole).toString();
-			csv += useQuotes ? QString("\"%1\"").arg(headerLine) : headerLine;
+			const QString headerLine = model->headerData(col, Qt::Horizontal, Qt::DisplayRole).toString();
+			csv += useQuotes ? QuoteCSVField(headerLine) : headerLine;
 			if (col < model->columnCount() - 1)
 				csv += ",";
 		}
@@ -448,8 +545,8 @@ namespace QtUtils
 			for (int col = 0; col < model->columnCount(); col++)
 			{
 				// Encapsulate value in quotes so that commas don't break the column count.
-				QString dataLine = model->data(model->index(row, col), role).toString();
-				csv += useQuotes ? QString("\"%1\"").arg(dataLine) : dataLine;
+				const QString dataLine = model->data(model->index(row, col), role).toString();
+				csv += useQuotes ? QuoteCSVField(dataLine) : dataLine;
 
 				if (col < model->columnCount() - 1)
 					csv += ",";
@@ -495,9 +592,9 @@ namespace QtUtils
 		}
 
 	private:
-		QLabel* m_lbl;
-		QIcon m_icn;
-		QSize m_size;
+		QLabel* const m_lbl;
+		const QIcon m_icn;
+		const QSize m_size;
 	};
 
 	void SetScalableIcon(QLabel* lbl, const QIcon& icon, const QSize& size)
@@ -507,22 +604,22 @@ namespace QtUtils
 
 	QString GetSystemLanguageCode()
 	{
-		std::vector<std::pair<QString, QString>> available = QtHost::GetAvailableLanguageList();
+		const std::vector<QtHost::AvailableLanguage> available = QtHost::GetAvailableLanguageList();
 		QString locale = QLocale::system().name();
 		locale.replace('_', '-');
-		for (const std::pair<QString, QString>& entry : available)
+		for (const QtHost::AvailableLanguage& entry : available)
 		{
-			if (entry.second == locale)
+			if (entry.code == locale)
 				return locale;
 		}
 		QStringView lang = QStringView(locale);
 		lang = lang.left(lang.indexOf('-'));
-		for (const std::pair<QString, QString>& entry : available)
+		for (const QtHost::AvailableLanguage& entry : available)
 		{
-			QStringView avail = QStringView(entry.second);
+			QStringView avail = QStringView(entry.code);
 			avail = avail.left(avail.indexOf('-'));
 			if (avail == lang)
-				return entry.second;
+				return entry.code;
 		}
 		// No matches, default to English
 		return QStringLiteral("en-US");
@@ -538,7 +635,7 @@ namespace QtUtils
 
 		QString country_code;
 
-		const int dash_index = actual_language_code.indexOf('-');
+		const qsizetype dash_index = actual_language_code.indexOf('-');
 		if (dash_index > 0 && dash_index < actual_language_code.length() - 1)
 		{
 			country_code = actual_language_code.mid(dash_index + 1);
@@ -669,8 +766,8 @@ namespace QtUtils
 		Console.WriteLnFmt("Creating a shortcut '{}' with arguments '{}'", link_file, final_args);
 
 		const auto str_error = [](HRESULT hr) -> std::string {
-			_com_error err(hr);
-			const TCHAR* errMsg = err.ErrorMessage();
+			const _com_error err(hr);
+			const TCHAR* const errMsg = err.ErrorMessage();
 			return fmt::format("{} [{}]", StringUtil::WideStringToUTF8String(errMsg), hr);
 		};
 
@@ -684,14 +781,14 @@ namespace QtUtils
 			return;
 		}
 
-		wil::unique_couninitialize_call co_cleanup;
+		const wil::unique_couninitialize_call co_cleanup;
 
 		const auto report_error = [&](const QString& reason) {
 			Console.ErrorFmt("Failed to create shortcut: {}", reason.toStdString());
 			QMessageBox::critical(parent, tr_msg("Failed to create shortcut"), reason, QMessageBox::StandardButton::Ok, QMessageBox::StandardButton::Ok);
 		};
 
-		wil::com_ptr_nothrow<IShellLink> pShellLink = wil::CoCreateInstanceNoThrow<IShellLink>(CLSID_ShellLink);
+		const wil::com_ptr_nothrow<IShellLink> pShellLink = wil::CoCreateInstanceNoThrow<IShellLink>(CLSID_ShellLink);
 		wil::com_ptr_nothrow<IPersistFile> pPersistFile;
 
 		if (!pShellLink)
@@ -919,32 +1016,42 @@ namespace QtUtils
 
 	bool EscapeShortcutCommandLine(std::string* arg)
 	{
+		if (!arg)
+		{
+			Console.Error("EscapeShortcutCommandLine: Argument is null.");
+			return false;
+		}
 #ifdef _WIN32
 		if (!arg->empty() && arg->find_first_of(" \t\n\v\"") == std::string::npos)
 			return true;
 
 		std::string temp;
-		temp.reserve(arg->length() + 10);
+		if (arg->length() > (arg->max_size() - 10u) / 2u)
+		{
+			Console.Error("EscapeShortcutCommandLine: Argument is too large to escape.");
+			return false;
+		}
+		temp.reserve(arg->length() + 10u);
 		temp += '"';
 
-		for (auto it = arg->begin();; ++it)
+		for (std::string::const_iterator it = arg->cbegin();; ++it)
 		{
-			int backslash_count = 0;
-			while (it != arg->end() && *it == '\\')
+			std::string::size_type backslash_count = 0;
+			while (it != arg->cend() && *it == '\\')
 			{
 				++it;
 				++backslash_count;
 			}
 
-			if (it == arg->end())
+			if (it == arg->cend())
 			{
-				temp.append(backslash_count * 2, '\\');
+				temp.append(backslash_count * 2u, '\\');
 				break;
 			}
 
 			if (*it == '"')
 			{
-				temp.append(backslash_count * 2 + 1, '\\');
+				temp.append(backslash_count * 2u + 1u, '\\');
 				temp += '"';
 			}
 			else

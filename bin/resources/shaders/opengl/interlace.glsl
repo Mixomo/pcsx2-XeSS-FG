@@ -21,7 +21,7 @@ void ps_main0()
 {
 	int idx   = int(ZrH.x);          // buffer index passed from CPU
 	int field = idx & 1;             // current field
-	int vpos  = int(gl_FragCoord.y); // vertical position of destination texture
+	int vpos  = int(gl_FragCoord.y * (ZrH.z * ZrH.y)); // native scanline at the pixel center
 
 	if ((vpos & 1) == field)
 		SV_Target0 = textureLod(TextureSampler, PSin_t, 0);
@@ -128,8 +128,20 @@ void ps_main4()
 	// by p_t1
 
 	vec4 hn = textureLod(TextureSampler, p_t0 - lofs, 0); // new high pixel
-	vec4 cn = textureLod(TextureSampler, p_t1, 0);        // new center pixel
 	vec4 ln = textureLod(TextureSampler, p_t0 + lofs, 0); // new low pixel
+	if (sensitivity < 0.0f)
+	{
+		if ((vpos & 1) == field)
+			SV_Target0 = textureLod(TextureSampler, p_t0, 0);
+		else if (vpos == 0)
+			SV_Target0 = ln;
+		else if (vpos == int(ZrH.z) - 1)
+			SV_Target0 = hn;
+		else
+			SV_Target0 = (hn + ln) * 0.5f;
+		return;
+	}
+	vec4 cn = textureLod(TextureSampler, p_t1, 0);        // new center pixel
 
 	vec4 ho = textureLod(TextureSampler, p_t2 - lofs, 0); // old high pixel
 	vec4 co = textureLod(TextureSampler, p_t3, 0);        // old center pixel

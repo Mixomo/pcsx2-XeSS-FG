@@ -4,7 +4,9 @@
 #include "SPU2/spu2.h"
 #include "SPU2/defs.h"
 #include "SPU2/Debug.h"
+#ifdef PCSX2_DEVBUILD
 #include "SPU2/Dma.h"
+#endif
 #include "Host/AudioStream.h"
 #include "Host.h"
 #include "GS/GSCapture.h"
@@ -13,6 +15,10 @@
 #include "VMManager.h"
 
 #include "common/Error.h"
+
+#include <array>
+#include <cstddef>
+#include <memory>
 
 const StereoOut32 StereoOut32::Empty(0, 0);
 
@@ -31,7 +37,7 @@ static bool s_psxmode = false;
 static bool s_output_muted = false;
 
 static std::unique_ptr<AudioStream> s_output_stream;
-static std::array<float, AudioStream::CHUNK_SIZE * 2> s_current_chunk;
+static std::array<float, static_cast<size_t>(AudioStream::CHUNK_SIZE) * 2> s_current_chunk;
 static u32 s_current_chunk_pos;
 static u32 s_standard_volume = 0;
 static u32 s_fast_forward_volume = 0;
@@ -52,7 +58,7 @@ void SPU2readDMA4Mem(u16* pMem, u32 size) // size now in 16bit units
 {
 	TimeUpdate(psxRegs.cycle);
 
-	SPU2::FileLog("[%10d] SPU2 readDMA4Mem size %x\n", Cycles, size << 1);
+	SPU2::FileLog("[%10d] SPU2 readDMA4Mem size %x\n", Cycles, size << 1u);
 	Cores[0].DoDMAread(pMem, size);
 }
 
@@ -60,7 +66,7 @@ void SPU2writeDMA4Mem(u16* pMem, u32 size) // size now in 16bit units
 {
 	TimeUpdate(psxRegs.cycle);
 
-	SPU2::FileLog("[%10d] SPU2 writeDMA4Mem size %x at address %x\n", Cycles, size << 1, Cores[0].TSA);
+	SPU2::FileLog("[%10d] SPU2 writeDMA4Mem size %x at address %x\n", Cycles, size << 1u, Cores[0].TSA);
 
 	Cores[0].DoDMAwrite(pMem, size);
 }
@@ -69,8 +75,8 @@ void SPU2interruptDMA4()
 {
 	SPU2::FileLog("[%10d] SPU2 interruptDMA4\n", Cycles);
 	if (Cores[0].DmaMode)
-		Cores[0].Regs.STATX |= 0x80;
-	Cores[0].Regs.STATX &= ~0x400;
+		Cores[0].Regs.STATX |= 0x80u;
+	Cores[0].Regs.STATX &= ~0x400u;
 	Cores[0].TSA = Cores[0].ActiveTSA;
 }
 
@@ -78,8 +84,8 @@ void SPU2interruptDMA7()
 {
 	SPU2::FileLog("[%10d] SPU2 interruptDMA7\n", Cycles);
 	if (Cores[1].DmaMode)
-		Cores[1].Regs.STATX |= 0x80;
-	Cores[1].Regs.STATX &= ~0x400;
+		Cores[1].Regs.STATX |= 0x80u;
+	Cores[1].Regs.STATX &= ~0x400u;
 	Cores[1].TSA = Cores[1].ActiveTSA;
 }
 
@@ -87,7 +93,7 @@ void SPU2readDMA7Mem(u16* pMem, u32 size)
 {
 	TimeUpdate(psxRegs.cycle);
 
-	SPU2::FileLog("[%10d] SPU2 readDMA7Mem size %x\n", Cycles, size << 1);
+	SPU2::FileLog("[%10d] SPU2 readDMA7Mem size %x\n", Cycles, size << 1u);
 	Cores[1].DoDMAread(pMem, size);
 }
 
@@ -95,7 +101,7 @@ void SPU2writeDMA7Mem(u16* pMem, u32 size)
 {
 	TimeUpdate(psxRegs.cycle);
 
-	SPU2::FileLog("[%10d] SPU2 writeDMA7Mem size %x at address %x\n", Cycles, size << 1, Cores[1].TSA);
+	SPU2::FileLog("[%10d] SPU2 writeDMA7Mem size %x at address %x\n", Cycles, size << 1u, Cores[1].TSA);
 
 	Cores[1].DoDMAwrite(pMem, size);
 }
@@ -195,8 +201,10 @@ bool SPU2::IsOutputMuted()
 void SPU2::UpdateOutputVolume()
 {
 	s_output_stream->SetOutputVolume(s_output_muted ?
-										 0 : (VMManager::GetTargetSpeed() == 1.0f ?
-										 	s_standard_volume : s_fast_forward_volume));
+										 0 :
+										 (VMManager::GetTargetSpeed() == 1.0f ?
+												 s_standard_volume :
+												 s_fast_forward_volume));
 }
 
 void SPU2::SaveOutputVolume()
@@ -236,6 +244,7 @@ void SPU2::InternalReset(bool psxmode)
 	if (!s_psxmode)
 	{
 		memset(spu2regs, 0, 0x010000);
+		std::fill_n(pcm_cache_valid, pcm_BlockCount, false);
 		memset(_spu2mem, 0, 0x200000);
 		memset(_spu2mem + 0x2800, 7, 0x10); // from BIOS reversal. Locks the voices so they don't run free.
 		memset(_spu2mem + 0xe870, 7, 0x10); // Loop which gets left over by the BIOS, Megaman X7 relies on it being there.
@@ -389,12 +398,12 @@ u16 SPU2read(u32 rmem)
 {
 	u16 ret = 0xDEAD;
 	u32 core = 0;
-	const u32 mem = rmem & 0xFFFF;
+	const u32 mem = rmem & 0xFFFFu;
 	u32 omem = mem;
 
-	if (mem & 0x400)
+	if (mem & 0x400u)
 	{
-		omem ^= 0x400;
+		omem ^= 0x400u;
 		core = 1;
 	}
 
@@ -414,7 +423,7 @@ u16 SPU2read(u32 rmem)
 	{
 		TimeUpdate(psxRegs.cycle);
 
-		if (rmem >> 16 == 0x1f80)
+		if (rmem >> 16u == 0x1f80u)
 		{
 			ret = Cores[0].ReadRegPS1(rmem);
 		}
@@ -426,7 +435,7 @@ u16 SPU2read(u32 rmem)
 		}
 		else
 		{
-			ret = *(regtable[(mem >> 1)]);
+			ret = *(regtable[(mem >> 1u)]);
 #ifdef PCSX2_DEVBUILD
 			//FileLog("[%10d] SPU2 read mem %x (core %d, register %x): %x\n",Cycles, mem, core, (omem & 0x7ff), ret);
 			SPU2::WriteRegLog("read", rmem, ret);
@@ -445,7 +454,7 @@ void SPU2write(u32 rmem, u16 value)
 
 	TimeUpdate(psxRegs.cycle);
 
-	if (rmem >> 16 == 0x1f80)
+	if (rmem >> 16u == 0x1f80u)
 		Cores[0].WriteRegPS1(rmem, value);
 	else
 	{
@@ -456,46 +465,7 @@ void SPU2write(u32 rmem, u16 value)
 	}
 }
 
-s32 SPU2freeze(FreezeAction mode, freezeData* data)
-{
-	pxAssume(data != nullptr);
-	if (!data)
-	{
-		printf("SPU2 savestate null pointer!\n");
-		return -1;
-	}
-
-	if (mode == FreezeAction::Size)
-	{
-		data->size = SPU2Savestate::SizeIt();
-		return 0;
-	}
-
-	pxAssume(mode == FreezeAction::Load || mode == FreezeAction::Save);
-
-	if (data->data == nullptr)
-	{
-		printf("SPU2 savestate null pointer!\n");
-		return -1;
-	}
-
-	auto& spud = (SPU2Savestate::DataBlock&)*(data->data);
-
-	switch (mode)
-	{
-		case FreezeAction::Load:
-			return SPU2Savestate::ThawIt(spud);
-		case FreezeAction::Save:
-			return SPU2Savestate::FreezeIt(spud);
-
-			jNO_DEFAULT;
-	}
-
-	// technically unreachable, but kills a warning:
-	return 0;
-}
-
-static void DCFilter(float *input)
+static void DCFilter(float* input)
 {
 	// A simple DC blocking high-pass filter
 	// Implementation from http://peabody.sapp.org/class/dmp2/lab/dcblock/
@@ -512,7 +482,7 @@ static void DCFilter(float *input)
 	input[1] = output[1];
 }
 
-__forceinline void spu2Output(StereoOut32 out)
+PCSX2_FORCE_INLINE void spu2Output(StereoOut32 out)
 {
 	float conv[2];
 

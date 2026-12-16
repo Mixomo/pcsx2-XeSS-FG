@@ -151,6 +151,8 @@
     <ClCompile Include="Settings\OSDSettingsWidget.cpp" />
     <ClCompile Include="Settings\OsdFontPickerDialog.cpp" />
     <ClCompile Include="Settings\InterfaceSettingsWidget.cpp" />
+    <ClCompile Include="Settings\SettingsPageLayout.cpp" />
+    <ClInclude Include="Settings\SettingsPageLayout.h" />
     <ClCompile Include="Settings\SettingsWidget.cpp" />
     <ClCompile Include="Settings\SettingsWindow.cpp" />
     <ClCompile Include="Settings\AdvancedSettingsWidget.cpp" />

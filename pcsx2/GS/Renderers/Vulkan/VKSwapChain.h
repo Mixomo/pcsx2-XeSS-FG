@@ -36,37 +36,38 @@ public:
 	/// Returns the Vulkan present mode for a given vsync mode that is compatible with this device.
 	static bool SelectPresentMode(VkSurfaceKHR surface, GSVSyncMode* vsync_mode, VkPresentModeKHR* present_mode);
 
-	__fi VkSurfaceKHR GetSurface() const { return m_surface; }
-	__fi VkSwapchainKHR GetSwapChain() const { return m_swap_chain; }
-	__fi const VkSwapchainKHR* GetSwapChainPtr() const { return &m_swap_chain; }
-	__fi const WindowInfo& GetWindowInfo() const { return m_window_info; }
-	__fi u32 GetWidth() const { return m_window_info.surface_width; }
-	__fi u32 GetHeight() const { return m_window_info.surface_height; }
-	__fi float GetScale() const { return m_window_info.surface_scale; }
-	__fi u32 GetCurrentImageIndex() const { return m_current_image; }
-	__fi const u32* GetCurrentImageIndexPtr() const { return &m_current_image; }
-	__fi u32 GetImageCount() const { return static_cast<u32>(m_images.size()); }
-	__fi const GSTextureVK* GetCurrentTexture() const { return m_images[m_current_image].get(); }
-	__fi GSTextureVK* GetCurrentTexture() { return m_images[m_current_image].get(); }
-	__fi VkSemaphore GetImageAvailableSemaphore() const
+	PCSX2_FORCE_INLINE VkSurfaceKHR GetSurface() const { return m_surface; }
+	PCSX2_FORCE_INLINE VkSwapchainKHR GetSwapChain() const { return m_swap_chain; }
+	PCSX2_FORCE_INLINE const VkSwapchainKHR* GetSwapChainPtr() const { return &m_swap_chain; }
+	PCSX2_FORCE_INLINE const WindowInfo& GetWindowInfo() const { return m_window_info; }
+	PCSX2_FORCE_INLINE u32 GetWidth() const { return m_window_info.surface_width; }
+	PCSX2_FORCE_INLINE u32 GetHeight() const { return m_window_info.surface_height; }
+	PCSX2_FORCE_INLINE float GetScale() const { return m_window_info.surface_scale; }
+	PCSX2_FORCE_INLINE u32 GetCurrentImageIndex() const { return m_current_image; }
+	PCSX2_FORCE_INLINE const u32* GetCurrentImageIndexPtr() const { return &m_current_image; }
+	PCSX2_FORCE_INLINE u32 GetImageCount() const { return static_cast<u32>(m_images.size()); }
+	PCSX2_FORCE_INLINE const GSTextureVK* GetCurrentTexture() const { return m_images[m_current_image].get(); }
+	PCSX2_FORCE_INLINE GSTextureVK* GetCurrentTexture() { return m_images[m_current_image].get(); }
+	PCSX2_FORCE_INLINE VkSemaphore GetImageAvailableSemaphore() const
 	{
 		return m_semaphores[m_current_semaphore].available_semaphore;
 	}
-	__fi const VkSemaphore* GetImageAvailableSemaphorePtr() const
+	PCSX2_FORCE_INLINE const VkSemaphore* GetImageAvailableSemaphorePtr() const
 	{
 		return &m_semaphores[m_current_semaphore].available_semaphore;
 	}
-	__fi VkSemaphore GetRenderingFinishedSemaphore() const
+	PCSX2_FORCE_INLINE VkSemaphore GetRenderingFinishedSemaphore() const
 	{
 		return m_semaphores[m_current_semaphore].rendering_finished_semaphore;
 	}
-	__fi const VkSemaphore* GetRenderingFinishedSemaphorePtr() const
+	PCSX2_FORCE_INLINE const VkSemaphore* GetRenderingFinishedSemaphorePtr() const
 	{
 		return &m_semaphores[m_current_semaphore].rendering_finished_semaphore;
 	}
 
 	VkFormat GetTextureFormat() const;
 	VkResult AcquireNextImage();
+	VkResult Present(VkQueue queue, const VkPresentInfoKHR& info);
 	void ReleaseCurrentImage();
 	void ResetImageAcquireResult();
 
@@ -83,6 +84,9 @@ private:
 	static std::optional<VkSurfaceFormatKHR> SelectSurfaceFormat(VkSurfaceKHR surface);
 
 	bool CreateSwapChain();
+	bool SupportsScanoutTiming() const;
+	void StartScanoutTiming();
+	void ReadScanoutTiming();
 	void DestroySwapChain();
 	void DestroySwapChainImages();
 
@@ -93,6 +97,11 @@ private:
 		VkSemaphore available_semaphore;
 		VkSemaphore rendering_finished_semaphore;
 	};
+
+	static constexpr u32 TIMING_QUEUE_SIZE = 64;
+	std::optional<u64> m_timing_domain;
+	std::array<u64, TIMING_QUEUE_SIZE> m_submit_ticks{};
+	u64 m_present_id = 0;
 
 	WindowInfo m_window_info;
 

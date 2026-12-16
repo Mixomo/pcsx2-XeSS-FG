@@ -2,73 +2,141 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #pragma once
-#include "Pcsx2Types.h"
+
+#include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 namespace Common
 {
 
-/// Like `std::vector<u8>` but doesn't zero bytes on resize
-class Buffer
-{
-	void* ptr_;
-	size_t size_;
-	size_t cap_;
-public:
-	constexpr Buffer(): ptr_(nullptr), size_(0), cap_(0) {}
-	explicit Buffer(size_t size): ptr_(malloc(size)), size_(size), cap_(size) {}
-	~Buffer() { if (ptr_) free(ptr_); }
-	Buffer(const Buffer& other): Buffer(other.size_)
+	/// Like std::vector<u8> but does not zero bytes on resize. Allocation failure is fatal.
+	class Buffer
 	{
-		memcpy(ptr_, other.ptr_, other.size_);
-	}
-	Buffer(Buffer&& other): ptr_(other.ptr_), size_(other.size_), cap_(other.cap_)
-	{
-		other.ptr_ = nullptr;
-		other.size_ = 0;
-		other.cap_ = 0;
-	}
-	Buffer& operator=(const Buffer& other)
-	{
-		resize(other.size_);
-		memcpy(ptr_, other.ptr_, other.size_);
-		return *this;
-	}
-	Buffer& operator=(Buffer&& other)
-	{
-		if (this != &other)
+		void* ptr_;
+		std::size_t size_;
+		std::size_t cap_;
+
+		[[noreturn]] static void AllocationFailed()
 		{
-			if (ptr_) free(ptr_);
-			ptr_ = other.ptr_;
-			size_ = other.size_;
-			cap_ = other.cap_;
-			other.ptr_ = nullptr;
-			other.size_ = 0;
-			other.cap_ = 0;
+			std::fputs("Buffer allocation failed.\n", stderr);
+			std::fflush(stderr);
+			std::abort();
 		}
-		return *this;
-	}
 
-	template <typename T = void> const T* get() const { return static_cast<T*>(ptr_); }
-	template <typename T = void>       T* get()       { return static_cast<T*>(ptr_); }
+	public:
+		constexpr Buffer()
+			: ptr_(nullptr)
+			, size_(0)
+			, cap_(0)
+		{
+		}
 
-	size_t capacity() const { return cap_; }
-	size_t size() const { return size_; }
+		explicit Buffer(const std::size_t size)
+			: ptr_(std::malloc(size))
+			, size_(size)
+			, cap_(size)
+		{
+			if (size == 0)
+			{
+				return;
+			}
+			if (ptr_ == nullptr)
+			{
+				AllocationFailed();
+			}
+		}
 
-	void resize(size_t size)
-	{
-		size_ = size;
-		reserve(size);
-	}
+		~Buffer() { std::free(ptr_); }
 
-	void reserve(size_t size)
-	{
-		if (cap_ >= size)
-			return;
-		cap_ = size;
-		ptr_ = realloc(ptr_, size);
-	}
-};
+		Buffer(const Buffer& other)
+			: Buffer(other.size_)
+		{
+			if (other.size_ == 0)
+			{
+				return;
+			}
+
+			std::memcpy(ptr_, other.ptr_, other.size_);
+		}
+
+		Buffer(Buffer&& other) noexcept
+			: ptr_(std::exchange(other.ptr_, nullptr))
+			, size_(std::exchange(other.size_, 0))
+			, cap_(std::exchange(other.cap_, 0))
+		{
+		}
+
+		Buffer& operator=(const Buffer& other)
+		{
+			if (this == &other)
+			{
+				return *this;
+			}
+
+			resize(other.size_);
+			if (other.size_ == 0)
+			{
+				return *this;
+			}
+
+			std::memcpy(ptr_, other.ptr_, other.size_);
+			return *this;
+		}
+
+		Buffer& operator=(Buffer&& other) noexcept
+		{
+			if (this == &other)
+			{
+				return *this;
+			}
+
+			std::free(ptr_);
+			ptr_ = std::exchange(other.ptr_, nullptr);
+			size_ = std::exchange(other.size_, 0);
+			cap_ = std::exchange(other.cap_, 0);
+			return *this;
+		}
+
+		template <typename T = void>
+		[[nodiscard]] const T* get() const
+		{
+			return static_cast<const T*>(ptr_);
+		}
+
+		template <typename T = void>
+		[[nodiscard]] T* get()
+		{
+			return static_cast<T*>(ptr_);
+		}
+
+		[[nodiscard]] std::size_t capacity() const { return cap_; }
+		[[nodiscard]] std::size_t size() const { return size_; }
+
+		void resize(const std::size_t size)
+		{
+			reserve(size);
+			size_ = size;
+		}
+
+		void reserve(const std::size_t size)
+		{
+			if (cap_ >= size)
+			{
+				return;
+			}
+
+			void* const allocation = std::realloc(ptr_, size);
+			if (allocation == nullptr)
+			{
+				AllocationFailed();
+			}
+
+			ptr_ = allocation;
+			cap_ = size;
+		}
+	};
 
 } // namespace Common

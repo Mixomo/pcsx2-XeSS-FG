@@ -4,6 +4,7 @@
 #include <QtWidgets/QMessageBox>
 
 #include "AdvancedSettingsWidget.h"
+#include "Config.h"
 #include "QtHost.h"
 #include "QtUtils.h"
 #include "SettingWidgetBinder.h"
@@ -22,6 +23,38 @@ AdvancedSettingsWidget::AdvancedSettingsWidget(SettingsWindow* settings_dialog, 
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.eeWaitLoopDetection, "EmuCore/Speedhacks", "WaitLoop", true);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.eeFastmem, "EmuCore/CPU/Recompiler", "EnableFastmem", true);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.pauseOnTLBMiss, "EmuCore/CPU/Recompiler", "PauseOnTLBMiss", false);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_ui.eeCycleRate, "EmuCore/Speedhacks", "EECycleRate", 0, -3);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.backgroundDiscCache, "EmuCore", "CdvdBackgroundPrecache", false);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.precacheCDVD, "EmuCore", "CdvdPrecache", false);
+	dialog()->registerWidgetHelp(m_ui.eeCycleRate, tr("EE Cycle Rate"), tr("100% (Normal Speed)"),
+		tr("Higher values may increase internal framerate in games, but will increase CPU requirements substantially. "
+		   "Lower values will reduce the CPU load allowing lightweight games to run full speed on weaker CPUs."));
+	dialog()->registerWidgetHelp(m_ui.backgroundDiscCache, tr("Cache Disc in Background"), tr("Unchecked"),
+		tr("Loads the decoded image into RAM as the game runs. Game reads take priority. Enable CDVD Precaching takes precedence at startup."));
+	dialog()->registerWidgetHelp(m_ui.precacheCDVD, tr("Enable CDVD Precaching"), tr("Unchecked"),
+		tr("Loads the disc image into RAM before starting the virtual machine. Can reduce stutter on systems with hard drives that "
+		   "have long wake times, but significantly increases boot times."));
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_ui.vu0ClockRate, "EmuCore/Speedhacks", "VU0ClockRate", 0);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_ui.vu1ClockRate, "EmuCore/Speedhacks", "VU1ClockRate", 0);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_ui.discReadRate, "EmuCore/Speedhacks", "DiscReadRate", 0);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_ui.discSeekRate, "EmuCore/Speedhacks", "DiscSeekRate", 0);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_ui.discWorkerDelay, "EmuCore/Speedhacks", "DiscWorkerDelay",
+		Pcsx2Config::SpeedhackOptions::DEFAULT_DISC_WORKER_DELAY);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.fastGraphicsDMA, "EmuCore/Speedhacks", "FastGraphicsDMA", false);
+	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_ui.iopClockRate, "EmuCore/Speedhacks", "IOPClockRate", 0);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.enhancedHardware, "EmuCore/CPU", "EnhancedHardware", false);
+	const auto update_clock_controls = [this]() {
+		const bool enabled = dialog()->getEffectiveBoolValue("EmuCore/CPU", "EnhancedHardware", false);
+		m_ui.vu0ClockRate->setEnabled(enabled);
+		m_ui.vu1ClockRate->setEnabled(enabled);
+		m_ui.iopClockRate->setEnabled(enabled);
+		m_ui.fastGraphicsDMA->setEnabled(enabled);
+		m_ui.discReadRate->setEnabled(enabled);
+		m_ui.discSeekRate->setEnabled(enabled);
+		m_ui.discWorkerDelay->setEnabled(enabled);
+	};
+	connect(m_ui.enhancedHardware, &QCheckBox::checkStateChanged, this, update_clock_controls);
+	update_clock_controls();
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.extraMemory, "EmuCore/CPU", "ExtraMemory", false);
 
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.vu0Recompiler, "EmuCore/CPU/Recompiler", "EnableVU0", true);

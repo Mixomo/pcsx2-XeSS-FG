@@ -12,7 +12,7 @@ fragment float4 ps_interlace0(ConvertShaderData data [[stage_in]], ConvertPSRes 
 {
 	const int idx   = int(uniform.ZrH.x); // buffer index passed from CPU
 	const int field = idx & 1;            // current field
-	const int vpos  = int(data.p.y);      // vertical position of destination texture
+	const int vpos  = int(data.p.y * (uniform.ZrH.z * uniform.ZrH.y)); // native scanline at the pixel center
 
 	if ((vpos & 1) == field)
 		return res.sample_level(data.t, 0);
@@ -122,8 +122,18 @@ fragment float4 ps_interlace4(ConvertShaderData data [[stage_in]], ConvertPSRes 
 	// calculating motion, only relevant for missing lines where the "center line" is pointed by p_t1
 
 	float4 hn = res.sample_level(p_t0 - lofs, 0); // new high pixel
-	float4 cn = res.sample_level(p_t1, 0);        // new center pixel
 	float4 ln = res.sample_level(p_t0 + lofs, 0); // new low pixel
+	if (sensitivity < 0.0f)
+	{
+		if ((vpos & 1) == field)
+			return res.sample_level(p_t0, 0);
+		if (vpos == 0)
+			return ln;
+		if (vpos == int(uniform.ZrH.z) - 1)
+			return hn;
+		return (hn + ln) * 0.5f;
+	}
+	float4 cn = res.sample_level(p_t1, 0);        // new center pixel
 
 	float4 ho = res.sample_level(p_t2 - lofs, 0); // old high pixel
 	float4 co = res.sample_level(p_t3, 0);        // old center pixel

@@ -108,7 +108,7 @@ struct LottesCRTPass
 		}
 		else
 		{
-			return ToLinear(res.sample(pos.xy).rgb);
+			return ToLinear(res.sample(mix(uniform.source_rect.xy, uniform.source_rect.zw, pos)).rgb);
 		}
 	}
 
@@ -341,15 +341,15 @@ struct LottesCRTPass
 	{
 		float4 color;
 		fragcoord -= uniform.target_rect;
-		float2 inSize = uniform.target_resolution - (2 * uniform.target_rect.xy);
 
-		float2 pos = Warp(fragcoord.xy / inSize);
+		float2 pos = Warp(fragcoord.xy / uniform.target_size);
 		color.rgb = Tri(pos);
 		color.rgb += Bloom(pos) * BloomAmount;
 	#if UseShadowMask
 		color.rgb *= Mask(fragcoord.xy);
 	#endif
 		color.rgb = ToSrgb(color.rgb);
+		color.a = 1.0;
 
 		return color;
 	}
@@ -380,20 +380,23 @@ fragment float4 ps_4x_rgss(ConvertShaderData data [[stage_in]], ConvertPSRes res
 fragment float4 ps_automagical_supersampling(ConvertShaderData data [[stage_in]], ConvertPSRes res,
 	constant GSMTLPresentPSUniform& cb [[buffer(GSMTLBufferIndexUniforms)]])
 {
-	float2 ratio = (cb.source_size / cb.target_size) * 0.5;
-	float2 steps = floor(ratio);
-	float3 col = res.sample(data.t).rgb;
-	float div = 1;
-
-	for (float y = 0; y < steps.y; y++)
+	float2 scale = cb.source_size / cb.target_size;
+	if (cb.source_size.x < 2.0 * cb.target_size.x && cb.source_size.y < 2.0 * cb.target_size.y)
 	{
-		for (float x = 0; x < steps.x; x++)
-		{
-			float2 offset = float2(x,y) - ratio * 0.5;
-			col += res.sample(data.t + offset * cb.rcp_source_resolution * 2.0).rgb;
-			div++;
-		}
+		return float4(res.sample(data.t).rgb, 1.0);
 	}
 
-	return float4(col / div, 1);
+	// Keep one sample on axes below 2:1 and cover each downsampled axis independently.
+	float2 taps = max(floor(scale * 0.5), 1.0 + step(2.0 * cb.target_size, cb.source_size));
+	float2 spacing = (scale / taps) * cb.rcp_source_resolution;
+	float3 color = float3(0.0, 0.0, 0.0);
+	for (int y = 0; y < int(taps.y); y++)
+	{
+		for (int x = 0; x < int(taps.x); x++)
+		{
+			float2 offset = (float2(x, y) + 0.5) - taps * 0.5;
+			color += res.sample(data.t + offset * spacing).rgb;
+		}
+	}
+	return float4(color / (taps.x * taps.y), 1.0);
 }

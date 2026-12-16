@@ -34,7 +34,9 @@ static bool SupportsTextureFormat(ID3D11Device* dev, DXGI_FORMAT format)
 {
 	UINT support;
 	if (FAILED(dev->CheckFormatSupport(format, &support)))
+	{
 		return false;
+	}
 
 	return (support & D3D11_FORMAT_SUPPORT_TEXTURE2D) != 0;
 }
@@ -43,7 +45,9 @@ static bool IsTextureFormatHWBlendable(ID3D11Device* dev, DXGI_FORMAT format)
 {
 	UINT support;
 	if (FAILED(dev->CheckFormatSupport(format, &support)))
+	{
 		return false;
+	}
 
 	return (support & D3D11_FORMAT_SUPPORT_RENDER_TARGET) && (support & D3D11_FORMAT_SUPPORT_BLENDABLE);
 }
@@ -52,7 +56,9 @@ static bool IsTextureFormatUAVCapable(ID3D11Device* dev, DXGI_FORMAT format)
 {
 	UINT support;
 	if (FAILED(dev->CheckFormatSupport(format, &support)))
+	{
 		return false;
+	}
 
 	return (support & D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW) != 0;
 }
@@ -92,7 +98,9 @@ void GSDevice11::SetD3DDebugObjectName(ID3D11DeviceChild* obj, std::string_view 
 	UINT existing_data_size;
 	HRESULT hr = obj->GetPrivateData(guid, &existing_data_size, nullptr);
 	if (SUCCEEDED(hr) && existing_data_size > 0)
+	{
 		return;
+	}
 
 	obj->SetPrivateData(guid, static_cast<UINT>(name.length()), name.data());
 #endif
@@ -106,15 +114,21 @@ RenderAPI GSDevice11::GetRenderAPI() const
 bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 {
 	if (!GSDevice::Create(vsync_mode, allow_present_throttle))
+	{
 		return false;
+	}
 
 	UINT create_flags = 0;
 	if (GSConfig.UseDebugDevice)
+	{
 		create_flags |= D3D11_CREATE_DEVICE_DEBUG;
+	}
 
 	m_dxgi_factory = D3D::CreateFactory(GSConfig.UseDebugDevice);
 	if (!m_dxgi_factory)
+	{
 		return false;
+	}
 
 	wil::com_ptr_nothrow<IDXGIAdapter1> dxgi_adapter = D3D::GetAdapterByName(m_dxgi_factory.get(), GSConfig.Adapter);
 
@@ -176,7 +190,9 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 		Console.WriteLn(fmt::format("D3D11: Adapter: {}", m_name));
 	}
 	else
+	{
 		Console.Error("D3D11: Failed to obtain adapter name.");
+	}
 
 	BOOL allow_tearing_supported = false;
 	hr = m_dxgi_factory->CheckFeatureSupport(
@@ -184,7 +200,9 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	m_allow_tearing_supported = (SUCCEEDED(hr) && allow_tearing_supported == TRUE);
 
 	if (!AcquireWindow(true) || (m_window_info.type != WindowInfo::Type::Surfaceless && !CreateSwapChain()))
+	{
 		return false;
+	}
 
 	D3D11_BUFFER_DESC bd;
 	D3D11_SAMPLER_DESC sd;
@@ -193,10 +211,14 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	D3D11_BLEND_DESC bsd;
 
 	if (GSConfig.UseDebugDevice)
+	{
 		m_annotation = m_ctx.try_query<ID3DUserDefinedAnnotation>();
+	}
 
 	if (!m_shader_cache.Open(m_feature_level, GSConfig.UseDebugDevice))
+	{
 		Console.Warning("D3D11: Shader cache failed to open.");
+	}
 
 	{
 		// HACK: check AMD
@@ -214,21 +236,25 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 
 	std::optional<std::string> shader = ReadShaderSource("shaders/dx11/tfx.fx");
 	if (!shader.has_value())
+	{
 		return false;
+	}
 	m_tfx_source = std::move(*shader);
 
 	// convert
 
 	D3D11_INPUT_ELEMENT_DESC il_convert[] =
-	{
-		{"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 16, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 28, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{
+			{"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
+			{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 16, D3D11_INPUT_PER_VERTEX_DATA, 0},
+			{"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 28, D3D11_INPUT_PER_VERTEX_DATA, 0},
 	};
 
 	const std::optional<std::string> convert_hlsl = ReadShaderSource("shaders/dx11/convert.fx");
 	if (!convert_hlsl.has_value())
+	{
 		return false;
+	}
 	ShaderMacro sm_vs;
 	sm_vs.AddMacro("VERTEX_SHADER", 1);
 	if (!m_shader_cache.GetVertexShaderAndInputLayout(m_dev.get(), m_convert.vs.put(), m_convert.il.put(),
@@ -261,12 +287,16 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 
 		m_convert.ps[i] = m_shader_cache.GetPixelShader(m_dev.get(), *convert_hlsl, sm_ps.GetPtr(), entry_point);
 		if (!m_convert.ps[i])
+		{
 			return false;
+		}
 	}
 
 	shader = ReadShaderSource("shaders/dx11/present.fx");
 	if (!shader.has_value())
+	{
 		return false;
+	}
 	if (!m_shader_cache.GetVertexShaderAndInputLayout(m_dev.get(), m_present.vs.put(), m_present.il.put(),
 			il_convert, std::size(il_convert), *shader, nullptr, "vs_main"))
 	{
@@ -277,7 +307,9 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	{
 		m_present.ps[i] = m_shader_cache.GetPixelShader(m_dev.get(), *shader, nullptr, ShaderEntryPoint(static_cast<PresentShader>(i)));
 		if (!m_present.ps[i])
+		{
 			return false;
+		}
 	}
 
 	memset(&bd, 0, sizeof(bd));
@@ -318,14 +350,18 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 
 	shader = ReadShaderSource("shaders/dx11/merge.fx");
 	if (!shader.has_value())
+	{
 		return false;
+	}
 
 	for (size_t i = 0; i < std::size(m_merge.ps); i++)
 	{
 		const std::string entry_point(StringUtil::StdStringFromFormat("ps_main%zu", i));
 		m_merge.ps[i] = m_shader_cache.GetPixelShader(m_dev.get(), *shader, nullptr, entry_point.c_str());
 		if (!m_merge.ps[i])
+		{
 			return false;
+		}
 	}
 
 	memset(&bsd, 0, sizeof(bsd));
@@ -353,13 +389,17 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 
 	shader = ReadShaderSource("shaders/dx11/interlace.fx");
 	if (!shader.has_value())
+	{
 		return false;
+	}
 	for (size_t i = 0; i < std::size(m_interlace.ps); i++)
 	{
 		const std::string entry_point(StringUtil::StdStringFromFormat("ps_main%zu", i));
 		m_interlace.ps[i] = m_shader_cache.GetPixelShader(m_dev.get(), *shader, nullptr, entry_point.c_str());
 		if (!m_interlace.ps[i])
+		{
 			return false;
+		}
 	}
 
 	// Shade Boost
@@ -373,10 +413,14 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 
 	shader = ReadShaderSource("shaders/dx11/shadeboost.fx");
 	if (!shader.has_value())
+	{
 		return false;
+	}
 	m_shadeboost.ps = m_shader_cache.GetPixelShader(m_dev.get(), *shader, nullptr, "ps_main");
 	if (!m_shadeboost.ps)
+	{
 		return false;
+	}
 
 	// Vertex/Index Buffer
 
@@ -589,14 +633,20 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 		sm_ps.AddMacro(entry_point_macro.c_str(), 1);
 		m_date.primid_init_ps[i] = m_shader_cache.GetPixelShader(m_dev.get(), *convert_hlsl, sm_ps.GetPtr(), entry_point.c_str());
 		if (!m_date.primid_init_ps[i])
+		{
 			return false;
+		}
 	}
 
 	if (!CreateCASShaders())
+	{
 		return false;
+	}
 
 	if (!CreateImGuiResources())
+	{
 		return false;
+	}
 
 	if (m_feature_level < D3D_FEATURE_LEVEL_11_0)
 	{
@@ -610,7 +660,9 @@ bool GSDevice11::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	const GSTexture::Usage null_usage = m_uav_texture ? GSTexture::ShaderWriteTarget : GSTexture::FeedbackTarget;
 	m_null_texture = CreateSurface(null_usage, 1, 1, 1, GSTexture::Format::Color);
 	if (!m_null_texture)
+	{
 		return false;
+	}
 
 	return true;
 }
@@ -619,7 +671,7 @@ void GSDevice11::Destroy()
 {
 	delete m_null_texture;
 	m_null_texture = nullptr;
-	
+
 	GSDevice::Destroy();
 	DestroySwapChain();
 	DestroyTimestampQueries();
@@ -700,7 +752,9 @@ void GSDevice11::Destroy()
 
 #ifdef REPORT_LEAKED_OBJECTS
 	if (debug)
+	{
 		debug->ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL);
+	}
 #endif
 }
 
@@ -735,7 +789,9 @@ void GSDevice11::SetFeatures(IDXGIAdapter1* adapter)
 	for (u32 fmt = static_cast<u32>(GSTexture::Format::Color); fmt <= static_cast<u32>(GSTexture::Format::PrimID); fmt++)
 	{
 		if (GSTexture::IsShaderWriteFormat(static_cast<GSTexture::Format>(fmt)))
+		{
 			m_features.rov &= IsTextureFormatUAVCapable(m_dev.get(), GSTexture11::GetDXGIFormat(static_cast<GSTexture::Format>(fmt)));
+		}
 	}
 
 	// Let the user know if said features are available.
@@ -764,18 +820,24 @@ void GSDevice11::SetVSyncMode(GSVSyncMode mode, bool allow_present_throttle)
 	}
 
 	if (m_vsync_mode == mode)
+	{
 		return;
+	}
 
 	const u32 old_buffer_count = GetSwapChainBufferCount();
 	m_vsync_mode = mode;
 	if (!m_swap_chain)
+	{
 		return;
+	}
 
 	if (GetSwapChainBufferCount() != old_buffer_count)
 	{
 		DestroySwapChain();
 		if (!CreateSwapChain())
+		{
 			pxFailRel("D3D11: Failed to recreate swap chain after vsync change.");
+		}
 	}
 }
 
@@ -791,7 +853,9 @@ bool GSDevice11::CreateSwapChain()
 	constexpr DXGI_FORMAT swap_chain_format = DXGI_FORMAT_R8G8B8A8_UNORM;
 
 	if (m_window_info.type != WindowInfo::Type::Win32)
+	{
 		return false;
+	}
 
 	const HWND window_hwnd = reinterpret_cast<HWND>(m_window_info.window_handle);
 	RECT client_rc{};
@@ -835,7 +899,9 @@ bool GSDevice11::CreateSwapChain()
 
 	m_using_allow_tearing = (m_allow_tearing_supported && m_using_flip_model_swap_chain && !m_is_exclusive_fullscreen);
 	if (m_using_allow_tearing)
+	{
 		swap_chain_desc.Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+	}
 
 	HRESULT hr = S_OK;
 
@@ -861,7 +927,9 @@ bool GSDevice11::CreateSwapChain()
 			m_is_exclusive_fullscreen = false;
 			m_using_allow_tearing = m_allow_tearing_supported && m_using_flip_model_swap_chain;
 			if (m_using_allow_tearing)
+			{
 				swap_chain_desc.Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+			}
 		}
 	}
 
@@ -897,7 +965,9 @@ bool GSDevice11::CreateSwapChain()
 	{
 		hr = swap_chain_factory->MakeWindowAssociation(window_hwnd, DXGI_MWA_NO_WINDOW_CHANGES);
 		if (FAILED(hr))
+		{
 			Console.ErrorFmt("D3D11: MakeWindowAssociation() to disable ALT+ENTER failed: {}", Error::CreateHResult(hr).GetDescription());
+		}
 	}
 	else
 	{
@@ -961,14 +1031,18 @@ bool GSDevice11::CreateSwapChainRTV()
 void GSDevice11::DestroySwapChain()
 {
 	if (!m_swap_chain)
+	{
 		return;
+	}
 
 	m_swap_chain_rtv.reset();
 
 	// switch out of fullscreen before destroying
 	BOOL is_fullscreen;
 	if (SUCCEEDED(m_swap_chain->GetFullscreenState(&is_fullscreen, nullptr)) && is_fullscreen)
+	{
 		m_swap_chain->SetFullscreenState(FALSE, nullptr);
+	}
 
 	m_swap_chain.reset();
 	m_is_exclusive_fullscreen = false;
@@ -979,7 +1053,9 @@ bool GSDevice11::UpdateWindow()
 	DestroySwapChain();
 
 	if (!AcquireWindow(false))
+	{
 		return false;
+	}
 
 	if (m_window_info.type != WindowInfo::Type::Surfaceless && !CreateSwapChain())
 	{
@@ -1044,22 +1120,30 @@ std::string GSDevice11::GetDriverInfo() const
 void GSDevice11::ResizeWindow(u32 new_window_width, u32 new_window_height, float new_window_scale)
 {
 	if (!m_swap_chain || m_is_exclusive_fullscreen)
+	{
 		return;
+	}
 
 	m_window_info.surface_scale = new_window_scale;
 
 	if (m_window_info.surface_width == new_window_width && m_window_info.surface_height == new_window_height)
+	{
 		return;
+	}
 
 	m_swap_chain_rtv.reset();
 
-	HRESULT hr = m_swap_chain->ResizeBuffers(
+	const HRESULT hr = m_swap_chain->ResizeBuffers(
 		0, 0, 0, DXGI_FORMAT_UNKNOWN, m_using_allow_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
 	if (FAILED(hr))
+	{
 		Console.Error("D3D11: ResizeBuffers() failed: 0x%08X", hr);
+	}
 
 	if (!CreateSwapChainRTV())
+	{
 		pxFailRel("Failed to recreate swap chain RTV after resize");
+	}
 }
 
 bool GSDevice11::SupportsExclusiveFullscreen() const
@@ -1070,7 +1154,9 @@ bool GSDevice11::SupportsExclusiveFullscreen() const
 GSDevice::PresentResult GSDevice11::BeginPresent(bool frame_skip)
 {
 	if (frame_skip || !m_swap_chain)
+	{
 		return PresentResult::FrameSkipped;
+	}
 
 	// Check if we lost exclusive fullscreen. If so, notify the host, so it can switch to windowed mode.
 	// This might get called repeatedly if it takes a while to switch back, that's the host's problem.
@@ -1087,16 +1173,22 @@ GSDevice::PresentResult GSDevice11::BeginPresent(bool frame_skip)
 	// in this configuration. It does reduce accuracy a little, but better than seeing 100% all of
 	// the time, when it's more like a couple of percent.
 	if (m_vsync_mode == GSVSyncMode::FIFO && m_gpu_timing_enabled)
+	{
 		PopTimestampQuery();
+	}
 
 	// Get the pipeline statistics for this frame before postprocessing.
 	if (m_gpu_pipeline_statistics_enabled)
+	{
 		PopPipelineStatisticsQuery();
+	}
 
 	m_ctx->ClearRenderTargetView(m_swap_chain_rtv.get(), s_present_clear_color.data());
 	m_ctx->OMSetRenderTargets(1, m_swap_chain_rtv.addressof(), nullptr);
 	if (m_state.rtv)
+	{
 		m_state.rtv->Release();
+	}
 	m_state.rtv = m_swap_chain_rtv.get();
 	m_state.rtv->AddRef();
 	m_state.current_rt = nullptr;
@@ -1144,10 +1236,14 @@ void GSDevice11::EndPresent()
 
 	// See note in BeginPresent() for why it's conditional on vsync-off.
 	if (m_vsync_mode != GSVSyncMode::FIFO && m_gpu_timing_enabled)
+	{
 		PopTimestampQuery();
+	}
 
 	if (m_gpu_pipeline_statistics_enabled)
+	{
 		PopPipelineStatisticsQuery();
+	}
 
 	// clear out the swap chain view, it might get resized..
 	OMSetRenderTargets(nullptr, nullptr, nullptr);
@@ -1157,10 +1253,14 @@ void GSDevice11::EndPresent()
 	m_swap_chain->Present(sync_interval, flags);
 
 	if (m_gpu_timing_enabled)
+	{
 		KickTimestampQuery();
+	}
 
 	if (m_gpu_pipeline_statistics_enabled)
+	{
 		KickPipelineStatisticsQuery();
+	}
 }
 
 bool GSDevice11::CreateTimestampQueries()
@@ -1186,10 +1286,14 @@ bool GSDevice11::CreateTimestampQueries()
 void GSDevice11::DestroyTimestampQueries()
 {
 	if (!m_timestamp_queries[0][0])
+	{
 		return;
+	}
 
 	if (m_timestamp_query_started)
+	{
 		m_ctx->End(m_timestamp_queries[m_write_timestamp_query][1].get());
+	}
 
 	m_timestamp_queries = {};
 	m_read_timestamp_query = 0;
@@ -1206,7 +1310,9 @@ void GSDevice11::PopTimestampQuery()
 		const HRESULT disjoint_hr = m_ctx->GetData(m_timestamp_queries[m_read_timestamp_query][0].get(), &disjoint,
 			sizeof(disjoint), D3D11_ASYNC_GETDATA_DONOTFLUSH);
 		if (disjoint_hr != S_OK)
+		{
 			break;
+		}
 
 		if (disjoint.Disjoint)
 		{
@@ -1250,7 +1356,9 @@ void GSDevice11::PopTimestampQuery()
 void GSDevice11::KickTimestampQuery()
 {
 	if (m_timestamp_query_started || !m_timestamp_queries[0][0] || m_waiting_timestamp_queries == NUM_TIMESTAMP_QUERIES)
+	{
 		return;
+	}
 
 	m_ctx->Begin(m_timestamp_queries[m_write_timestamp_query][0].get());
 	m_ctx->End(m_timestamp_queries[m_write_timestamp_query][1].get());
@@ -1260,7 +1368,9 @@ void GSDevice11::KickTimestampQuery()
 bool GSDevice11::SetGPUTimingEnabled(bool enabled)
 {
 	if (m_gpu_timing_enabled == enabled)
+	{
 		return true;
+	}
 
 	m_gpu_timing_enabled = enabled;
 	if (m_gpu_timing_enabled)
@@ -1302,7 +1412,9 @@ void GSDevice11::KickPipelineStatisticsQuery()
 {
 	if (m_pipeline_statistics_query_started || !m_pipeline_statistics_queries[0] ||
 		m_waiting_pipeline_statistics_queries == NUM_PIPELINE_STATISTICS_QUERIES)
+	{
 		return;
+	}
 
 	m_ctx->Begin(m_pipeline_statistics_queries[m_write_pipeline_statistics_query].get());
 	m_pipeline_statistics_query_started = true;
@@ -1311,10 +1423,14 @@ void GSDevice11::KickPipelineStatisticsQuery()
 void GSDevice11::DestroyPipelineStatisticsQueries()
 {
 	if (!m_pipeline_statistics_queries[0])
+	{
 		return;
+	}
 
 	if (m_pipeline_statistics_query_started)
+	{
 		m_ctx->End(m_pipeline_statistics_queries[m_write_pipeline_statistics_query].get());
+	}
 
 	m_pipeline_statistics_queries = {};
 	m_read_pipeline_statistics_query = 0;
@@ -1331,7 +1447,9 @@ void GSDevice11::PopPipelineStatisticsQuery()
 		const HRESULT stats_hr = m_ctx->GetData(
 			m_pipeline_statistics_queries[m_read_pipeline_statistics_query].get(), &stats, sizeof(stats), 0);
 		if (stats_hr != S_OK)
+		{
 			break;
+		}
 
 		m_accumulated_gpu_pipeline_statistics.vs_invocations += stats.VSInvocations;
 		m_accumulated_gpu_pipeline_statistics.ps_invocations += stats.PSInvocations;
@@ -1358,7 +1476,7 @@ GPUPipelineStatistics GSDevice11::GetAndResetAccumulatedGPUPipelineStatistics()
 bool GSDevice11::SetGPUPipelineStatisticsEnabled(bool enabled)
 {
 	m_gpu_pipeline_statistics_enabled = enabled;
-	
+
 	if (m_gpu_pipeline_statistics_enabled)
 	{
 		return CreatePipelineStatisticsQueries();
@@ -1431,21 +1549,31 @@ void GSDevice11::CommitClear(GSTexture* t)
 {
 	GSTexture11* T = static_cast<GSTexture11*>(t);
 	if (!T->IsRenderTargetOrDepthStencil() || T->GetState() == GSTexture::State::Dirty)
+	{
 		return;
+	}
 
 	if (T->IsDepthStencil())
 	{
 		if (T->GetState() == GSTexture::State::Invalidated)
+		{
 			m_ctx->DiscardView(static_cast<ID3D11DepthStencilView*>(*T));
+		}
 		else
+		{
 			m_ctx->ClearDepthStencilView(*T, D3D11_CLEAR_DEPTH, T->GetClearDepth(), 0);
+		}
 	}
 	else
 	{
 		if (T->GetState() == GSTexture::State::Invalidated)
+		{
 			m_ctx->DiscardView(static_cast<ID3D11RenderTargetView*>(*T));
+		}
 		else
+		{
 			m_ctx->ClearRenderTargetView(*T, T->GetClearForFormat().F32);
+		}
 	}
 
 	T->SetState(GSTexture::State::Dirty);
@@ -1454,7 +1582,9 @@ void GSDevice11::CommitClear(GSTexture* t)
 void GSDevice11::PushDebugGroup(const char* fmt, ...)
 {
 	if (!m_annotation)
+	{
 		return;
+	}
 
 	std::va_list ap;
 	va_start(ap, fmt);
@@ -1467,7 +1597,9 @@ void GSDevice11::PushDebugGroup(const char* fmt, ...)
 void GSDevice11::PopDebugGroup()
 {
 	if (!m_annotation)
+	{
 		return;
+	}
 
 	m_annotation->EndEvent();
 }
@@ -1475,7 +1607,9 @@ void GSDevice11::PopDebugGroup()
 void GSDevice11::InsertDebugMessage(DebugMessageCategory category, const char* fmt, ...)
 {
 	if (!m_annotation)
+	{
 		return;
+	}
 
 	std::va_list ap;
 	va_start(ap, fmt);
@@ -1523,7 +1657,7 @@ GSTexture* GSDevice11::CreateSurface(GSTexture::Usage usage, int width, int heig
 	}
 
 	wil::com_ptr_nothrow<ID3D11Texture2D> texture;
-	HRESULT hr = m_dev->CreateTexture2D(&desc, nullptr, texture.put());
+	const HRESULT hr = m_dev->CreateTexture2D(&desc, nullptr, texture.put());
 	if (FAILED(hr))
 	{
 		Console.Error("D3D11: Failed to allocate %dx%d surface", width, height);
@@ -1548,7 +1682,9 @@ void GSDevice11::CopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i& r,
 	}
 
 	if (dTex->IsDepthStencil())
+	{
 		InvalidateDSAsRT(dTex);
+	}
 
 	const GSVector4i src_rect(0, 0, sTex->GetWidth(), sTex->GetHeight());
 	const GSVector4i dst_rect(0, 0, dTex->GetWidth(), dTex->GetHeight());
@@ -1567,7 +1703,9 @@ void GSDevice11::CopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i& r,
 	if (sTex->GetState() == GSTexture::State::Cleared)
 	{
 		if (dTex->IsRenderTargetOrDepthStencil() && ProcessClearsBeforeCopy(sTex, dTex, full_draw_copy))
+		{
 			return;
+		}
 
 		// Commit clear for the source texture.
 		CommitClear(sTex);
@@ -1577,7 +1715,9 @@ void GSDevice11::CopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i& r,
 
 	// Commit destination clear if partially overwritten (color only).
 	if (dTex->GetState() == GSTexture::State::Cleared && !full_draw_copy)
+	{
 		CommitClear(dTex);
+	}
 
 	// DX11 doesn't support partial depth copy so we need to
 	// either pass a nullptr D3D11_BOX for a full depth copy or use CopyResource instead.
@@ -1623,9 +1763,13 @@ void GSDevice11::DoStretchRect(GSTexture* sTex, const GSVector4& sRect, GSTextur
 	{
 		ds = dTex->GetSize();
 		if (draw_in_depth)
+		{
 			OMSetRenderTargets(nullptr, nullptr, dTex);
+		}
 		else
+		{
 			OMSetRenderTargets(dTex, nullptr, nullptr);
+		}
 	}
 	else
 	{
@@ -1635,9 +1779,13 @@ void GSDevice11::DoStretchRect(GSTexture* sTex, const GSVector4& sRect, GSTextur
 	// om
 
 	if (draw_in_depth)
+	{
 		OMSetDepthStencilState(m_convert.dss_write.get(), 0);
+	}
 	else
+	{
 		OMSetDepthStencilState(m_convert.dss.get(), 0);
+	}
 
 	OMSetBlendState(bs, 0);
 
@@ -1652,11 +1800,11 @@ void GSDevice11::DoStretchRect(GSTexture* sTex, const GSVector4& sRect, GSTextur
 	const float bottom = 1.0f - dRect.w * inv_y;
 
 	const GSVertexPT1 vertices[] =
-	{
-		{GSVector4(left, top, 0.5f, 1.0f), GSVector2(sRect.x, sRect.y)},
-		{GSVector4(right, top, 0.5f, 1.0f), GSVector2(sRect.z, sRect.y)},
-		{GSVector4(left, bottom, 0.5f, 1.0f), GSVector2(sRect.x, sRect.w)},
-		{GSVector4(right, bottom, 0.5f, 1.0f), GSVector2(sRect.z, sRect.w)},
+		{
+			{GSVector4(left, top, 0.5f, 1.0f), GSVector2(sRect.x, sRect.y)},
+			{GSVector4(right, top, 0.5f, 1.0f), GSVector2(sRect.z, sRect.y)},
+			{GSVector4(left, bottom, 0.5f, 1.0f), GSVector2(sRect.x, sRect.w)},
+			{GSVector4(right, bottom, 0.5f, 1.0f), GSVector2(sRect.z, sRect.w)},
 	};
 
 
@@ -1718,11 +1866,11 @@ void GSDevice11::PresentRect(GSTexture* sTex, const GSVector4& sRect, GSTexture*
 	const float bottom = 1.0f - dRect.w * inv_y;
 
 	const GSVertexPT1 vertices[] =
-	{
-		{GSVector4(left, top, 0.5f, 1.0f), GSVector2(sRect.x, sRect.y)},
-		{GSVector4(right, top, 0.5f, 1.0f), GSVector2(sRect.z, sRect.y)},
-		{GSVector4(left, bottom, 0.5f, 1.0f), GSVector2(sRect.x, sRect.w)},
-		{GSVector4(right, bottom, 0.5f, 1.0f), GSVector2(sRect.z, sRect.w)},
+		{
+			{GSVector4(left, top, 0.5f, 1.0f), GSVector2(sRect.x, sRect.y)},
+			{GSVector4(right, top, 0.5f, 1.0f), GSVector2(sRect.z, sRect.y)},
+			{GSVector4(left, bottom, 0.5f, 1.0f), GSVector2(sRect.x, sRect.w)},
+			{GSVector4(right, bottom, 0.5f, 1.0f), GSVector2(sRect.z, sRect.w)},
 	};
 
 	IASetVertexBuffer(vertices, sizeof(vertices[0]), std::size(vertices));
@@ -1872,7 +2020,9 @@ void GSDevice11::DoMultiStretchRects(const MultiStretchRect* rects, u32 num_rect
 		verts[vcount++] = {GSVector4(right, bottom, 0.5f, 1.0f), GSVector2(sRect.z, sRect.w)};
 
 		if (i > 0)
+		{
 			idx[icount++] = vstart;
+		}
 
 		idx[icount++] = vstart;
 		idx[icount++] = vstart + 1;
@@ -1929,7 +2079,9 @@ void GSDevice11::DoMerge(GSTexture* sTex[3], GSVector4* sRect, GSTexture* dTex, 
 
 	// Restore background color to process the normal merge
 	if (feedback_write_2_but_blend_bg)
+	{
 		ClearRenderTarget(dTex, c);
+	}
 
 	if (sTex[0])
 	{
@@ -1971,7 +2123,9 @@ void GSDevice11::DoFXAA(GSTexture* sTex, GSTexture* dTex)
 		sm.AddMacro("FXAA_HLSL", "1");
 		m_fxaa_ps = m_shader_cache.GetPixelShader(m_dev.get(), *shader, sm.GetPtr(), "main");
 		if (!m_fxaa_ps)
+		{
 			return;
+		}
 	}
 
 	DoStretchRect(sTex, sRect, dTex, dRect, m_fxaa_ps.get(), nullptr, Biln);
@@ -2012,7 +2166,7 @@ void GSDevice11::SetupVS(VSSelector sel, const GSHWDrawConfig::VSConstantBuffer*
 				{"POSITION", 1, DXGI_FORMAT_R32_UINT, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0},
 				{"TEXCOORD", 2, DXGI_FORMAT_R16G16_UINT, 0, 24, D3D11_INPUT_PER_VERTEX_DATA, 0},
 				{"COLOR", 1, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 28, D3D11_INPUT_PER_VERTEX_DATA, 0},
-			};
+		};
 
 		GSVertexShader11 vs;
 		if (sel.expand == GSHWDrawConfig::VSExpand::None)
@@ -2206,12 +2360,11 @@ void GSDevice11::SetupOM(OMDepthStencilSelector dssel, OMBlendSelector bsel, u8 
 		if (dssel.ztst != ZTST_ALWAYS || dssel.zwe)
 		{
 			static const D3D11_COMPARISON_FUNC ztst[] =
-			{
+				{
 					D3D11_COMPARISON_NEVER,
 					D3D11_COMPARISON_ALWAYS,
 					D3D11_COMPARISON_GREATER_EQUAL,
-					D3D11_COMPARISON_GREATER
-			};
+					D3D11_COMPARISON_GREATER};
 
 			dsd.DepthEnable = true;
 			dsd.DepthWriteMask = dssel.zwe ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
@@ -2258,13 +2411,21 @@ void GSDevice11::SetupOM(OMDepthStencilSelector dssel, OMBlendSelector bsel, u8 
 		}
 
 		if (bsel.colormask.wr)
+		{
 			bd.RenderTarget[0].RenderTargetWriteMask |= D3D11_COLOR_WRITE_ENABLE_RED;
+		}
 		if (bsel.colormask.wg)
+		{
 			bd.RenderTarget[0].RenderTargetWriteMask |= D3D11_COLOR_WRITE_ENABLE_GREEN;
+		}
 		if (bsel.colormask.wb)
+		{
 			bd.RenderTarget[0].RenderTargetWriteMask |= D3D11_COLOR_WRITE_ENABLE_BLUE;
+		}
 		if (bsel.colormask.wa)
+		{
 			bd.RenderTarget[0].RenderTargetWriteMask |= D3D11_COLOR_WRITE_ENABLE_ALPHA;
+		}
 
 		wil::com_ptr_nothrow<ID3D11BlendState> bs;
 		m_dev->CreateBlendState(&bd, bs.put());
@@ -2280,11 +2441,15 @@ bool GSDevice11::CreateCASShaders()
 	CD3D11_BUFFER_DESC desc(NUM_CAS_CONSTANTS * sizeof(u32), D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DEFAULT);
 	const HRESULT hr = m_dev->CreateBuffer(&desc, nullptr, m_cas.cb.put());
 	if (FAILED(hr))
+	{
 		return false;
+	}
 
 	std::optional<std::string> cas_source = ReadShaderSource("shaders/dx11/cas.hlsl");
 	if (!cas_source.has_value() || !GetCASShaderSource(&cas_source.value()))
+	{
 		return false;
+	}
 
 	static constexpr D3D_SHADER_MACRO sharpen_macros[] = {{"CAS_SHARPEN_ONLY", "1"}, {nullptr, nullptr}};
 
@@ -2376,7 +2541,9 @@ void GSDevice11::RenderImGui()
 	ImGui::Render();
 	const ImDrawData* draw_data = ImGui::GetDrawData();
 	if (draw_data->CmdLists.Size == 0)
+	{
 		return;
+	}
 
 	UpdateImGuiTextures();
 
@@ -2437,7 +2604,9 @@ void GSDevice11::RenderImGui()
 			D3D11_MAPPED_SUBRESOURCE sr;
 			const HRESULT hr = m_ctx->Map(m_vb.get(), 0, type, 0, &sr);
 			if (FAILED(hr))
+			{
 				continue;
+			}
 
 			std::memcpy(static_cast<u8*>(sr.pData) + start_pos, cmd_list->VtxBuffer.Data, cmd_list->VtxBuffer.Size * sizeof(ImDrawVert));
 			m_ctx->Unmap(m_vb.get(), 0);
@@ -2453,7 +2622,9 @@ void GSDevice11::RenderImGui()
 
 			const GSVector4 clip = GSVector4::load<false>(&pcmd->ClipRect);
 			if ((clip.zwzw() <= clip.xyxy()).mask() != 0)
+			{
 				continue;
+			}
 
 			const GSVector4i iclip = GSVector4i(clip);
 			if (!m_state.scissor.eq(iclip))
@@ -2498,11 +2669,11 @@ void GSDevice11::SetupDATE(GSTexture* rt, GSTexture* ds, SetDATM datm, const GSV
 	const GSVector4 dst = src * 2.0f - 1.0f;
 
 	const GSVertexPT1 vertices[] =
-	{
-		{GSVector4(dst.x, -dst.y, 0.5f, 1.0f), GSVector2(src.x, src.y)},
-		{GSVector4(dst.z, -dst.y, 0.5f, 1.0f), GSVector2(src.z, src.y)},
-		{GSVector4(dst.x, -dst.w, 0.5f, 1.0f), GSVector2(src.x, src.w)},
-		{GSVector4(dst.z, -dst.w, 0.5f, 1.0f), GSVector2(src.z, src.w)},
+		{
+			{GSVector4(dst.x, -dst.y, 0.5f, 1.0f), GSVector2(src.x, src.y)},
+			{GSVector4(dst.z, -dst.y, 0.5f, 1.0f), GSVector2(src.z, src.y)},
+			{GSVector4(dst.x, -dst.w, 0.5f, 1.0f), GSVector2(src.x, src.w)},
+			{GSVector4(dst.z, -dst.w, 0.5f, 1.0f), GSVector2(src.z, src.w)},
 	};
 
 	IASetVertexBuffer(vertices, sizeof(vertices[0]), 4);
@@ -2528,7 +2699,9 @@ void* GSDevice11::IAMapVertexBuffer(u32 stride, u32 count)
 {
 	const u32 size = stride * count;
 	if (size > VERTEX_BUFFER_SIZE)
+	{
 		return nullptr;
+	}
 
 	D3D11_MAP type = D3D11_MAP_WRITE_NO_OVERWRITE;
 
@@ -2543,7 +2716,9 @@ void* GSDevice11::IAMapVertexBuffer(u32 stride, u32 count)
 
 	D3D11_MAPPED_SUBRESOURCE m;
 	if (FAILED(m_ctx->Map(m_vb.get(), 0, type, 0, &m)))
+	{
 		return nullptr;
+	}
 
 	return static_cast<u8*>(m.pData) + (m_vertex.start * stride);
 }
@@ -2561,9 +2736,11 @@ bool GSDevice11::IASetVertexBuffer(const void* vertex, u32 stride, u32 count)
 {
 	void* map = IAMapVertexBuffer(stride, count);
 	if (!map)
+	{
 		return false;
+	}
 
-	GSVector4i::storent(map, vertex, count * stride);
+	GSVector4i::storent(map, {static_cast<const u8*>(vertex), count * stride});
 
 	IAUnmapVertexBuffer(stride, count);
 	return true;
@@ -2583,7 +2760,9 @@ bool GSDevice11::IASetExpandVertexBuffer(const void* vertex, u32 stride, u32 cou
 {
 	const u32 size = stride * count;
 	if (size > VERTEX_BUFFER_SIZE)
+	{
 		return false;
+	}
 
 	D3D11_MAP type = D3D11_MAP_WRITE_NO_OVERWRITE;
 
@@ -2598,11 +2777,13 @@ bool GSDevice11::IASetExpandVertexBuffer(const void* vertex, u32 stride, u32 cou
 
 	D3D11_MAPPED_SUBRESOURCE m;
 	if (FAILED(m_ctx->Map(m_expand_vb.get(), 0, type, 0, &m)))
+	{
 		return false;
+	}
 
 	void* map = static_cast<u8*>(m.pData) + (m_vertex.start * stride);
 
-	GSVector4i::storent(map, vertex, count * stride);
+	GSVector4i::storent(map, {static_cast<const u8*>(vertex), count * stride});
 
 	m_ctx->Unmap(m_expand_vb.get(), 0);
 
@@ -2613,7 +2794,9 @@ bool GSDevice11::IASetExpandVertexBuffer(const void* vertex, u32 stride, u32 cou
 u16* GSDevice11::IAMapIndexBuffer(u32 count)
 {
 	if (count > (INDEX_BUFFER_SIZE / sizeof(u16)))
+	{
 		return nullptr;
+	}
 
 	D3D11_MAP type = D3D11_MAP_WRITE_NO_OVERWRITE;
 
@@ -2629,7 +2812,9 @@ u16* GSDevice11::IAMapIndexBuffer(u32 count)
 
 	D3D11_MAPPED_SUBRESOURCE m;
 	if (FAILED(m_ctx->Map(m_ib.get(), 0, type, 0, &m)))
+	{
 		return nullptr;
+	}
 
 	return static_cast<u16*>(m.pData) + m_index.start;
 }
@@ -2644,7 +2829,9 @@ bool GSDevice11::IASetIndexBuffer(const void* index, u32 count)
 {
 	u16* map = IAMapIndexBuffer(count);
 	if (!map)
+	{
 		return false;
+	}
 
 	std::memcpy(map, index, count * sizeof(u16));
 	IAUnmapIndexBuffer(count);
@@ -2720,7 +2907,9 @@ void GSDevice11::VSSetPushConstants(u32 base_vertex, u32 base_index, bool force_
 u16* GSDevice11::VSMapIndexBuffer(u32 count)
 {
 	if (count > (INDEX_BUFFER_SIZE / sizeof(u16)))
+	{
 		return nullptr;
+	}
 
 	D3D11_MAP type = D3D11_MAP_WRITE_NO_OVERWRITE;
 
@@ -2736,7 +2925,9 @@ u16* GSDevice11::VSMapIndexBuffer(u32 count)
 
 	D3D11_MAPPED_SUBRESOURCE m;
 	if (FAILED(m_ctx->Map(m_expand_ib_vs.get(), 0, type, 0, &m)))
+	{
 		return nullptr;
+	}
 
 	return static_cast<u16*>(m.pData) + m_index.start;
 }
@@ -2751,7 +2942,9 @@ bool GSDevice11::VSSetIndexBuffer(const void* index, u32 count)
 {
 	u16* map = VSMapIndexBuffer(count);
 	if (!map)
+	{
 		return false;
+	}
 
 	std::memcpy(map, index, count * sizeof(u16));
 	VSUnmapIndexBuffer(count);
@@ -2762,9 +2955,13 @@ void GSDevice11::PSSetShaderResource(int i, GSTexture* sr)
 {
 	// Update local state only, PSUpdateShaderState updates gpu state.
 	if (sr)
+	{
 		m_state.ps_pending_srv[i] = *static_cast<GSTexture11*>(sr);
+	}
 	else
+	{
 		m_state.ps_pending_srv[i] = nullptr;
+	}
 }
 
 void GSDevice11::PSSetSamplerState(ID3D11SamplerState* ss0)
@@ -2849,14 +3046,18 @@ void GSDevice11::PSUnbindConflictingSRVs(GSTexture* tex1, GSTexture* tex2)
 			const bool unbind_needed = (tex1 && m_state.ps_pending_srv[i] == *static_cast<GSTexture11*>(tex1)) || (tex2 && m_state.ps_pending_srv[i] == *static_cast<GSTexture11*>(tex2));
 
 			if (unbind_needed)
+			{
 				m_state.ps_pending_srv[i] = nullptr;
+			}
 
 			changed = true;
 		}
 	}
 
 	if (changed)
+	{
 		PSUpdateShaderState(true, false);
+	}
 }
 
 void GSDevice11::OMSetDepthStencilState(ID3D11DepthStencilState* dss, u8 sref)
@@ -2887,7 +3088,9 @@ void GSDevice11::OMSetRenderTargets(GSTexture* rt, GSTexture* ds_as_rt, GSTextur
 	const GSVector4i* scissor, ID3D11DepthStencilView* read_only_dsv)
 {
 	if (!(rt || rt_uav_tex) && ds_uav_tex)
+	{
 		rt_uav_tex = m_null_texture; // Fill in the first UAV slot with the null texture.
+	}
 
 	ID3D11RenderTargetView* rtv = nullptr;
 	ID3D11RenderTargetView* dsv_as_rtv = nullptr;
@@ -2912,7 +3115,9 @@ void GSDevice11::OMSetRenderTargets(GSTexture* rt, GSTexture* ds_as_rt, GSTextur
 
 		// Invalidate DS as RT if we're updating DS alone.
 		if (!ds_as_rt)
+		{
 			InvalidateDSAsRT(ds);
+		}
 
 		// Make sure something didn't go wrong with DS as RT caching.
 		pxAssert(!ds_as_rt || m_ds_as_rt_orig == ds);
@@ -2932,50 +3137,72 @@ void GSDevice11::OMSetRenderTargets(GSTexture* rt, GSTexture* ds_as_rt, GSTextur
 	const bool no_uavs = m_state.rt_uav == nullptr && rt_uav == nullptr && m_state.ds_uav == nullptr && ds_uav == nullptr;
 
 	if (changed)
+	{
 		g_perfmon.Put(GSPerfMon::RenderPasses, 1.0);
+	}
 
 	if (m_state.rtv != rtv)
 	{
 		if (m_state.rtv)
+		{
 			m_state.rtv->Release();
+		}
 		if (rtv)
+		{
 			rtv->AddRef();
+		}
 		m_state.rtv = rtv;
 		m_state.current_rt = rt;
 	}
 	if (m_state.dsv_as_rtv != dsv_as_rtv)
 	{
 		if (m_state.dsv_as_rtv)
+		{
 			m_state.dsv_as_rtv->Release();
+		}
 		if (dsv_as_rtv)
+		{
 			dsv_as_rtv->AddRef();
+		}
 		m_state.dsv_as_rtv = dsv_as_rtv;
 		m_state.current_ds_as_rt = ds_as_rt;
 	}
 	if (m_state.dsv != dsv)
 	{
 		if (m_state.dsv)
+		{
 			m_state.dsv->Release();
+		}
 		if (dsv)
+		{
 			dsv->AddRef();
+		}
 		m_state.dsv = dsv;
 		m_state.current_ds = ds;
 	}
 	if (m_state.rt_uav != rt_uav)
 	{
 		if (m_state.rt_uav)
+		{
 			m_state.rt_uav->Release();
+		}
 		if (rt_uav)
+		{
 			rt_uav->AddRef();
+		}
 		m_state.rt_uav = rt_uav;
 		m_state.current_rt_uav = rt_uav_tex;
 	}
 	if (m_state.ds_uav != ds_uav)
 	{
 		if (m_state.ds_uav)
+		{
 			m_state.ds_uav->Release();
+		}
 		if (ds_uav)
+		{
 			ds_uav->AddRef();
+		}
 		m_state.ds_uav = ds_uav;
 		m_state.current_ds_uav = ds_uav_tex;
 	}
@@ -2987,18 +3214,25 @@ void GSDevice11::OMSetRenderTargets(GSTexture* rt, GSTexture* ds_as_rt, GSTextur
 	if (changed)
 	{
 		// OM targets and UAVs share the same namespace in DX11, so we need to pack them into contiguous slots.
-		const u32 num_rtvs = ds_as_rt ? 2 : rt ? 1 : 0;
+		const u32 num_rtvs = ds_as_rt ? 2 : rt ? 1 :
+		                                         0;
 		ID3D11RenderTargetView* rtvs[] = {rtv, dsv_as_rtv};
 		if (no_uavs)
+		{
 			m_ctx->OMSetRenderTargets(num_rtvs, rtvs, dsv);
+		}
 		else
 		{
 			u32 num_uavs = 0;
 			ID3D11UnorderedAccessView* uavs[2];
 			if (rt_uav)
+			{
 				uavs[num_uavs++] = rt_uav;
+			}
 			if (ds_uav)
+			{
 				uavs[num_uavs++] = ds_uav;
+			}
 			m_ctx->OMSetRenderTargetsAndUnorderedAccessViews(num_rtvs, rtvs, dsv, num_rtvs, num_uavs, uavs, nullptr);
 		}
 	}
@@ -3006,11 +3240,11 @@ void GSDevice11::OMSetRenderTargets(GSTexture* rt, GSTexture* ds_as_rt, GSTextur
 	if (rt || ds_as_rt || ds || rt_uav_tex || ds_uav_tex)
 	{
 		const GSVector2i size =
-			rt ? rt->GetSize() :
-			ds_as_rt ? ds_as_rt->GetSize() :
-			ds ? ds->GetSize() :
+			rt                                           ? rt->GetSize() :
+			ds_as_rt                                     ? ds_as_rt->GetSize() :
+			ds                                           ? ds->GetSize() :
 			(rt_uav_tex && rt_uav_tex != m_null_texture) ? rt_uav_tex->GetSize() :
-			ds_uav_tex->GetSize();
+														   ds_uav_tex->GetSize();
 		SetViewport(size);
 		SetScissor(scissor ? *scissor : GSVector4i::loadh(size));
 	}
@@ -3063,7 +3297,9 @@ D3D_SHADER_MACRO* GSDevice11::ShaderMacro::GetPtr()
 	mout.clear();
 
 	for (auto& i : mlist)
+	{
 		mout.emplace_back(i.name.c_str(), i.def.c_str());
+	}
 
 	mout.emplace_back(nullptr, nullptr);
 	return (D3D_SHADER_MACRO*)mout.data();
@@ -3081,14 +3317,20 @@ void GSDevice11::RenderHW(GSHWDrawConfig& config)
 	GSTexture* draw_rt_clone = nullptr;
 	GSTexture* draw_ds_clone = nullptr;
 	GSTexture* primid_texture = nullptr;
-	
+
 	ScopedGuard recycle_temp_textures([&]() {
 		if (draw_rt_clone)
+		{
 			Recycle(draw_rt_clone);
+		}
 		if (draw_ds_clone)
+		{
 			Recycle(draw_ds_clone);
+		}
 		if (primid_texture)
+		{
 			Recycle(primid_texture);
+		}
 	});
 
 	if (colclip_rt)
@@ -3106,7 +3348,9 @@ void GSDevice11::RenderHW(GSHWDrawConfig& config)
 			colclip_rt = nullptr;
 		}
 		else
+		{
 			config.ps.colclip_hw = 1;
+		}
 	}
 
 	if (config.ps.colclip_hw)
@@ -3148,7 +3392,9 @@ void GSDevice11::RenderHW(GSHWDrawConfig& config)
 	}
 	else if (config.destination_alpha == GSHWDrawConfig::DestinationAlphaMode::Stencil ||
 			 (config.destination_alpha == GSHWDrawConfig::DestinationAlphaMode::StencilOne && !need_barrier))
+	{
 		SetupDATE(colclip_rt ? colclip_rt : config.rt, config.ds, config.datm, config.drawarea);
+	}
 
 	if (config.vs.expand != GSHWDrawConfig::VSExpand::None)
 	{
@@ -3190,9 +3436,15 @@ void GSDevice11::RenderHW(GSHWDrawConfig& config)
 	D3D11_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
 	switch (config.topology)
 	{
-		case GSHWDrawConfig::Topology::Point:    topology = D3D11_PRIMITIVE_TOPOLOGY_POINTLIST;    break;
-		case GSHWDrawConfig::Topology::Line:     topology = D3D11_PRIMITIVE_TOPOLOGY_LINELIST;     break;
-		case GSHWDrawConfig::Topology::Triangle: topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST; break;
+		case GSHWDrawConfig::Topology::Point:
+			topology = D3D11_PRIMITIVE_TOPOLOGY_POINTLIST;
+			break;
+		case GSHWDrawConfig::Topology::Line:
+			topology = D3D11_PRIMITIVE_TOPOLOGY_LINELIST;
+			break;
+		case GSHWDrawConfig::Topology::Triangle:
+			topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+			break;
 	}
 	IASetPrimitiveTopology(topology);
 
@@ -3202,7 +3454,9 @@ void GSDevice11::RenderHW(GSHWDrawConfig& config)
 	if (config.tex && config.tex == config.ds)
 	{
 		if (m_features.test_and_sample_depth && !config.depth.zwe && !config.IsFeedbackLoopDepth(config.ps) && !config.IsFeedbackLoopDepth(config.alpha_second_pass.ps))
+		{
 			read_only_dsv = static_cast<GSTexture11*>(config.ds)->ReadOnlyDepthStencilView();
+		}
 	}
 
 	SetupVS(config.vs, &config.cb_vs);
@@ -3246,14 +3500,15 @@ void GSDevice11::RenderHW(GSHWDrawConfig& config)
 
 	const bool rt_feedbackloop_pass1 = config.IsFeedbackLoopRT(config.ps);
 	const bool rt_feedbackloop_pass2 = config.IsFeedbackLoopRT(config.alpha_second_pass.ps);
-	if (draw_rt && !draw_rt_rov && (((config.require_one_barrier || (config.require_full_barrier && m_features.multidraw_fb_copy)) &&
-		(rt_feedbackloop_pass1 || rt_feedbackloop_pass2))))
+	if (draw_rt && !draw_rt_rov && (((config.require_one_barrier || (config.require_full_barrier && m_features.multidraw_fb_copy)) && (rt_feedbackloop_pass1 || rt_feedbackloop_pass2))))
 	{
 		// Requires a copy of the RT.
 		draw_rt_clone = CreateTexture(rtsize.x, rtsize.y, 1, draw_rt->GetFormat(), true);
 
 		if (!draw_rt_clone)
+		{
 			Console.Warning("D3D11: Failed to allocate temp texture for RT copy.");
+		}
 	}
 
 	const bool ds_feedbackloop_pass1 = config.IsFeedbackLoopDepth(config.ps);
@@ -3265,7 +3520,9 @@ void GSDevice11::RenderHW(GSHWDrawConfig& config)
 		draw_ds_clone = CreateTexture(rtsize.x, rtsize.y, 1, (draw_ds_as_rt ? draw_ds_as_rt : draw_ds)->GetFormat(), true);
 
 		if (!draw_ds_clone)
+		{
 			Console.Warning("D3D11: Failed to allocate temp texture for DS copy.");
+		}
 	}
 
 	OMSetRenderTargets(draw_rt, draw_ds_as_rt, draw_ds, draw_rt_rov, draw_ds_rov, &config.scissor, read_only_dsv);
@@ -3274,7 +3531,9 @@ void GSDevice11::RenderHW(GSHWDrawConfig& config)
 
 	// Clear stencil as close as possible to the RT bind, to avoid framebuffer swaps.
 	if (config.destination_alpha == GSHWDrawConfig::DestinationAlphaMode::StencilOne && need_barrier)
+	{
 		m_ctx->ClearDepthStencilView(*static_cast<GSTexture11*>(draw_ds), D3D11_CLEAR_STENCIL, 0.0f, 1);
+	}
 
 	SendHWDraw(config, rt_feedbackloop_pass1 ? draw_rt_clone : nullptr, draw_rt, ds_feedbackloop_pass1 ? draw_ds_clone : nullptr, draw_ds_as_rt ? draw_ds_as_rt : draw_ds,
 		config.require_one_barrier, config.require_full_barrier, rtsize);
@@ -3333,14 +3592,18 @@ void GSDevice11::FeedbackCopyAndBind(const GSHWDrawConfig& config,
 		CopyRect(rt, rt_clone, copyarea, copyarea.left, copyarea.top);
 		PSSetShaderResource(2, rt_clone);
 		if (config.tex_hazard == GSHWDrawConfig::TEX_HAZARD_RT)
+		{
 			PSSetShaderResource(0, rt_clone);
+		}
 	}
 	if (ds_clone)
 	{
 		CopyRect(ds, ds_clone, copyarea, copyarea.left, copyarea.top);
 		PSSetShaderResource(4, ds_clone);
 		if (config.tex_hazard == GSHWDrawConfig::TEX_HAZARD_DEPTH)
+		{
 			PSSetShaderResource(0, ds_clone);
+		}
 	}
 }
 
@@ -3357,7 +3620,7 @@ void GSDevice11::FeedbackCopyAndBind(const GSHWDrawConfig& config,
 		const GSVector4i union_rect = config.drawarea.runion(config.samplearea);
 		const u32 size_union = union_rect.width() * union_rect.height();
 		const u32 size_indiv = config.drawarea.width() * config.drawarea.height() +
-			config.samplearea.width() * config.samplearea.height();
+		                       config.samplearea.width() * config.samplearea.height();
 
 		// Do an individual copy if the union is larger than the sum of individual areas.
 		if (size_union > size_indiv)
@@ -3383,7 +3646,9 @@ void GSDevice11::SendHWDraw(const GSHWDrawConfig& config,
 {
 #ifdef PCSX2_DEVBUILD
 	if ((one_barrier || full_barrier) && !(config.IsFeedbackLoopRT(config.ps) || config.IsFeedbackLoopDepth(config.ps))) [[unlikely]]
+	{
 		Console.Warning("D3D11: Possible unnecessary copy detected.");
+	}
 #endif
 
 	if (full_barrier)
@@ -3395,7 +3660,9 @@ void GSDevice11::SendHWDraw(const GSHWDrawConfig& config,
 		pxAssert(config.drawlist_bbox && static_cast<u32>(config.drawlist_bbox->size()) == draw_list_size);
 
 		if (config.tex_hazard != config.TEX_HAZARD_NONE)
+		{
 			FeedbackCopyAndBind(config, draw_rt, draw_rt_clone, draw_ds, draw_ds_clone, config.samplearea);
+		}
 
 		for (u32 n = 0, p = 0; n < draw_list_size; n++)
 		{
@@ -3421,7 +3688,9 @@ void GSDevice11::SendHWDraw(const GSHWDrawConfig& config,
 	Draw(config);
 
 	if (config.ps.HasColorROV() || config.ps.HasDepthROV())
+	{
 		g_perfmon.Put(GSPerfMon::DrawCallsROV, 1);
+	}
 }
 
 void GSDevice11::SetRenderHWShaderResources(const GSHWDrawConfig& config, GSTexture* primid_texture)
@@ -3437,5 +3706,7 @@ void GSDevice11::SetRenderHWShaderResources(const GSHWDrawConfig& config, GSText
 		PSSetShaderResource(TEXTURE_PALETTE, config.pal);
 	}
 	if (primid_texture)
+	{
 		PSSetShaderResource(TEXTURE_PRIMID, primid_texture);
+	}
 }

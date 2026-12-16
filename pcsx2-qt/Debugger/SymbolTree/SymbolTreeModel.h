@@ -8,7 +8,7 @@
 #include <ccc/ast.h>
 #include <ccc/symbol_database.h>
 
-#include "common/Pcsx2Defs.h"
+#include "common/Pcsx2Types.h"
 #include "DebugTools/DebugInterface.h"
 #include "SymbolTreeNode.h"
 
@@ -19,7 +19,7 @@ class SymbolTreeModel : public QAbstractItemModel
 	Q_OBJECT
 
 public:
-	enum Column
+	enum Column : u8
 	{
 		NAME = 0,
 		VALUE = 1,
@@ -30,7 +30,7 @@ public:
 		COLUMN_COUNT = 6
 	};
 
-	enum SetDataRole
+	enum SetDataRole : u16
 	{
 		EDIT_ROLE = Qt::EditRole,
 		UPDATE_FROM_MEMORY_ROLE = Qt::UserRole

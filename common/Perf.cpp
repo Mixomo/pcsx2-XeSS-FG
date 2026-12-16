@@ -2,49 +2,55 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #include "common/Perf.h"
-#include "common/Pcsx2Defs.h"
-#include "common/Assertions.h"
-#include "common/StringUtil.h"
-
-#ifdef ENABLE_VTUNE
-#include "jitprofiling.h"
-#endif
-
-#include <array>
-#include <cstring>
-
-#ifdef __linux__
-#include <atomic>
-#include <ctime>
-#include <mutex>
-#include <elf.h>
-#include <unistd.h>
-#include <sys/mman.h>
-#include <sys/syscall.h>
-#endif
 
 //#define ProfileWithPerf
 //#define ProfileWithPerfJitDump
 
-#if defined(ENABLE_VTUNE) && defined(_WIN32)
+#if (defined(__linux__) && (defined(ProfileWithPerf) || defined(ProfileWithPerfJitDump))) || defined(ENABLE_VTUNE)
+#include "common/Pcsx2Defs.h"
+#include "common/StringUtil.h"
+
+#include <cstdio>
+#include <iterator>
+#endif
+
+#ifdef ENABLE_VTUNE
+#include "jitprofiling.h"
+#ifdef _WIN32
 #pragma comment(lib, "jitprofiling.lib")
+#endif
+#endif
+
+#if defined(__linux__) && (defined(ProfileWithPerf) || defined(ProfileWithPerfJitDump))
+#include <mutex>
+#include <unistd.h>
+#endif
+
+#if defined(__linux__) && defined(ProfileWithPerfJitDump)
+#include "common/Assertions.h"
+
+#include <cstring>
+#include <ctime>
+#include <elf.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
 #endif
 
 namespace Perf
 {
-	Group any("");
-	Group ee("EE");
-	Group iop("IOP");
-	Group vu0("VU0");
-	Group vu1("VU1");
-	Group vif("VIF");
+	const Group any("");
+	const Group ee("EE");
+	const Group iop("IOP");
+	const Group vu0("VU0");
+	const Group vu1("VU1");
+	const Group vif("VIF");
 
 // Perf is only supported on linux
 #if defined(__linux__) && defined(ProfileWithPerf)
 	static std::FILE* s_map_file = nullptr;
 	static bool s_map_file_opened = false;
 	static std::mutex s_mutex;
-	static void RegisterMethod(const void* ptr, size_t size, const char* symbol)
+	static void RegisterMethod(const CodeRegion code, const char* const symbol)
 	{
 		std::unique_lock lock(s_mutex);
 
@@ -61,7 +67,7 @@ namespace Perf
 				return;
 		}
 
-		std::fprintf(s_map_file, "%" PRIx64 " %zx %s\n", static_cast<u64>(reinterpret_cast<uintptr_t>(ptr)), size, symbol);
+		std::fprintf(s_map_file, "%" PRIx64 " %zx %s\n", static_cast<u64>(reinterpret_cast<uintptr_t>(code.data)), code.size, symbol);
 		std::fflush(s_map_file);
 	}
 #elif defined(__linux__) && defined(ProfileWithPerfJitDump)
@@ -117,22 +123,22 @@ namespace Perf
 	static std::mutex s_jitdump_mutex;
 	static u32 s_jitdump_record_id;
 
-	static void RegisterMethod(const void* ptr, size_t size, const char* symbol)
+	static void RegisterMethod(const CodeRegion code, const char* const symbol)
 	{
 		const u32 namelen = std::strlen(symbol) + 1;
 
 		std::unique_lock lock(s_jitdump_mutex);
 		if (!s_jitdump_file)
 		{
-			if (!s_jitdump_file_opened)
-			{
-				char file[256];
-				snprintf(file, std::size(file), "jit-%d.dump", getpid());
-				s_jitdump_file = fopen(file, "w+b");
-				s_jitdump_file_opened = true;
-				if (!s_jitdump_file)
-					return;
-			}
+			if (s_jitdump_file_opened)
+				return;
+
+			char file[256];
+			snprintf(file, std::size(file), "jit-%d.dump", getpid());
+			s_jitdump_file = fopen(file, "w+b");
+			s_jitdump_file_opened = true;
+			if (!s_jitdump_file)
+				return;
 
 			void* perf_marker = mmap(nullptr, 4096, PROT_READ | PROT_EXEC, MAP_PRIVATE, fileno(s_jitdump_file), 0);
 			pxAssertRel(perf_marker != MAP_FAILED, "Map perf marker");
@@ -152,64 +158,64 @@ namespace Perf
 
 		JITDUMP_CODE_LOAD cl = {};
 		cl.header.id = JIT_CODE_LOAD;
-		cl.header.total_size = sizeof(cl) + namelen + static_cast<u32>(size);
+		cl.header.total_size = sizeof(cl) + namelen + static_cast<u32>(code.size);
 		cl.header.timestamp = JitDumpTimestamp();
 		cl.pid = getpid();
 		cl.tid = syscall(SYS_gettid);
 		cl.vma = 0;
-		cl.code_addr = static_cast<u64>(reinterpret_cast<uintptr_t>(ptr));
-		cl.code_size = static_cast<u64>(size);
+		cl.code_addr = static_cast<u64>(reinterpret_cast<uintptr_t>(code.data));
+		cl.code_size = static_cast<u64>(code.size);
 		cl.code_index = s_jitdump_record_id++;
 		std::fwrite(&cl, sizeof(cl), 1, s_jitdump_file);
 		std::fwrite(symbol, namelen, 1, s_jitdump_file);
-		std::fwrite(ptr, size, 1, s_jitdump_file);
+		std::fwrite(code.data, code.size, 1, s_jitdump_file);
 		std::fflush(s_jitdump_file);
 	}
 #elif defined(ENABLE_VTUNE)
-	static void RegisterMethod(const void* ptr, size_t size, const char* symbol)
+	static void RegisterMethod(const CodeRegion code, const char* const symbol)
 	{
 		iJIT_Method_Load_V2 ml = {};
 		ml.method_id = iJIT_GetNewMethodID();
 		ml.method_name = const_cast<char*>(symbol);
-		ml.method_load_address = const_cast<void*>(ptr);
-		ml.method_size = static_cast<unsigned int>(size);
+		ml.method_load_address = const_cast<void*>(code.data);
+		ml.method_size = static_cast<unsigned int>(code.size);
 		iJIT_NotifyEvent(iJVM_EVENT_TYPE_METHOD_LOAD_FINISHED_V2, &ml);
 	}
 #endif
 
 #if (defined(__linux__) && (defined(ProfileWithPerf) || defined(ProfileWithPerfJitDump))) || defined(ENABLE_VTUNE)
-	void Group::Register(const void* ptr, size_t size, const char* symbol)
+	void Group::Register(const CodeRegion code, const char* const symbol) const
 	{
 		char full_symbol[128];
 		if (HasPrefix())
 			std::snprintf(full_symbol, std::size(full_symbol), "%s_%s", m_prefix, symbol);
 		else
 			StringUtil::Strlcpy(full_symbol, symbol, std::size(full_symbol));
-		RegisterMethod(ptr, size, full_symbol);
+		RegisterMethod(code, full_symbol);
 	}
 
-	void Group::RegisterPC(const void* ptr, size_t size, u32 pc)
+	void Group::RegisterPC(const CodeRegion code, const u32 pc) const
 	{
 		char full_symbol[128];
 		if (HasPrefix())
 			std::snprintf(full_symbol, std::size(full_symbol), "%s_%08X", m_prefix, pc);
 		else
 			std::snprintf(full_symbol, std::size(full_symbol), "%08X", pc);
-		RegisterMethod(ptr, size, full_symbol);
+		RegisterMethod(code, full_symbol);
 	}
 
-	void Group::RegisterKey(const void* ptr, size_t size, const char* prefix, u64 key)
+	void Group::RegisterKey(const CodeRegion code, const char* const prefix, const u64 key) const
 	{
 		char full_symbol[128];
 		if (HasPrefix())
 			std::snprintf(full_symbol, std::size(full_symbol), "%s_%s%016" PRIX64, m_prefix, prefix, key);
 		else
 			std::snprintf(full_symbol, std::size(full_symbol), "%s%016" PRIX64, prefix, key);
-		RegisterMethod(ptr, size, full_symbol);
+		RegisterMethod(code, full_symbol);
 	}
 #else
-	void Group::Register(const void* ptr, size_t size, const char* symbol) {}
-	void Group::RegisterPC(const void* ptr, size_t size, u32 pc) {}
-	void Group::RegisterKey(const void* ptr, size_t size, const char* prefix, u64 key) {}
+	void Group::Register(const CodeRegion code, const char* const symbol) const {}
+	void Group::RegisterPC(const CodeRegion code, const u32 pc) const {}
+	void Group::RegisterKey(const CodeRegion code, const char* const prefix, const u64 key) const {}
 #endif
 } // namespace Perf

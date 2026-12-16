@@ -19,7 +19,7 @@ MULTI_ISA_UNSHARED_IMPL;
 // Include this after xxhash so we can add namespaces (GSXXH is set up to not include xxhash header if it's already been included)
 #include "GSXXH.h"
 
-u64 __noinline CURRENT_ISA::GSXXH3_64_Long(const void* data, size_t len)
+u64 PCSX2_NOINLINE CURRENT_ISA::GSXXH3_64_Long(const void* data, size_t len)
 {
 	// XXH marks its function that calls this noinline, and it would be silly to stack noinline functions, so call the internal function directly
 	return XXH3_hashLong_64b_internal(data, len, XXH3_kSecret, sizeof(XXH3_kSecret), XXH3_accumulate, XXH3_scrambleAcc);

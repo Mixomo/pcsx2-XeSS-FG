@@ -304,13 +304,13 @@ void GSDeviceMTL::FlushEncoders()
 	constexpr double s_to_ns = 1000000000;
 	if (m_spin_timer)
 	{
-		u32 spin_id;
+		std::optional<ReadbackSpinManager::DrawId> spin_id;
 		{
 			std::lock_guard<std::mutex> guard(m_backref->first);
 			auto draw = m_spin_manager.DrawSubmitted(m_encoders_in_current_cmdbuf);
-			u32 constant_offset = 200000 * m_spin_manager.SpinsPerUnitTime(); // 200µs
-			u32 minimum_spin = 2 * constant_offset; // 400µs (200µs after subtracting constant_offset)
-			u32 maximum_spin = std::max<u32>(1024, 16000000 * m_spin_manager.SpinsPerUnitTime()); // 16ms
+			u32 constant_offset = m_spin_manager.SpinCyclesForTime(200000); // 200µs
+			u64 minimum_spin = 2ull * constant_offset; // 400µs (200µs after subtracting constant_offset)
+			u32 maximum_spin = std::max<u32>(1024, m_spin_manager.SpinCyclesForTime(16000000)); // 16ms
 			if (draw.recommended_spin > minimum_spin)
 				spin_cycles = std::min(draw.recommended_spin - constant_offset, maximum_spin);
 			spin_id = draw.id;
@@ -331,7 +331,7 @@ void GSDeviceMTL::FlushEncoders()
 			if (GSDeviceMTL* dev = backref->second)
 			{
 				dev->DrawCommandBufferFinished(draw, buf);
-				dev->m_spin_manager.DrawCompleted(spin_id, static_cast<u32>(begin), static_cast<u32>(end));
+				dev->m_spin_manager.DrawCompleted(spin_id, ReadbackSpinManager::Timing{.begin = static_cast<u32>(begin), .end = static_cast<u32>(end)});
 			}
 		}];
 	}
@@ -368,7 +368,7 @@ void GSDeviceMTL::FlushEncoders()
 #pragma clang diagnostic pop
 			std::lock_guard<std::mutex> guard(backref->first);
 			if (GSDeviceMTL* dev = backref->second)
-				dev->m_spin_manager.SpinCompleted(spin_cycles, static_cast<u32>(begin), static_cast<u32>(end));
+				dev->m_spin_manager.SpinCompleted(spin_cycles, ReadbackSpinManager::Timing{.begin = static_cast<u32>(begin), .end = static_cast<u32>(end)});
 		}];
 		[spinCmdBuf commit];
 	}
@@ -381,6 +381,7 @@ void GSDeviceMTL::FlushEncodersForReadback()
 	{
 		if (GSConfig.HWSpinGPUForReadbacks)
 		{
+			std::lock_guard<std::mutex> guard(m_backref->first);
 			m_spin_manager.ReadbackRequested();
 			m_spin_timer = 30;
 		}
@@ -580,6 +581,7 @@ void GSDeviceMTL::FrameCompleted()
 {
 	if (m_spin_timer)
 		m_spin_timer--;
+	std::lock_guard<std::mutex> guard(m_backref->first);
 	m_spin_manager.NextFrame();
 }
 
@@ -2333,7 +2335,7 @@ void GSDeviceMTL::MREInitHWDraw(GSHWDrawConfig& config, const Map& verts)
 		MRESetVSIndices(verts.gpu_buffer, verts.gpu_offset + config.nverts * sizeof(*config.verts));
 }
 
-__fi void GSDeviceMTL::PrepareROVTexture(GSTexture** ptex)
+PCSX2_FORCE_INLINE void GSDeviceMTL::PrepareROVTexture(GSTexture** ptex)
 {
 	GSTextureMTL* tex = static_cast<GSTextureMTL*>(*ptex);
 	FlushClears(tex);

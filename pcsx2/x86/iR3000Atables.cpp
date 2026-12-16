@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
+#include <bit>
 #include <ctime>
 
 #include "iR3000A.h"
@@ -21,8 +22,8 @@ extern u32 g_psxMaxRecMem;
 	{ \
 		xMOV(ptr32[&psxRegs.code], (u32)psxRegs.code); \
 		_psxFlushCall(FLUSH_EVERYTHING); \
-		xFastCall((void*)(uptr)psx##f); \
-		PSX_DEL_CONST(_Rt_); \
+		xFastCall(reinterpret_cast<void*>(psx##f)); \
+		PSX_DEL_CONST(MIPS_Rt); \
 		/*	branch = 2; */ \
 	}
 
@@ -32,8 +33,8 @@ extern u32 g_psxMaxRecMem;
 	{ \
 		xMOV(ptr32[&psxRegs.code], (u32)psxRegs.code); \
 		_psxFlushCall(FLUSH_EVERYTHING); \
-		xFastCall((void*)(uptr)gte##f); \
-		PSX_DEL_CONST(_Rt_); \
+		xFastCall(reinterpret_cast<void*>(gte##f)); \
+		PSX_DEL_CONST(MIPS_Rt); \
 		/*	branch = 2; */ \
 	}
 
@@ -51,50 +52,76 @@ extern void psxSWR();
 static int rpsxAllocRegIfUsed(int reg, int mode)
 {
 	if (EEINST_USEDTEST(reg))
+	{
 		return _allocX86reg(X86TYPE_PSX, reg, mode);
+	}
 	else
+	{
 		return _checkX86reg(X86TYPE_PSX, reg, mode);
+	}
 }
 
 static void rpsxMoveStoT(int info)
 {
 	if (EEREC_T == EEREC_S)
+	{
 		return;
+	}
 
-	if (info & PROCESS_EE_S)
+	if (static_cast<u32>(info) & PROCESS_EE_S)
+	{
 		xMOV(xRegister32(EEREC_T), xRegister32(EEREC_S));
+	}
 	else
-		xMOV(xRegister32(EEREC_T), ptr32[&psxRegs.GPR.r[_Rs_]]);
+	{
+		xMOV(xRegister32(EEREC_T), ptr32[&psxRegs.GPR.r[MIPS_Rs]]);
+	}
 }
 
 static void rpsxMoveStoD(int info)
 {
 	if (EEREC_D == EEREC_S)
+	{
 		return;
+	}
 
-	if (info & PROCESS_EE_S)
+	if (static_cast<u32>(info) & PROCESS_EE_S)
+	{
 		xMOV(xRegister32(EEREC_D), xRegister32(EEREC_S));
+	}
 	else
-		xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[_Rs_]]);
+	{
+		xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[MIPS_Rs]]);
+	}
 }
 
 static void rpsxMoveTtoD(int info)
 {
 	if (EEREC_D == EEREC_T)
+	{
 		return;
+	}
 
-	if (info & PROCESS_EE_T)
+	if (static_cast<u32>(info) & PROCESS_EE_T)
+	{
 		xMOV(xRegister32(EEREC_D), xRegister32(EEREC_T));
+	}
 	else
-		xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[_Rt_]]);
+	{
+		xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
+	}
 }
 
 static void rpsxMoveSToECX(int info)
 {
-	if (info & PROCESS_EE_S)
+	if (static_cast<u32>(info) & PROCESS_EE_S)
+	{
 		xMOV(ecx, xRegister32(EEREC_S));
+	}
 	else
-		xMOV(ecx, ptr32[&psxRegs.GPR.r[_Rs_]]);
+	{
+		xMOV(ecx, ptr32[&psxRegs.GPR.r[MIPS_Rs]]);
+	}
 }
 
 static void rpsxCopyReg(int dest, int src)
@@ -102,7 +129,9 @@ static void rpsxCopyReg(int dest, int src)
 	// try a simple rename first...
 	const int roldsrc = _checkX86reg(X86TYPE_PSX, src, MODE_READ);
 	if (roldsrc >= 0 && psxTryRenameReg(dest, src, roldsrc, 0, 0) >= 0)
+	{
 		return;
+	}
 
 	const int rdest = rpsxAllocRegIfUsed(dest, MODE_WRITE);
 	if (PSX_IS_CONST1(src))
@@ -110,21 +139,27 @@ static void rpsxCopyReg(int dest, int src)
 		if (dest < 32)
 		{
 			g_psxConstRegs[dest] = g_psxConstRegs[src];
-			PSX_SET_CONST(dest);
+			PSX_SET_CONST(static_cast<u32>(dest));
 		}
 		else
 		{
 			if (rdest >= 0)
+			{
 				xMOV(xRegister32(rdest), g_psxConstRegs[src]);
+			}
 			else
+			{
 				xMOV(ptr32[&psxRegs.GPR.r[dest]], g_psxConstRegs[src]);
+			}
 		}
 
 		return;
 	}
 
 	if (dest < 32)
+	{
 		PSX_DEL_CONST(dest);
+	}
 
 	const int rsrc = rpsxAllocRegIfUsed(src, MODE_READ);
 	if (rsrc >= 0 && rdest >= 0)
@@ -149,15 +184,17 @@ static void rpsxCopyReg(int dest, int src)
 ////
 static void rpsxADDIU_const()
 {
-	g_psxConstRegs[_Rt_] = g_psxConstRegs[_Rs_] + _Imm_;
+	g_psxConstRegs[MIPS_Rt] = g_psxConstRegs[MIPS_Rs] + MIPS_Imm;
 }
 
 static void rpsxADDIU_(int info)
 {
 	// Rt = Rs + Im
 	rpsxMoveStoT(info);
-	if (_Imm_ != 0)
-		xADD(xRegister32(EEREC_T), _Imm_);
+	if (MIPS_Imm != 0)
+	{
+		xADD(xRegister32(EEREC_T), MIPS_Imm);
+	}
 }
 
 PSXRECOMPILE_CONSTCODE1(ADDIU, XMMINFO_WRITET | XMMINFO_READS);
@@ -167,18 +204,22 @@ void rpsxADDI() { rpsxADDIU(); }
 //// SLTI
 static void rpsxSLTI_const()
 {
-	g_psxConstRegs[_Rt_] = *(int*)&g_psxConstRegs[_Rs_] < _Imm_;
+	g_psxConstRegs[MIPS_Rt] = *(int*)&g_psxConstRegs[MIPS_Rs] < MIPS_Imm;
 }
 
 static void rpsxSLTI_(int info)
 {
-	const xRegister32 dreg((_Rt_ == _Rs_) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_T);
+	const xRegister32 dreg((MIPS_Rt == MIPS_Rs) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_T);
 	xXOR(dreg, dreg);
 
-	if (info & PROCESS_EE_S)
-		xCMP(xRegister32(EEREC_S), _Imm_);
+	if (static_cast<u32>(info) & PROCESS_EE_S)
+	{
+		xCMP(xRegister32(EEREC_S), MIPS_Imm);
+	}
 	else
-		xCMP(ptr32[&psxRegs.GPR.r[_Rs_]], _Imm_);
+	{
+		xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rs]], MIPS_Imm);
+	}
 
 	xSETL(xRegister8(dreg));
 
@@ -194,18 +235,22 @@ PSXRECOMPILE_CONSTCODE1(SLTI, XMMINFO_WRITET | XMMINFO_READS | XMMINFO_NORENAME)
 //// SLTIU
 static void rpsxSLTIU_const()
 {
-	g_psxConstRegs[_Rt_] = g_psxConstRegs[_Rs_] < (u32)_Imm_;
+	g_psxConstRegs[MIPS_Rt] = g_psxConstRegs[MIPS_Rs] < (u32)MIPS_Imm;
 }
 
 static void rpsxSLTIU_(int info)
 {
-	const xRegister32 dreg((_Rt_ == _Rs_) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_T);
+	const xRegister32 dreg((MIPS_Rt == MIPS_Rs) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_T);
 	xXOR(dreg, dreg);
 
-	if (info & PROCESS_EE_S)
-		xCMP(xRegister32(EEREC_S), _Imm_);
+	if (static_cast<u32>(info) & PROCESS_EE_S)
+	{
+		xCMP(xRegister32(EEREC_S), MIPS_Imm);
+	}
 	else
-		xCMP(ptr32[&psxRegs.GPR.r[_Rs_]], _Imm_);
+	{
+		xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rs]], MIPS_Imm);
+	}
 
 	xSETB(xRegister8(dreg));
 
@@ -218,21 +263,44 @@ static void rpsxSLTIU_(int info)
 
 PSXRECOMPILE_CONSTCODE1(SLTIU, XMMINFO_WRITET | XMMINFO_READS | XMMINFO_NORENAME);
 
-static void rpsxLogicalOpI(u64 info, int op)
+enum class ImmediateLogic : u8
 {
-	if (_ImmU_ != 0)
+	And,
+	Or,
+	Xor
+};
+enum class Signedness : u8
+{
+	Unsigned,
+	Signed
+};
+enum class ConstantSide : u8
+{
+	Left,
+	Right
+};
+enum class ConstantSource : u8
+{
+	None,
+	Left,
+	Right
+};
+
+static void rpsxLogicalOpI(u64 info, ImmediateLogic op)
+{
+	if (MIPS_ImmU != 0)
 	{
-		rpsxMoveStoT(info);
+		rpsxMoveStoT(std::bit_cast<s32>(static_cast<u32>(info)));
 		switch (op)
 		{
-			case 0:
-				xAND(xRegister32(EEREC_T), _ImmU_);
+			case ImmediateLogic::And:
+				xAND(xRegister32(EEREC_T), MIPS_ImmU);
 				break;
-			case 1:
-				xOR(xRegister32(EEREC_T), _ImmU_);
+			case ImmediateLogic::Or:
+				xOR(xRegister32(EEREC_T), MIPS_ImmU);
 				break;
-			case 2:
-				xXOR(xRegister32(EEREC_T), _ImmU_);
+			case ImmediateLogic::Xor:
+				xXOR(xRegister32(EEREC_T), MIPS_ImmU);
 				break;
 
 				jNO_DEFAULT
@@ -240,13 +308,13 @@ static void rpsxLogicalOpI(u64 info, int op)
 	}
 	else
 	{
-		if (op == 0)
+		if (op == ImmediateLogic::And)
 		{
 			xXOR(xRegister32(EEREC_T), xRegister32(EEREC_T));
 		}
 		else if (EEREC_T != EEREC_S)
 		{
-			rpsxMoveStoT(info);
+			rpsxMoveStoT(std::bit_cast<s32>(static_cast<u32>(info)));
 		}
 	}
 }
@@ -254,12 +322,12 @@ static void rpsxLogicalOpI(u64 info, int op)
 //// ANDI
 static void rpsxANDI_const()
 {
-	g_psxConstRegs[_Rt_] = g_psxConstRegs[_Rs_] & _ImmU_;
+	g_psxConstRegs[MIPS_Rt] = g_psxConstRegs[MIPS_Rs] & MIPS_ImmU;
 }
 
 static void rpsxANDI_(int info)
 {
-	rpsxLogicalOpI(info, 0);
+	rpsxLogicalOpI(info, ImmediateLogic::And);
 }
 
 PSXRECOMPILE_CONSTCODE1(ANDI, XMMINFO_WRITET | XMMINFO_READS);
@@ -267,62 +335,68 @@ PSXRECOMPILE_CONSTCODE1(ANDI, XMMINFO_WRITET | XMMINFO_READS);
 //// ORI
 static void rpsxORI_const()
 {
-	g_psxConstRegs[_Rt_] = g_psxConstRegs[_Rs_] | _ImmU_;
+	g_psxConstRegs[MIPS_Rt] = g_psxConstRegs[MIPS_Rs] | MIPS_ImmU;
 }
 
 static void rpsxORI_(int info)
 {
-	rpsxLogicalOpI(info, 1);
+	rpsxLogicalOpI(info, ImmediateLogic::Or);
 }
 
 PSXRECOMPILE_CONSTCODE1(ORI, XMMINFO_WRITET | XMMINFO_READS);
 
 static void rpsxXORI_const()
 {
-	g_psxConstRegs[_Rt_] = g_psxConstRegs[_Rs_] ^ _ImmU_;
+	g_psxConstRegs[MIPS_Rt] = g_psxConstRegs[MIPS_Rs] ^ MIPS_ImmU;
 }
 
 static void rpsxXORI_(int info)
 {
-	rpsxLogicalOpI(info, 2);
+	rpsxLogicalOpI(info, ImmediateLogic::Xor);
 }
 
 PSXRECOMPILE_CONSTCODE1(XORI, XMMINFO_WRITET | XMMINFO_READS);
 
 void rpsxLUI()
 {
-	if (!_Rt_)
+	if (!MIPS_Rt)
+	{
 		return;
-	_psxOnWriteReg(_Rt_);
-	_psxDeleteReg(_Rt_, 0);
-	PSX_SET_CONST(_Rt_);
-	g_psxConstRegs[_Rt_] = psxRegs.code << 16;
+	}
+	_psxOnWriteReg(MIPS_Rt);
+	_psxDeleteReg(MIPS_Rt, 0);
+	PSX_SET_CONST(MIPS_Rt);
+	g_psxConstRegs[MIPS_Rt] = psxRegs.code << 16u;
 }
 
 static void rpsxADDU_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rs_] + g_psxConstRegs[_Rt_];
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rs] + g_psxConstRegs[MIPS_Rt];
 }
 
 static void rpsxADDU_consts(int info)
 {
-	const s32 cval = static_cast<s32>(g_psxConstRegs[_Rs_]);
+	const s32 cval = static_cast<s32>(g_psxConstRegs[MIPS_Rs]);
 	rpsxMoveTtoD(info);
 	if (cval != 0)
+	{
 		xADD(xRegister32(EEREC_D), cval);
+	}
 }
 
 static void rpsxADDU_constt(int info)
 {
-	const s32 cval = static_cast<s32>(g_psxConstRegs[_Rt_]);
+	const s32 cval = static_cast<s32>(g_psxConstRegs[MIPS_Rt]);
 	rpsxMoveStoD(info);
 	if (cval != 0)
+	{
 		xADD(xRegister32(EEREC_D), cval);
+	}
 }
 
 void rpsxADDU_(int info)
 {
-	if ((info & PROCESS_EE_S) && (info & PROCESS_EE_T))
+	if ((static_cast<u32>(info) & PROCESS_EE_S) && (static_cast<u32>(info) & PROCESS_EE_T))
 	{
 		if (EEREC_D == EEREC_S)
 		{
@@ -338,20 +412,20 @@ void rpsxADDU_(int info)
 			xADD(xRegister32(EEREC_D), xRegister32(EEREC_T));
 		}
 	}
-	else if (info & PROCESS_EE_S)
+	else if (static_cast<u32>(info) & PROCESS_EE_S)
 	{
 		xMOV(xRegister32(EEREC_D), xRegister32(EEREC_S));
-		xADD(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[_Rt_]]);
+		xADD(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
 	}
-	else if (info & PROCESS_EE_T)
+	else if (static_cast<u32>(info) & PROCESS_EE_T)
 	{
 		xMOV(xRegister32(EEREC_D), xRegister32(EEREC_T));
-		xADD(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[_Rs_]]);
+		xADD(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[MIPS_Rs]]);
 	}
 	else
 	{
-		xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[_Rs_]]);
-		xADD(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[_Rt_]]);
+		xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[MIPS_Rs]]);
+		xADD(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
 	}
 }
 
@@ -361,43 +435,49 @@ void rpsxADD() { rpsxADDU(); }
 
 static void rpsxSUBU_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rs_] - g_psxConstRegs[_Rt_];
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rs] - g_psxConstRegs[MIPS_Rt];
 }
 
 static void rpsxSUBU_consts(int info)
 {
 	// more complex because Rt can be Rd, and we're reversing the op
-	const s32 sval = g_psxConstRegs[_Rs_];
-	const xRegister32 dreg((_Rt_ == _Rd_) ? eax.GetId() : EEREC_D);
+	const s32 sval = std::bit_cast<s32>(g_psxConstRegs[MIPS_Rs]);
+	const xRegister32 dreg((MIPS_Rt == MIPS_Rd) ? eax.GetId() : EEREC_D);
 	xMOV(dreg, sval);
 
-	if (info & PROCESS_EE_T)
+	if (static_cast<u32>(info) & PROCESS_EE_T)
+	{
 		xSUB(dreg, xRegister32(EEREC_T));
+	}
 	else
-		xSUB(dreg, ptr32[&psxRegs.GPR.r[_Rt_]]);
+	{
+		xSUB(dreg, ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
+	}
 
 	xMOV(xRegister32(EEREC_D), dreg);
 }
 
 static void rpsxSUBU_constt(int info)
 {
-	const s32 tval = g_psxConstRegs[_Rt_];
+	const s32 tval = std::bit_cast<s32>(g_psxConstRegs[MIPS_Rt]);
 	rpsxMoveStoD(info);
 	if (tval != 0)
+	{
 		xSUB(xRegister32(EEREC_D), tval);
+	}
 }
 
 static void rpsxSUBU_(int info)
 {
 	// Rd = Rs - Rt
-	if (_Rs_ == _Rt_)
+	if (MIPS_Rs == MIPS_Rt)
 	{
 		xXOR(xRegister32(EEREC_D), xRegister32(EEREC_D));
 		return;
 	}
 
 	// a bit messier here because it's not commutative..
-	if ((info & PROCESS_EE_S) && (info & PROCESS_EE_T))
+	if ((static_cast<u32>(info) & PROCESS_EE_S) && (static_cast<u32>(info) & PROCESS_EE_T))
 	{
 		if (EEREC_D == EEREC_S)
 		{
@@ -406,7 +486,7 @@ static void rpsxSUBU_(int info)
 		else if (EEREC_D == EEREC_T)
 		{
 			// D might equal T
-			const xRegister32 dreg((_Rt_ == _Rd_) ? eax.GetId() : EEREC_D);
+			const xRegister32 dreg((MIPS_Rt == MIPS_Rd) ? eax.GetId() : EEREC_D);
 			xMOV(dreg, xRegister32(EEREC_S));
 			xSUB(dreg, xRegister32(EEREC_T));
 			xMOV(xRegister32(EEREC_D), dreg);
@@ -417,23 +497,23 @@ static void rpsxSUBU_(int info)
 			xSUB(xRegister32(EEREC_D), xRegister32(EEREC_T));
 		}
 	}
-	else if (info & PROCESS_EE_S)
+	else if (static_cast<u32>(info) & PROCESS_EE_S)
 	{
 		xMOV(xRegister32(EEREC_D), xRegister32(EEREC_S));
-		xSUB(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[_Rt_]]);
+		xSUB(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
 	}
-	else if (info & PROCESS_EE_T)
+	else if (static_cast<u32>(info) & PROCESS_EE_T)
 	{
 		// D might equal T
-		const xRegister32 dreg((_Rt_ == _Rd_) ? eax.GetId() : EEREC_D);
-		xMOV(dreg, ptr32[&psxRegs.GPR.r[_Rs_]]);
+		const xRegister32 dreg((MIPS_Rt == MIPS_Rd) ? eax.GetId() : EEREC_D);
+		xMOV(dreg, ptr32[&psxRegs.GPR.r[MIPS_Rs]]);
 		xSUB(dreg, xRegister32(EEREC_T));
 		xMOV(xRegister32(EEREC_D), dreg);
 	}
 	else
 	{
-		xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[_Rs_]]);
-		xSUB(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[_Rt_]]);
+		xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[MIPS_Rs]]);
+		xSUB(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
 	}
 }
 
@@ -443,7 +523,7 @@ void rpsxSUB() { rpsxSUBU(); }
 
 namespace
 {
-	enum class LogicalOp
+	enum class LogicalOp : u8
 	{
 		AND,
 		OR,
@@ -452,14 +532,20 @@ namespace
 	};
 } // namespace
 
-static void rpsxLogicalOp_constv(LogicalOp op, int info, int creg, u32 vreg, int regv)
+struct LogicalRegisters
 {
-	xImpl_G1Logic* bad = nullptr;
-	const xImpl_G1Logic& xOP = op == LogicalOp::AND ? xAND
-	                         : op == LogicalOp::OR  ? xOR
-	                         : op == LogicalOp::XOR ? xXOR
-	                         : op == LogicalOp::NOR ? xOR
-	                         : *bad;
+	u32 constant;
+	u32 variable;
+	int host;
+};
+
+static void rpsxLogicalOp_constv(LogicalOp op, int info, const LogicalRegisters& regs)
+{
+	xImpl_G1Logic const* bad = nullptr;
+	const xImpl_G1Logic& xOP = op == LogicalOp::AND ? xAND : op == LogicalOp::OR ? xOR :
+	                                                     op == LogicalOp::XOR    ? xXOR :
+	                                                     op == LogicalOp::NOR    ? xOR :
+	                                                                               *bad;
 	s32 fixedInput, fixedOutput, identityInput;
 	bool hasFixed = true;
 	switch (op)
@@ -487,7 +573,7 @@ static void rpsxLogicalOp_constv(LogicalOp op, int info, int creg, u32 vreg, int
 			pxAssert(0);
 	}
 
-	const s32 cval = static_cast<s32>(g_psxConstRegs[creg]);
+	const s32 cval = static_cast<s32>(g_psxConstRegs[regs.constant]);
 
 	if (hasFixed && cval == fixedInput)
 	{
@@ -495,33 +581,40 @@ static void rpsxLogicalOp_constv(LogicalOp op, int info, int creg, u32 vreg, int
 	}
 	else
 	{
-		if (regv >= 0)
-			xMOV(xRegister32(EEREC_D), xRegister32(regv));
+		if (regs.host >= 0)
+		{
+			xMOV(xRegister32(EEREC_D), xRegister32(regs.host));
+		}
 		else
-			xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[vreg]]);
+		{
+			xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[regs.variable]]);
+		}
 		if (cval != identityInput)
+		{
 			xOP(xRegister32(EEREC_D), cval);
+		}
 		if (op == LogicalOp::NOR)
+		{
 			xNOT(xRegister32(EEREC_D));
+		}
 	}
 }
 
 static void rpsxLogicalOp(LogicalOp op, int info)
 {
-	pxAssert(!(info & PROCESS_EE_XMM));
+	pxAssert(!(static_cast<u32>(info) & PROCESS_EE_XMM));
 
-	xImpl_G1Logic* bad = nullptr;
-	const xImpl_G1Logic& xOP = op == LogicalOp::AND ? xAND
-	                         : op == LogicalOp::OR  ? xOR
-	                         : op == LogicalOp::XOR ? xXOR
-	                         : op == LogicalOp::NOR ? xOR
-	                         : *bad;
+	xImpl_G1Logic const* bad = nullptr;
+	const xImpl_G1Logic& xOP = op == LogicalOp::AND ? xAND : op == LogicalOp::OR ? xOR :
+	                                                     op == LogicalOp::XOR    ? xXOR :
+	                                                     op == LogicalOp::NOR    ? xOR :
+	                                                                               *bad;
 	pxAssert(&xOP != bad);
 
 	// swap because it's commutative and Rd might be Rt
-	u32 rs = _Rs_, rt = _Rt_;
-	int regs = (info & PROCESS_EE_S) ? EEREC_S : -1, regt = (info & PROCESS_EE_T) ? EEREC_T : -1;
-	if (_Rd_ == _Rt_)
+	u32 rs = MIPS_Rs, rt = MIPS_Rt;
+	int regs = (static_cast<u32>(info) & PROCESS_EE_S) ? EEREC_S : -1, regt = (static_cast<u32>(info) & PROCESS_EE_T) ? EEREC_T : -1;
+	if (MIPS_Rd == MIPS_Rt)
 	{
 		std::swap(rs, rt);
 		std::swap(regs, regt);
@@ -534,33 +627,43 @@ static void rpsxLogicalOp(LogicalOp op, int info)
 	else
 	{
 		if (regs >= 0)
+		{
 			xMOV(xRegister32(EEREC_D), xRegister32(regs));
+		}
 		else
+		{
 			xMOV(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[rs]]);
+		}
 
 		if (regt >= 0)
+		{
 			xOP(xRegister32(EEREC_D), xRegister32(regt));
+		}
 		else
+		{
 			xOP(xRegister32(EEREC_D), ptr32[&psxRegs.GPR.r[rt]]);
+		}
 
 		if (op == LogicalOp::NOR)
+		{
 			xNOT(xRegister32(EEREC_D));
+		}
 	}
 }
 
 static void rpsxAND_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rs_] & g_psxConstRegs[_Rt_];
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rs] & g_psxConstRegs[MIPS_Rt];
 }
 
 static void rpsxAND_consts(int info)
 {
-	rpsxLogicalOp_constv(LogicalOp::AND, info, _Rs_, _Rt_, (info & PROCESS_EE_T) ? EEREC_T : -1);
+	rpsxLogicalOp_constv(LogicalOp::AND, info, {MIPS_Rs, MIPS_Rt, (static_cast<u32>(info) & PROCESS_EE_T) ? EEREC_T : -1});
 }
 
 static void rpsxAND_constt(int info)
 {
-	rpsxLogicalOp_constv(LogicalOp::AND, info, _Rt_, _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
+	rpsxLogicalOp_constv(LogicalOp::AND, info, {MIPS_Rt, MIPS_Rs, (static_cast<u32>(info) & PROCESS_EE_S) ? EEREC_S : -1});
 }
 
 static void rpsxAND_(int info)
@@ -572,17 +675,17 @@ PSXRECOMPILE_CONSTCODE0(AND, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT);
 
 static void rpsxOR_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rs_] | g_psxConstRegs[_Rt_];
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rs] | g_psxConstRegs[MIPS_Rt];
 }
 
 static void rpsxOR_consts(int info)
 {
-	rpsxLogicalOp_constv(LogicalOp::OR, info, _Rs_, _Rt_, (info & PROCESS_EE_T) ? EEREC_T : -1);
+	rpsxLogicalOp_constv(LogicalOp::OR, info, {MIPS_Rs, MIPS_Rt, (static_cast<u32>(info) & PROCESS_EE_T) ? EEREC_T : -1});
 }
 
 static void rpsxOR_constt(int info)
 {
-	rpsxLogicalOp_constv(LogicalOp::OR, info, _Rt_, _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
+	rpsxLogicalOp_constv(LogicalOp::OR, info, {MIPS_Rt, MIPS_Rs, (static_cast<u32>(info) & PROCESS_EE_S) ? EEREC_S : -1});
 }
 
 static void rpsxOR_(int info)
@@ -595,17 +698,17 @@ PSXRECOMPILE_CONSTCODE0(OR, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT);
 //// XOR
 static void rpsxXOR_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rs_] ^ g_psxConstRegs[_Rt_];
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rs] ^ g_psxConstRegs[MIPS_Rt];
 }
 
 static void rpsxXOR_consts(int info)
 {
-	rpsxLogicalOp_constv(LogicalOp::XOR, info, _Rs_, _Rt_, (info & PROCESS_EE_T) ? EEREC_T : -1);
+	rpsxLogicalOp_constv(LogicalOp::XOR, info, {MIPS_Rs, MIPS_Rt, (static_cast<u32>(info) & PROCESS_EE_T) ? EEREC_T : -1});
 }
 
 static void rpsxXOR_constt(int info)
 {
-	rpsxLogicalOp_constv(LogicalOp::XOR, info, _Rt_, _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
+	rpsxLogicalOp_constv(LogicalOp::XOR, info, {MIPS_Rt, MIPS_Rs, (static_cast<u32>(info) & PROCESS_EE_S) ? EEREC_S : -1});
 }
 
 static void rpsxXOR_(int info)
@@ -618,17 +721,17 @@ PSXRECOMPILE_CONSTCODE0(XOR, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT);
 //// NOR
 static void rpsxNOR_const()
 {
-	g_psxConstRegs[_Rd_] = ~(g_psxConstRegs[_Rs_] | g_psxConstRegs[_Rt_]);
+	g_psxConstRegs[MIPS_Rd] = ~(g_psxConstRegs[MIPS_Rs] | g_psxConstRegs[MIPS_Rt]);
 }
 
 static void rpsxNOR_consts(int info)
 {
-	rpsxLogicalOp_constv(LogicalOp::NOR, info, _Rs_, _Rt_, (info & PROCESS_EE_T) ? EEREC_T : -1);
+	rpsxLogicalOp_constv(LogicalOp::NOR, info, {MIPS_Rs, MIPS_Rt, (static_cast<u32>(info) & PROCESS_EE_T) ? EEREC_T : -1});
 }
 
 static void rpsxNOR_constt(int info)
 {
-	rpsxLogicalOp_constv(LogicalOp::NOR, info, _Rt_, _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
+	rpsxLogicalOp_constv(LogicalOp::NOR, info, {MIPS_Rt, MIPS_Rs, (static_cast<u32>(info) & PROCESS_EE_S) ? EEREC_S : -1});
 }
 
 static void rpsxNOR_(int info)
@@ -641,23 +744,27 @@ PSXRECOMPILE_CONSTCODE0(NOR, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT);
 //// SLT
 static void rpsxSLT_const()
 {
-	g_psxConstRegs[_Rd_] = *(int*)&g_psxConstRegs[_Rs_] < *(int*)&g_psxConstRegs[_Rt_];
+	g_psxConstRegs[MIPS_Rd] = *(int*)&g_psxConstRegs[MIPS_Rs] < *(int*)&g_psxConstRegs[MIPS_Rt];
 }
 
-static void rpsxSLTs_const(int info, int sign, int st)
+static void rpsxSLTs_const(int info, Signedness sign, ConstantSide st)
 {
-	const s32 cval = g_psxConstRegs[st ? _Rt_ : _Rs_];
+	const s32 cval = std::bit_cast<s32>(g_psxConstRegs[st == ConstantSide::Right ? MIPS_Rt : MIPS_Rs]);
 
-	const xImpl_Set& SET = st ? (sign ? xSETL : xSETB) : (sign ? xSETG : xSETA);
+	const xImpl_Set& SET = st == ConstantSide::Right ? (sign == Signedness::Signed ? xSETL : xSETB) : (sign == Signedness::Signed ? xSETG : xSETA);
 
-	const xRegister32 dreg((_Rd_ == (st ? _Rs_ : _Rt_)) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_D);
-	const int regs = st ? ((info & PROCESS_EE_S) ? EEREC_S : -1) : ((info & PROCESS_EE_T) ? EEREC_T : -1);
+	const xRegister32 dreg((MIPS_Rd == (st == ConstantSide::Right ? MIPS_Rs : MIPS_Rt)) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_D);
+	const int regs = st == ConstantSide::Right ? ((static_cast<u32>(info) & PROCESS_EE_S) ? EEREC_S : -1) : ((static_cast<u32>(info) & PROCESS_EE_T) ? EEREC_T : -1);
 	xXOR(dreg, dreg);
 
 	if (regs >= 0)
+	{
 		xCMP(xRegister32(regs), cval);
+	}
 	else
-		xCMP(ptr32[&psxRegs.GPR.r[st ? _Rs_ : _Rt_]], cval);
+	{
+		xCMP(ptr32[&psxRegs.GPR.r[st == ConstantSide::Right ? MIPS_Rs : MIPS_Rt]], cval);
+	}
 	SET(xRegister8(dreg));
 
 	if (dreg.GetId() != EEREC_D)
@@ -667,21 +774,25 @@ static void rpsxSLTs_const(int info, int sign, int st)
 	}
 }
 
-static void rpsxSLTs_(int info, int sign)
+static void rpsxSLTs_(int info, Signedness sign)
 {
-	const xImpl_Set& SET = sign ? xSETL : xSETB;
+	const xImpl_Set& SET = sign == Signedness::Signed ? xSETL : xSETB;
 
 	// need to keep Rs/Rt around.
-	const xRegister32 dreg((_Rd_ == _Rt_ || _Rd_ == _Rs_) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_D);
+	const xRegister32 dreg((MIPS_Rd == MIPS_Rt || MIPS_Rd == MIPS_Rs) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_D);
 
 	// force Rs into a register, may as well cache it since we're loading anyway.
-	const int regs = (info & PROCESS_EE_S) ? EEREC_S : _allocX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	const int regs = (static_cast<u32>(info) & PROCESS_EE_S) ? EEREC_S : _allocX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 
 	xXOR(dreg, dreg);
-	if (info & PROCESS_EE_T)
+	if (static_cast<u32>(info) & PROCESS_EE_T)
+	{
 		xCMP(xRegister32(regs), xRegister32(EEREC_T));
+	}
 	else
-		xCMP(xRegister32(regs), ptr32[&psxRegs.GPR.r[_Rt_]]);
+	{
+		xCMP(xRegister32(regs), ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
+	}
 
 	SET(xRegister8(dreg));
 
@@ -694,17 +805,17 @@ static void rpsxSLTs_(int info, int sign)
 
 static void rpsxSLT_consts(int info)
 {
-	rpsxSLTs_const(info, 1, 0);
+	rpsxSLTs_const(info, Signedness::Signed, ConstantSide::Left);
 }
 
 static void rpsxSLT_constt(int info)
 {
-	rpsxSLTs_const(info, 1, 1);
+	rpsxSLTs_const(info, Signedness::Signed, ConstantSide::Right);
 }
 
 static void rpsxSLT_(int info)
 {
-	rpsxSLTs_(info, 1);
+	rpsxSLTs_(info, Signedness::Signed);
 }
 
 PSXRECOMPILE_CONSTCODE0(SLT, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT | XMMINFO_NORENAME);
@@ -712,22 +823,22 @@ PSXRECOMPILE_CONSTCODE0(SLT, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT | XM
 //// SLTU
 static void rpsxSLTU_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rs_] < g_psxConstRegs[_Rt_];
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rs] < g_psxConstRegs[MIPS_Rt];
 }
 
 static void rpsxSLTU_consts(int info)
 {
-	rpsxSLTs_const(info, 0, 0);
+	rpsxSLTs_const(info, Signedness::Unsigned, ConstantSide::Left);
 }
 
 static void rpsxSLTU_constt(int info)
 {
-	rpsxSLTs_const(info, 0, 1);
+	rpsxSLTs_const(info, Signedness::Unsigned, ConstantSide::Right);
 }
 
 static void rpsxSLTU_(int info)
 {
-	rpsxSLTs_(info, 0);
+	rpsxSLTs_(info, Signedness::Unsigned);
 }
 
 PSXRECOMPILE_CONSTCODE0(SLTU, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT | XMMINFO_NORENAME);
@@ -738,9 +849,9 @@ static void rpsxMULT_const()
 	_deletePSXtoX86reg(PSX_HI, DELETE_REG_FREE_NO_WRITEBACK);
 	_deletePSXtoX86reg(PSX_LO, DELETE_REG_FREE_NO_WRITEBACK);
 
-	u64 res = (s64)((s64) * (int*)&g_psxConstRegs[_Rs_] * (s64) * (int*)&g_psxConstRegs[_Rt_]);
+	u64 const res = (s64)((s64) * (int*)&g_psxConstRegs[MIPS_Rs] * (s64) * (int*)&g_psxConstRegs[MIPS_Rt]);
 
-	xMOV(ptr32[&psxRegs.GPR.n.hi], (u32)((res >> 32) & 0xffffffff));
+	xMOV(ptr32[&psxRegs.GPR.n.hi], (u32)((res >> 32u) & 0xffffffff));
 	xMOV(ptr32[&psxRegs.GPR.n.lo], (u32)(res & 0xffffffff));
 }
 
@@ -748,64 +859,94 @@ static void rpsxWritebackHILO(int info)
 {
 	if (EEINST_LIVETEST(PSX_LO))
 	{
-		if (info & PROCESS_EE_LO)
+		if (static_cast<u32>(info) & PROCESS_EE_LO)
+		{
 			xMOV(xRegister32(EEREC_LO), eax);
+		}
 		else
+		{
 			xMOV(ptr32[&psxRegs.GPR.n.lo], eax);
+		}
 	}
 
 	if (EEINST_LIVETEST(PSX_HI))
 	{
-		if (info & PROCESS_EE_HI)
+		if (static_cast<u32>(info) & PROCESS_EE_HI)
+		{
 			xMOV(xRegister32(EEREC_HI), edx);
+		}
 		else
+		{
 			xMOV(ptr32[&psxRegs.GPR.n.hi], edx);
+		}
 	}
 }
 
-static void rpsxMULTsuperconst(int info, int sreg, int imm, int sign)
+struct MultiplyInput
+{
+	u32 reg;
+	int immediate;
+};
+
+static void rpsxMULTsuperconst(int info, MultiplyInput input, Signedness sign)
 {
 	// Lo/Hi = Rs * Rt (signed)
-	xMOV(eax, imm);
+	xMOV(eax, input.immediate);
 
-	const int regs = rpsxAllocRegIfUsed(sreg, MODE_READ);
-	if (sign)
+	const int regs = rpsxAllocRegIfUsed(static_cast<int>(input.reg), MODE_READ);
+	if (sign == Signedness::Signed)
 	{
 		if (regs >= 0)
+		{
 			xMUL(xRegister32(regs));
+		}
 		else
-			xMUL(ptr32[&psxRegs.GPR.r[sreg]]);
+		{
+			xMUL(ptr32[&psxRegs.GPR.r[input.reg]]);
+		}
 	}
 	else
 	{
 		if (regs >= 0)
+		{
 			xUMUL(xRegister32(regs));
+		}
 		else
-			xUMUL(ptr32[&psxRegs.GPR.r[sreg]]);
+		{
+			xUMUL(ptr32[&psxRegs.GPR.r[input.reg]]);
+		}
 	}
 
 	rpsxWritebackHILO(info);
 }
 
-static void rpsxMULTsuper(int info, int sign)
+static void rpsxMULTsuper(int info, Signedness sign)
 {
 	// Lo/Hi = Rs * Rt (signed)
-	_psxMoveGPRtoR(eax, _Rs_);
+	_psxMoveGPRtoR(eax, MIPS_Rs);
 
-	const int regt = rpsxAllocRegIfUsed(_Rt_, MODE_READ);
-	if (sign)
+	const int regt = rpsxAllocRegIfUsed(MIPS_Rt, MODE_READ);
+	if (sign == Signedness::Signed)
 	{
 		if (regt >= 0)
+		{
 			xMUL(xRegister32(regt));
+		}
 		else
-			xMUL(ptr32[&psxRegs.GPR.r[_Rt_]]);
+		{
+			xMUL(ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
+		}
 	}
 	else
 	{
 		if (regt >= 0)
+		{
 			xUMUL(xRegister32(regt));
+		}
 		else
-			xUMUL(ptr32[&psxRegs.GPR.r[_Rt_]]);
+		{
+			xUMUL(ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
+		}
 	}
 
 	rpsxWritebackHILO(info);
@@ -813,17 +954,17 @@ static void rpsxMULTsuper(int info, int sign)
 
 static void rpsxMULT_consts(int info)
 {
-	rpsxMULTsuperconst(info, _Rt_, g_psxConstRegs[_Rs_], 1);
+	rpsxMULTsuperconst(info, {MIPS_Rt, std::bit_cast<s32>(g_psxConstRegs[MIPS_Rs])}, Signedness::Signed);
 }
 
 static void rpsxMULT_constt(int info)
 {
-	rpsxMULTsuperconst(info, _Rs_, g_psxConstRegs[_Rt_], 1);
+	rpsxMULTsuperconst(info, {MIPS_Rs, std::bit_cast<s32>(g_psxConstRegs[MIPS_Rt])}, Signedness::Signed);
 }
 
 static void rpsxMULT_(int info)
 {
-	rpsxMULTsuper(info, 1);
+	rpsxMULTsuper(info, Signedness::Signed);
 }
 
 PSXRECOMPILE_CONSTCODE3_PENALTY(MULT, 1, psxInstCycles_Mult);
@@ -834,25 +975,25 @@ static void rpsxMULTU_const()
 	_deletePSXtoX86reg(PSX_HI, DELETE_REG_FREE_NO_WRITEBACK);
 	_deletePSXtoX86reg(PSX_LO, DELETE_REG_FREE_NO_WRITEBACK);
 
-	u64 res = (u64)((u64)g_psxConstRegs[_Rs_] * (u64)g_psxConstRegs[_Rt_]);
+	u64 const res = (u64)((u64)g_psxConstRegs[MIPS_Rs] * (u64)g_psxConstRegs[MIPS_Rt]);
 
-	xMOV(ptr32[&psxRegs.GPR.n.hi], (u32)((res >> 32) & 0xffffffff));
+	xMOV(ptr32[&psxRegs.GPR.n.hi], (u32)((res >> 32u) & 0xffffffff));
 	xMOV(ptr32[&psxRegs.GPR.n.lo], (u32)(res & 0xffffffff));
 }
 
 static void rpsxMULTU_consts(int info)
 {
-	rpsxMULTsuperconst(info, _Rt_, g_psxConstRegs[_Rs_], 0);
+	rpsxMULTsuperconst(info, {MIPS_Rt, std::bit_cast<s32>(g_psxConstRegs[MIPS_Rs])}, Signedness::Unsigned);
 }
 
 static void rpsxMULTU_constt(int info)
 {
-	rpsxMULTsuperconst(info, _Rs_, g_psxConstRegs[_Rt_], 0);
+	rpsxMULTsuperconst(info, {MIPS_Rs, std::bit_cast<s32>(g_psxConstRegs[MIPS_Rt])}, Signedness::Unsigned);
 }
 
 static void rpsxMULTU_(int info)
 {
-	rpsxMULTsuper(info, 0);
+	rpsxMULTsuper(info, Signedness::Unsigned);
 }
 
 PSXRECOMPILE_CONSTCODE3_PENALTY(MULTU, 1, psxInstCycles_Mult);
@@ -872,24 +1013,24 @@ static void rpsxDIV_const()
 	 * 	Quotient: 0x80000000 (-2147483648), and remainder: 0x00000000 (0)
 	 */
 	// Of course x86 cpu does overflow !
-	if (g_psxConstRegs[_Rs_] == 0x80000000u && g_psxConstRegs[_Rt_] == 0xFFFFFFFFu)
+	if (g_psxConstRegs[MIPS_Rs] == 0x80000000u && g_psxConstRegs[MIPS_Rt] == 0xFFFFFFFFu)
 	{
 		xMOV(ptr32[&psxRegs.GPR.n.hi], 0);
 		xMOV(ptr32[&psxRegs.GPR.n.lo], 0x80000000);
 		return;
 	}
 
-	if (g_psxConstRegs[_Rt_] != 0)
+	if (g_psxConstRegs[MIPS_Rt] != 0)
 	{
-		lo = *(int*)&g_psxConstRegs[_Rs_] / *(int*)&g_psxConstRegs[_Rt_];
-		hi = *(int*)&g_psxConstRegs[_Rs_] % *(int*)&g_psxConstRegs[_Rt_];
+		lo = *(int*)&g_psxConstRegs[MIPS_Rs] / *(int*)&g_psxConstRegs[MIPS_Rt];
+		hi = *(int*)&g_psxConstRegs[MIPS_Rs] % *(int*)&g_psxConstRegs[MIPS_Rt];
 		xMOV(ptr32[&psxRegs.GPR.n.hi], hi);
 		xMOV(ptr32[&psxRegs.GPR.n.lo], lo);
 	}
 	else
 	{
-		xMOV(ptr32[&psxRegs.GPR.n.hi], g_psxConstRegs[_Rs_]);
-		if (g_psxConstRegs[_Rs_] & 0x80000000u)
+		xMOV(ptr32[&psxRegs.GPR.n.hi], g_psxConstRegs[MIPS_Rs]);
+		if (g_psxConstRegs[MIPS_Rs] & 0x80000000u)
 		{
 			xMOV(ptr32[&psxRegs.GPR.n.lo], 0x1);
 		}
@@ -900,29 +1041,41 @@ static void rpsxDIV_const()
 	}
 }
 
-static void rpsxDIVsuper(int info, int sign, int process = 0)
+static void rpsxDIVsuper(int info, Signedness sign, ConstantSource process = ConstantSource::None)
 {
 	// Lo/Hi = Rs / Rt (signed)
-	if (process & PROCESS_CONSTT)
-		xMOV(ecx, g_psxConstRegs[_Rt_]);
-	else if (info & PROCESS_EE_T)
+	if (process == ConstantSource::Right)
+	{
+		xMOV(ecx, g_psxConstRegs[MIPS_Rt]);
+	}
+	else if (static_cast<u32>(info) & PROCESS_EE_T)
+	{
 		xMOV(ecx, xRegister32(EEREC_T));
+	}
 	else
-		xMOV(ecx, ptr32[&psxRegs.GPR.r[_Rt_]]);
+	{
+		xMOV(ecx, ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
+	}
 
-	if (process & PROCESS_CONSTS)
-		xMOV(eax, g_psxConstRegs[_Rs_]);
-	else if (info & PROCESS_EE_S)
+	if (process == ConstantSource::Left)
+	{
+		xMOV(eax, g_psxConstRegs[MIPS_Rs]);
+	}
+	else if (static_cast<u32>(info) & PROCESS_EE_S)
+	{
 		xMOV(eax, xRegister32(EEREC_S));
+	}
 	else
-		xMOV(eax, ptr32[&psxRegs.GPR.r[_Rs_]]);
+	{
+		xMOV(eax, ptr32[&psxRegs.GPR.r[MIPS_Rs]]);
+	}
 
 	u8* end1;
-	if (sign) //test for overflow (x86 will just throw an exception)
+	if (sign == Signedness::Signed) //test for overflow (x86 will just throw an exception)
 	{
-		xCMP(eax, 0x80000000);
+		xCMP(eax, std::bit_cast<s32>(0x80000000u));
 		u8* cont1 = JNE8(0);
-		xCMP(ecx, 0xffffffff);
+		xCMP(ecx, -1);
 		u8* cont2 = JNE8(0);
 		//overflow case:
 		xXOR(edx, edx); //EAX remains 0x80000000
@@ -937,19 +1090,21 @@ static void rpsxDIVsuper(int info, int sign, int process = 0)
 
 	//divide by zero
 	xMOV(edx, eax);
-	if (sign) //set EAX to (EAX < 0)?1:-1
+	if (sign == Signedness::Signed) //set EAX to (EAX < 0)?1:-1
 	{
 		xSAR(eax, 31); //(EAX < 0)?-1:0
 		xSHL(eax, 1); //(EAX < 0)?-2:0
 		xNOT(eax); //(EAX < 0)?1:-1
 	}
 	else
+	{
 		xMOV(eax, 0xffffffff);
+	}
 	u8* end2 = JMP8(0);
 
 	// Normal division
 	x86SetJ8(cont3);
-	if (sign)
+	if (sign == Signedness::Signed)
 	{
 		xCDQ();
 		xDIV(ecx);
@@ -960,8 +1115,10 @@ static void rpsxDIVsuper(int info, int sign, int process = 0)
 		xUDIV(ecx);
 	}
 
-	if (sign)
+	if (sign == Signedness::Signed)
+	{
 		x86SetJ8(end1);
+	}
 	x86SetJ8(end2);
 
 	rpsxWritebackHILO(info);
@@ -969,17 +1126,17 @@ static void rpsxDIVsuper(int info, int sign, int process = 0)
 
 static void rpsxDIV_consts(int info)
 {
-	rpsxDIVsuper(info, 1, PROCESS_CONSTS);
+	rpsxDIVsuper(info, Signedness::Signed, ConstantSource::Left);
 }
 
 static void rpsxDIV_constt(int info)
 {
-	rpsxDIVsuper(info, 1, PROCESS_CONSTT);
+	rpsxDIVsuper(info, Signedness::Signed, ConstantSource::Right);
 }
 
 static void rpsxDIV_(int info)
 {
-	rpsxDIVsuper(info, 1);
+	rpsxDIVsuper(info, Signedness::Signed);
 }
 
 PSXRECOMPILE_CONSTCODE3_PENALTY(DIV, 1, psxInstCycles_Div);
@@ -992,33 +1149,33 @@ void rpsxDIVU_const()
 	_deletePSXtoX86reg(PSX_HI, DELETE_REG_FREE_NO_WRITEBACK);
 	_deletePSXtoX86reg(PSX_LO, DELETE_REG_FREE_NO_WRITEBACK);
 
-	if (g_psxConstRegs[_Rt_] != 0)
+	if (g_psxConstRegs[MIPS_Rt] != 0)
 	{
-		lo = g_psxConstRegs[_Rs_] / g_psxConstRegs[_Rt_];
-		hi = g_psxConstRegs[_Rs_] % g_psxConstRegs[_Rt_];
+		lo = g_psxConstRegs[MIPS_Rs] / g_psxConstRegs[MIPS_Rt];
+		hi = g_psxConstRegs[MIPS_Rs] % g_psxConstRegs[MIPS_Rt];
 		xMOV(ptr32[&psxRegs.GPR.n.hi], hi);
 		xMOV(ptr32[&psxRegs.GPR.n.lo], lo);
 	}
 	else
 	{
-		xMOV(ptr32[&psxRegs.GPR.n.hi], g_psxConstRegs[_Rs_]);
+		xMOV(ptr32[&psxRegs.GPR.n.hi], g_psxConstRegs[MIPS_Rs]);
 		xMOV(ptr32[&psxRegs.GPR.n.lo], 0xFFFFFFFFu);
 	}
 }
 
 void rpsxDIVU_consts(int info)
 {
-	rpsxDIVsuper(info, 0, PROCESS_CONSTS);
+	rpsxDIVsuper(info, Signedness::Unsigned, ConstantSource::Left);
 }
 
 void rpsxDIVU_constt(int info)
 {
-	rpsxDIVsuper(info, 0, PROCESS_CONSTT);
+	rpsxDIVsuper(info, Signedness::Unsigned, ConstantSource::Right);
 }
 
 void rpsxDIVU_(int info)
 {
-	rpsxDIVsuper(info, 0);
+	rpsxDIVsuper(info, Signedness::Unsigned);
 }
 
 PSXRECOMPILE_CONSTCODE3_PENALTY(DIVU, 1, psxInstCycles_Div);
@@ -1028,10 +1185,10 @@ PSXRECOMPILE_CONSTCODE3_PENALTY(DIVU, 1, psxInstCycles_Div);
 static u8* rpsxGetConstantAddressOperand(bool store)
 {
 #if 0
-	if (!PSX_IS_CONST1(_Rs_))
+	if (!PSX_IS_CONST1(MIPS_Rs))
 		return nullptr;
 
-	const u32 addr = g_psxConstRegs[_Rs_];
+	const u32 addr = g_psxConstRegs[MIPS_Rs];
 	return store ? iopVirtMemW<u8>(addr) : const_cast<u8*>(iopVirtMemR<u8>(addr));
 #else
 	return nullptr;
@@ -1043,51 +1200,69 @@ static void rpsxCalcAddressOperand()
 	// if it's a const register, just flush it, since we'll need to do that
 	// when we call the load/store function anyway
 	int rs;
-	if (PSX_IS_CONST1(_Rs_))
-		rs = _allocX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	if (PSX_IS_CONST1(MIPS_Rs))
+	{
+		rs = _allocX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
+	}
 	else
-		rs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	{
+		rs = _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
+	}
 
 	_freeX86reg(arg1regd);
 
 	if (rs >= 0)
+	{
 		xMOV(arg1regd, xRegister32(rs));
+	}
 	else
-		xMOV(arg1regd, ptr32[&psxRegs.GPR.r[_Rs_]]);
+	{
+		xMOV(arg1regd, ptr32[&psxRegs.GPR.r[MIPS_Rs]]);
+	}
 
-	if (_Imm_)
-		xADD(arg1regd, _Imm_);
+	if (MIPS_Imm)
+	{
+		xADD(arg1regd, MIPS_Imm);
+	}
 }
 
 static void rpsxCalcStoreOperand()
 {
 	int rt;
-	if (PSX_IS_CONST1(_Rt_))
-		rt = _allocX86reg(X86TYPE_PSX, _Rt_, MODE_READ);
+	if (PSX_IS_CONST1(MIPS_Rt))
+	{
+		rt = _allocX86reg(X86TYPE_PSX, MIPS_Rt, MODE_READ);
+	}
 	else
-		rt = _checkX86reg(X86TYPE_PSX, _Rt_, MODE_READ);
+	{
+		rt = _checkX86reg(X86TYPE_PSX, MIPS_Rt, MODE_READ);
+	}
 
 	_freeX86reg(arg2regd);
 
 	if (rt >= 0)
+	{
 		xMOV(arg2regd, xRegister32(rt));
+	}
 	else
-		xMOV(arg2regd, ptr32[&psxRegs.GPR.r[_Rt_]]);
+	{
+		xMOV(arg2regd, ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
+	}
 }
 
 static void rpsxLoad(int size, bool sign)
 {
 	rpsxCalcAddressOperand();
 
-	if (_Rt_ != 0)
+	if (MIPS_Rt != 0)
 	{
-		PSX_DEL_CONST(_Rt_);
-		_deletePSXtoX86reg(_Rt_, DELETE_REG_FREE_NO_WRITEBACK);
+		PSX_DEL_CONST(MIPS_Rt);
+		_deletePSXtoX86reg(MIPS_Rt, DELETE_REG_FREE_NO_WRITEBACK);
 	}
 
 	_psxFlushCall(FLUSH_FULLVTLB);
 	xTEST(arg1regd, 0x10000000);
-	xForwardJZ8 is_ram_read;
+	xForwardJZ8 const is_ram_read;
 
 	switch (size)
 	{
@@ -1104,20 +1279,20 @@ static void rpsxLoad(int size, bool sign)
 			jNO_DEFAULT
 	}
 
-	if (_Rt_ == 0)
+	if (MIPS_Rt == 0)
 	{
 		// dummy read
 		is_ram_read.SetTarget();
 		return;
 	}
 
-	xForwardJump8 done;
+	xForwardJump8 const done;
 	is_ram_read.SetTarget();
 
 	// read from psM directly
-	xAND(arg1regd, Ps2MemSize::ExposedIopRam - 1);
+	xAND(arg1regd, static_cast<int>(Ps2MemSize::ExposedIopRam - 1));
 
-	auto addr = xComplexAddress(rax, iopMem->Main, arg1reg);
+	auto const addr = xComplexAddress(rax, iopMem->Main, arg1reg);
 	switch (size)
 	{
 		case 8:
@@ -1135,7 +1310,7 @@ static void rpsxLoad(int size, bool sign)
 
 	done.SetTarget();
 
-	const int rt = rpsxAllocRegIfUsed(_Rt_, MODE_WRITE);
+	const int rt = rpsxAllocRegIfUsed(MIPS_Rt, MODE_WRITE);
 	const xRegister32 dreg((rt < 0) ? eax.GetId() : rt);
 
 	// sign/zero extend as needed
@@ -1155,7 +1330,9 @@ static void rpsxLoad(int size, bool sign)
 
 	// if not caching, write back
 	if (rt < 0)
-		xMOV(ptr32[&psxRegs.GPR.r[_Rt_]], eax);
+	{
+		xMOV(ptr32[&psxRegs.GPR.r[MIPS_Rt]], eax);
+	}
 }
 
 
@@ -1207,10 +1384,10 @@ static void rpsxSH()
 
 static void rpsxSW()
 {
-	u8* ptr = rpsxGetConstantAddressOperand(true);
+	u8 const* ptr = rpsxGetConstantAddressOperand(true);
 	if (ptr)
 	{
-		const int rt = _allocX86reg(X86TYPE_PSX, _Rt_, MODE_READ);
+		const int rt = _allocX86reg(X86TYPE_PSX, MIPS_Rt, MODE_READ);
 		xMOV(ptr32[ptr], xRegister32(rt));
 		return;
 	}
@@ -1224,19 +1401,21 @@ static void rpsxSW()
 //// SLL
 static void rpsxSLL_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rt_] << _Sa_;
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rt] << MIPS_Sa;
 }
 
 static void rpsxSLLs_(int info, int sa)
 {
 	rpsxMoveTtoD(info);
 	if (sa != 0)
+	{
 		xSHL(xRegister32(EEREC_D), sa);
+	}
 }
 
 static void rpsxSLL_(int info)
 {
-	rpsxSLLs_(info, _Sa_);
+	rpsxSLLs_(info, MIPS_Sa);
 }
 
 PSXRECOMPILE_CONSTCODE2(SLL, XMMINFO_WRITED | XMMINFO_READS);
@@ -1244,39 +1423,44 @@ PSXRECOMPILE_CONSTCODE2(SLL, XMMINFO_WRITED | XMMINFO_READS);
 //// SRL
 static void rpsxSRL_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rt_] >> _Sa_;
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rt] >> MIPS_Sa;
 }
 
 static void rpsxSRLs_(int info, int sa)
 {
 	rpsxMoveTtoD(info);
 	if (sa != 0)
+	{
 		xSHR(xRegister32(EEREC_D), sa);
+	}
 }
 
 static void rpsxSRL_(int info)
 {
-	rpsxSRLs_(info, _Sa_);
+	rpsxSRLs_(info, MIPS_Sa);
 }
 
 PSXRECOMPILE_CONSTCODE2(SRL, XMMINFO_WRITED | XMMINFO_READS);
 
+// C++20 signed right shift rounds toward negative infinity, as guest SRA requires.
 //// SRA
 static void rpsxSRA_const()
 {
-	g_psxConstRegs[_Rd_] = *(int*)&g_psxConstRegs[_Rt_] >> _Sa_;
+	g_psxConstRegs[MIPS_Rd] = std::bit_cast<s32>(g_psxConstRegs[MIPS_Rt]) >> MIPS_Sa;
 }
 
 static void rpsxSRAs_(int info, int sa)
 {
 	rpsxMoveTtoD(info);
 	if (sa != 0)
+	{
 		xSAR(xRegister32(EEREC_D), sa);
+	}
 }
 
 static void rpsxSRA_(int info)
 {
-	rpsxSRAs_(info, _Sa_);
+	rpsxSRAs_(info, MIPS_Sa);
 }
 
 PSXRECOMPILE_CONSTCODE2(SRA, XMMINFO_WRITED | XMMINFO_READS);
@@ -1284,15 +1468,15 @@ PSXRECOMPILE_CONSTCODE2(SRA, XMMINFO_WRITED | XMMINFO_READS);
 //// SLLV
 static void rpsxShiftV_constt(int info, const xImpl_Group2& shift)
 {
-	pxAssert(_Rs_ != 0);
+	pxAssert(MIPS_Rs != 0);
 	rpsxMoveSToECX(info);
-	xMOV(xRegister32(EEREC_D), g_psxConstRegs[_Rt_]);
+	xMOV(xRegister32(EEREC_D), g_psxConstRegs[MIPS_Rt]);
 	shift(xRegister32(EEREC_D), cl);
 }
 
 static void rpsxShiftV(int info, const xImpl_Group2& shift)
 {
-	pxAssert(_Rs_ != 0);
+	pxAssert(MIPS_Rs != 0);
 
 	rpsxMoveSToECX(info);
 	rpsxMoveTtoD(info);
@@ -1301,12 +1485,12 @@ static void rpsxShiftV(int info, const xImpl_Group2& shift)
 
 static void rpsxSLLV_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rt_] << (g_psxConstRegs[_Rs_] & 0x1f);
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rt] << (g_psxConstRegs[MIPS_Rs] & 0x1fu);
 }
 
 static void rpsxSLLV_consts(int info)
 {
-	rpsxSLLs_(info, g_psxConstRegs[_Rs_] & 0x1f);
+	rpsxSLLs_(info, static_cast<int>(g_psxConstRegs[MIPS_Rs] & 0x1fu));
 }
 
 static void rpsxSLLV_constt(int info)
@@ -1324,12 +1508,12 @@ PSXRECOMPILE_CONSTCODE0(SLLV, XMMINFO_WRITED | XMMINFO_READS);
 //// SRLV
 static void rpsxSRLV_const()
 {
-	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rt_] >> (g_psxConstRegs[_Rs_] & 0x1f);
+	g_psxConstRegs[MIPS_Rd] = g_psxConstRegs[MIPS_Rt] >> (g_psxConstRegs[MIPS_Rs] & 0x1fu);
 }
 
 static void rpsxSRLV_consts(int info)
 {
-	rpsxSRLs_(info, g_psxConstRegs[_Rs_] & 0x1f);
+	rpsxSRLs_(info, static_cast<int>(g_psxConstRegs[MIPS_Rs] & 0x1fu));
 }
 
 static void rpsxSRLV_constt(int info)
@@ -1344,15 +1528,16 @@ static void rpsxSRLV_(int info)
 
 PSXRECOMPILE_CONSTCODE0(SRLV, XMMINFO_WRITED | XMMINFO_READS);
 
+// C++20 signed right shift rounds toward negative infinity, as guest SRA requires.
 //// SRAV
 static void rpsxSRAV_const()
 {
-	g_psxConstRegs[_Rd_] = *(int*)&g_psxConstRegs[_Rt_] >> (g_psxConstRegs[_Rs_] & 0x1f);
+	g_psxConstRegs[MIPS_Rd] = std::bit_cast<s32>(g_psxConstRegs[MIPS_Rt]) >> (g_psxConstRegs[MIPS_Rs] & 0x1fu);
 }
 
 static void rpsxSRAV_consts(int info)
 {
-	rpsxSRAs_(info, g_psxConstRegs[_Rs_] & 0x1f);
+	rpsxSRAs_(info, static_cast<int>(g_psxConstRegs[MIPS_Rs] & 0x1fu));
 }
 
 static void rpsxSRAV_constt(int info)
@@ -1372,43 +1557,47 @@ extern void rpsxBREAK();
 
 static void rpsxMFHI()
 {
-	if (!_Rd_)
+	if (!MIPS_Rd)
+	{
 		return;
+	}
 
-	rpsxCopyReg(_Rd_, PSX_HI);
+	rpsxCopyReg(MIPS_Rd, PSX_HI);
 }
 
 static void rpsxMTHI()
 {
-	rpsxCopyReg(PSX_HI, _Rs_);
+	rpsxCopyReg(PSX_HI, MIPS_Rs);
 }
 
 static void rpsxMFLO()
 {
-	if (!_Rd_)
+	if (!MIPS_Rd)
+	{
 		return;
+	}
 
-	rpsxCopyReg(_Rd_, PSX_LO);
+	rpsxCopyReg(MIPS_Rd, PSX_LO);
 }
 
 static void rpsxMTLO()
 {
-	rpsxCopyReg(PSX_LO, _Rs_);
+	rpsxCopyReg(PSX_LO, MIPS_Rs);
 }
 
 static void rpsxJ()
 {
 	// j target
-	u32 newpc = _InstrucTarget_ * 4 + (psxpc & 0xf0000000);
+	u32 const newpc = MIPS_InstrucTarget * 4 + (psxpc & 0xf0000000);
 	psxRecompileNextInstruction(true, false);
 	psxSetBranchImm(newpc);
 }
 
 static void rpsxJAL()
 {
-	u32 newpc = (_InstrucTarget_ << 2) + (psxpc & 0xf0000000);
+	u32 const newpc = (MIPS_InstrucTarget << 2u) + (psxpc & 0xf0000000);
 	_psxDeleteReg(31, DELETE_REG_FREE_NO_WRITEBACK);
-	PSX_SET_CONST(31);
+	PSX_SET_CONST(31u);
 	g_psxConstRegs[31] = psxpc + 4;
 
 	psxRecompileNextInstruction(true, false);
@@ -1417,7 +1606,7 @@ static void rpsxJAL()
 
 static void rpsxJR()
 {
-	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
+	const bool swap = psxTrySwapDelaySlot(MIPS_Rs, 0, 0);
 
 	if (!swap)
 	{
@@ -1438,14 +1627,14 @@ static void rpsxJR()
 	}
 	else
 	{
-		if (PSX_IS_DIRTY_CONST(_Rs_) || _hasX86reg(X86TYPE_PSX, _Rs_, 0))
+		if (PSX_IS_DIRTY_CONST(MIPS_Rs) || _hasX86reg(X86TYPE_PSX, MIPS_Rs, 0))
 		{
-			const int x86reg = _allocX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+			const int x86reg = _allocX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 			xMOV(eax, xRegister32(x86reg));
 		}
 		else
 		{
-			_psxMoveGPRtoR(eax, _Rs_);
+			_psxMoveGPRtoR(eax, MIPS_Rs);
 		}
 	}
 
@@ -1455,7 +1644,7 @@ static void rpsxJR()
 static void rpsxJALR()
 {
 	const u32 newpc = psxpc + 4;
-	const bool swap = (_Rd_ == _Rs_) ? false : psxTrySwapDelaySlot(_Rs_, 0, _Rd_);
+	const bool swap = (MIPS_Rd == MIPS_Rs) ? false : psxTrySwapDelaySlot(MIPS_Rs, 0, MIPS_Rd);
 
 	// jalr Rs
 	int wbreg = -1;
@@ -1465,11 +1654,11 @@ static void rpsxJALR()
 		_psxMoveGPRtoR(xRegister32(wbreg), _Rs_);
 	}
 
-	if (_Rd_)
+	if (MIPS_Rd)
 	{
-		_psxDeleteReg(_Rd_, DELETE_REG_FREE_NO_WRITEBACK);
-		PSX_SET_CONST(_Rd_);
-		g_psxConstRegs[_Rd_] = newpc;
+		_psxDeleteReg(MIPS_Rd, DELETE_REG_FREE_NO_WRITEBACK);
+		PSX_SET_CONST(MIPS_Rd);
+		g_psxConstRegs[MIPS_Rd] = newpc;
 	}
 
 	if (!swap)
@@ -1488,14 +1677,14 @@ static void rpsxJALR()
 	}
 	else
 	{
-		if (PSX_IS_DIRTY_CONST(_Rs_) || _hasX86reg(X86TYPE_PSX, _Rs_, 0))
+		if (PSX_IS_DIRTY_CONST(MIPS_Rs) || _hasX86reg(X86TYPE_PSX, MIPS_Rs, 0))
 		{
-			const int x86reg = _allocX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+			const int x86reg = _allocX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 			xMOV(eax, xRegister32(x86reg));
 		}
 		else
 		{
-			_psxMoveGPRtoR(eax, _Rs_);
+			_psxMoveGPRtoR(eax, MIPS_Rs);
 		}
 	}
 
@@ -1507,32 +1696,44 @@ static u32* s_pbranchjmp;
 
 static void rpsxSetBranchEQ(int process)
 {
-	if (process & PROCESS_CONSTS)
+	if (static_cast<u32>(process) & static_cast<u32>(PROCESS_CONSTS))
 	{
-		const int regt = _checkX86reg(X86TYPE_PSX, _Rt_, MODE_READ);
+		const int regt = _checkX86reg(X86TYPE_PSX, MIPS_Rt, MODE_READ);
 		if (regt >= 0)
-			xCMP(xRegister32(regt), g_psxConstRegs[_Rs_]);
+		{
+			xCMP(xRegister32(regt), std::bit_cast<s32>(g_psxConstRegs[MIPS_Rs]));
+		}
 		else
-			xCMP(ptr32[&psxRegs.GPR.r[_Rt_]], g_psxConstRegs[_Rs_]);
+		{
+			xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rt]], std::bit_cast<s32>(g_psxConstRegs[MIPS_Rs]));
+		}
 	}
-	else if (process & PROCESS_CONSTT)
+	else if (static_cast<u32>(process) & static_cast<u32>(PROCESS_CONSTT))
 	{
-		const int regs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+		const int regs = _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 		if (regs >= 0)
-			xCMP(xRegister32(regs), g_psxConstRegs[_Rt_]);
+		{
+			xCMP(xRegister32(regs), std::bit_cast<s32>(g_psxConstRegs[MIPS_Rt]));
+		}
 		else
-			xCMP(ptr32[&psxRegs.GPR.r[_Rs_]], g_psxConstRegs[_Rt_]);
+		{
+			xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rs]], std::bit_cast<s32>(g_psxConstRegs[MIPS_Rt]));
+		}
 	}
 	else
 	{
 		// force S into register, since we need to load it, may as well cache.
-		const int regs = _allocX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
-		const int regt = _checkX86reg(X86TYPE_PSX, _Rt_, MODE_READ);
+		const int regs = _allocX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
+		const int regt = _checkX86reg(X86TYPE_PSX, MIPS_Rt, MODE_READ);
 
 		if (regt >= 0)
+		{
 			xCMP(xRegister32(regs), xRegister32(regt));
+		}
 		else
-			xCMP(xRegister32(regs), ptr32[&psxRegs.GPR.r[_Rt_]]);
+		{
+			xCMP(xRegister32(regs), ptr32[&psxRegs.GPR.r[MIPS_Rt]]);
+		}
 	}
 
 	s_pbranchjmp = JNE32(0);
@@ -1542,10 +1743,14 @@ static void rpsxBEQ_const()
 {
 	u32 branchTo;
 
-	if (g_psxConstRegs[_Rs_] == g_psxConstRegs[_Rt_])
-		branchTo = ((s32)_Imm_ * 4) + psxpc;
+	if (g_psxConstRegs[MIPS_Rs] == g_psxConstRegs[MIPS_Rt])
+	{
+		branchTo = ((s32)MIPS_Imm * 4) + psxpc;
+	}
 	else
+	{
 		branchTo = psxpc + 4;
+	}
 
 	psxRecompileNextInstruction(true, false);
 	psxSetBranchImm(branchTo);
@@ -1553,16 +1758,16 @@ static void rpsxBEQ_const()
 
 static void rpsxBEQ_process(int process)
 {
-	u32 branchTo = ((s32)_Imm_ * 4) + psxpc;
+	u32 const branchTo = ((s32)MIPS_Imm * 4) + psxpc;
 
-	if (_Rs_ == _Rt_)
+	if (MIPS_Rs == MIPS_Rt)
 	{
 		psxRecompileNextInstruction(true, false);
 		psxSetBranchImm(branchTo);
 	}
 	else
 	{
-		const bool swap = psxTrySwapDelaySlot(_Rs_, _Rt_, 0);
+		const bool swap = psxTrySwapDelaySlot(MIPS_Rs, MIPS_Rt, 0);
 		_psxFlushAllDirty();
 		rpsxSetBranchEQ(process);
 
@@ -1591,14 +1796,22 @@ static void rpsxBEQ_process(int process)
 static void rpsxBEQ()
 {
 	// prefer using the host register over an immediate, it'll be smaller code.
-	if (PSX_IS_CONST2(_Rs_, _Rt_))
+	if (PSX_IS_CONST2(MIPS_Rs, MIPS_Rt))
+	{
 		rpsxBEQ_const();
-	else if (PSX_IS_CONST1(_Rs_) && _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ) < 0)
+	}
+	else if (PSX_IS_CONST1(MIPS_Rs) && _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ) < 0)
+	{
 		rpsxBEQ_process(PROCESS_CONSTS);
-	else if (PSX_IS_CONST1(_Rt_) && _checkX86reg(X86TYPE_PSX, _Rt_, MODE_READ) < 0)
+	}
+	else if (PSX_IS_CONST1(MIPS_Rt) && _checkX86reg(X86TYPE_PSX, MIPS_Rt, MODE_READ) < 0)
+	{
 		rpsxBEQ_process(PROCESS_CONSTT);
+	}
 	else
+	{
 		rpsxBEQ_process(0);
+	}
 }
 
 //// BNE
@@ -1606,10 +1819,14 @@ static void rpsxBNE_const()
 {
 	u32 branchTo;
 
-	if (g_psxConstRegs[_Rs_] != g_psxConstRegs[_Rt_])
-		branchTo = ((s32)_Imm_ * 4) + psxpc;
+	if (g_psxConstRegs[MIPS_Rs] != g_psxConstRegs[MIPS_Rt])
+	{
+		branchTo = ((s32)MIPS_Imm * 4) + psxpc;
+	}
 	else
+	{
 		branchTo = psxpc + 4;
+	}
 
 	psxRecompileNextInstruction(true, false);
 	psxSetBranchImm(branchTo);
@@ -1617,16 +1834,16 @@ static void rpsxBNE_const()
 
 static void rpsxBNE_process(int process)
 {
-	const u32 branchTo = ((s32)_Imm_ * 4) + psxpc;
+	const u32 branchTo = ((s32)MIPS_Imm * 4) + psxpc;
 
-	if (_Rs_ == _Rt_)
+	if (MIPS_Rs == MIPS_Rt)
 	{
 		psxRecompileNextInstruction(true, false);
 		psxSetBranchImm(psxpc);
 		return;
 	}
 
-	const bool swap = psxTrySwapDelaySlot(_Rs_, _Rt_, 0);
+	const bool swap = psxTrySwapDelaySlot(MIPS_Rs, MIPS_Rt, 0);
 	_psxFlushAllDirty();
 	rpsxSetBranchEQ(process);
 
@@ -1653,40 +1870,54 @@ static void rpsxBNE_process(int process)
 
 static void rpsxBNE()
 {
-	if (PSX_IS_CONST2(_Rs_, _Rt_))
+	if (PSX_IS_CONST2(MIPS_Rs, MIPS_Rt))
+	{
 		rpsxBNE_const();
-	else if (PSX_IS_CONST1(_Rs_) && _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ) < 0)
+	}
+	else if (PSX_IS_CONST1(MIPS_Rs) && _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ) < 0)
+	{
 		rpsxBNE_process(PROCESS_CONSTS);
-	else if (PSX_IS_CONST1(_Rt_) && _checkX86reg(X86TYPE_PSX, _Rt_, MODE_READ) < 0)
+	}
+	else if (PSX_IS_CONST1(MIPS_Rt) && _checkX86reg(X86TYPE_PSX, MIPS_Rt, MODE_READ) < 0)
+	{
 		rpsxBNE_process(PROCESS_CONSTT);
+	}
 	else
+	{
 		rpsxBNE_process(0);
+	}
 }
 
 //// BLTZ
 static void rpsxBLTZ()
 {
 	// Branch if Rs < 0
-	u32 branchTo = (s32)_Imm_ * 4 + psxpc;
+	u32 branchTo = (s32)MIPS_Imm * 4 + psxpc;
 
-	if (PSX_IS_CONST1(_Rs_))
+	if (PSX_IS_CONST1(MIPS_Rs))
 	{
-		if ((int)g_psxConstRegs[_Rs_] >= 0)
+		if ((int)g_psxConstRegs[MIPS_Rs] >= 0)
+		{
 			branchTo = psxpc + 4;
+		}
 
 		psxRecompileNextInstruction(true, false);
 		psxSetBranchImm(branchTo);
 		return;
 	}
 
-	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
+	const bool swap = psxTrySwapDelaySlot(MIPS_Rs, 0, 0);
 	_psxFlushAllDirty();
 
-	const int regs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	const int regs = _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 	if (regs >= 0)
+	{
 		xCMP(xRegister32(regs), 0);
+	}
 	else
-		xCMP(ptr32[&psxRegs.GPR.r[_Rs_]], 0);
+	{
+		xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rs]], 0);
+	}
 
 	u32* pjmp = JL32(0);
 
@@ -1714,26 +1945,32 @@ static void rpsxBLTZ()
 //// BGEZ
 static void rpsxBGEZ()
 {
-	u32 branchTo = ((s32)_Imm_ * 4) + psxpc;
+	u32 branchTo = ((s32)MIPS_Imm * 4) + psxpc;
 
-	if (PSX_IS_CONST1(_Rs_))
+	if (PSX_IS_CONST1(MIPS_Rs))
 	{
-		if ((int)g_psxConstRegs[_Rs_] < 0)
+		if ((int)g_psxConstRegs[MIPS_Rs] < 0)
+		{
 			branchTo = psxpc + 4;
+		}
 
 		psxRecompileNextInstruction(true, false);
 		psxSetBranchImm(branchTo);
 		return;
 	}
 
-	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
+	const bool swap = psxTrySwapDelaySlot(MIPS_Rs, 0, 0);
 	_psxFlushAllDirty();
 
-	const int regs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	const int regs = _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 	if (regs >= 0)
+	{
 		xCMP(xRegister32(regs), 0);
+	}
 	else
-		xCMP(ptr32[&psxRegs.GPR.r[_Rs_]], 0);
+	{
+		xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rs]], 0);
+	}
 
 	u32* pjmp = JGE32(0);
 
@@ -1762,31 +1999,37 @@ static void rpsxBGEZ()
 static void rpsxBLTZAL()
 {
 	// Branch if Rs < 0
-	u32 branchTo = (s32)_Imm_ * 4 + psxpc;
+	u32 branchTo = (s32)MIPS_Imm * 4 + psxpc;
 
 	_psxDeleteReg(31, DELETE_REG_FREE_NO_WRITEBACK);
 
-	PSX_SET_CONST(31);
+	PSX_SET_CONST(31u);
 	g_psxConstRegs[31] = psxpc + 4;
 
-	if (PSX_IS_CONST1(_Rs_))
+	if (PSX_IS_CONST1(MIPS_Rs))
 	{
-		if ((int)g_psxConstRegs[_Rs_] >= 0)
+		if ((int)g_psxConstRegs[MIPS_Rs] >= 0)
+		{
 			branchTo = psxpc + 4;
+		}
 
 		psxRecompileNextInstruction(true, false);
 		psxSetBranchImm(branchTo);
 		return;
 	}
 
-	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
+	const bool swap = psxTrySwapDelaySlot(MIPS_Rs, 0, 0);
 	_psxFlushAllDirty();
 
-	const int regs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	const int regs = _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 	if (regs >= 0)
+	{
 		xCMP(xRegister32(regs), 0);
+	}
 	else
-		xCMP(ptr32[&psxRegs.GPR.r[_Rs_]], 0);
+	{
+		xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rs]], 0);
+	}
 
 	u32* pjmp = JL32(0);
 
@@ -1814,31 +2057,37 @@ static void rpsxBLTZAL()
 //// BGEZAL
 static void rpsxBGEZAL()
 {
-	u32 branchTo = ((s32)_Imm_ * 4) + psxpc;
+	u32 branchTo = ((s32)MIPS_Imm * 4) + psxpc;
 
 	_psxDeleteReg(31, DELETE_REG_FREE_NO_WRITEBACK);
 
-	PSX_SET_CONST(31);
+	PSX_SET_CONST(31u);
 	g_psxConstRegs[31] = psxpc + 4;
 
-	if (PSX_IS_CONST1(_Rs_))
+	if (PSX_IS_CONST1(MIPS_Rs))
 	{
-		if ((int)g_psxConstRegs[_Rs_] < 0)
+		if ((int)g_psxConstRegs[MIPS_Rs] < 0)
+		{
 			branchTo = psxpc + 4;
+		}
 
 		psxRecompileNextInstruction(true, false);
 		psxSetBranchImm(branchTo);
 		return;
 	}
 
-	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
+	const bool swap = psxTrySwapDelaySlot(MIPS_Rs, 0, 0);
 	_psxFlushAllDirty();
 
-	const int regs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	const int regs = _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 	if (regs >= 0)
+	{
 		xCMP(xRegister32(regs), 0);
+	}
 	else
-		xCMP(ptr32[&psxRegs.GPR.r[_Rs_]], 0);
+	{
+		xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rs]], 0);
+	}
 
 	u32* pjmp = JGE32(0);
 
@@ -1867,26 +2116,32 @@ static void rpsxBGEZAL()
 static void rpsxBLEZ()
 {
 	// Branch if Rs <= 0
-	u32 branchTo = (s32)_Imm_ * 4 + psxpc;
+	u32 branchTo = (s32)MIPS_Imm * 4 + psxpc;
 
-	if (PSX_IS_CONST1(_Rs_))
+	if (PSX_IS_CONST1(MIPS_Rs))
 	{
-		if ((int)g_psxConstRegs[_Rs_] > 0)
+		if ((int)g_psxConstRegs[MIPS_Rs] > 0)
+		{
 			branchTo = psxpc + 4;
+		}
 
 		psxRecompileNextInstruction(true, false);
 		psxSetBranchImm(branchTo);
 		return;
 	}
 
-	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
+	const bool swap = psxTrySwapDelaySlot(MIPS_Rs, 0, 0);
 	_psxFlushAllDirty();
 
-	const int regs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	const int regs = _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 	if (regs >= 0)
+	{
 		xCMP(xRegister32(regs), 0);
+	}
 	else
-		xCMP(ptr32[&psxRegs.GPR.r[_Rs_]], 0);
+	{
+		xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rs]], 0);
+	}
 
 	u32* pjmp = JLE32(0);
 
@@ -1914,28 +2169,34 @@ static void rpsxBLEZ()
 static void rpsxBGTZ()
 {
 	// Branch if Rs > 0
-	u32 branchTo = (s32)_Imm_ * 4 + psxpc;
+	u32 branchTo = (s32)MIPS_Imm * 4 + psxpc;
 
 	_psxFlushAllDirty();
 
-	if (PSX_IS_CONST1(_Rs_))
+	if (PSX_IS_CONST1(MIPS_Rs))
 	{
-		if ((int)g_psxConstRegs[_Rs_] <= 0)
+		if ((int)g_psxConstRegs[MIPS_Rs] <= 0)
+		{
 			branchTo = psxpc + 4;
+		}
 
 		psxRecompileNextInstruction(true, false);
 		psxSetBranchImm(branchTo);
 		return;
 	}
 
-	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
+	const bool swap = psxTrySwapDelaySlot(MIPS_Rs, 0, 0);
 	_psxFlushAllDirty();
 
-	const int regs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	const int regs = _checkX86reg(X86TYPE_PSX, MIPS_Rs, MODE_READ);
 	if (regs >= 0)
+	{
 		xCMP(xRegister32(regs), 0);
+	}
 	else
-		xCMP(ptr32[&psxRegs.GPR.r[_Rs_]], 0);
+	{
+		xCMP(ptr32[&psxRegs.GPR.r[MIPS_Rs]], 0);
+	}
 
 	u32* pjmp = JG32(0);
 
@@ -1962,34 +2223,38 @@ static void rpsxBGTZ()
 static void rpsxMFC0()
 {
 	// Rt = Cop0->Rd
-	if (!_Rt_)
+	if (!MIPS_Rt)
+	{
 		return;
+	}
 
-	const int rt = _allocX86reg(X86TYPE_PSX, _Rt_, MODE_WRITE);
-	xMOV(xRegister32(rt), ptr32[&psxRegs.CP0.r[_Rd_]]);
+	const int rt = _allocX86reg(X86TYPE_PSX, MIPS_Rt, MODE_WRITE);
+	xMOV(xRegister32(rt), ptr32[&psxRegs.CP0.r[MIPS_Rd]]);
 }
 
 static void rpsxCFC0()
 {
 	// Rt = Cop0->Rd
-	if (!_Rt_)
+	if (!MIPS_Rt)
+	{
 		return;
+	}
 
-	const int rt = _allocX86reg(X86TYPE_PSX, _Rt_, MODE_WRITE);
-	xMOV(xRegister32(rt), ptr32[&psxRegs.CP0.r[_Rd_]]);
+	const int rt = _allocX86reg(X86TYPE_PSX, MIPS_Rt, MODE_WRITE);
+	xMOV(xRegister32(rt), ptr32[&psxRegs.CP0.r[MIPS_Rd]]);
 }
 
 static void rpsxMTC0()
 {
 	// Cop0->Rd = Rt
-	if (PSX_IS_CONST1(_Rt_))
+	if (PSX_IS_CONST1(MIPS_Rt))
 	{
-		xMOV(ptr32[&psxRegs.CP0.r[_Rd_]], g_psxConstRegs[_Rt_]);
+		xMOV(ptr32[&psxRegs.CP0.r[MIPS_Rd]], g_psxConstRegs[MIPS_Rt]);
 	}
 	else
 	{
-		const int rt = _allocX86reg(X86TYPE_PSX, _Rt_, MODE_READ);
-		xMOV(ptr32[&psxRegs.CP0.r[_Rd_]], xRegister32(rt));
+		const int rt = _allocX86reg(X86TYPE_PSX, MIPS_Rt, MODE_READ);
+		xMOV(ptr32[&psxRegs.CP0.r[MIPS_Rd]], xRegister32(rt));
 	}
 }
 
@@ -2003,7 +2268,7 @@ static void rpsxRFE()
 {
 	xMOV(eax, ptr32[&psxRegs.CP0.n.Status]);
 	xMOV(ecx, eax);
-	xAND(eax, 0xfffffff0);
+	xAND(eax, -16);
 	xAND(ecx, 0x3c);
 	xSHR(ecx, 2);
 	xOR(eax, ecx);
@@ -2012,7 +2277,7 @@ static void rpsxRFE()
 	// Test the IOP's INTC status, so that any pending ints get raised.
 
 	_psxFlushCall(0);
-	xFastCall((void*)(uptr)&iopTestIntc);
+	xFastCall(reinterpret_cast<void*>(&iopTestIntc));
 }
 
 //// COP2
@@ -2056,11 +2321,11 @@ extern void (*rpsxCP0[32])();
 extern void (*rpsxCP2[64])();
 extern void (*rpsxCP2BSC[32])();
 
-static void rpsxSPECIAL() { rpsxSPC[_Funct_](); }
-static void rpsxREGIMM() { rpsxREG[_Rt_](); }
-static void rpsxCOP0() { rpsxCP0[_Rs_](); }
-static void rpsxCOP2() { rpsxCP2[_Funct_](); }
-static void rpsxBASIC() { rpsxCP2BSC[_Rs_](); }
+static void rpsxSPECIAL() { rpsxSPC[MIPS_Funct](); }
+static void rpsxREGIMM() { rpsxREG[MIPS_Rt](); }
+static void rpsxCOP0() { rpsxCP0[MIPS_Rs](); }
+static void rpsxCOP2() { rpsxCP2[MIPS_Funct](); }
+static void rpsxBASIC() { rpsxCP2BSC[MIPS_Rs](); }
 
 static void rpsxNULL()
 {
@@ -2128,19 +2393,19 @@ void (*rpsxCP2BSC[32])() = {
 ////////////////////////////////////////////////
 #define rpsxpropSetRead(reg) \
 	{ \
-		if (!(pinst->regs[reg] & EEINST_USED)) \
-			pinst->regs[reg] |= EEINST_LASTUSE; \
-		prev->regs[reg] |= EEINST_LIVE | EEINST_USED; \
-		pinst->regs[reg] |= EEINST_USED; \
+		if (!(pinst->regs[reg] & static_cast<u32>(EEINST_USED))) \
+			pinst->regs[reg] |= static_cast<u32>(EEINST_LASTUSE); \
+		prev->regs[reg] |= static_cast<u32>(EEINST_LIVE) | static_cast<u32>(EEINST_USED); \
+		pinst->regs[reg] |= static_cast<u32>(EEINST_USED); \
 		_recFillRegister(*pinst, XMMTYPE_GPRREG, reg, 0); \
 	}
 
 #define rpsxpropSetWrite(reg) \
 	{ \
-		prev->regs[reg] &= ~(EEINST_LIVE | EEINST_USED); \
-		if (!(pinst->regs[reg] & EEINST_USED)) \
-			pinst->regs[reg] |= EEINST_LASTUSE; \
-		pinst->regs[reg] |= EEINST_USED; \
+		prev->regs[reg] &= ~(static_cast<u32>(EEINST_LIVE) | static_cast<u32>(EEINST_USED)); \
+		if (!(pinst->regs[reg] & static_cast<u32>(EEINST_USED))) \
+			pinst->regs[reg] |= static_cast<u32>(EEINST_LASTUSE); \
+		pinst->regs[reg] |= static_cast<u32>(EEINST_USED); \
 		_recFillRegister(*pinst, XMMTYPE_GPRREG, reg, 1); \
 	}
 
@@ -2160,7 +2425,7 @@ void rpsxpropCP2(EEINST* prev, EEINST* pinst);
 //NULL   , NULL  , NULL, NULL , NULL, NULL, NULL, NULL
 void rpsxpropBSC(EEINST* prev, EEINST* pinst)
 {
-	switch (psxRegs.code >> 26)
+	switch (psxRegs.code >> 26u)
 	{
 		case 0:
 			rpsxpropSPECIAL(prev, pinst);
@@ -2175,17 +2440,17 @@ void rpsxpropBSC(EEINST* prev, EEINST* pinst)
 			break;
 		case 4: // beq
 		case 5: // bne
-			rpsxpropSetRead(_Rs_);
-			rpsxpropSetRead(_Rt_);
+			rpsxpropSetRead(MIPS_Rs);
+			rpsxpropSetRead(MIPS_Rt);
 			break;
 
 		case 6: // blez
 		case 7: // bgtz
-			rpsxpropSetRead(_Rs_);
+			rpsxpropSetRead(MIPS_Rs);
 			break;
 
 		case 15: // lui
-			rpsxpropSetWrite(_Rt_);
+			rpsxpropSetWrite(MIPS_Rt);
 			break;
 
 		case 16:
@@ -2201,8 +2466,8 @@ void rpsxpropBSC(EEINST* prev, EEINST* pinst)
 		case 42:
 		case 43:
 		case 46:
-			rpsxpropSetRead(_Rt_);
-			rpsxpropSetRead(_Rs_);
+			rpsxpropSetRead(MIPS_Rt);
+			rpsxpropSetRead(MIPS_Rs);
 			break;
 
 		case 50: // LWC2
@@ -2211,8 +2476,8 @@ void rpsxpropBSC(EEINST* prev, EEINST* pinst)
 			break;
 
 		default:
-			rpsxpropSetWrite(_Rt_);
-			rpsxpropSetRead(_Rs_);
+			rpsxpropSetWrite(MIPS_Rt);
+			rpsxpropSetRead(MIPS_Rs);
 			break;
 	}
 }
@@ -2227,21 +2492,21 @@ void rpsxpropBSC(EEINST* prev, EEINST* pinst)
 //NULL, NULL, NULL, NULL, NULL   , NULL , NULL, NULL,
 void rpsxpropSPECIAL(EEINST* prev, EEINST* pinst)
 {
-	switch (_Funct_)
+	switch (MIPS_Funct)
 	{
 		case 0: // SLL
 		case 2: // SRL
 		case 3: // SRA
-			rpsxpropSetWrite(_Rd_);
-			rpsxpropSetRead(_Rt_);
+			rpsxpropSetWrite(MIPS_Rd);
+			rpsxpropSetRead(MIPS_Rt);
 			break;
 
 		case 8: // JR
-			rpsxpropSetRead(_Rs_);
+			rpsxpropSetRead(MIPS_Rs);
 			break;
 		case 9: // JALR
-			rpsxpropSetWrite(_Rd_);
-			rpsxpropSetRead(_Rs_);
+			rpsxpropSetWrite(MIPS_Rd);
+			rpsxpropSetRead(MIPS_Rs);
 			break;
 
 		case 12: // syscall
@@ -2253,20 +2518,20 @@ void rpsxpropSPECIAL(EEINST* prev, EEINST* pinst)
 			break;
 
 		case 16: // mfhi
-			rpsxpropSetWrite(_Rd_);
+			rpsxpropSetWrite(MIPS_Rd);
 			rpsxpropSetRead(PSX_HI);
 			break;
 		case 17: // mthi
 			rpsxpropSetWrite(PSX_HI);
-			rpsxpropSetRead(_Rs_);
+			rpsxpropSetRead(MIPS_Rs);
 			break;
 		case 18: // mflo
-			rpsxpropSetWrite(_Rd_);
+			rpsxpropSetWrite(MIPS_Rd);
 			rpsxpropSetRead(PSX_LO);
 			break;
 		case 19: // mtlo
 			rpsxpropSetWrite(PSX_LO);
-			rpsxpropSetRead(_Rs_);
+			rpsxpropSetRead(MIPS_Rs);
 			break;
 
 		case 24: // mult
@@ -2275,25 +2540,29 @@ void rpsxpropSPECIAL(EEINST* prev, EEINST* pinst)
 		case 27: // divu
 			rpsxpropSetWrite(PSX_LO);
 			rpsxpropSetWrite(PSX_HI);
-			rpsxpropSetRead(_Rs_);
-			rpsxpropSetRead(_Rt_);
+			rpsxpropSetRead(MIPS_Rs);
+			rpsxpropSetRead(MIPS_Rt);
 			break;
 
 		case 32: // add
 		case 33: // addu
 		case 34: // sub
 		case 35: // subu
-			rpsxpropSetWrite(_Rd_);
-			if (_Rs_)
-				rpsxpropSetRead(_Rs_);
-			if (_Rt_)
-				rpsxpropSetRead(_Rt_);
+			rpsxpropSetWrite(MIPS_Rd);
+			if (MIPS_Rs)
+			{
+				rpsxpropSetRead(MIPS_Rs);
+			}
+			if (MIPS_Rt)
+			{
+				rpsxpropSetRead(MIPS_Rt);
+			}
 			break;
 
 		default:
-			rpsxpropSetWrite(_Rd_);
-			rpsxpropSetRead(_Rs_);
-			rpsxpropSetRead(_Rt_);
+			rpsxpropSetWrite(MIPS_Rd);
+			rpsxpropSetRead(MIPS_Rs);
+			rpsxpropSetRead(MIPS_Rt);
 			break;
 	}
 }
@@ -2304,17 +2573,14 @@ void rpsxpropSPECIAL(EEINST* prev, EEINST* pinst)
 //NULL  , NULL  , NULL, NULL, NULL, NULL, NULL, NULL
 void rpsxpropREGIMM(EEINST* prev, EEINST* pinst)
 {
-	switch (_Rt_)
+	switch (MIPS_Rt)
 	{
 		case 0: // bltz
 		case 1: // bgez
-			rpsxpropSetRead(_Rs_);
-			break;
-
 		case 16: // bltzal
 		case 17: // bgezal
 			// do not write 31
-			rpsxpropSetRead(_Rs_);
+			rpsxpropSetRead(MIPS_Rs);
 			break;
 
 			jNO_DEFAULT
@@ -2327,16 +2593,16 @@ void rpsxpropREGIMM(EEINST* prev, EEINST* pinst)
 //NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
 void rpsxpropCP0(EEINST* prev, EEINST* pinst)
 {
-	switch (_Rs_)
+	switch (MIPS_Rs)
 	{
 		case 0: // mfc0
 		case 2: // cfc0
-			rpsxpropSetWrite(_Rt_);
+			rpsxpropSetWrite(MIPS_Rt);
 			break;
 
 		case 4: // mtc0
 		case 6: // ctc0
-			rpsxpropSetRead(_Rt_);
+			rpsxpropSetRead(MIPS_Rt);
 			break;
 		case 16: // rfe
 			break;
@@ -2353,16 +2619,16 @@ void rpsxpropCP0(EEINST* prev, EEINST* pinst)
 // psxNULL, psxNULL, psxNULL, psxNULL, psxNULL, psxNULL, psxNULL, psxNULL,
 void rpsxpropCP2_basic(EEINST* prev, EEINST* pinst)
 {
-	switch (_Rs_)
+	switch (MIPS_Rs)
 	{
 		case 0: // mfc2
 		case 2: // cfc2
-			rpsxpropSetWrite(_Rt_);
+			rpsxpropSetWrite(MIPS_Rt);
 			break;
 
 		case 4: // mtc2
 		case 6: // ctc2
-			rpsxpropSetRead(_Rt_);
+			rpsxpropSetRead(MIPS_Rt);
 			break;
 
 		default:
@@ -2383,7 +2649,7 @@ void rpsxpropCP2_basic(EEINST* prev, EEINST* pinst)
 // psxNULL , psxNULL , psxNULL , psxNULL, psxNULL, gteGPF  , gteGPL  , gteNCCT, // 38
 void rpsxpropCP2(EEINST* prev, EEINST* pinst)
 {
-	switch (_Funct_)
+	switch (MIPS_Funct)
 	{
 		case 0: // Basic opcode
 			rpsxpropCP2_basic(prev, pinst);

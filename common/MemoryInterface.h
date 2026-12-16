@@ -34,14 +34,20 @@ public:
 	template <MemoryAccessType Value>
 	Value Read(u32 address, bool* valid = nullptr);
 
-	enum ReadStringFlags
+	enum ReadStringFlags : u8
 	{
 		NO_FLAGS = 0,
-		ALLOW_LONG_STRINGS = 1 << 0,
-		ALLOW_NON_PRINTABLE_CHARACTERS = 1 << 1
+		ALLOW_LONG_STRINGS = 1u << 0u,
+		ALLOW_NON_PRINTABLE_CHARACTERS = 1u << 1u
 	};
 
-	std::optional<std::string> ReadString(u32 address, u32 max_size = 256, ReadStringFlags flags = NO_FLAGS);
+	struct ReadStringOptions
+	{
+		u32 max_size;
+		ReadStringFlags flags;
+	};
+
+	[[nodiscard]] std::optional<std::string> ReadString(u32 address, ReadStringOptions options = ReadStringOptions{256, NO_FLAGS});
 
 	virtual bool Write8(u32 address, u8 value) = 0;
 	virtual bool Write16(u32 address, u16 value) = 0;
@@ -53,14 +59,14 @@ public:
 	template <MemoryAccessType Value>
 	bool Write(u32 address, Value value);
 
-	bool WriteString(u32 address, std::string_view string);
+	[[nodiscard]] bool WriteString(u32 address, std::string_view string);
 
 	bool IdempotentWrite8(u32 address, u8 value);
 	bool IdempotentWrite16(u32 address, u16 value);
 	bool IdempotentWrite32(u32 address, u32 value);
 	bool IdempotentWrite64(u32 address, u64 value);
 	bool IdempotentWrite128(u32 address, u128 value);
-	bool IdempotentWriteBytes(u32 address, void* src, u32 size);
+	bool IdempotentWriteBytes(u32 address, const void* src, u32 size);
 
 	template <MemoryAccessType Value>
 	bool IdempotentWrite(u32 address, Value value);

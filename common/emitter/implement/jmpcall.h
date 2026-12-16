@@ -57,19 +57,19 @@ namespace x86Emitter
 		void operator()(const void* f, u32 a1, const xRegisterLong& a2) const;
 
 		template <typename T>
-		__fi void operator()(T* func, u32 a1, const xRegisterLong& a2 = xEmptyReg) const
+		PCSX2_FORCE_INLINE void operator()(T* func, u32 a1, const xRegisterLong& a2 = xEmptyReg) const
 		{
 			(*this)((const void*)func, a1, a2);
 		}
 
 		template <typename T>
-		__fi void operator()(T* func, const xIndirect32& a1) const
+		PCSX2_FORCE_INLINE void operator()(T* func, const xIndirect32& a1) const
 		{
 			(*this)((const void*)func, a1);
 		}
 
 		template <typename T>
-		__fi void operator()(T* func, u32 a1, u32 a2) const
+		PCSX2_FORCE_INLINE void operator()(T* func, u32 a1, u32 a2) const
 		{
 			(*this)((const void*)func, a1, a2);
 		}

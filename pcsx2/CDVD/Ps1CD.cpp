@@ -9,7 +9,12 @@
 #include "IopHw.h"
 #include "IopDma.h"
 
+#include "common/Error.h"
 #include "common/Threading.h"
+
+#include <algorithm>
+#include <cstring>
+#include <span>
 
 //THIS ALL IS FOR THE CDROM REGISTERS HANDLING
 
@@ -81,29 +86,29 @@ u8 Test23[] = {0x43, 0x58, 0x44, 0x32, 0x39, 0x34, 0x30, 0x51};
 #define DiskError 5
 
 /* Modes flags */
-#define MODE_INIT (0 << 0)      // Init sets mode 00h or not all bits cleared
-#define MODE_SPEED (1 << 7)     // 0x80
-#define MODE_STRSND (1 << 6)    // 0x40 ADPCM on/off
+#define MODE_INIT (0 << 0) // Init sets mode 00h or not all bits cleared
+#define MODE_SPEED (1 << 7) // 0x80
+#define MODE_STRSND (1 << 6) // 0x40 ADPCM on/off
 #define MODE_SIZE_2340 (1 << 5) // 0x20
 #define MODE_SIZE_2328 (1 << 4) // 0x10
 #define MODE_SIZE_2048 (0 << 4) // 0x00
-#define MODE_SF (1 << 3)        // 0x08 channel on/off
-#define MODE_REPORT (1 << 2)    // 0x04
+#define MODE_SF (1 << 3) // 0x08 channel on/off
+#define MODE_REPORT (1 << 2) // 0x04
 #define MODE_AUTOPAUSE (1 << 1) // 0x02
-#define MODE_CDDA (1 << 0)      // 0x01
+#define MODE_CDDA (1 << 0) // 0x01
 
 /* Status flags, to go on cdr.StatP */
-#define STATUS_PLAY (1 << 7)      // 0x80
-#define STATUS_SEEK (1 << 6)      // 0x40
-#define STATUS_READ (1 << 5)      // 0x20
+#define STATUS_PLAY (1 << 7) // 0x80
+#define STATUS_SEEK (1 << 6) // 0x40
+#define STATUS_READ (1 << 5) // 0x20
 #define STATUS_SHELLOPEN (1 << 4) // 0x10
-#define STATUS_IDERROR (1 << 3)  // 0x08
-#define STATUS_SEEKERROR (1 << 2)  // 0x04
-#define STATUS_ROTATING (1 << 1)  // 0x02
-#define STATUS_ERROR (1 << 0)     // 0x01
+#define STATUS_IDERROR (1 << 3) // 0x08
+#define STATUS_SEEKERROR (1 << 2) // 0x04
+#define STATUS_ROTATING (1 << 1) // 0x02
+#define STATUS_ERROR (1 << 0) // 0x01
 
 /* Errors */
-#define ERROR_NOTREADY (1 << 7)   // 0x80
+#define ERROR_NOTREADY (1 << 7) // 0x80
 #define ERROR_INVALIDCMD (1 << 6) // 0x40
 #define ERROR_INVALIDARG (1 << 5) // 0x20
 
@@ -116,32 +121,33 @@ u32 cdReadTime; // = ((PSXCLK / 75) / BIAS);
 #define CDREAD_INT(eCycle) PSX_INT(IopEvt_CdromRead, eCycle)
 
 const uint shortSectorSeekReadDelay = 1000; // delay for reads/seeks that may or may not have a seek action preceeding it
-uint sectorSeekReadDelay = 0x800;           // for calculated seek delays
+uint sectorSeekReadDelay = 0x800; // for calculated seek delays
 
 static void AddIrqQueue(u8 irq, u32 ecycle);
 
 #if 0
 // Unused
-static __fi int GetCDSpeed()
+static PCSX2_FORCE_INLINE int GetCDSpeed()
 {
 	return 1 + ((cdr.Mode >> 7) & 0x1);
 }
 #endif
 
-static __fi void StartReading(u32 type)
+static PCSX2_FORCE_INLINE void StartReading(u32 type)
 {
 	cdr.Reading = type;
 	// Read's retry. If there's a status error clear and try, try again
 	cdr.StatP &= ~STATUS_ERROR;
 	cdr.FirstSector = 1;
+	cdr.TransferOffset = 0;
+	cdr.TransferIsRaw = 0;
 	cdr.Readed = 0xff;
-	cdr.TransferRemaining = 0;
 	//DevCon.Warning("ReadN/ReadS delay: %d", sectorSeekReadDelay);
 	AddIrqQueue(READ_ACK, sectorSeekReadDelay);
 	sectorSeekReadDelay = shortSectorSeekReadDelay;
 }
 
-static __fi void StopReading()
+static PCSX2_FORCE_INLINE void StopReading()
 {
 	if (cdr.Reading)
 	{
@@ -150,7 +156,7 @@ static __fi void StopReading()
 	}
 }
 
-static __fi void StopCdda()
+static PCSX2_FORCE_INLINE void StopCdda()
 {
 	if (cdr.Play)
 	{
@@ -159,7 +165,7 @@ static __fi void StopCdda()
 	}
 }
 
-static __fi void SetResultSize(u8 size)
+static PCSX2_FORCE_INLINE void SetResultSize(u8 size)
 {
 	cdr.ResultP = 0;
 	cdr.ResultC = size;
@@ -555,7 +561,7 @@ void cdrReadInterrupt()
 		return;
 
 	if (cdr.Stat)
-	{                          // CDR_LOG_I("cdrom: read stat hack %02x %x\n", cdr.Irq, cdr.Stat);
+	{ // CDR_LOG_I("cdrom: read stat hack %02x %x\n", cdr.Irq, cdr.Stat);
 		CDREAD_INT(0x800 * 4); // * 4 reduces dma3 errors lots here
 		return;
 	}
@@ -582,7 +588,6 @@ void cdrReadInterrupt()
 	{
 		DevCon.Warning("CD err");
 		std::memset(cdr.Transfer, 0, sizeof(cdr.Transfer));
-		cdr.TransferRemaining = 0;
 		cdr.Stat = DiskError;
 		cdr.StatP |= STATUS_ERROR;
 		cdr.Result[0] = cdr.StatP;
@@ -608,8 +613,9 @@ void cdrReadInterrupt()
 		}
 	}
 
+	cdr.TransferOffset = 0;
+	cdr.TransferIsRaw = 0;
 	cdr.Readed = 0;
-	cdr.TransferRemaining = 0;
 
 	if ((cdr.Transfer[4 + 2] & 0x80) && (cdr.Mode & 0x2))
 	{ // EOF
@@ -956,18 +962,33 @@ void cdrWrite1(u8 rt)
 		iopIntcIrq(2);
 }
 
+// READN/READS stage 2,340 bytes starting immediately after the sync pattern.
+static std::span<const u8> GetPs1TransferData()
+{
+	const std::span<const u8> sector(cdr.Transfer);
+	return cdr.TransferIsRaw ? sector.first(2340) : sector.subspan(12, 2048);
+}
+
+static void ReadPs1TransferBytes(std::span<u8> dest)
+{
+	const std::span<const u8> sector = GetPs1TransferData();
+	const size_t count = std::min(dest.size(), sector.size() - cdr.TransferOffset);
+	std::memcpy(dest.data(), sector.data() + cdr.TransferOffset, count);
+	cdr.TransferOffset += count;
+	if (count < dest.size())
+	{
+		// The data port repeats a byte from the last word(s) once the sector is exhausted.
+		const size_t padding_offset = sector.size() - (cdr.TransferIsRaw ? 4u : 8u);
+		std::memset(dest.data() + count, sector[padding_offset], dest.size() - count);
+	}
+}
+
 u8 cdrRead2(void)
 {
-	u8 ret;
-
-	if (cdr.Readed == 0 || cdr.TransferRemaining == 0)
+	u8 ret = 0;
+	if (cdr.Readed == 1)
 	{
-		ret = 0;
-	}
-	else
-	{
-		ret = *cdr.pTransfer++;
-		cdr.TransferRemaining--;
+		ReadPs1TransferBytes({&ret, 1});
 	}
 
 	CDVD_LOG("CD2 Read: %x", ret);
@@ -1043,51 +1064,49 @@ void cdrWrite3(u8 rt)
 	if (rt == 0x80 && !(cdr.Ctrl & 0x1) && cdr.Readed == 0)
 	{
 		cdr.Readed = 1;
-		cdr.pTransfer = cdr.Transfer;
-
-		switch (cdr.Mode & 0x30)
-		{
-			case 0x00:
-				cdr.pTransfer += 12;
-				cdr.TransferRemaining = 2048;
-				break;
-			case 0x10:
-				cdr.pTransfer += 12;
-				cdr.TransferRemaining = 2328;
-				break;
-			default:
-				cdr.TransferRemaining = 2340;
-				break;
-		}
+		cdr.TransferOffset = 0;
+		cdr.TransferIsRaw = (cdr.Mode & 0x20) != 0;
 	}
+}
+
+static void WritePs1DiscDma(u32 address, std::span<u8> dest)
+{
+	ReadPs1TransferBytes(dest);
+	iopInvalidateDmaRange(address, static_cast<u32>(dest.size()));
 }
 
 void psxDma3(u32 madr, u32 bcr, u32 chcr)
 {
-	u32 cdsize;
-
 	CDVD_LOG("*** DMA 3 *** %lx addr = %lx size = %lx", chcr, madr, bcr);
 
 	switch (chcr)
 	{
 		case 0x11000000:
 		case 0x11400100:
-			if (cdr.Readed == 0)
+		{
+			if (cdr.Readed != 1)
 			{
 				DevCon.Warning("*** DMA 3 *** NOT READY");
 				break;
 			}
 
-			cdsize = std::min((bcr & 0xffff) * 4, cdr.TransferRemaining);
-			if (cdsize != 0)
+			const u32 bytes = (bcr & 0xffffu) * 4u;
+			if (bytes == 0)
 			{
-				memcpy(iopPhysMem(madr), cdr.pTransfer, cdsize);
-				psxCpu->Clear(madr, cdsize / 4);
-				cdr.pTransfer += cdsize;
-				cdr.TransferRemaining -= cdsize;
+				break;
 			}
 
+			const std::span<u8> ram(iopMem->Main, Ps2MemSize::ExposedIopRam);
+			const u32 offset = madr & (static_cast<u32>(ram.size()) - 1u);
+			const std::span<u8> tail = ram.subspan(offset);
+			const size_t first = std::min<size_t>(tail.size(), bytes);
+			WritePs1DiscDma(offset, tail.first(first));
+			if (first < bytes)
+			{
+				WritePs1DiscDma(0, ram.first(bytes - first));
+			}
 			break;
+		}
 		case 0x41000200:
 			if (HW_DMA3_BCR_H16 == 0)
 				break;
@@ -1116,31 +1135,60 @@ void cdrReset()
 	cdReadTime = (PSXCLK / 1757) * BIAS;
 }
 
-bool SaveStateBase::cdrFreeze()
+static bool RestoreLegacyPs1TransferOffset()
+{
+	// Legacy states store a host address. Recover an offset only within the original mapping.
+	cdr.TransferIsRaw = (cdr.Mode & 0x20) != 0;
+	const std::span<const u8> sector = GetPs1TransferData();
+	const uptr base = reinterpret_cast<uptr>(sector.data());
+	if (cdr.TransferOffset < base)
+	{
+		return false;
+	}
+	const uptr limit = reinterpret_cast<uptr>(cdr.Transfer + sizeof(cdr.Transfer));
+	if (cdr.TransferOffset > limit)
+	{
+		return false;
+	}
+	cdr.TransferOffset = std::min<uptr>(cdr.TransferOffset - base, sector.size());
+	return true;
+}
+
+bool SaveStateBase::cdrFreeze(Error* error)
 {
 	if (!FreezeTag("cdrom"))
 		return false;
 
 	Freeze(cdr);
-	if (IsLoading())
+	if (!IsOkay())
 	{
-		const u32 offset = (cdr.Mode & 0x20) ? 0 : 12;
-		const u32 length = (cdr.Mode & 0x30) == 0x00 ? 2048 :
-			(cdr.Mode & 0x30) == 0x10 ? 2328 : 2340;
-		const uptr start = reinterpret_cast<uptr>(cdr.Transfer) + offset;
-		const uptr current = reinterpret_cast<uptr>(cdr.pTransfer);
-
-		if (cdr.Readed == 1 && current >= start && current <= start + length)
-		{
-			cdr.TransferRemaining = static_cast<u32>(start + length - current);
-		}
-		else
-		{
-			cdr.pTransfer = cdr.Transfer;
-			cdr.TransferRemaining = 0;
-			if (cdr.Readed == 1)
-				cdr.Readed = 0;
-		}
+		return false;
 	}
-	return IsOkay();
+	if (IsSaving())
+	{
+		return true;
+	}
+	if (cdr.Readed != 1)
+	{
+		cdr.TransferOffset = 0;
+		cdr.TransferIsRaw = 0;
+		return true;
+	}
+
+	const bool portable = (m_version & STATE_HAS_PS1_CD_CURSOR) != 0;
+	const bool valid = portable ? (cdr.TransferIsRaw <= 1 && cdr.TransferOffset <= GetPs1TransferData().size()) :
+	                              RestoreLegacyPs1TransferOffset();
+	if (valid)
+	{
+		return true;
+	}
+
+	cdr.Readed = 0;
+	cdr.TransferOffset = 0;
+	cdr.TransferIsRaw = 0;
+	const char* message = portable ? "The PS1 CD transfer offset in this save state is invalid." :
+	                                 "This legacy state contains an active PS1 CD transfer from another memory layout. Resume it in the original session if available.";
+	Error::SetString(error, message);
+	SetError(message);
+	return false;
 }

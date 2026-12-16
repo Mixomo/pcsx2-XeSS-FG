@@ -25,8 +25,8 @@
 #define MTGS_LOG Console.WriteLn
 #else
 #define MTGS_LOG(...) \
-	do                \
-	{                 \
+	do \
+	{ \
 	} while (0)
 #endif
 
@@ -56,17 +56,17 @@ namespace MTGS
 	static void SendSimplePacket(Command type, int data0, int data1, int data2);
 	static void SendSimpleGSPacket(Command type, u32 offset, u32 size, GIF_PATH path);
 	static void SendPointerPacket(Command type, u32 data0, void* data1);
-	static void _FinishSimplePacket();
+	static void FinishSimplePacket();
 	static u8* GetDataPacketPtr();
 
 	static void SetEvent();
 
-	alignas(__cachelinesize) BufferedData RingBuffer;
+	alignas(HostCacheLineSize) BufferedData RingBuffer;
 
 	// note: when m_ReadPos == m_WritePos, the fifo is empty
 	// Threading info: m_ReadPos is updated by the MTGS thread. m_WritePos is updated by the EE thread
-	alignas(__cachelinesize) static std::atomic<unsigned int> s_ReadPos; // cur pos gs is reading from
-	alignas(__cachelinesize) static std::atomic<unsigned int> s_WritePos; // cur pos ee thread is writing to
+	alignas(HostCacheLineSize) static std::atomic<unsigned int> s_ReadPos; // cur pos gs is reading from
+	alignas(HostCacheLineSize) static std::atomic<unsigned int> s_WritePos; // cur pos ee thread is writing to
 
 	// These vars maintain instance data for sending Data Packets.
 	// Only one data packet can be constructed and uploaded at a time.
@@ -118,7 +118,9 @@ bool MTGS::IsOpen()
 void MTGS::StartThread()
 {
 	if (s_thread.Joinable())
+	{
 		return;
+	}
 
 	pxAssertRel(!s_open_flag.load(), "GS thread should not be opened when starting");
 	s_sem_event.Reset();
@@ -129,12 +131,16 @@ void MTGS::StartThread()
 void MTGS::ShutdownThread()
 {
 	if (!s_thread.Joinable())
+	{
 		return;
+	}
 
 	// just go straight to shutdown, don't wait-for-open again
 	s_shutdown_flag.store(true, std::memory_order_release);
 	if (IsOpen())
+	{
 		WaitForClose();
+	}
 
 	// make sure the thread actually exits
 	s_sem_event.NotifyOfWork();
@@ -216,7 +222,9 @@ void MTGS::ResetGS(bool hardware_reset)
 	SendSimplePacket(Command::Reset, static_cast<int>(hardware_reset), 0, 0);
 
 	if (hardware_reset)
+	{
 		SetEvent();
+	}
 }
 
 int MTGS::GetCurrentVsyncQueueSize()
@@ -243,7 +251,7 @@ void MTGS::PostVsyncStart(bool registers_written)
 	// 256-byte copy is only a few dozen cycles -- executed 60 times a second -- so probably
 	// not worth the effort or overhead of trying to selectively avoid it.
 
-	uint packsize = sizeof(RingCmdPacket_Vsync) / 16;
+	uint const packsize = sizeof(RingCmdPacket_Vsync) / 16;
 	PrepDataPacket(Command::VSync, packsize);
 	MemCopy_WrappedDest((u128*)PS2MEM_GS, RingBuffer.m_Ring, s_packet_writepos, RingBufferSize, 0xf);
 
@@ -258,7 +266,9 @@ void MTGS::PostVsyncStart(bool registers_written)
 
 	// Vsyncs should always start the GS thread, regardless of how little has actually be queued.
 	if (s_CopyDataTally != 0)
+	{
 		SetEvent();
+	}
 
 	// If the MTGS is allowed to queue a lot of frames in advance, it creates input lag.
 	// Use the Queued FrameCount to stall the EE if another vsync (or two) are already queued
@@ -272,7 +282,9 @@ void MTGS::PostVsyncStart(bool registers_written)
 	// (The Xenosaga engine is known to run into this, due to it throwing bulks of data in one frame followed by 2 empty frames.)
 
 	if ((s_QueuedFrameCount.fetch_add(1) < EmuConfig.GS.VsyncQueueSize) /*|| (!EmuConfig.GS.VsyncEnable && !EmuConfig.GS.FrameLimitEnable)*/)
+	{
 		return;
+	}
 
 	s_VsyncSignalListener.store(true, std::memory_order_release);
 	//Console.WriteLn( Color_Blue, "(EEcore Sleep) Vsync\t\tringpos=0x%06x, writepos=0x%06x", m_ReadPos.load(), m_WritePos.load() );
@@ -285,9 +297,13 @@ void MTGS::InitAndReadFIFO(u8* mem, u32 qwc)
 	if (EmuConfig.GS.HWDownloadMode >= GSHardwareDownloadMode::Unsynchronized && GSIsHardwareRenderer())
 	{
 		if (EmuConfig.GS.HWDownloadMode == GSHardwareDownloadMode::Unsynchronized)
+		{
 			GSReadLocalMemoryUnsync(mem, qwc, vif1.BITBLTBUF._u64, vif1.TRXPOS._u64, vif1.TRXREG._u64);
+		}
 		else
+		{
 			std::memset(mem, 0, qwc * 16);
+		}
 
 		return;
 	}
@@ -340,7 +356,9 @@ void MTGS::MainLoop()
 		}
 
 		if (!s_open_flag.load(std::memory_order_acquire))
+		{
 			break;
+		}
 
 		// note: m_ReadPos is intentionally not volatile, because it should only
 		// ever be modified by this thread.
@@ -368,13 +386,13 @@ void MTGS::MainLoop()
 			s_lock_Stack.Release();
 #endif
 
-			switch (static_cast<Command>(tag.command))
+			switch (tag.command)
 			{
 #if COPY_GS_PACKET_TO_MTGS == 1
-				case Command::GIFPath1:
+				case static_cast<u32>(Command::GIFPath1):
 				{
 					uint datapos = (local_ReadPos + 1) & RingBufferMask;
-					const int qsize = tag.data[0];
+					const int qsize = static_cast<int>(tag.data[0]);
 					const u128* data = &RingBuffer[datapos];
 
 					MTGS_LOG("(MTGS Packet Read) ringtype=P1, qwc=%u", qsize);
@@ -396,10 +414,10 @@ void MTGS::MainLoop()
 				}
 				break;
 
-				case Command::GIFPath2:
+				case static_cast<u32>(Command::GIFPath2):
 				{
 					uint datapos = (local_ReadPos + 1) & RingBufferMask;
-					const int qsize = tag.data[0];
+					const int qsize = static_cast<int>(tag.data[0]);
 					const u128* data = &RingBuffer[datapos];
 
 					MTGS_LOG("(MTGS Packet Read) ringtype=P2, qwc=%u", qsize);
@@ -421,10 +439,10 @@ void MTGS::MainLoop()
 				}
 				break;
 
-				case Command::GIFPath3:
+				case static_cast<u32>(Command::GIFPath3):
 				{
 					uint datapos = (local_ReadPos + 1) & RingBufferMask;
-					const int qsize = tag.data[0];
+					const int qsize = static_cast<int>(tag.data[0]);
 					const u128* data = &RingBuffer[datapos];
 
 					MTGS_LOG("(MTGS Packet Read) ringtype=P3, qwc=%u", qsize);
@@ -446,18 +464,20 @@ void MTGS::MainLoop()
 				}
 				break;
 #endif
-				case Command::GSPacket:
+				case static_cast<u32>(Command::GSPacket):
 				{
 					Gif_Path& path = gifUnit.gifPath[tag.data[2]];
-					u32 offset = tag.data[0];
-					u32 size = tag.data[1];
+					u32 const offset = tag.data[0];
+					u32 const size = tag.data[1];
 					if (offset != ~0u)
+					{
 						GSgifTransfer((u8*)&path.buffer[offset], size / 16);
-					path.readAmount.fetch_sub(size, std::memory_order_acq_rel);
+					}
+					path.readAmount.fetch_sub(static_cast<int>(size), std::memory_order_acq_rel);
 					break;
 				}
 
-				case Command::MTVUGSPacket:
+				case static_cast<u32>(Command::MTVUGSPacket):
 				{
 					MTVU_LOG("MTGS - Waiting on semaXGkick!");
 					if (!vu1Thread.semaXGkick.TryWait())
@@ -468,24 +488,26 @@ void MTGS::MainLoop()
 						mtvu_lock.lock();
 					}
 					Gif_Path& path = gifUnit.gifPath[GIF_PATH_1];
-					GS_Packet gsPack = path.GetGSPacketMTVU(); // Get vu1 program's xgkick packet(s)
+					GS_Packet const gsPack = path.GetGSPacketMTVU(); // Get vu1 program's xgkick packet(s)
 					if (gsPack.size)
+					{
 						GSgifTransfer((u8*)&path.buffer[gsPack.offset], gsPack.size / 16);
-					path.readAmount.fetch_sub(gsPack.size + gsPack.readAmount, std::memory_order_acq_rel);
+					}
+					path.readAmount.fetch_sub(static_cast<int>(gsPack.size + gsPack.readAmount), std::memory_order_acq_rel);
 					path.PopGSPacketMTVU(); // Should be done last, for proper Gif_MTGS_Wait()
 					break;
 				}
 
 				default:
 				{
-					switch (static_cast<Command>(tag.command))
+					switch (tag.command)
 					{
-						case Command::VSync:
+						case static_cast<u32>(Command::VSync):
 						{
-							const int qsize = tag.data[0];
+							const int qsize = static_cast<int>(tag.data[0]);
 							ringposinc += qsize;
 
-							MTGS_LOG("(MTGS Packet Read) ringtype=Vsync, field=%u, skip=%s", !!(((u32&)RingBuffer.Regs[0x1000]) & 0x2000) ? 0 : 1, tag.data[1] ? "true" : "false");
+							MTGS_LOG("(MTGS Packet Read) ringtype=Vsync, field=%u, skip=%s", !!(((u32&)RingBuffer.Regs[0x1000]) & 0x2000u) ? 0 : 1, tag.data[1] ? "true" : "false");
 
 							// Mail in the important GS registers.
 							// This seemingly obtuse system is needed in order to handle cases where the vsync data wraps
@@ -500,11 +522,13 @@ void MTGS::MainLoop()
 							((GSRegSIGBLID&)RingBuffer.Regs[0x1080]) = (GSRegSIGBLID&)remainder[2];
 
 							// CSR & 0x2000; is the pageflip id.
-							GSvsync((((u32&)RingBuffer.Regs[0x1000]) & 0x2000) ? 0 : 1, remainder[4] != 0);
+							GSvsync((((u32&)RingBuffer.Regs[0x1000]) & 0x2000u) ? 0 : 1, remainder[4] != 0);
 
 							s_QueuedFrameCount.fetch_sub(1);
 							if (s_VsyncSignalListener.exchange(false))
+							{
 								s_sem_Vsync.Post();
+							}
 
 							// Do not StateCheckInThread() here
 							// Otherwise we could pause while there's still data in the queue
@@ -512,36 +536,36 @@ void MTGS::MainLoop()
 						}
 						break;
 
-						case Command::AsyncCall:
-							{
-								AsyncCallType* const func = (AsyncCallType*)tag.pointer;
-								(*func)();
-								delete func;
-							}
-							break;
+						case static_cast<u32>(Command::AsyncCall):
+						{
+							const AsyncCallType* const func = (AsyncCallType*)tag.pointer;
+							(*func)();
+							delete func;
+						}
+						break;
 
-						case Command::Freeze:
+						case static_cast<u32>(Command::Freeze):
 						{
 							MTGS::FreezeData* data = (MTGS::FreezeData*)tag.pointer;
-							int mode = tag.data[0];
+							int const mode = static_cast<int>(tag.data[0]);
 							data->retval = GSfreeze((FreezeAction)mode, (freezeData*)data->fdata);
 						}
 						break;
 
-						case Command::Reset:
+						case static_cast<u32>(Command::Reset):
 							MTGS_LOG("(MTGS Packet Read) ringtype=Reset");
 							GSreset(tag.data[0] != 0);
 							break;
 
-						case Command::SoftReset:
+						case static_cast<u32>(Command::SoftReset):
 						{
-							int mask = tag.data[0];
+							int const mask = static_cast<int>(tag.data[0]);
 							MTGS_LOG("(MTGS Packet Read) ringtype=SoftReset");
 							GSgifSoftReset(mask);
 						}
 						break;
 
-						case Command::InitAndReadFIFO:
+						case static_cast<u32>(Command::InitAndReadFIFO):
 							MTGS_LOG("(MTGS Packet Read) ringtype=Fifo2, size=%d", tag.data[0]);
 							GSInitAndReadFIFO((u8*)tag.pointer, tag.data[0]);
 							break;
@@ -560,7 +584,7 @@ void MTGS::MainLoop()
 				}
 			}
 
-			uint newringpos = (s_ReadPos.load(std::memory_order_relaxed) + ringposinc) & RingBufferMask;
+			uint const newringpos = (s_ReadPos.load(std::memory_order_relaxed) + ringposinc) & RingBufferMask;
 
 			if (IsDevBuild && EmuConfig.GS.SynchronousMTGS) [[unlikely]]
 			{
@@ -572,7 +596,7 @@ void MTGS::MainLoop()
 			if (s_SignalRingEnable.load(std::memory_order_acquire))
 			{
 				// The EEcore has requested a signal after some amount of processed data.
-				if (s_SignalRingPosition.fetch_sub(ringposinc) <= 0)
+				if (s_SignalRingPosition.fetch_sub(static_cast<int>(ringposinc)) <= 0)
 				{
 					// Make sure to post the signal after the m_ReadPos has been updated...
 					s_SignalRingEnable.store(false, std::memory_order_release);
@@ -596,7 +620,9 @@ void MTGS::MainLoop()
 		}
 
 		if (s_VsyncSignalListener.exchange(false))
+		{
 			s_sem_Vsync.Post();
+		}
 
 		//Console.Warning( "(MTGS Thread) Nothing to do!  ringpos=0x%06x", m_ReadPos );
 	}
@@ -613,8 +639,10 @@ void MTGS::MainLoop()
 void MTGS::WaitGS(bool syncRegs, bool weakWait, bool isMTVU)
 {
 	pxAssertMsg(IsOpen(), "MTGS Warning!  WaitGS issued on a closed thread.");
-	if (!IsOpen()) [[unlikely]]
-		return;
+	if (!IsOpen())
+	{
+		[[unlikely]] return;
+	}
 
 	Gif_Path& path = gifUnit.gifPath[GIF_PATH_1];
 
@@ -630,7 +658,7 @@ void MTGS::WaitGS(bool syncRegs, bool weakWait, bool isMTVU)
 		// Note: m_WritePos doesn't seem to have proper atomic write
 		// code, so reading it from the MTVU thread might be dangerous;
 		// hence it has been avoided...
-		u32 startP1Packs = path.GetPendingGSPackets();
+		u32 const startP1Packs = path.GetPendingGSPackets();
 		if (startP1Packs)
 		{
 			while (true)
@@ -639,14 +667,18 @@ void MTGS::WaitGS(bool syncRegs, bool weakWait, bool isMTVU)
 				s_mtx_RingBufferBusy2.lock();
 				s_mtx_RingBufferBusy2.unlock();
 				if (path.GetPendingGSPackets() != startP1Packs)
+				{
 					break;
+				}
 			}
 		}
 	}
 	else
 	{
 		if (!s_sem_event.WaitForEmpty())
+		{
 			pxFailRel("MTGS Thread Died");
+		}
 	}
 
 	pxAssert(!(weakWait && syncRegs) && "No synchronization for this!");
@@ -677,7 +709,7 @@ void MTGS::SendDataPacket()
 	// make sure a previous copy block has been started somewhere.
 	pxAssert(s_packet_size != 0);
 
-	uint actualSize = ((s_packet_writepos - s_packet_startpos) & RingBufferMask) - 1;
+	uint const actualSize = ((s_packet_writepos - s_packet_startpos) & RingBufferMask) - 1;
 	pxAssert(actualSize <= s_packet_size);
 	pxAssert(s_packet_writepos < RingBufferSize);
 
@@ -692,9 +724,11 @@ void MTGS::SendDataPacket()
 	}
 	else
 	{
-		s_CopyDataTally += s_packet_size;
+		s_CopyDataTally += static_cast<int>(s_packet_size);
 		if (s_CopyDataTally > 0x2000)
+		{
 			SetEvent();
+		}
 	}
 
 	s_packet_size = 0;
@@ -722,9 +756,13 @@ void MTGS::GenericStall(uint size)
 	uint freeroom;
 
 	if (writepos < readpos)
+	{
 		freeroom = readpos - writepos;
+	}
 	else
+	{
 		freeroom = RingBufferSize - (writepos - readpos);
+	}
 
 	if (freeroom <= size)
 	{
@@ -738,7 +776,9 @@ void MTGS::GenericStall(uint size)
 
 		uint somedone = (RingBufferSize - freeroom) / 4;
 		if (somedone < size + 1)
+		{
 			somedone = size + 1;
+		}
 
 		// FMV Optimization: FMVs typically send *very* little data to the GS, in some cases
 		// every other frame is nothing more than a page swap.  Sleeping the EEcore is a
@@ -747,7 +787,7 @@ void MTGS::GenericStall(uint size)
 		if (somedone > 0x80)
 		{
 			pxAssertMsg(s_SignalRingEnable == 0, "MTGS Thread Synchronization Error");
-			s_SignalRingPosition.store(somedone, std::memory_order_release);
+			s_SignalRingPosition.store(static_cast<int>(somedone), std::memory_order_release);
 
 			//Console.WriteLn( Color_Blue, "(EEcore Sleep) PrepDataPacker \tringpos=0x%06x, writepos=0x%06x, signalpos=0x%06x", readpos, writepos, m_SignalRingPosition );
 
@@ -760,12 +800,18 @@ void MTGS::GenericStall(uint size)
 				//Console.WriteLn( Color_Blue, "(EEcore Awake) Report!\tringpos=0x%06x", readpos );
 
 				if (writepos < readpos)
+				{
 					freeroom = readpos - writepos;
+				}
 				else
+				{
 					freeroom = RingBufferSize - (writepos - readpos);
+				}
 
 				if (freeroom > size)
+				{
 					break;
+				}
 			}
 
 			pxAssertMsg(s_SignalRingPosition <= 0, "MTGS Thread Synchronization Error");
@@ -780,12 +826,18 @@ void MTGS::GenericStall(uint size)
 				readpos = s_ReadPos.load(std::memory_order_acquire);
 
 				if (writepos < readpos)
+				{
 					freeroom = readpos - writepos;
+				}
 				else
+				{
 					freeroom = RingBufferSize - (writepos - readpos);
+				}
 
 				if (freeroom > size)
+				{
 					break;
+				}
 			}
 		}
 	}
@@ -820,16 +872,20 @@ void MTGS::PrepDataPacket(GIF_PATH pathidx, u32 size)
 	PrepDataPacket(static_cast<Command>(pathidx), size);
 }
 
-__fi void MTGS::_FinishSimplePacket()
+PCSX2_FORCE_INLINE void MTGS::FinishSimplePacket()
 {
-	uint future_writepos = (s_WritePos.load(std::memory_order_relaxed) + 1) & RingBufferMask;
+	uint const future_writepos = (s_WritePos.load(std::memory_order_relaxed) + 1) & RingBufferMask;
 	pxAssert(future_writepos != s_ReadPos.load(std::memory_order_acquire));
 	s_WritePos.store(future_writepos, std::memory_order_release);
 
-	if (IsDevBuild && EmuConfig.GS.SynchronousMTGS) [[unlikely]]
-		WaitGS();
+	if (IsDevBuild && EmuConfig.GS.SynchronousMTGS)
+	{
+		[[unlikely]] WaitGS();
+	}
 	else
+	{
 		++s_CopyDataTally;
+	}
 }
 
 void MTGS::SendSimplePacket(Command type, int data0, int data1, int data2)
@@ -844,7 +900,7 @@ void MTGS::SendSimplePacket(Command type, int data0, int data1, int data2)
 	tag.data[1] = data1;
 	tag.data[2] = data2;
 
-	_FinishSimplePacket();
+	FinishSimplePacket();
 }
 
 void MTGS::SendSimpleGSPacket(Command type, u32 offset, u32 size, GIF_PATH path)
@@ -853,9 +909,11 @@ void MTGS::SendSimpleGSPacket(Command type, u32 offset, u32 size, GIF_PATH path)
 
 	if (!IsDevBuild || !EmuConfig.GS.SynchronousMTGS) [[likely]]
 	{
-		s_CopyDataTally += size / 16;
+		s_CopyDataTally += static_cast<int>(size / 16);
 		if (s_CopyDataTally > 0x2000)
+		{
 			SetEvent();
+		}
 	}
 }
 
@@ -870,13 +928,15 @@ void MTGS::SendPointerPacket(Command type, u32 data0, void* data1)
 	tag.data[0] = data0;
 	tag.pointer = (uptr)data1;
 
-	_FinishSimplePacket();
+	FinishSimplePacket();
 }
 
 bool MTGS::WaitForOpen()
 {
 	if (IsOpen())
+	{
 		return true;
+	}
 
 	StartThread();
 
@@ -890,7 +950,9 @@ bool MTGS::WaitForOpen()
 	// did we succeed?
 	const bool result = s_open_flag.load(std::memory_order_acquire);
 	if (!result)
+	{
 		Console.Error("GS failed to open.");
+	}
 
 	return result;
 }
@@ -898,7 +960,9 @@ bool MTGS::WaitForOpen()
 void MTGS::WaitForClose()
 {
 	if (!IsOpen())
+	{
 		return;
+	}
 
 	// ask the thread to stop processing work, by clearing the open flag
 	s_open_flag.store(false, std::memory_order_release);
@@ -916,7 +980,9 @@ void MTGS::Freeze(FreezeAction mode, MTGS::FreezeData& data)
 
 	// synchronize regs before loading
 	if (mode == FreezeAction::Load)
+	{
 		WaitGS(true);
+	}
 
 	SendPointerPacket(Command::Freeze, (int)mode, &data);
 	WaitGS(false);
@@ -948,7 +1014,9 @@ void MTGS::ApplySettings()
 	// is unsynchronized, because otherwise we might potentially read in the middle of
 	// the GS renderer being reopened.
 	if (EmuConfig.GS.HWDownloadMode == GSHardwareDownloadMode::Unsynchronized)
+	{
 		WaitGS(false, false, false);
+	}
 }
 
 void MTGS::ResizeDisplayWindow(u32 width, u32 height, float scale)
@@ -959,7 +1027,9 @@ void MTGS::ResizeDisplayWindow(u32 width, u32 height, float scale)
 
 		// If we're paused, re-present the current frame at the new window size.
 		if (VMManager::GetState() == VMState::Paused)
+		{
 			GSPresentCurrentFrame();
+		}
 	});
 }
 
@@ -998,8 +1068,7 @@ void MTGS::SetSoftwareRendering(bool software, GSInterlaceMode interlace, bool d
 
 	if (display_message)
 	{
-		Host::AddIconOSDMessage("SwitchRenderer", ICON_FA_WAND_MAGIC_SPARKLES, software ?
-			TRANSLATE_STR("GS", "Switching to Software Renderer...") : TRANSLATE_STR("GS", "Switching to Hardware Renderer..."),
+		Host::AddIconOSDMessage("SwitchRenderer", ICON_FA_WAND_MAGIC_SPARKLES, software ? TRANSLATE_STR("GS", "Switching to Software Renderer...") : TRANSLATE_STR("GS", "Switching to Hardware Renderer..."),
 			Host::OSD_QUICK_DURATION);
 	}
 
@@ -1009,7 +1078,9 @@ void MTGS::SetSoftwareRendering(bool software, GSInterlaceMode interlace, bool d
 
 	// See note in ApplySettings() for reasoning here.
 	if (EmuConfig.GS.HWDownloadMode == GSHardwareDownloadMode::Unsynchronized)
+	{
 		WaitGS(false, false, false);
+	}
 }
 
 void MTGS::ToggleSoftwareRendering()
@@ -1068,13 +1139,13 @@ void Gif_AddCompletedGSPacket(GS_Packet& gsPack, GIF_PATH path)
 	{
 		MTGS::PrepDataPacket(path, gsPack.size / 16);
 		MemCopy_WrappedDest((u128*)&gifUnit.gifPath[path].buffer[gsPack.offset], MTGS::RingBuffer.m_Ring,
-							MTGS::s_packet_writepos, MTGS::RingBufferSize, gsPack.size / 16);
+			MTGS::s_packet_writepos, MTGS::RingBufferSize, gsPack.size / 16);
 		MTGS::SendDataPacket();
 	}
 	else
 	{
 		pxAssertMsg(!gsPack.readAmount, "Gif Unit - gsPack.readAmount only valid for MTVU path 1!");
-		gifUnit.gifPath[path].readAmount.fetch_add(gsPack.size);
+		gifUnit.gifPath[path].readAmount.fetch_add(static_cast<int>(gsPack.size));
 		MTGS::SendSimpleGSPacket(MTGS::Command::GSPacket, gsPack.offset, gsPack.size, path);
 	}
 }
@@ -1082,7 +1153,7 @@ void Gif_AddCompletedGSPacket(GS_Packet& gsPack, GIF_PATH path)
 void Gif_AddBlankGSPacket(u32 size, GIF_PATH path)
 {
 	//DevCon.WriteLn("Adding Blank Gif Packet [size=%x]", size);
-	gifUnit.gifPath[path].readAmount.fetch_add(size);
+	gifUnit.gifPath[path].readAmount.fetch_add(static_cast<int>(size));
 	MTGS::SendSimpleGSPacket(MTGS::Command::GSPacket, ~0u, size, path);
 }
 

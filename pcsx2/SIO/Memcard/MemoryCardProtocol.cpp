@@ -10,6 +10,7 @@
 #include "common/Assertions.h"
 #include "common/Console.h"
 
+#include <array>
 #include <cstring>
 
 #define MC_LOG_ENABLE 0
@@ -214,18 +215,18 @@ void MemoryCardProtocol::WriteData()
 	const u8 writeLength = g_Sio2FifoIn.front();
 	g_Sio2FifoIn.pop_front();
 	u8 checksum = 0x00;
-	std::vector<u8> buf;
+	std::array<u8, 256> buf;
 
 	for (size_t writeCounter = 0; writeCounter < writeLength; writeCounter++)
 	{
 		const u8 writeByte = g_Sio2FifoIn.front();
 		g_Sio2FifoIn.pop_front();
 		checksum ^= writeByte;
-		buf.push_back(writeByte);
+		buf[writeCounter] = writeByte;
 		g_Sio2FifoOut.push_back(0x00);
 	}
 
-	mcd->Write(buf.data(), buf.size());
+	mcd->Write(buf.data(), writeLength);
 	g_Sio2FifoOut.push_back(checksum);
 	g_Sio2FifoOut.push_back(mcd->term);
 
@@ -242,13 +243,13 @@ void MemoryCardProtocol::ReadData()
 	g_Sio2FifoIn.pop_front();
 	g_Sio2FifoOut.push_back(0x00);
 	g_Sio2FifoOut.push_back(0x2b);
-	std::vector<u8> buf;
-	buf.resize(readLength);
-	mcd->Read(buf.data(), buf.size());
+	std::array<u8, 256> buf{};
+	mcd->Read(buf.data(), readLength);
 	u8 checksum = 0x00;
 
-	for (const u8 readByte : buf)
+	for (size_t i = 0; i < readLength; ++i)
 	{
+		const u8 readByte = buf[i];
 		checksum ^= readByte;
 		g_Sio2FifoOut.push_back(readByte);
 	}

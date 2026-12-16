@@ -1,20 +1,19 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
-#include "Pcsx2Defs.h"
 #include "CrashHandler.h"
 #include "DynamicLibrary.h"
 #include "FileSystem.h"
-#include "StringUtil.h"
-#include <cinttypes>
 #include <cstdio>
-#include <ctime>
 
 #if defined(_WIN32)
-#include "RedtapeWindows.h"
+// Configures the Windows 10 SDK boundary, lean headers and NOMINMAX.
+#include "RedtapeWindows.h" // IWYU pragma: keep
 
 #include "StackWalker.h"
 #include <DbgHelp.h>
+#include <cstring>
+#include <iterator>
 
 class CrashHandlerStackWalker : public StackWalker
 {
@@ -48,15 +47,20 @@ void CrashHandlerStackWalker::OnOutput(LPCSTR szText)
 	OutputDebugStringA(szText);
 }
 
-static bool WriteMinidump(HMODULE hDbgHelp, HANDLE hFile, HANDLE hProcess, DWORD process_id, DWORD thread_id,
-	PEXCEPTION_POINTERS exception, MINIDUMP_TYPE type)
+[[nodiscard]] static LONG RecordMinidumpResult(bool& result, const bool success)
+{
+	result = success;
+	return EXCEPTION_EXECUTE_HANDLER;
+}
+
+[[nodiscard]] static bool WriteMinidump(const HMODULE hDbgHelp, const HANDLE hFile, PEXCEPTION_POINTERS const exception, const MINIDUMP_TYPE type)
 {
 	using PFNMINIDUMPWRITEDUMP =
 		BOOL(WINAPI*)(HANDLE hProcess, DWORD ProcessId, HANDLE hFile, MINIDUMP_TYPE DumpType,
 			PMINIDUMP_EXCEPTION_INFORMATION ExceptionParam, PMINIDUMP_USER_STREAM_INFORMATION UserStreamParam,
 			PMINIDUMP_CALLBACK_INFORMATION CallbackParam);
 
-	PFNMINIDUMPWRITEDUMP minidump_write_dump =
+	const PFNMINIDUMPWRITEDUMP minidump_write_dump =
 		hDbgHelp ? reinterpret_cast<PFNMINIDUMPWRITEDUMP>(GetProcAddress(hDbgHelp, "MiniDumpWriteDump")) : nullptr;
 	if (!minidump_write_dump)
 		return false;
@@ -64,23 +68,22 @@ static bool WriteMinidump(HMODULE hDbgHelp, HANDLE hFile, HANDLE hProcess, DWORD
 	MINIDUMP_EXCEPTION_INFORMATION mei = {};
 	if (exception)
 	{
-		mei.ThreadId = thread_id;
+		mei.ThreadId = GetCurrentThreadId();
 		mei.ExceptionPointers = exception;
 		mei.ClientPointers = FALSE;
-		return minidump_write_dump(hProcess, process_id, hFile, type, &mei, nullptr, nullptr);
+		return minidump_write_dump(GetCurrentProcess(), GetCurrentProcessId(), hFile, type, &mei, nullptr, nullptr);
 	}
 
+	bool wrote_dump = false;
 	__try
 	{
 		RaiseException(EXCEPTION_INVALID_HANDLE, 0, 0, nullptr);
 	}
-	__except (WriteMinidump(hDbgHelp, hFile, GetCurrentProcess(), GetCurrentProcessId(), GetCurrentThreadId(),
-				  GetExceptionInformation(), type),
-		EXCEPTION_EXECUTE_HANDLER)
+	__except (RecordMinidumpResult(wrote_dump, WriteMinidump(hDbgHelp, hFile, GetExceptionInformation(), type)))
 	{
 	}
 
-	return true;
+	return wrote_dump;
 }
 
 static std::wstring s_write_directory;
@@ -117,13 +120,15 @@ static void WriteMinidumpAndCallstack(PEXCEPTION_POINTERS exi)
 
 	GenerateCrashFilename(filename, std::size(filename), s_write_directory.empty() ? nullptr : s_write_directory.c_str(), L"dmp");
 
-	const MINIDUMP_TYPE minidump_type =
-		static_cast<MINIDUMP_TYPE>(MiniDumpNormal | MiniDumpWithHandleData | MiniDumpWithProcessThreadData |
-								   MiniDumpWithThreadInfo | MiniDumpWithIndirectlyReferencedMemory);
+	const unsigned minidump_flags = static_cast<unsigned>(MiniDumpNormal) | static_cast<unsigned>(MiniDumpWithHandleData) |
+	                                static_cast<unsigned>(MiniDumpWithProcessThreadData) | static_cast<unsigned>(MiniDumpWithThreadInfo) |
+	                                static_cast<unsigned>(MiniDumpWithIndirectlyReferencedMemory);
+	// MiniDumpWriteDump accepts an ORed mask of SDK MINIDUMP_TYPE values.
+	// NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+	const MINIDUMP_TYPE minidump_type = static_cast<MINIDUMP_TYPE>(minidump_flags);
 	const HANDLE hMinidumpFile = CreateFileW(filename, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
 	if (hMinidumpFile == INVALID_HANDLE_VALUE ||
-		!WriteMinidump(static_cast<HMODULE>(s_dbghelp_module.GetHandle()), hMinidumpFile, GetCurrentProcess(), GetCurrentProcessId(),
-			GetCurrentThreadId(), exi, minidump_type))
+		!WriteMinidump(static_cast<HMODULE>(s_dbghelp_module.GetHandle()), hMinidumpFile, exi, minidump_type))
 	{
 		static const char error_message[] = "Failed to write minidump file.\n";
 		if (hFile != INVALID_HANDLE_VALUE)
@@ -178,6 +183,10 @@ void CrashHandler::WriteDumpForCaller()
 
 #elif !defined(__APPLE__) && defined(HAS_LIBBACKTRACE)
 
+#include "Pcsx2Defs.h"
+#include <algorithm>
+#include <cstdint>
+
 #include "FileSystem.h"
 
 #include <backtrace.h>
@@ -214,8 +223,8 @@ const char* CrashHandler::GetSignalName(int signal_no)
 {
 	switch (signal_no)
 	{
-		// Don't need to list all of them, there's only a couple we register.
-		// clang-format off
+			// Don't need to list all of them, there's only a couple we register.
+			// clang-format off
 		case SIGSEGV: return "SIGSEGV";
 		case SIGBUS: return "SIGBUS";
 		default: return "UNKNOWN";
@@ -226,7 +235,7 @@ const char* CrashHandler::GetSignalName(int signal_no)
 void CrashHandler::AllocateBuffer(BacktraceBuffer* buf)
 {
 	buf->used = 0;
-	buf->size = __pagesize;
+	buf->size = HostPageSize;
 	buf->buffer = static_cast<char*>(mmap(nullptr, buf->size, PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0));
 	if (buf->buffer == static_cast<char*>(MAP_FAILED))
 	{
@@ -246,23 +255,32 @@ void CrashHandler::AppendToBuffer(BacktraceBuffer* buf, const char* format, ...)
 	std::va_list ap;
 	va_start(ap, format);
 
-	// Hope this doesn't allocate memory... it *can*, but hopefully unlikely since
-	// it won't be the first call, and we're providing the buffer.
-	if (buf->size > 0 && buf->used < (buf->size - 1))
+	if (buf->size == 0)
 	{
-		const int written = std::vsnprintf(buf->buffer + buf->used, buf->size - buf->used, format, ap);
-		if (written > 0)
-			buf->used += static_cast<size_t>(written);
+		va_end(ap);
+		return;
+	}
+	if (buf->used >= buf->size - 1)
+	{
+		va_end(ap);
+		return;
 	}
 
+	const size_t available = buf->size - buf->used;
+	const int written = std::vsnprintf(buf->buffer + buf->used, available, format, ap);
 	va_end(ap);
+	if (written <= 0)
+		return;
+
+	// vsnprintf reports required bytes, which can exceed the remaining storage.
+	buf->used += std::min(static_cast<size_t>(written), available - 1);
 }
 
 int CrashHandler::BacktraceFullCallback(void* data, uintptr_t pc, const char* filename, int lineno,
 	const char* function)
 {
 	BacktraceBuffer* buf = static_cast<BacktraceBuffer*>(data);
-	AppendToBuffer(buf, "  %016p", pc);
+	AppendToBuffer(buf, "  %016p", reinterpret_cast<void*>(pc));
 	if (function)
 		AppendToBuffer(buf, " %s", function);
 	if (filename)
@@ -283,7 +301,7 @@ void CrashHandler::LogCallstack(int signal, const void* exception_pc)
 
 	const int rc = backtrace_full(s_backtrace_state, 0, BacktraceFullCallback, nullptr, &buf);
 	if (rc != 0)
-		AppendToBuffer(&buf, "  backtrace_full() failed: %d\n");
+		AppendToBuffer(&buf, "  backtrace_full() failed: %d\n", rc);
 
 	AppendToBuffer(&buf, "*******************************************************************\n");
 
@@ -332,7 +350,7 @@ bool CrashHandler::Install()
 	if (!s_backtrace_state)
 		return false;
 
-	struct sigaction sa;
+	struct sigaction sa = {};
 
 	sigemptyset(&sa.sa_mask);
 	sa.sa_flags = SA_SIGINFO | SA_NODEFER;

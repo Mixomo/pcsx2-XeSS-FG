@@ -167,9 +167,9 @@ namespace
 		{
 		}
 
-		__fi u32 GetSyncIndexForOffset(u32 offset) { return offset / m_bytes_per_block; }
+		PCSX2_FORCE_INLINE u32 GetSyncIndexForOffset(u32 offset) { return offset / m_bytes_per_block; }
 
-		__fi void AddSyncsForOffset(u32 offset)
+		PCSX2_FORCE_INLINE void AddSyncsForOffset(u32 offset)
 		{
 			const u32 end = GetSyncIndexForOffset(offset);
 			for (; m_used_block_index < end; m_used_block_index++)
@@ -179,14 +179,14 @@ namespace
 			}
 		}
 
-		__fi void WaitForSync(GLsync& sync)
+		PCSX2_FORCE_INLINE void WaitForSync(GLsync& sync)
 		{
 			glClientWaitSync(sync, GL_SYNC_FLUSH_COMMANDS_BIT, GL_TIMEOUT_IGNORED);
 			glDeleteSync(sync);
 			sync = nullptr;
 		}
 
-		__fi void EnsureSyncsWaitedForOffset(u32 offset)
+		PCSX2_FORCE_INLINE void EnsureSyncsWaitedForOffset(u32 offset)
 		{
 			const u32 end = std::min<u32>(GetSyncIndexForOffset(offset) + 1, NUM_SYNC_POINTS);
 			for (; m_available_block_index < end; m_available_block_index++)

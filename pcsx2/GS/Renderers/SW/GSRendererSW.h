@@ -8,6 +8,8 @@
 #include "GS/GSRingHeap.h"
 #include "GS/MultiISA.h"
 
+#include <span>
+
 MULTI_ISA_UNSHARED_START
 
 class GSRendererSW final : public GSRenderer
@@ -27,6 +29,7 @@ public:
 		int m_fpsm;
 		int m_zpsm;
 		bool m_using_pages;
+		std::shared_ptr<const GSState::PrivateIndexedTexture> m_private_atlas;
 		TextureLevel m_tex[7 + 1]; // NULL terminated
 		enum
 		{
@@ -77,17 +80,18 @@ protected:
 	bool CheckTargetPages(const GSOffset::PageLooper* fb_pages, const GSOffset::PageLooper* zb_pages, const GSVector4i& r);
 	bool CheckSourcePages(SharedData* sd);
 
-	bool GetScanlineGlobalData(SharedData* data);
+	bool GetScanlineGlobalData(SharedData* data, std::span<GSVertexSW> mutable_vertices);
 
 	template <u32 primclass>
 	void RewriteVerticesIfSTOverflow();
 
 	bool IsCoverageAlphaSupported() override;
+
 public:
 	GSRendererSW(int threads);
 	~GSRendererSW() override;
 
-	__fi static GSRendererSW* GetInstance() { return static_cast<GSRendererSW*>(g_gs_renderer.get()); }
+	PCSX2_FORCE_INLINE static GSRendererSW* GetInstance() { return static_cast<GSRendererSW*>(g_gs_renderer.get()); }
 
 	void Destroy() override;
 };

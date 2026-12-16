@@ -4,205 +4,257 @@
 #include "ReadbackSpinManager.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <limits>
+#include <vector>
 
-static bool EventIsReadback(const ReadbackSpinManager::Event& event)
+namespace
 {
-	return event.size < 0;
-}
+	constexpr s64 BaseSimilarityScore = 0x10;
+	constexpr s64 MatchingReadbackCountScore = 0x10000;
+	constexpr s64 AlignedReadbackScore = 0x1000;
+	constexpr s64 MatchingDrawSizeScore = 0x100;
+	constexpr s64 SimilarDrawSizeScore = 0x10;
+	constexpr s64 MatchingFrameEndScore = 0x1000;
+	constexpr u32 DrawSlackDivisor = 8;
+	constexpr u32 InitialSpinCycles = 128;
 
-static bool EventIsDraw(const ReadbackSpinManager::Event& event)
-{
-	return !EventIsReadback(event);
-}
-
-static bool IsCompleted(const ReadbackSpinManager::Event& event)
-{
-	return event.begin != event.end;
-}
-
-static int Similarity(const std::vector<ReadbackSpinManager::Event>& a, std::vector<ReadbackSpinManager::Event>& b)
-{
-	u32 a_num_readbacks = std::count_if(a.begin(), a.end(), EventIsReadback);
-	u32 b_num_readbacks = std::count_if(b.begin(), b.end(), EventIsReadback);
-
-	int score = 0x10 - abs(static_cast<int>(a.size() - b.size()));
-
-	if (a_num_readbacks == b_num_readbacks)
-		score += 0x10000;
-
-	auto a_idx = a.begin();
-	auto b_idx = b.begin();
-	while (a_idx != a.end() && b_idx != b.end())
+	[[nodiscard]] u32 RecommendedSpinCycles(const double cycles)
 	{
-		if (EventIsReadback(*a_idx) && EventIsReadback(*b_idx))
-		{
-			// Same number of events between readbacks
-			score += 0x1000;
-		}
-		// Try to match up on readbacks
-		else if (EventIsReadback(*a_idx))
-		{
-			b_idx++;
-			continue;
-		}
-		else if (EventIsReadback(*b_idx))
-		{
-			a_idx++;
-			continue;
-		}
-		else if (a_idx->size == b_idx->size)
-		{
-			// Same size
-			score += 0x100;
-		}
-		else if (a_idx->size / 2 <= b_idx->size && b_idx->size / 2 <= a_idx->size)
-		{
-			// Similar size
-			score += 0x10;
-		}
-		a_idx++;
-		b_idx++;
-		continue;
+		if (!std::isfinite(cycles))
+			return 0;
+		if (cycles <= 0)
+			return 0;
+
+		if (cycles >= static_cast<double>(std::numeric_limits<u32>::max()))
+			return std::numeric_limits<u32>::max();
+
+		return static_cast<u32>(cycles);
 	}
-	// Both hit the end at the same time
-	if (a_idx == a.end() && b_idx == b.end())
-		score += 0x1000;
 
-	return score;
+	[[nodiscard]] bool EventIsReadback(const ReadbackSpinManager::Event& event)
+	{
+		return event.kind == ReadbackSpinManager::Event::Kind::Readback;
+	}
+
+	[[nodiscard]] bool EventIsDraw(const ReadbackSpinManager::Event& event)
+	{
+		return event.kind == ReadbackSpinManager::Event::Kind::Draw;
+	}
+
+	[[nodiscard]] bool IsCompleted(const ReadbackSpinManager::Event& event)
+	{
+		return event.timing.begin != event.timing.end;
+	}
+
+	struct FrameComparison
+	{
+		const std::vector<ReadbackSpinManager::Event>& current;
+		const std::vector<ReadbackSpinManager::Event>& candidate;
+	};
+
+	[[nodiscard]] s64 Similarity(const FrameComparison& frames)
+	{
+		const std::vector<ReadbackSpinManager::Event>& a = frames.current;
+		const std::vector<ReadbackSpinManager::Event>& b = frames.candidate;
+		const std::vector<ReadbackSpinManager::Event>::difference_type a_num_readbacks = std::count_if(a.begin(), a.end(), EventIsReadback);
+		const std::vector<ReadbackSpinManager::Event>::difference_type b_num_readbacks = std::count_if(b.begin(), b.end(), EventIsReadback);
+		const std::size_t size_delta = (a.size() > b.size()) ? a.size() - b.size() : b.size() - a.size();
+		s64 score = BaseSimilarityScore - static_cast<s64>(size_delta);
+
+		if (a_num_readbacks == b_num_readbacks)
+			score += MatchingReadbackCountScore;
+
+		std::vector<ReadbackSpinManager::Event>::const_iterator a_idx = a.begin();
+		std::vector<ReadbackSpinManager::Event>::const_iterator b_idx = b.begin();
+		while (a_idx != a.end() && b_idx != b.end())
+		{
+			if (EventIsReadback(*a_idx) && EventIsReadback(*b_idx))
+			{
+				// Same number of events between readbacks.
+				score += AlignedReadbackScore;
+			}
+			else if (EventIsReadback(*a_idx))
+			{
+				b_idx++;
+				continue;
+			}
+			else if (EventIsReadback(*b_idx))
+			{
+				a_idx++;
+				continue;
+			}
+			else if (a_idx->size == b_idx->size)
+			{
+				score += MatchingDrawSizeScore;
+			}
+			else if (a_idx->size / 2u <= b_idx->size && b_idx->size / 2u <= a_idx->size)
+			{
+				score += SimilarDrawSizeScore;
+			}
+			a_idx++;
+			b_idx++;
+		}
+		if (a_idx == a.end() && b_idx == b.end())
+			score += MatchingFrameEndScore;
+
+		return score;
+	}
+} // namespace
+
+u32 ReadbackSpinManager::PrevFrameNo(const u32 frame)
+{
+	return (frame == 0) ? FrameCount - 1u : frame - 1u;
 }
 
-static u32 PrevFrameNo(u32 frame, size_t total_frames)
+u32 ReadbackSpinManager::NextFrameNo(const u32 frame)
 {
-	s32 prev_frame = frame - 1;
-	if (prev_frame < 0)
-		prev_frame = total_frames - 1;
-	return prev_frame;
-}
-
-static u32 NextFrameNo(u32 frame, size_t total_frames)
-{
-	u32 next_frame = frame + 1;
-	if (next_frame >= total_frames)
-		next_frame = 0;
+	const u32 next_frame = frame + 1u;
+	if (next_frame >= FrameCount)
+		return 0;
 	return next_frame;
 }
 
 void ReadbackSpinManager::ReadbackRequested()
 {
-	Event ev = {};
-	ev.size = -1;
-	m_frames[m_current_frame].push_back(ev);
-
-	// Advance reference frame idx to the next readback
-	while (m_frames[m_reference_frame].size() > m_reference_frame_idx &&
-	       !EventIsReadback(m_frames[m_reference_frame][m_reference_frame_idx]))
+	Frame& frame = m_frames[m_current_frame];
+	if (frame.generation == InvalidGeneration)
+		return;
+	if (frame.events.size() >= EventCapacity)
 	{
-		m_reference_frame_idx++;
+		std::fputs("ReadbackSpinManager: readback capture skipped; frame event capacity exceeded.\n", stderr);
+		return;
 	}
-	// ...and past it
-	if (m_frames[m_reference_frame].size() > m_reference_frame_idx)
+
+	frame.events.push_back(Event{.kind = Event::Kind::Readback});
+	const std::vector<Event>& reference = m_frames[m_reference_frame].events;
+	while (reference.size() > m_reference_frame_idx && !EventIsReadback(reference[m_reference_frame_idx]))
+		m_reference_frame_idx++;
+	if (reference.size() > m_reference_frame_idx)
 		m_reference_frame_idx++;
 }
 
 void ReadbackSpinManager::NextFrame()
 {
-	u32 prev_frame_0 = PrevFrameNo(m_current_frame, std::size(m_frames));
-	u32 prev_frame_1 = PrevFrameNo(prev_frame_0, std::size(m_frames));
-	int similarity_0 = Similarity(m_frames[m_current_frame], m_frames[prev_frame_0]);
-	int similarity_1 = Similarity(m_frames[m_current_frame], m_frames[prev_frame_1]);
+	const u32 prev_frame_0 = PrevFrameNo(m_current_frame);
+	const u32 prev_frame_1 = PrevFrameNo(prev_frame_0);
+	const s64 similarity_0 = Similarity(FrameComparison{.current = m_frames[m_current_frame].events, .candidate = m_frames[prev_frame_0].events});
+	const s64 similarity_1 = Similarity(FrameComparison{.current = m_frames[m_current_frame].events, .candidate = m_frames[prev_frame_1].events});
 
-	if (similarity_1 > similarity_0)
-		m_reference_frame = prev_frame_0;
-	else
-		m_reference_frame = m_current_frame;
+	m_reference_frame = (similarity_1 > similarity_0) ? prev_frame_0 : m_current_frame;
 	m_reference_frame_idx = 0;
-
-	m_current_frame = NextFrameNo(m_current_frame, std::size(m_frames));
-	m_frames[m_current_frame].clear();
+	m_current_frame = NextFrameNo(m_current_frame);
+	Frame& next = m_frames[m_current_frame];
+	next.events.clear();
+	if (next.generation == InvalidGeneration)
+		return;
+	next.generation++;
+	if (next.generation == InvalidGeneration)
+		std::fputs("ReadbackSpinManager: frame capture disabled; generation space exhausted.\n", stderr);
 }
 
-ReadbackSpinManager::DrawSubmittedReturn ReadbackSpinManager::DrawSubmitted(u64 size)
+const ReadbackSpinManager::Event* ReadbackSpinManager::FindNextDraw(const u32 frame) const
 {
-	DrawSubmittedReturn out = {};
-	u32 idx = m_frames[m_current_frame].size();
-	out.id = idx | m_current_frame << 28;
-	Event ev = {};
-	ev.size = size;
-	m_frames[m_current_frame].push_back(ev);
+	const std::vector<Event>& events = m_frames[frame].events;
+	const std::vector<Event>::const_iterator next = std::find_if(
+		events.begin() + static_cast<std::vector<Event>::difference_type>(m_reference_frame_idx) + 1, events.end(), EventIsDraw);
+	if (next != events.end())
+		return &*next;
 
-	if (m_reference_frame != m_current_frame &&
-	    m_frames[m_reference_frame].size() > m_reference_frame_idx &&
-	    EventIsDraw(m_frames[m_reference_frame][m_reference_frame_idx]))
+	const std::vector<Event>& following = m_frames[NextFrameNo(frame)].events;
+	const std::vector<Event>::const_iterator next_in_frame = std::find_if(following.begin(), following.end(), EventIsDraw);
+	if (next_in_frame == following.end())
+		return nullptr;
+	return &*next_in_frame;
+}
+
+ReadbackSpinManager::DrawSubmittedReturn ReadbackSpinManager::DrawSubmitted(const u64 size)
+{
+	Frame& frame = m_frames[m_current_frame];
+	if (frame.generation == InvalidGeneration)
+		return {};
+	if (frame.events.size() >= EventCapacity)
 	{
-		auto find_next_draw = [this](u32 frame) -> Event* {
-			auto next = std::find_if(m_frames[frame].begin() + m_reference_frame_idx + 1,
-			                         m_frames[frame].end(),
-			                         EventIsDraw);
-			bool found = next != m_frames[frame].end();
-			if (!found)
-			{
-				u32 next_frame = NextFrameNo(frame, std::size(m_frames));
-				next = std::find_if(m_frames[next_frame].begin(), m_frames[next_frame].end(), EventIsDraw);
-				found = next != m_frames[next_frame].end();
-			}
-			return found ? &*next : nullptr;
-		};
-		Event* cur_draw = &m_frames[m_reference_frame][m_reference_frame_idx];
-		Event* next_draw = find_next_draw(m_reference_frame);
-		const bool is_one_frame_back = m_reference_frame == PrevFrameNo(m_current_frame, std::size(m_frames));
+		std::fputs("ReadbackSpinManager: draw capture skipped; frame event capacity exceeded.\n", stderr);
+		return {};
+	}
+
+	const u32 idx = static_cast<u32>(frame.events.size());
+	DrawSubmittedReturn out{.id = DrawId{.frame = m_current_frame, .index = idx, .generation = frame.generation}};
+	frame.events.push_back(Event{.size = size});
+
+	const std::vector<Event>& reference = m_frames[m_reference_frame].events;
+	if (m_reference_frame != m_current_frame && reference.size() > m_reference_frame_idx && EventIsDraw(reference[m_reference_frame_idx]))
+	{
+		const Event* cur_draw = &reference[m_reference_frame_idx];
+		const Event* next_draw = FindNextDraw(m_reference_frame);
+		const bool is_one_frame_back = m_reference_frame == PrevFrameNo(m_current_frame);
 		if ((!next_draw || !IsCompleted(*cur_draw) || !IsCompleted(*next_draw)) && is_one_frame_back)
 		{
-			// Last frame's timing data hasn't arrived, try the same spot in the frame before
-			u32 two_back = PrevFrameNo(m_reference_frame, std::size(m_frames));
-			if (m_frames[two_back].size() > m_reference_frame_idx &&
-			    EventIsDraw(m_frames[two_back][m_reference_frame_idx]))
+			const u32 two_back = PrevFrameNo(m_reference_frame);
+			const std::vector<Event>& older = m_frames[two_back].events;
+			if (older.size() > m_reference_frame_idx && EventIsDraw(older[m_reference_frame_idx]))
 			{
-				cur_draw = &m_frames[two_back][m_reference_frame_idx];
-				next_draw = find_next_draw(two_back);
+				cur_draw = &older[m_reference_frame_idx];
+				next_draw = FindNextDraw(two_back);
 			}
 		}
 		if (next_draw && IsCompleted(*cur_draw) && IsCompleted(*next_draw) && m_spins_per_unit_time != 0)
 		{
-			u64 cur_size = cur_draw->size;
-			bool is_similar = cur_size / 2 <= size && size / 2 <= cur_size;
-			if (is_similar) // Only recommend spins if we're somewhat confident in what's going on
+			const u64 cur_size = cur_draw->size;
+			const bool is_similar = cur_size / 2u <= size && size / 2u <= cur_size;
+			if (is_similar)
 			{
-				s32 current_draw_time = cur_draw->end - cur_draw->begin;
-				s32 gap = next_draw->begin - cur_draw->end;
-				// Give an extra bit of space for the draw to take a bit longer (we'll go with 1/8 longer)
-				s32 fill = gap - (current_draw_time >> 3);
+				const u32 current_draw_time = cur_draw->timing.end - cur_draw->timing.begin;
+				const s32 gap = static_cast<s32>(next_draw->timing.begin - cur_draw->timing.end);
+				const s64 fill = static_cast<s64>(gap) - static_cast<s64>(current_draw_time / DrawSlackDivisor);
 				if (fill > 0)
-					out.recommended_spin = static_cast<u32>(static_cast<double>(fill) * m_spins_per_unit_time);
+					out.recommended_spin = RecommendedSpinCycles(static_cast<double>(fill) * m_spins_per_unit_time);
 			}
 		}
-
 		m_reference_frame_idx++;
 	}
 
 	if (m_spins_per_unit_time == 0)
-	{
-		// Recommend some spinning so that we can get timing data
-		out.recommended_spin = 128;
-	}
-
+		out.recommended_spin = InitialSpinCycles;
 	return out;
 }
 
-void ReadbackSpinManager::DrawCompleted(u32 id, u32 begin_time, u32 end_time)
+void ReadbackSpinManager::DrawCompleted(const std::optional<DrawId>& id, const Timing timing)
 {
-	u32 frame_id = id >> 28;
-	u32 frame_off = id & ((1 << 28) - 1);
-	if (frame_id < std::size(m_frames) && frame_off < m_frames[frame_id].size())
-	{
-		Event& ev = m_frames[frame_id][frame_off];
-		ev.begin = begin_time;
-		ev.end = end_time;
-	}
+	if (!id.has_value())
+		return;
+	if (id->frame >= FrameCount)
+		return;
+
+	Frame& frame = m_frames[id->frame];
+	if (id->generation != frame.generation)
+		return;
+	if (id->index >= frame.events.size())
+		return;
+
+	Event& event = frame.events[id->index];
+	if (!EventIsDraw(event))
+		return;
+	event.timing = timing;
 }
 
-void ReadbackSpinManager::SpinCompleted(u32 cycles, u32 begin_time, u32 end_time)
+u32 ReadbackSpinManager::SpinCyclesForTime(const u32 duration) const
 {
-	double elapsed = static_cast<double>(end_time - begin_time);
+	return RecommendedSpinCycles(static_cast<double>(duration) * m_spins_per_unit_time);
+}
+
+void ReadbackSpinManager::SpinCompleted(const u32 cycles, const Timing timing)
+{
+	if (cycles == 0)
+		return;
+	const u32 elapsed_ticks = timing.end - timing.begin;
+	if (elapsed_ticks == 0)
+		return;
+
+	const double elapsed = static_cast<double>(elapsed_ticks);
 	constexpr double decay = 15.0 / 16.0;
 
 	// Obviously it'll vary from GPU to GPU, but in my testing,

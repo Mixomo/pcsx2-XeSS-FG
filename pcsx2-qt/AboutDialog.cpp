@@ -11,14 +11,15 @@
 #include "common/Path.h"
 #include "common/SmallString.h"
 
-#include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QString>
+#include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QTextBrowser>
+#include <QtWidgets/QVBoxLayout>
 
 static QString GetDocFileUrl(std::string_view name)
 {
@@ -39,7 +40,8 @@ AboutDialog::AboutDialog(QWidget* parent)
 {
 	m_ui.setupUi(this);
 
-	setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
+	const Qt::WindowFlags context_help_hint(Qt::WindowContextHelpButtonHint);
+	setWindowFlags(windowFlags() & ~context_help_hint);
 	setFixedSize(geometry().width(), geometry().height());
 
 	m_ui.scmversion->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -105,6 +107,48 @@ QString AboutDialog::getDiscordServerUrl()
 	return QString::fromUtf8(PCSX2_DISCORD_URL);
 }
 
+namespace
+{
+	struct HTMLDialogOptions
+	{
+		const QString title;
+		const QString path;
+	};
+} // namespace
+
+static void showHTMLDialog(QWidget* parent, const HTMLDialogOptions& options)
+{
+	QDialog dialog(parent);
+	dialog.setMinimumSize(700, 400);
+	dialog.setWindowTitle(options.title);
+	dialog.setWindowIcon(QtHost::GetAppIcon());
+
+	QVBoxLayout* const layout = new QVBoxLayout(&dialog);
+
+	QTextBrowser* const tb = new QTextBrowser(&dialog);
+	tb->setAcceptRichText(true);
+	tb->setReadOnly(true);
+	tb->setOpenExternalLinks(true);
+
+	const QFileInfo fi(options.path);
+	if (!fi.exists() || !fi.isReadable())
+	{
+		tb->setText(AboutDialog::tr("File not found: %1").arg(options.path));
+	}
+	else
+	{
+		tb->setSource(QUrl::fromLocalFile(options.path));
+	}
+
+	layout->addWidget(tb, 1);
+
+	QDialogButtonBox* const bb = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+	QObject::connect(bb->button(QDialogButtonBox::Close), &QPushButton::clicked, &dialog, &QDialog::done);
+	layout->addWidget(bb, 0);
+
+	dialog.exec();
+}
+
 void AboutDialog::linksLinkActivated(const QString& link)
 {
 	const QUrl url(link);
@@ -117,41 +161,11 @@ void AboutDialog::linksLinkActivated(const QString& link)
 		return;
 	}
 
-	showHTMLDialog(this, tr("View Document"), url.toLocalFile());
+	const HTMLDialogOptions options{
+		.title = tr("View Document"),
+		.path = url.toLocalFile(),
+	};
+	showHTMLDialog(this, options);
 }
 
-void AboutDialog::showHTMLDialog(QWidget* parent, const QString& title, const QString& path)
-{
-	QDialog dialog(parent);
-	dialog.setMinimumSize(700, 400);
-	dialog.setWindowTitle(title);
-	dialog.setWindowIcon(QtHost::GetAppIcon());
-
-	QVBoxLayout* layout = new QVBoxLayout(&dialog);
-
-	QTextBrowser* tb = new QTextBrowser(&dialog);
-	tb->setAcceptRichText(true);
-	tb->setReadOnly(true);
-	tb->setOpenExternalLinks(true);
-
-	QFile file(path);
-	QFileInfo fi(path);
-	if (!fi.exists() || !fi.isReadable())
-	{
-		tb->setText(tr("File not found: %1").arg(path));
-	}
-	else
-	{
-		tb->setSource(QUrl::fromLocalFile(path));
-	}
-
-	layout->addWidget(tb, 1);
-
-	QDialogButtonBox* bb = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
-	connect(bb->button(QDialogButtonBox::Close), &QPushButton::clicked, &dialog, &QDialog::done);
-	layout->addWidget(bb, 0);
-
-	dialog.exec();
-}
-
-#include "moc_AboutDialog.cpp"
+#include "moc_AboutDialog.cpp" // NOLINT(bugprone-suspicious-include): Qt requires the generated meta-object definitions.

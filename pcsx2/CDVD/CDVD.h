@@ -16,7 +16,7 @@ class IsoReader;
 #define btoi(b) ((b) / 16 * 10 + (b) % 16) /* BCD to u_char */
 #define itob(i) ((i) / 10 * 16 + (i) % 10) /* u_char to BCD */
 
-static __fi s32 msf_to_lsn(const u8* Time) noexcept
+static PCSX2_FORCE_INLINE s32 msf_to_lsn(const u8* Time) noexcept
 {
 	u32 lsn;
 
@@ -26,7 +26,7 @@ static __fi s32 msf_to_lsn(const u8* Time) noexcept
 	return lsn;
 }
 
-static __fi s32 msf_to_lba(const u8 m, const u8 s, const u8 f) noexcept
+static PCSX2_FORCE_INLINE s32 msf_to_lba(const u8 m, const u8 s, const u8 f) noexcept
 {
 	u32 lsn;
 	lsn = f;
@@ -35,21 +35,21 @@ static __fi s32 msf_to_lba(const u8 m, const u8 s, const u8 f) noexcept
 	return lsn;
 }
 
-static __fi void lsn_to_msf(u8* Time, s32 lsn) noexcept
+static PCSX2_FORCE_INLINE void lsn_to_msf(u8* Time, s32 lsn) noexcept
 {
 	u8 m, s, f;
 
 	lsn += 150;
-	m = lsn / 4500;       // minuten
+	m = lsn / 4500; // minuten
 	lsn = lsn - m * 4500; // minuten rest
-	s = lsn / 75;         // sekunden
-	f = lsn - (s * 75);   // sekunden rest
+	s = lsn / 75; // sekunden
+	f = lsn - (s * 75); // sekunden rest
 	Time[0] = itob(m);
 	Time[1] = itob(s);
 	Time[2] = itob(f);
 }
 
-static __fi void lba_to_msf(s32 lba, u8* m, u8* s, u8* f) noexcept
+static PCSX2_FORCE_INLINE void lba_to_msf(s32 lba, u8* m, u8* s, u8* f) noexcept
 {
 	lba += 150;
 	*m = lba / (60 * 75);
@@ -128,7 +128,7 @@ struct cdvdStruct
 
 	u32 CurrentSector;
 	int SectorCnt;
-	int SeekCompleted;  // change to bool. --arcum42
+	int SeekCompleted; // change to bool. --arcum42
 	int Reading; // same here.
 	int WaitingDMA;
 	int ReadMode;
@@ -147,16 +147,16 @@ struct cdvdStruct
 	int mg_size;
 	int mg_maxsize;
 	int mg_datatype; //0-data(encrypted); 1-header
-	u8 mg_kbit[16];  //last BIT key 'seen'
-	u8 mg_kcon[16];  //last content key 'seen'
+	u8 mg_kbit[16]; //last BIT key 'seen'
+	u8 mg_kcon[16]; //last content key 'seen'
 
 	u8 TrayTimeout;
-	u8 Action;        // the currently scheduled emulated action
+	u8 Action; // the currently scheduled emulated action
 	u32 SeekToSector; // Holds the destination sector during seek operations.
-	u32 MaxSector;    // Current disc max sector.
-	u32 ReadTime;     // Avg. time to read one block of data (in Iop cycles)
-	u32 RotSpeed;     // Rotational Speed
-	bool Spinning;    // indicates if the Cdvd is spinning or needs a spinup delay
+	u32 MaxSector; // Current disc max sector.
+	u32 ReadTime; // Avg. time to read one block of data (in Iop cycles)
+	u32 RotSpeed; // Rotational Speed
+	bool Spinning; // indicates if the Cdvd is spinning or needs a spinup delay
 	cdvdTrayTimer Tray;
 	u8 nextSectorsBuffered;
 	bool AbortRequested;
@@ -172,6 +172,7 @@ extern void cdvdReset();
 extern void cdvdVsync();
 extern void cdvdActionInterrupt();
 extern void cdvdSectorReady();
+bool cdvdIsImageDataRead();
 extern void cdvdReadInterrupt();
 
 // We really should not have a function with the exact same name as a callback except for case!
@@ -187,4 +188,3 @@ extern bool cdvdLoadDiscElf(ElfObject* elfo, IsoReader& isor, const std::string_
 
 extern s32 cdvdCtrlTrayOpen();
 extern s32 cdvdCtrlTrayClose();
-

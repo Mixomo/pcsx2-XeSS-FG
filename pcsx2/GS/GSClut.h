@@ -101,8 +101,8 @@ public:
 	GSClut(GSLocalMemory* mem);
 	~GSClut();
 
-	__fi GSTexture* GetGPUTexture() const { return m_current_gpu_clut; }
-	__fi void SetGPUTextureDirty(u64 draw, GSTexture* texture)
+	PCSX2_FORCE_INLINE GSTexture* GetGPUTexture() const { return m_current_gpu_clut; }
+	PCSX2_FORCE_INLINE void SetGPUTextureDirty(u64 draw, GSTexture* texture)
 	{
 		if (texture == m_last_gpu_clut && draw > m_gpu_clut_draw)
 		{

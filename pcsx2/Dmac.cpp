@@ -8,28 +8,118 @@
 #include "IPU/IPUdma.h"
 #include "ps2/HwInternal.h"
 
-bool DMACh::transfer(const char *s, tDMA_TAG* ptag)
+#include <array>
+#include <cstdlib>
+#include <string_view>
+
+namespace DmaProfile
 {
-	if (ptag == NULL)  					 // Is ptag empty?
+	bool enabled = false;
+	namespace
+	{
+		struct Sample
+		{
+			u64 dispatches = 0;
+			u64 scheduled = 0;
+			u64 elapsed = 0;
+			u64 marked_stall = 0;
+			u64 bytes = 0;
+			u32 path_busy = 0;
+			u32 fifo_full = 0;
+			u32 vu_busy = 0;
+		};
+		std::array<Sample, DMAC_MFIFO_GIF + 1> s_channels;
+		constexpr std::array<const char*, DMAC_MFIFO_GIF + 1> names{
+			"vif0", "vif1", "gif", "ipu-from", "ipu-to", "sif0", "sif1", "sif2", "spr-from", "spr-to", "mfifo-vif1", "mfifo-gif"};
+		u32 s_frames = 0;
+	}
+
+	void Reset()
+	{
+		const char* value = std::getenv("PCSX2_DMA_PROFILE");
+		enabled = value && std::string_view(value) == "1";
+		if (enabled)
+		{
+			const auto& settings = EmuConfig.Speedhacks;
+			Console.WriteLnFmt("DMA profile reset: enhanced={} graphics_bus={}x EE_selector={} VU0_selector={} VU1_selector={} IOP_selector={}",
+				static_cast<bool>(EmuConfig.Cpu.EnhancedHardware), settings.FastGraphicsDMA ? 2 : 1, settings.EECycleRate,
+				settings.VU0ClockRate, settings.VU1ClockRate, settings.IOPClockRate);
+		}
+		s_frames = 0;
+		s_channels = {};
+		ResetSif1();
+	}
+
+	void Dispatch(u32 event)
+	{
+		auto& sample = s_channels[event];
+		const u64 elapsed = cpuRegs.cycle - cpuRegs.sCycle[event];
+		++sample.dispatches;
+		sample.scheduled += cpuRegs.eCycle[event];
+		sample.elapsed += elapsed;
+		if (cpuRegs.dmastall & (1u << event))
+			sample.marked_stall += elapsed;
+	}
+
+	void Payload(u32 event, u32 bytes)
+	{
+		s_channels[event].bytes += bytes;
+	}
+
+	void Blocked(u32 event, Block reason)
+	{
+		auto& sample = s_channels[event];
+		switch (reason)
+		{
+			case Block::PathBusy: ++sample.path_busy; break;
+			case Block::FifoFull: ++sample.fifo_full; break;
+			case Block::VuBusy: ++sample.vu_busy; break;
+		}
+	}
+
+	void Vsync(u32 frame)
+	{
+		++s_frames;
+		SampleSif1(frame, s_frames == 120);
+		if (s_frames < 120)
+			return;
+		for (size_t i = 0; i < s_channels.size(); ++i)
+		{
+			const auto& s = s_channels[i];
+			if (s.dispatches || s.bytes || s.path_busy || s.fifo_full || s.vu_busy)
+			{
+				Console.WriteLnFmt("DMA profile end_frame={} channel={} dispatches={} scheduled_cycles={} elapsed_cycles={} "
+				                   "marked_stall_cycles={} payload_bytes={} path_busy={} fifo_full={} vu_busy={}",
+					frame, names[i], s.dispatches, s.scheduled, s.elapsed, s.marked_stall, s.bytes, s.path_busy, s.fifo_full, s.vu_busy);
+			}
+		}
+		s_frames = 0;
+		s_channels = {};
+	}
+}
+
+bool DMACh::transfer(const char* s, tDMA_TAG* ptag)
+{
+	if (ptag == NULL) // Is ptag empty?
 	{
 		throwBusError(s);
 		return false;
 	}
-    chcrTransfer(ptag);
+	chcrTransfer(ptag);
 
-    qwcTransfer(ptag);
-    return true;
+	qwcTransfer(ptag);
+	return true;
 }
 
 void DMACh::unsafeTransfer(tDMA_TAG* ptag)
 {
-    chcrTransfer(ptag);
-    qwcTransfer(ptag);
+	chcrTransfer(ptag);
+	qwcTransfer(ptag);
 }
 
-tDMA_TAG *DMACh::getAddr(u32 addr, u32 num, bool write)
+tDMA_TAG* DMACh::getAddr(u32 addr, u32 num, bool write)
 {
-	tDMA_TAG *ptr = dmaGetAddr(addr, write);
+	tDMA_TAG* ptr = dmaGetAddr(addr, write);
 	if (ptr == NULL)
 	{
 		throwBusError("dmaGetAddr");
@@ -40,15 +130,16 @@ tDMA_TAG *DMACh::getAddr(u32 addr, u32 num, bool write)
 	return ptr;
 }
 
-tDMA_TAG *DMACh::DMAtransfer(u32 addr, u32 num)
+tDMA_TAG* DMACh::DMAtransfer(u32 addr, u32 num)
 {
-	tDMA_TAG *tag = getAddr(addr, num, false);
+	tDMA_TAG* tag = getAddr(addr, num, false);
 
-	if (tag == NULL) return NULL;
+	if (tag == NULL)
+		return NULL;
 
-    chcrTransfer(tag);
-    qwcTransfer(tag);
-    return tag;
+	chcrTransfer(tag);
+	qwcTransfer(tag);
+	return tag;
 }
 
 tDMA_TAG DMACh::dma_tag()
@@ -66,24 +157,24 @@ std::string DMACh::cmqt_to_str() const
 	return StringUtil::StdStringFromFormat("chcr = %x, madr = %x, qwc  = %x, tadr = %1x", chcr._u32, madr, qwc, tadr);
 }
 
-__fi void throwBusError(const char *s)
+PCSX2_FORCE_INLINE void throwBusError(const char* s)
 {
-    Console.Error("%s BUSERR", s);
-    dmacRegs.stat.BEIS = true;
+	Console.Error("%s BUSERR", s);
+	dmacRegs.stat.BEIS = true;
 }
 
-__fi void setDmacStat(u32 num)
+PCSX2_FORCE_INLINE void setDmacStat(u32 num)
 {
 	dmacRegs.stat.set_flags(1 << num);
 }
 
 // Note: Dma addresses are guaranteed to be aligned to 16 bytes (128 bits)
-__fi tDMA_TAG* SPRdmaGetAddr(u32 addr, bool write)
+PCSX2_FORCE_INLINE tDMA_TAG* SPRdmaGetAddr(u32 addr, bool write)
 {
 	// if (addr & 0xf) { DMA_LOG("*PCSX2*: DMA address not 128bit aligned: %8.8x", addr); }
 
 	//For some reason Getaway references SPR Memory from itself using SPR0, oh well, let it i guess...
-	if((addr & 0x70000000) == 0x70000000)
+	if ((addr & 0x70000000) == 0x70000000)
 	{
 		return (tDMA_TAG*)&eeMem->Scratch[addr & 0x3ff0];
 	}
@@ -109,26 +200,26 @@ __fi tDMA_TAG* SPRdmaGetAddr(u32 addr, bool write)
 
 		//Access for VU Memory
 
-		if((addr >= 0x1100c000) && (addr < 0x11010000))
+		if ((addr >= 0x1100c000) && (addr < 0x11010000))
 		{
 			//DevCon.Warning("VU1 Mem %x", addr);
 			return (tDMA_TAG*)(VU1.Mem + (addr & 0x3ff0));
 		}
 
-		if((addr >= 0x11004000) && (addr < 0x11008000))
+		if ((addr >= 0x11004000) && (addr < 0x11008000))
 		{
 			//DevCon.Warning("VU0 Mem %x", addr);
 			return (tDMA_TAG*)(VU0.Mem + (addr & 0xff0));
 		}
 
 		//Possibly not needed but the manual doesn't say SPR cannot access it.
-		if((addr >= 0x11000000) && (addr < 0x11004000))
+		if ((addr >= 0x11000000) && (addr < 0x11004000))
 		{
 			//DevCon.Warning("VU0 Micro %x", addr);
 			return (tDMA_TAG*)(VU0.Micro + (addr & 0xff0));
 		}
 
-		if((addr >= 0x11008000) && (addr < 0x1100c000))
+		if ((addr >= 0x11008000) && (addr < 0x1100c000))
 		{
 			//DevCon.Warning("VU1 Micro %x", addr);
 			return (tDMA_TAG*)(VU1.Micro + (addr & 0x3ff0));
@@ -140,16 +231,17 @@ __fi tDMA_TAG* SPRdmaGetAddr(u32 addr, bool write)
 	}
 	else
 	{
-		Console.Error( "*PCSX2*: DMA error: %8.8x", addr);
+		Console.Error("*PCSX2*: DMA error: %8.8x", addr);
 		return NULL;
 	}
 }
 
 // Note: Dma addresses are guaranteed to be aligned to 16 bytes (128 bits)
-__ri tDMA_TAG *dmaGetAddr(u32 addr, bool write)
+PCSX2_RELEASE_INLINE tDMA_TAG* dmaGetAddr(u32 addr, bool write)
 {
 	// if (addr & 0xf) { DMA_LOG("*PCSX2*: DMA address not 128bit aligned: %8.8x", addr); }
-	if (DMA_TAG(addr).SPR) return (tDMA_TAG*)&eeMem->Scratch[addr & 0x3ff0];
+	if (DMA_TAG(addr).SPR)
+		return (tDMA_TAG*)&eeMem->Scratch[addr & 0x3ff0];
 
 	// FIXME: Why??? DMA uses physical addresses
 	addr &= 0x1ffffff0;
@@ -170,7 +262,7 @@ __ri tDMA_TAG *dmaGetAddr(u32 addr, bool write)
 	}
 	else
 	{
-		Console.Error( "*PCSX2*: DMA error: %8.8x", addr);
+		Console.Error("*PCSX2*: DMA error: %8.8x", addr);
 		return NULL;
 	}
 }
@@ -178,12 +270,12 @@ __ri tDMA_TAG *dmaGetAddr(u32 addr, bool write)
 
 // Returns true if the DMA is enabled and executed successfully.  Returns false if execution
 // was blocked (DMAE or master DMA enabler).
-static bool QuickDmaExec( void (*func)(), u32 mem)
+static bool QuickDmaExec(void (*func)(), u32 mem)
 {
 	bool ret = false;
-    DMACh& reg = (DMACh&)psHu32(mem);
+	DMACh& reg = (DMACh&)psHu32(mem);
 
-	if (reg.chcr.STR && dmacRegs.ctrl.DMAE && !psHu8(DMAC_ENABLER+2))
+	if (reg.chcr.STR && dmacRegs.ctrl.DMAE && !psHu8(DMAC_ENABLER + 2))
 	{
 		func();
 		ret = true;
@@ -198,22 +290,62 @@ static u32 oldvalue = 0;
 
 static void StartQueuedDMA()
 {
-	if (QueuedDMA.VIF0) { DMA_LOG("Resuming DMA for VIF0"); QueuedDMA.VIF0 = !QuickDmaExec(dmaVIF0, D0_CHCR); }
-	if (QueuedDMA.VIF1) { DMA_LOG("Resuming DMA for VIF1"); QueuedDMA.VIF1 = !QuickDmaExec(dmaVIF1, D1_CHCR); }
-	if (QueuedDMA.GIF ) { DMA_LOG("Resuming DMA for GIF" ); QueuedDMA.GIF  = !QuickDmaExec(dmaGIF , D2_CHCR); }
-	if (QueuedDMA.IPU0) { DMA_LOG("Resuming DMA for IPU0"); QueuedDMA.IPU0 = !QuickDmaExec(dmaIPU0, D3_CHCR); }
-	if (QueuedDMA.IPU1) { DMA_LOG("Resuming DMA for IPU1"); QueuedDMA.IPU1 = !QuickDmaExec(dmaIPU1, D4_CHCR); }
-	if (QueuedDMA.SIF0) { DMA_LOG("Resuming DMA for SIF0"); QueuedDMA.SIF0 = !QuickDmaExec(dmaSIF0, D5_CHCR); }
-	if (QueuedDMA.SIF1) { DMA_LOG("Resuming DMA for SIF1"); QueuedDMA.SIF1 = !QuickDmaExec(dmaSIF1, D6_CHCR); }
-	if (QueuedDMA.SIF2) { DMA_LOG("Resuming DMA for SIF2"); QueuedDMA.SIF2 = !QuickDmaExec(dmaSIF2, D7_CHCR); }
-	if (QueuedDMA.SPR0) { DMA_LOG("Resuming DMA for SPR0"); QueuedDMA.SPR0 = !QuickDmaExec(dmaSPR0, D8_CHCR); }
-	if (QueuedDMA.SPR1) { DMA_LOG("Resuming DMA for SPR1"); QueuedDMA.SPR1 = !QuickDmaExec(dmaSPR1, D9_CHCR); }
+	if (QueuedDMA.VIF0)
+	{
+		DMA_LOG("Resuming DMA for VIF0");
+		QueuedDMA.VIF0 = !QuickDmaExec(dmaVIF0, D0_CHCR);
+	}
+	if (QueuedDMA.VIF1)
+	{
+		DMA_LOG("Resuming DMA for VIF1");
+		QueuedDMA.VIF1 = !QuickDmaExec(dmaVIF1, D1_CHCR);
+	}
+	if (QueuedDMA.GIF)
+	{
+		DMA_LOG("Resuming DMA for GIF");
+		QueuedDMA.GIF = !QuickDmaExec(dmaGIF, D2_CHCR);
+	}
+	if (QueuedDMA.IPU0)
+	{
+		DMA_LOG("Resuming DMA for IPU0");
+		QueuedDMA.IPU0 = !QuickDmaExec(dmaIPU0, D3_CHCR);
+	}
+	if (QueuedDMA.IPU1)
+	{
+		DMA_LOG("Resuming DMA for IPU1");
+		QueuedDMA.IPU1 = !QuickDmaExec(dmaIPU1, D4_CHCR);
+	}
+	if (QueuedDMA.SIF0)
+	{
+		DMA_LOG("Resuming DMA for SIF0");
+		QueuedDMA.SIF0 = !QuickDmaExec(dmaSIF0, D5_CHCR);
+	}
+	if (QueuedDMA.SIF1)
+	{
+		DMA_LOG("Resuming DMA for SIF1");
+		QueuedDMA.SIF1 = !QuickDmaExec(dmaSIF1, D6_CHCR);
+	}
+	if (QueuedDMA.SIF2)
+	{
+		DMA_LOG("Resuming DMA for SIF2");
+		QueuedDMA.SIF2 = !QuickDmaExec(dmaSIF2, D7_CHCR);
+	}
+	if (QueuedDMA.SPR0)
+	{
+		DMA_LOG("Resuming DMA for SPR0");
+		QueuedDMA.SPR0 = !QuickDmaExec(dmaSPR0, D8_CHCR);
+	}
+	if (QueuedDMA.SPR1)
+	{
+		DMA_LOG("Resuming DMA for SPR1");
+		QueuedDMA.SPR1 = !QuickDmaExec(dmaSPR1, D9_CHCR);
+	}
 }
 
-static __ri void DmaExec( void (*func)(), u32 mem, u32 value )
+static PCSX2_RELEASE_INLINE void DmaExec(void (*func)(), u32 mem, u32 value)
 {
 	DMACh& reg = (DMACh&)psHu32(mem);
-    tDMA_CHCR chcr(value);
+	tDMA_CHCR chcr(value);
 
 	//It's invalid for the hardware to write a DMA while it is active, not without Suspending the DMAC
 	if (reg.chcr.STR)
@@ -225,24 +357,24 @@ static __ri void DmaExec( void (*func)(), u32 mem, u32 value )
 		//So the presumption is that STR can be written to (ala force stop the DMA) but nothing else
 		//If the developer wishes to alter any of the other fields, it must be done AFTER the STR has been written,
 		//it will not work before or during this event.
-		if(chcr.STR == 0)
+		if (chcr.STR == 0)
 		{
 			//DevCon.Warning(L"32bit Force Stopping %s (Current CHCR %x) while DMA active", ChcrName(mem), reg.chcr._u32, chcr._u32);
 			reg.chcr.STR = 0;
 			//We need to clear any existing DMA loops that are in progress else they will continue!
 
-			if(channel == 1)
+			if (channel == 1)
 			{
-				cpuClearInt( 10 );
+				cpuClearInt(10);
 				QueuedDMA._u16 &= ~(1 << 10); //Clear any queued DMA requests for this channel
 			}
 			else if (channel == 2)
 			{
-				cpuClearInt( 11 );
+				cpuClearInt(11);
 				QueuedDMA._u16 &= ~(1 << 11); //Clear any queued DMA requests for this channel
 			}
 
-			cpuClearInt( channel );
+			cpuClearInt(channel);
 			QueuedDMA._u16 &= ~(1 << channel); //Clear any queued DMA requests for this channel
 		}
 		//else DevCon.Warning(L"32bit Attempted to change %s CHCR (Currently %x) with %x while DMA active, ignoring QWC = %x", ChcrName(mem), reg.chcr._u32, chcr._u32, reg.qwc);
@@ -270,7 +402,7 @@ static __ri void DmaExec( void (*func)(), u32 mem, u32 value )
 	if (reg.chcr.STR && !reg.chcr.MOD && reg.qwc == 0)
 		reg.qwc = 0x10000;
 
-	if (reg.chcr.STR && dmacRegs.ctrl.DMAE && !psHu8(DMAC_ENABLER+2))
+	if (reg.chcr.STR && dmacRegs.ctrl.DMAE && !psHu8(DMAC_ENABLER + 2))
 	{
 		func();
 	}
@@ -281,8 +413,8 @@ static __ri void DmaExec( void (*func)(), u32 mem, u32 value )
 	} //else QueuedDMA._u16 &~= (1 << ChannelNumber(mem)); //
 }
 
-template< uint page >
-__fi u32 dmacRead32( u32 mem )
+template <uint page>
+PCSX2_FORCE_INLINE u32 dmacRead32(u32 mem)
 {
 	// Fixme: OPH hack. Toggle the flag on GIF_STAT access. (rama)
 	if ((CHECK_OPHFLAGHACK) && (page << 12) == (mem & (0xf << 12)) && (mem == GIF_STAT))
@@ -299,8 +431,8 @@ __fi u32 dmacRead32( u32 mem )
 
 // Returns TRUE if the caller should do writeback of the register to eeHw; false if the
 // register has no writeback, or if the writeback is handled internally.
-template< uint page >
-__fi bool dmacWrite32( u32 mem, mem32_t& value )
+template <uint page>
+PCSX2_FORCE_INLINE bool dmacWrite32(u32 mem, mem32_t& value)
 {
 	// DMA Writes are invalid to everything except the STR on CHCR when it is busy
 	// However this isn't completely confirmed and this might vary depending on if
@@ -357,10 +489,11 @@ __fi bool dmacWrite32( u32 mem, mem32_t& value )
 				}
 			}
 		}
-		allow_write:;
+	allow_write:;
 	}
 
-	switch(mem) {
+	switch (mem)
+	{
 
 		case (D0_QWC): // dma0 - vif0
 		case (D1_QWC): // dma1 - vif1
@@ -473,7 +606,8 @@ __fi bool dmacWrite32( u32 mem, mem32_t& value )
 			//Check for DMAS that were started while the DMAC was disabled
 			if (((oldvalue & 0x1) == 0) && ((value & 0x1) == 1))
 			{
-				if (!QueuedDMA.empty()) StartQueuedDMA();
+				if (!QueuedDMA.empty())
+					StartQueuedDMA();
 			}
 #ifdef PCSX2_DEVBUILD
 			if ((oldvalue & 0x30) != (value & 0x30))
@@ -482,18 +616,18 @@ __fi bool dmacWrite32( u32 mem, mem32_t& value )
 
 				switch ((value & 0x30) >> 4)
 				{
-				case 1:
-					new_source = "SIF0";
-					break;
-				case 2:
-					new_source = "fromSPR";
-					break;
-				case 3:
-					new_source = "fromIPU";
-					break;
-				default:
-					new_source = "None";
-					break;
+					case 1:
+						new_source = "SIF0";
+						break;
+					case 2:
+						new_source = "fromSPR";
+						break;
+					case 3:
+						new_source = "fromIPU";
+						break;
+					default:
+						new_source = "None";
+						break;
 				}
 				//DevCon.Warning("32bit Stall Source Changed to %s", new_source.c_str());
 			}
@@ -503,18 +637,18 @@ __fi bool dmacWrite32( u32 mem, mem32_t& value )
 
 				switch ((value & 0xC0) >> 6)
 				{
-				case 1:
-					new_dest = "VIF1";
-					break;
-				case 2:
-					new_dest = "GIF";
-					break;
-				case 3:
-					new_dest = "SIF1";
-					break;
-				default:
-					new_dest = "None";
-					break;
+					case 1:
+						new_dest = "VIF1";
+						break;
+					case 2:
+						new_dest = "GIF";
+						break;
+					case 3:
+						new_dest = "SIF1";
+						break;
+					default:
+						new_dest = "None";
+						break;
 				}
 				//DevCon.Warning("32bit Stall Destination Changed to %s", new_dest.c_str());
 			}
@@ -531,7 +665,8 @@ __fi bool dmacWrite32( u32 mem, mem32_t& value )
 			{
 				HW_LOG("Midways own DMAC_STAT Write 32bit %x", value);
 			}
-			else HW_LOG("DMAC_STAT Write 32bit %x", value);
+			else
+				HW_LOG("DMAC_STAT Write 32bit %x", value);
 
 			// lower 16 bits: clear on 1
 			// upper 16 bits: reverse on 1
@@ -551,7 +686,8 @@ __fi bool dmacWrite32( u32 mem, mem32_t& value )
 			psHu32(DMAC_ENABLER) = value;
 			if (((oldvalue & 0x1) == 1) && (((value >> 16) & 0x1) == 0))
 			{
-				if (!QueuedDMA.empty()) StartQueuedDMA();
+				if (!QueuedDMA.empty())
+					StartQueuedDMA();
 			}
 			return false;
 		}
@@ -563,21 +699,21 @@ __fi bool dmacWrite32( u32 mem, mem32_t& value )
 	return true;
 }
 
-template u32 dmacRead32<0x03>( u32 mem );
+template u32 dmacRead32<0x03>(u32 mem);
 
-template bool dmacWrite32<0x00>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x01>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x02>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x03>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x04>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x05>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x06>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x07>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x08>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x09>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x0a>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x0b>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x0c>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x0d>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x0e>( u32 mem, mem32_t& value );
-template bool dmacWrite32<0x0f>( u32 mem, mem32_t& value );
+template bool dmacWrite32<0x00>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x01>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x02>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x03>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x04>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x05>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x06>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x07>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x08>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x09>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x0a>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x0b>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x0c>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x0d>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x0e>(u32 mem, mem32_t& value);
+template bool dmacWrite32<0x0f>(u32 mem, mem32_t& value);

@@ -217,6 +217,10 @@ VULKAN_DEVICE_ENTRY_POINT(vkDestroySwapchainKHR, false)
 VULKAN_DEVICE_ENTRY_POINT(vkGetSwapchainImagesKHR, false)
 VULKAN_DEVICE_ENTRY_POINT(vkAcquireNextImageKHR, false)
 VULKAN_DEVICE_ENTRY_POINT(vkQueuePresentKHR, false)
+VULKAN_DEVICE_ENTRY_POINT(vkGetSwapchainTimeDomainPropertiesEXT, false)
+VULKAN_DEVICE_ENTRY_POINT(vkGetPastPresentationTimingEXT, false)
+VULKAN_DEVICE_ENTRY_POINT(vkSetSwapchainPresentTimingQueueSizeEXT, false)
+VULKAN_DEVICE_ENTRY_POINT(vkGetSwapchainTimingPropertiesEXT, false)
 
 // Vulkan 1.1 functions.
 VULKAN_DEVICE_ENTRY_POINT(vkGetBufferMemoryRequirements2, true)

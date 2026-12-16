@@ -19,6 +19,7 @@
 #include "imgui.h"
 
 #include <algorithm>
+#include <functional>
 #include <ostream>
 #include <fstream>
 
@@ -26,7 +27,7 @@ const char* ShaderEntryPoint(ShaderConvert value)
 {
 	switch (value)
 	{
-		// clang-format off
+			// clang-format off
 		case ShaderConvert::COPY:                   return "ps_copy";
 		case ShaderConvert::RGB5A1_TO_16_BITS:      return "ps_convert_rgb5a1_16bits";
 		case ShaderConvert::DATM_1:                 return "ps_datm1";
@@ -69,7 +70,7 @@ const char* ShaderEntryPoint(PresentShader value)
 {
 	switch (value)
 	{
-		// clang-format off
+			// clang-format off
 		case PresentShader::COPY:               return "ps_copy";
 		case PresentShader::SCANLINE:           return "ps_filter_scanlines";
 		case PresentShader::DIAGONAL_FILTER:    return "ps_filter_diagonal";
@@ -87,7 +88,9 @@ const char* ShaderEntryPoint(PresentShader value)
 
 const char* ShaderConvertName(ShaderConvert shader)
 {
-	#define ENTRY(x) case ShaderConvert::x: return #x
+#define ENTRY(x) \
+	case ShaderConvert::x: \
+		return #x
 	switch (shader)
 	{
 		ENTRY(COPY);
@@ -123,7 +126,7 @@ const char* ShaderConvertName(ShaderConvert shader)
 		ENTRY(GAUSSIAN_BLUR_V);
 		case ShaderConvert::Count: break;
 	}
-	#undef ENTRY
+#undef ENTRY
 	pxAssert(false);
 	return nullptr;
 }
@@ -271,9 +274,9 @@ const char* GSDevice::RenderAPIToString(RenderAPI api)
 		CASE(Vulkan);
 		CASE(OpenGL);
 #undef CASE
-		// clang-format on
-	default:
-		return "Unknown";
+			// clang-format on
+		default:
+			return "Unknown";
 	}
 }
 
@@ -405,36 +408,36 @@ GSVector4i GSDevice::ProcessCopyArea(const GSVector4i& rtsize, const GSVector4i&
 #endif
 
 static const std::map<std::string, const unsigned char*> s_baked_shaders = {
-	{ "shaders/common/fxaa.fx"         , common_fxaa},
-	{ "shaders/common/fxaa.fx"         , common_fxaa },
-	{ "shaders/common/ffx_a.h"         , common_ffx_a },
-	{ "shaders/common/ffx_cas.h"       , common_ffx_cas },
-	{ "shaders/vulkan/cas.glsl"        , vulkan_cas },
-	{ "shaders/vulkan/convert.glsl"    , vulkan_convert},
-	{ "shaders/vulkan/imgui.glsl"      , vulkan_imgui},
-	{ "shaders/vulkan/interlace.glsl"  , vulkan_interlace},
-	{ "shaders/vulkan/merge.glsl"      , vulkan_merge },
-	{ "shaders/vulkan/present.glsl"    , vulkan_present },
-	{ "shaders/vulkan/shadeboost.glsl" , vulkan_shadeboost },
-	{ "shaders/vulkan/tfx.glsl"        , vulkan_tfx },
-	{ "shaders/opengl/cas.glsl"        , opengl_cas },
-	{ "shaders/opengl/convert.glsl"    , opengl_convert },
-	{ "shaders/opengl/imgui.glsl"      , opengl_imgui },
-	{ "shaders/opengl/interlace.glsl"  , opengl_interlace },
-	{ "shaders/opengl/merge.glsl"      , opengl_merge },
-	{ "shaders/opengl/present.glsl"    , opengl_present },
-	{ "shaders/opengl/shadeboost.glsl" , opengl_shadeboost },
-	{ "shaders/opengl/tfx_fs.glsl"     , opengl_tfx_fs },
-	{ "shaders/opengl/tfx_vgs.glsl"    , opengl_tfx_vgs },
+	{"shaders/common/fxaa.fx", common_fxaa},
+	{"shaders/common/fxaa.fx", common_fxaa},
+	{"shaders/common/ffx_a.h", common_ffx_a},
+	{"shaders/common/ffx_cas.h", common_ffx_cas},
+	{"shaders/vulkan/cas.glsl", vulkan_cas},
+	{"shaders/vulkan/convert.glsl", vulkan_convert},
+	{"shaders/vulkan/imgui.glsl", vulkan_imgui},
+	{"shaders/vulkan/interlace.glsl", vulkan_interlace},
+	{"shaders/vulkan/merge.glsl", vulkan_merge},
+	{"shaders/vulkan/present.glsl", vulkan_present},
+	{"shaders/vulkan/shadeboost.glsl", vulkan_shadeboost},
+	{"shaders/vulkan/tfx.glsl", vulkan_tfx},
+	{"shaders/opengl/cas.glsl", opengl_cas},
+	{"shaders/opengl/convert.glsl", opengl_convert},
+	{"shaders/opengl/imgui.glsl", opengl_imgui},
+	{"shaders/opengl/interlace.glsl", opengl_interlace},
+	{"shaders/opengl/merge.glsl", opengl_merge},
+	{"shaders/opengl/present.glsl", opengl_present},
+	{"shaders/opengl/shadeboost.glsl", opengl_shadeboost},
+	{"shaders/opengl/tfx_fs.glsl", opengl_tfx_fs},
+	{"shaders/opengl/tfx_vgs.glsl", opengl_tfx_vgs},
 #ifdef _WIN32
-	{ "shaders/dx11/cas.hlsl"          , dx11_cas },
-	{ "shaders/dx11/convert.fx"        , dx11_convert },
-	{ "shaders/dx11/imgui.fx"          , dx11_imgui },
-	{ "shaders/dx11/interlace.fx"      , dx11_interlace },
-	{ "shaders/dx11/merge.fx"          , dx11_merge },
-	{ "shaders/dx11/present.fx"        , dx11_present },
-	{ "shaders/dx11/shadeboost.fx"     , dx11_shadeboost },
-	{ "shaders/dx11/tfx.fx"            , dx11_tfx },
+	{"shaders/dx11/cas.hlsl", dx11_cas},
+	{"shaders/dx11/convert.fx", dx11_convert},
+	{"shaders/dx11/imgui.fx", dx11_imgui},
+	{"shaders/dx11/interlace.fx", dx11_interlace},
+	{"shaders/dx11/merge.fx", dx11_merge},
+	{"shaders/dx11/present.fx", dx11_present},
+	{"shaders/dx11/shadeboost.fx", dx11_shadeboost},
+	{"shaders/dx11/tfx.fx", dx11_tfx},
 #endif
 };
 #endif
@@ -677,6 +680,12 @@ void GSDevice::TextureRecycleDeleter::operator()(GSTexture* const tex)
 	g_gs_device->Recycle(tex);
 }
 
+static GSVector2i ClampSurfaceSize(int width, int height, u32 max_texture_size)
+{
+	const int limit = static_cast<int>(max_texture_size);
+	return GSVector2i(std::clamp(width, 1, limit), std::clamp(height, 1, limit));
+}
+
 GSTexture* GSDevice::FetchSurface(GSTexture::Usage usage, const GSVector2i& size, int levels, GSTexture::Format format, bool clear, bool prefer_reuse)
 {
 	return FetchSurface(usage, size.x, size.y, levels, format, clear, prefer_reuse);
@@ -684,8 +693,7 @@ GSTexture* GSDevice::FetchSurface(GSTexture::Usage usage, const GSVector2i& size
 
 GSTexture* GSDevice::FetchSurface(GSTexture::Usage usage, int width, int height, int levels, GSTexture::Format format, bool clear, bool prefer_reuse)
 {
-	const GSVector2i size(std::clamp(width, 1, static_cast<int>(g_gs_device->GetMaxTextureSize())),
-		std::clamp(height, 1, static_cast<int>(g_gs_device->GetMaxTextureSize())));
+	const GSVector2i size = ClampSurfaceSize(width, height, GetMaxTextureSize());
 	FastList<GSTexture*>& pool = m_pool[!GSTexture::IsTexture(usage)];
 
 	GSTexture* t = nullptr;
@@ -773,7 +781,7 @@ void GSDevice::Recycle(GSTexture* t)
 		return;
 
 	t->SetLastFrameUsed(m_frame);
-	
+
 #ifdef PCSX2_DEVBUILD
 	t->SetDebugName("");
 #endif
@@ -989,16 +997,29 @@ void GSDevice::DrawMultiStretchRects(
 	{
 		const MultiStretchRect& sr = rects[i];
 		g_gs_device->StretchRect(sr.src, sr.src_rect, dTex, sr.dst_rect,
-			shader.SetMask(rects[0].wmask.wrgba).SetFilter(sr.filter), sr.filter);
+			shader.SetMask(sr.wmask.wrgba).SetFilter(sr.filter), sr.filter);
 	}
 }
 
-void GSDevice::SortMultiStretchRects(MultiStretchRect* rects, u32 num_rects)
+void GSDevice::SortMultiStretchRects(MultiStretchRect* rects, u32 num_rects, GSTexture* preload)
 {
-	// Depending on num_rects, insertion sort may be better here.
-	std::sort(rects, rects + num_rects, [](const MultiStretchRect& lhs, const MultiStretchRect& rhs) {
-		return lhs.src < rhs.src || lhs.filter < rhs.filter;
+	if (num_rects < 2)
+		return;
+
+	MultiStretchRect* const end = rects + num_rects;
+	if (preload)
+		rects = std::partition(rects, end, [preload](const MultiStretchRect& rect) { return rect.src == preload; });
+
+	std::sort(rects, end, [](const MultiStretchRect& lhs, const MultiStretchRect& rhs) {
+		return (lhs.src == rhs.src) ? (lhs.filter < rhs.filter) : std::less<GSTexture*>{}(lhs.src, rhs.src);
 	});
+}
+
+void GSDevice::ClearMADHistory()
+{
+	m_mad_fields = 0;
+	if (m_mad)
+		ClearRenderTarget(m_mad, 0);
 }
 
 void GSDevice::ClearCurrent()
@@ -1017,26 +1038,36 @@ void GSDevice::ClearCurrent()
 	m_weavebob = nullptr;
 	m_blend = nullptr;
 	m_mad = nullptr;
+	m_mad_fields = 0;
 	m_target_tmp = nullptr;
 	m_cas = nullptr;
 	m_blur = nullptr;
 }
 
-void GSDevice::Merge(GSTexture* sTex[3], GSVector4* sRect, GSVector4* dRect, const GSVector2i& fs, const GSRegPMODE& PMODE, const GSRegEXTBUF& EXTBUF, u32 c)
+void GSDevice::Merge(GSTexture* sTex[3], GSVector4* sRect, GSVector4* dRect, const GSVector2i& ds,
+	const GSRegPMODE& PMODE, const GSRegEXTBUF& EXTBUF, u32 c, std::optional<InterlaceOptions> interlace)
 {
-	if (ResizeRenderTarget(&m_merge, fs.x, fs.y, false, false))
-		DoMerge(sTex, sRect, m_merge, dRect, PMODE, EXTBUF, c, BilnIf(GSConfig.PCRTCOffsets));
+	auto merge_display = [&]() {
+		const bool ready = ResizeRenderTarget(&m_merge, ds.x, ds.y, false, false);
+		if (ready)
+			DoMerge(sTex, sRect, m_merge, dRect, PMODE, EXTBUF, c, BilnIf(GSConfig.PCRTCOffsets));
+		m_current = m_merge;
+		return ready;
+	};
 
-	m_current = m_merge;
-}
+	if (!interlace || interlace->mode != 3)
+	{
+		m_mad_fields = 0;
+		merge_display();
+	}
+	if (!interlace)
+		return;
 
-void GSDevice::Interlace(const GSVector2i& ds, int field, int mode, float yoffset)
-{
-	static int bufIdx = 0;
+	const auto [field, mode, yoffset, native_height] = *interlace;
 	float offset = yoffset * static_cast<float>(field);
 	offset = GSConfig.DisableInterlaceOffset ? 0.0f : offset;
 
-	auto do_interlace = [this](GSTexture* sTex, GSTexture* dTex, ShaderInterlace shader, Filter filter, float yoffset, int bufIdx) {
+	auto do_interlace = [this, native_height](GSTexture* sTex, GSTexture* dTex, ShaderInterlace shader, Filter filter, float yoffset, int bufIdx) {
 		const GSVector2i ds_i = dTex->GetSize();
 		const GSVector2 ds = GSVector2(static_cast<float>(ds_i.x), static_cast<float>(ds_i.y));
 
@@ -1053,9 +1084,13 @@ void GSDevice::Interlace(const GSVector2i& ds, int field, int mode, float yoffse
 				dRect.w -= half_size;
 		}
 
+		// Weave and blend operate on native scanlines even when the render target is upscaled.
+		const float sample_height = (shader == ShaderInterlace::BLEND) ? static_cast<float>(native_height) : ds.y;
+		const float line_count = (shader == ShaderInterlace::WEAVE) ? static_cast<float>(native_height) : ds.y;
+		// A negative sensitivity selects spatial reconstruction while field history fills.
+		const float sensitivity = (shader == ShaderInterlace::MAD_RECONSTRUCT && m_mad_fields < 4) ? -1.0f : MAD_SENSITIVITY;
 		const InterlaceConstantBuffer cb = {
-			GSVector4(static_cast<float>(bufIdx), 1.0f / ds.y, ds.y, MAD_SENSITIVITY)
-		};
+			GSVector4(static_cast<float>(bufIdx), 1.0f / sample_height, line_count, sensitivity)};
 
 		GL_PUSH("DoInterlace %dx%d Shader:%d Filter:%d", ds_i.x, ds_i.y, static_cast<int>(shader), filter);
 		DoInterlace(sTex, sRect, dTex, dRect, shader, filter, cb);
@@ -1082,16 +1117,40 @@ void GSDevice::Interlace(const GSVector2i& ds, int field, int mode, float yoffse
 			m_current = m_blend;
 			break;
 		case 3: // FastMAD Motion Adaptive Deinterlacing
-			bufIdx++;
-			bufIdx &= ~1;
-			bufIdx |= field;
-			bufIdx &= 3;
-			ResizeRenderTarget(&m_mad, ds.x, ds.y * 2.0f, true, false);
-			do_interlace(m_merge, m_mad, ShaderInterlace::MAD_BUFFER, Nearest, offset, bufIdx);
-			ResizeRenderTarget(&m_weavebob, ds.x, ds.y, true, false);
-			do_interlace(m_mad, m_weavebob, ShaderInterlace::MAD_RECONSTRUCT, Nearest, 0, bufIdx);
+		{
+			if (m_mad_output_size != ds || (m_mad_index & 1) == field)
+				m_mad_fields = 0;
+			m_mad_output_size = ds;
+			m_mad_index = m_mad_fields ? ((m_mad_index + 1) & 3) : field;
+			if (!ResizeRenderTarget(&m_mad, ds.x, 2 * ds.y, true, false))
+			{
+				m_mad_fields = 0;
+				merge_display();
+				break;
+			}
+			const bool direct = GSConfig.HWDirectDisplayField && !GSConfig.PCRTCOffsets && offset == 0.0f && !sTex[0] && sTex[1] &&
+				!sTex[2] && !PMODE.SLBG && DoMergeDisplayField(sTex[1], sRect[1], dRect[1], m_mad, ds, m_mad_index, c);
+			if (!direct)
+			{
+				if (!merge_display())
+				{
+					m_mad_fields = 0;
+					break;
+				}
+				do_interlace(m_merge, m_mad, ShaderInterlace::MAD_BUFFER, Nearest, offset, m_mad_index);
+			}
+			m_mad_fields = std::min(m_mad_fields + 1, 4);
+			// Reconstruction writes every output pixel. Field history lives in m_mad.
+			if (!ResizeRenderTarget(&m_weavebob, ds.x, ds.y, false, false))
+			{
+				if (direct)
+					merge_display();
+				break;
+			}
+			do_interlace(m_mad, m_weavebob, ShaderInterlace::MAD_RECONSTRUCT, Nearest, 0, m_mad_index);
 			m_current = m_weavebob;
 			break;
+		}
 		default:
 			m_current = m_merge;
 			break;
@@ -1156,7 +1215,8 @@ bool GSDevice::ResizeRenderTarget(GSTexture** t, int w, int h, bool preserve_con
 	pxAssert(t);
 
 	GSTexture* orig_tex = *t;
-	if (orig_tex && orig_tex->GetWidth() == w && orig_tex->GetHeight() == h)
+	const GSVector2i size = ClampSurfaceSize(w, h, GetMaxTextureSize());
+	if (orig_tex && orig_tex->GetSize() == size)
 	{
 		if (!preserve_contents)
 			InvalidateRenderTarget(orig_tex);
@@ -1345,14 +1405,20 @@ void GSDevice::EndDSAsRT()
 
 bool GSDevice::GetCASShaderSource(std::string* source)
 {
+	if (!source)
+	{
+		Console.Error("GS: CAS shader source generation skipped; output pointer is null.");
+		return false;
+	}
+
 	std::optional<std::string> ffx_a_source = ReadShaderSource("shaders/common/ffx_a.h");
 	std::optional<std::string> ffx_cas_source = ReadShaderSource("shaders/common/ffx_cas.h");
 	if (!ffx_a_source.has_value() || !ffx_cas_source.has_value())
 		return false;
 
 	// Since our shader compilers don't support includes, and OpenGL doesn't at all... we'll do a really cheeky string replace.
-	StringUtil::ReplaceAll(source, "#include \"ffx_a.h\"", ffx_a_source.value());
-	StringUtil::ReplaceAll(source, "#include \"ffx_cas.h\"", ffx_cas_source.value());
+	StringUtil::ReplaceAll(source, StringUtil::StringReplacement{.search = "#include \"ffx_a.h\"", .replacement = ffx_a_source.value()});
+	StringUtil::ReplaceAll(source, StringUtil::StringReplacement{.search = "#include \"ffx_cas.h\"", .replacement = ffx_cas_source.value()});
 	return true;
 }
 
@@ -1434,7 +1500,7 @@ bool GSDevice::GaussianBlur(GSTexture*& tex, GSVector4& src_uv, const GSVector4&
 bool GSHWDrawConfig::BlendState::IsEffective(ColorMaskSelector colormask) const
 {
 	return enable && (((colormask.key & 7u) && (src_factor != GSDevice::CONST_ONE || dst_factor != GSDevice::CONST_ZERO)) ||
-	                  ((colormask.key & 8u) && (src_factor_alpha != GSDevice::CONST_ONE || dst_factor_alpha != GSDevice::CONST_ZERO)));
+						 ((colormask.key & 8u) && (src_factor_alpha != GSDevice::CONST_ONE || dst_factor_alpha != GSDevice::CONST_ZERO)));
 }
 
 struct DrawConfigWriter
@@ -1448,7 +1514,11 @@ struct DrawConfigWriter
 	{
 		DrawConfigWriter& writer;
 		RAIIIndent(RAIIIndent&&) = delete;
-		explicit RAIIIndent(DrawConfigWriter& writer): writer(writer) { writer.PushIndent(); }
+		explicit RAIIIndent(DrawConfigWriter& writer)
+			: writer(writer)
+		{
+			writer.PushIndent();
+		}
 		~RAIIIndent() { writer.PopIndent(); }
 		operator DrawConfigWriter&() { return writer; }
 	};
@@ -1492,9 +1562,12 @@ static const char* GetTopologyName(GSHWDrawConfig::Topology topology)
 {
 	switch (topology)
 	{
-		case GSHWDrawConfig::Topology::Point:    return "Point";
-		case GSHWDrawConfig::Topology::Line:     return "Line";
-		case GSHWDrawConfig::Topology::Triangle: return "Triangle";
+		case GSHWDrawConfig::Topology::Point:
+			return "Point";
+		case GSHWDrawConfig::Topology::Line:
+			return "Line";
+		case GSHWDrawConfig::Topology::Triangle:
+			return "Triangle";
 	}
 	return "Unknown";
 }
@@ -1503,12 +1576,18 @@ static const char* GetVSExpandName(GSHWDrawConfig::VSExpand vsexpand)
 {
 	switch (vsexpand)
 	{
-		case GSHWDrawConfig::VSExpand::None:        return "None";
-		case GSHWDrawConfig::VSExpand::Point:       return "Point";
-		case GSHWDrawConfig::VSExpand::Line:        return "Line";
-		case GSHWDrawConfig::VSExpand::Sprite:      return "Sprite";
-		case GSHWDrawConfig::VSExpand::LineAA1:     return "LineAA1";
-		case GSHWDrawConfig::VSExpand::TriangleAA1: return "TriangleAA1";
+		case GSHWDrawConfig::VSExpand::None:
+			return "None";
+		case GSHWDrawConfig::VSExpand::Point:
+			return "Point";
+		case GSHWDrawConfig::VSExpand::Line:
+			return "Line";
+		case GSHWDrawConfig::VSExpand::Sprite:
+			return "Sprite";
+		case GSHWDrawConfig::VSExpand::LineAA1:
+			return "LineAA1";
+		case GSHWDrawConfig::VSExpand::TriangleAA1:
+			return "TriangleAA1";
 	}
 	return "Unknown";
 }
@@ -1517,12 +1596,18 @@ static const char* GetPSDateName(u32 date)
 {
 	switch (date)
 	{
-		case 0: return "Off";
-		case 1: return "PrimID Init DATM=0";
-		case 2: return "PrimID Init DATM=1";
-		case 3: return "PrimID Main";
-		case 5: return "Barrier DATM=0";
-		case 6: return "Barrier DATM=1";
+		case 0:
+			return "Off";
+		case 1:
+			return "PrimID Init DATM=0";
+		case 2:
+			return "PrimID Init DATM=1";
+		case 3:
+			return "PrimID Main";
+		case 5:
+			return "Barrier DATM=0";
+		case 6:
+			return "Barrier DATM=1";
 	}
 	return "Unknown";
 }
@@ -1532,11 +1617,16 @@ static const char* GetPSAlphaTestName(GSShader::PS_ATST atst)
 	using GSShader::PS_ATST;
 	switch (atst)
 	{
-		case PS_ATST::NONE:     return "NONE";
-		case PS_ATST::LEQUAL:   return "LEQUAL";
-		case PS_ATST::GEQUAL:   return "GEQUAL";
-		case PS_ATST::EQUAL:    return "EQUAL";
-		case PS_ATST::NOTEQUAL: return "NOTEQUAL";
+		case PS_ATST::NONE:
+			return "NONE";
+		case PS_ATST::LEQUAL:
+			return "LEQUAL";
+		case PS_ATST::GEQUAL:
+			return "GEQUAL";
+		case PS_ATST::EQUAL:
+			return "EQUAL";
+		case PS_ATST::NOTEQUAL:
+			return "NOTEQUAL";
 	};
 	return "UNKNOWN";
 }
@@ -1546,12 +1636,18 @@ static const char* GetPSAFAILName(GSShader::PS_AFAIL afail)
 	using GSShader::PS_AFAIL;
 	switch (afail)
 	{
-		case PS_AFAIL::KEEP:          return "KEEP";
-		case PS_AFAIL::FB_ONLY:       return "FB_ONLY";
-		case PS_AFAIL::ZB_ONLY:       return "ZB_ONLY";
-		case PS_AFAIL::RGB_ONLY:      return "RGB_ONLY";
-		case PS_AFAIL::RGB_ONLY_DSB:  return "RGB_ONLY_DSB";
-		case PS_AFAIL::RGB_ONLY_SW_Z: return "RGB_ONLY_SW_Z";
+		case PS_AFAIL::KEEP:
+			return "KEEP";
+		case PS_AFAIL::FB_ONLY:
+			return "FB_ONLY";
+		case PS_AFAIL::ZB_ONLY:
+			return "ZB_ONLY";
+		case PS_AFAIL::RGB_ONLY:
+			return "RGB_ONLY";
+		case PS_AFAIL::RGB_ONLY_DSB:
+			return "RGB_ONLY_DSB";
+		case PS_AFAIL::RGB_ONLY_SW_Z:
+			return "RGB_ONLY_SW_Z";
 	};
 	return "UNKNOWN";
 }
@@ -1560,9 +1656,12 @@ static const char* GetPSDstFmtName(u32 dstfmt)
 {
 	switch (dstfmt)
 	{
-		case 0: return "32bit";
-		case 1: return "24bit";
-		case 2: return "16bit";
+		case 0:
+			return "32bit";
+		case 1:
+			return "24bit";
+		case 2:
+			return "16bit";
 	}
 	return "Unknown";
 }
@@ -1571,10 +1670,14 @@ static const char* GetPSDepthFmtName(u32 depthfmt)
 {
 	switch (depthfmt)
 	{
-		case 0: return "None";
-		case 1: return "32bit";
-		case 2: return "16bit";
-		case 3: return "RGBA";
+		case 0:
+			return "None";
+		case 1:
+			return "32bit";
+		case 2:
+			return "16bit";
+		case 3:
+			return "RGBA";
 	}
 	return "Unknown";
 }
@@ -1583,9 +1686,12 @@ static const char* GetPSBlendABDName(u32 abd)
 {
 	switch (abd)
 	{
-		case 0: return "Cs";
-		case 1: return "Cd";
-		case 2: return "0";
+		case 0:
+			return "Cs";
+		case 1:
+			return "Cd";
+		case 2:
+			return "0";
 	}
 	return "Unknown";
 }
@@ -1594,9 +1700,12 @@ static const char* GetPSBlendCName(u32 c)
 {
 	switch (c)
 	{
-		case 0: return "As";
-		case 1: return "Ad";
-		case 2: return "Af";
+		case 0:
+			return "As";
+		case 1:
+			return "Ad";
+		case 2:
+			return "Af";
 	}
 	return "Unknown";
 }
@@ -1605,12 +1714,18 @@ static const char* GetPSBlendHWName(HWBlendType blendhw)
 {
 	switch (blendhw)
 	{
-		case HWBlendType::SRC_ONE_DST_FACTOR:      return "SRC_ONE_DST_FACTOR";
-		case HWBlendType::SRC_ALPHA_DST_FACTOR:    return "SRC_ALPHA_DST_FACTOR";
-		case HWBlendType::SRC_DOUBLE:              return "SRC_DOUBLE";
-		case HWBlendType::SRC_HALF_ONE_DST_FACTOR: return "SRC_HALF_ONE_DST_FACTOR";
-		case HWBlendType::SRC_INV_DST_BLEND_HALF:  return "SRC_INV_DST_BLEND_HALF";
-		case HWBlendType::INV_SRC_DST_BLEND_HALF:  return "INV_SRC_DST_BLEND_HALF";
+		case HWBlendType::SRC_ONE_DST_FACTOR:
+			return "SRC_ONE_DST_FACTOR";
+		case HWBlendType::SRC_ALPHA_DST_FACTOR:
+			return "SRC_ALPHA_DST_FACTOR";
+		case HWBlendType::SRC_DOUBLE:
+			return "SRC_DOUBLE";
+		case HWBlendType::SRC_HALF_ONE_DST_FACTOR:
+			return "SRC_HALF_ONE_DST_FACTOR";
+		case HWBlendType::SRC_INV_DST_BLEND_HALF:
+			return "SRC_INV_DST_BLEND_HALF";
+		case HWBlendType::INV_SRC_DST_BLEND_HALF:
+			return "INV_SRC_DST_BLEND_HALF";
 	}
 	return "Unknown";
 }
@@ -1619,9 +1734,12 @@ static const char* GetPSBlendMixName(HWBlendType blendmix)
 {
 	switch (blendmix)
 	{
-		case HWBlendType::BMIX1_ALPHA_HIGH_ONE: return "BMIX1_ALPHA_HIGH_ONE";
-		case HWBlendType::BMIX1_SRC_HALF:       return "BMIX1_SRC_HALF";
-		case HWBlendType::BMIX2_OVERFLOW:       return "BMIX2_OVERFLOW";
+		case HWBlendType::BMIX1_ALPHA_HIGH_ONE:
+			return "BMIX1_ALPHA_HIGH_ONE";
+		case HWBlendType::BMIX1_SRC_HALF:
+			return "BMIX1_SRC_HALF";
+		case HWBlendType::BMIX2_OVERFLOW:
+			return "BMIX2_OVERFLOW";
 		case HWBlendType::SRC_HALF_ONE_DST_FACTOR:
 		case HWBlendType::SRC_INV_DST_BLEND_HALF:
 		case HWBlendType::INV_SRC_DST_BLEND_HALF:
@@ -1641,13 +1759,20 @@ static const char* GetPSChannelName(ChannelFetch channel)
 {
 	switch (channel)
 	{
-		case ChannelFetch_NONE:  return "None";
-		case ChannelFetch_RED:   return "FetchRed";
-		case ChannelFetch_GREEN: return "FetchGreen";
-		case ChannelFetch_BLUE:  return "FetchBlue";
-		case ChannelFetch_ALPHA: return "FetchAlpha";
-		case ChannelFetch_RGB:   return "FetchRGB";
-		case ChannelFetch_GXBY:  return "FetchGXBY";
+		case ChannelFetch_NONE:
+			return "None";
+		case ChannelFetch_RED:
+			return "FetchRed";
+		case ChannelFetch_GREEN:
+			return "FetchGreen";
+		case ChannelFetch_BLUE:
+			return "FetchBlue";
+		case ChannelFetch_ALPHA:
+			return "FetchAlpha";
+		case ChannelFetch_RGB:
+			return "FetchRGB";
+		case ChannelFetch_GXBY:
+			return "FetchGXBY";
 	}
 	return "Unknown";
 }
@@ -1656,9 +1781,12 @@ static const char* GetPSDitherName(u32 dither)
 {
 	switch (dither)
 	{
-		case 0: return "None";
-		case 1: return "Standard";
-		case 2: return "ReciprocalScaled";
+		case 0:
+			return "None";
+		case 1:
+			return "Standard";
+		case 2:
+			return "ReciprocalScaled";
 	}
 	return "Unknown";
 }
@@ -1667,12 +1795,18 @@ static const char* GetSSTrilnName(GS_MIN_FILTER triln)
 {
 	switch (triln)
 	{
-		case GS_MIN_FILTER::Nearest: return "Nearest";
-		case GS_MIN_FILTER::Linear: return "Linear";
-		case GS_MIN_FILTER::Nearest_Mipmap_Nearest: return "Nearest_Mipmap_Nearest";
-		case GS_MIN_FILTER::Nearest_Mipmap_Linear: return "Nearest_Mipmap_Linear";
-		case GS_MIN_FILTER::Linear_Mipmap_Nearest: return "Linear_Mipmap_Nearest";
-		case GS_MIN_FILTER::Linear_Mipmap_Linear: return "Linear_Mipmap_Linear";
+		case GS_MIN_FILTER::Nearest:
+			return "Nearest";
+		case GS_MIN_FILTER::Linear:
+			return "Linear";
+		case GS_MIN_FILTER::Nearest_Mipmap_Nearest:
+			return "Nearest_Mipmap_Nearest";
+		case GS_MIN_FILTER::Nearest_Mipmap_Linear:
+			return "Nearest_Mipmap_Linear";
+		case GS_MIN_FILTER::Linear_Mipmap_Nearest:
+			return "Linear_Mipmap_Nearest";
+		case GS_MIN_FILTER::Linear_Mipmap_Linear:
+			return "Linear_Mipmap_Linear";
 	}
 	return "Unknown";
 }
@@ -1681,9 +1815,12 @@ static const char* GetBlendOpSymbol(GSDevice::BlendOp op)
 {
 	switch (op)
 	{
-		case GSDevice::OP_ADD:          return "+";
-		case GSDevice::OP_SUBTRACT:     return "-";
-		case GSDevice::OP_REV_SUBTRACT: return "-";
+		case GSDevice::OP_ADD:
+			return "+";
+		case GSDevice::OP_SUBTRACT:
+			return "-";
+		case GSDevice::OP_REV_SUBTRACT:
+			return "-";
 	}
 	return "Unknown";
 }
@@ -1692,22 +1829,38 @@ static const char* GetBlendFactorFormula(GSDevice::BlendFactor blendfactor)
 {
 	switch (blendfactor)
 	{
-		case GSDevice::SRC_COLOR:       return "Cs";
-		case GSDevice::INV_SRC_COLOR:   return "(1 - Cs)";
-		case GSDevice::DST_COLOR:       return "Cd";
-		case GSDevice::INV_DST_COLOR:   return "(1 - Cd)";
-		case GSDevice::SRC1_COLOR:      return "Cs1";
-		case GSDevice::INV_SRC1_COLOR:  return "(1 - Cs1)";
-		case GSDevice::SRC_ALPHA:       return "As";
-		case GSDevice::INV_SRC_ALPHA:   return "(1 - As)";
-		case GSDevice::DST_ALPHA:       return "Ad";
-		case GSDevice::INV_DST_ALPHA:   return "(1 - Ad)";
-		case GSDevice::SRC1_ALPHA:      return "As1";
-		case GSDevice::INV_SRC1_ALPHA:  return "(1 - As1)";
-		case GSDevice::CONST_COLOR:     return "Cf";
-		case GSDevice::INV_CONST_COLOR: return "(1 - Cf)";
-		case GSDevice::CONST_ONE:       return "1";
-		case GSDevice::CONST_ZERO:      return "0";
+		case GSDevice::SRC_COLOR:
+			return "Cs";
+		case GSDevice::INV_SRC_COLOR:
+			return "(1 - Cs)";
+		case GSDevice::DST_COLOR:
+			return "Cd";
+		case GSDevice::INV_DST_COLOR:
+			return "(1 - Cd)";
+		case GSDevice::SRC1_COLOR:
+			return "Cs1";
+		case GSDevice::INV_SRC1_COLOR:
+			return "(1 - Cs1)";
+		case GSDevice::SRC_ALPHA:
+			return "As";
+		case GSDevice::INV_SRC_ALPHA:
+			return "(1 - As)";
+		case GSDevice::DST_ALPHA:
+			return "Ad";
+		case GSDevice::INV_DST_ALPHA:
+			return "(1 - Ad)";
+		case GSDevice::SRC1_ALPHA:
+			return "As1";
+		case GSDevice::INV_SRC1_ALPHA:
+			return "(1 - As1)";
+		case GSDevice::CONST_COLOR:
+			return "Cf";
+		case GSDevice::INV_CONST_COLOR:
+			return "(1 - Cf)";
+		case GSDevice::CONST_ONE:
+			return "1";
+		case GSDevice::CONST_ZERO:
+			return "0";
 	}
 	return "Unknown";
 }
@@ -1716,11 +1869,16 @@ static const char* GetDestinationAlphaModeName(GSHWDrawConfig::DestinationAlphaM
 {
 	switch (datm)
 	{
-		case GSHWDrawConfig::DestinationAlphaMode::Off:            return "Off";
-		case GSHWDrawConfig::DestinationAlphaMode::Stencil:        return "Stencil";
-		case GSHWDrawConfig::DestinationAlphaMode::StencilOne:     return "StencilOne";
-		case GSHWDrawConfig::DestinationAlphaMode::PrimIDTracking: return "PrimIDTracking";
-		case GSHWDrawConfig::DestinationAlphaMode::Full:           return "Full";
+		case GSHWDrawConfig::DestinationAlphaMode::Off:
+			return "Off";
+		case GSHWDrawConfig::DestinationAlphaMode::Stencil:
+			return "Stencil";
+		case GSHWDrawConfig::DestinationAlphaMode::StencilOne:
+			return "StencilOne";
+		case GSHWDrawConfig::DestinationAlphaMode::PrimIDTracking:
+			return "PrimIDTracking";
+		case GSHWDrawConfig::DestinationAlphaMode::Full:
+			return "Full";
 	}
 	return "Unknown";
 }
@@ -1729,11 +1887,16 @@ static const char* GetColClipModeName(GSHWDrawConfig::ColClipMode ccmode)
 {
 	switch (ccmode)
 	{
-		case GSHWDrawConfig::ColClipMode::NoModify:          return "NoModify";
-		case GSHWDrawConfig::ColClipMode::ConvertOnly:       return "ConvertOnly";
-		case GSHWDrawConfig::ColClipMode::ResolveOnly:       return "ResolveOnly";
-		case GSHWDrawConfig::ColClipMode::ConvertAndResolve: return "ConvertAndResolve";
-		case GSHWDrawConfig::ColClipMode::EarlyResolve:      return "EarlyResolve";
+		case GSHWDrawConfig::ColClipMode::NoModify:
+			return "NoModify";
+		case GSHWDrawConfig::ColClipMode::ConvertOnly:
+			return "ConvertOnly";
+		case GSHWDrawConfig::ColClipMode::ResolveOnly:
+			return "ResolveOnly";
+		case GSHWDrawConfig::ColClipMode::ConvertAndResolve:
+			return "ConvertAndResolve";
+		case GSHWDrawConfig::ColClipMode::EarlyResolve:
+			return "EarlyResolve";
 	}
 	return "Unknown";
 }
@@ -1742,10 +1905,14 @@ static const char* GetSetDATMName(SetDATM datm)
 {
 	switch (datm)
 	{
-		case SetDATM::DATM0: return "DATM0";
-		case SetDATM::DATM1: return "DATM1";
-		case SetDATM::DATM0_RTA_CORRECTION: return "DATM0_RTA_CORRECTION";
-		case SetDATM::DATM1_RTA_CORRECTION: return "DATM1_RTA_CORRECTION";
+		case SetDATM::DATM0:
+			return "DATM0";
+		case SetDATM::DATM1:
+			return "DATM1";
+		case SetDATM::DATM0_RTA_CORRECTION:
+			return "DATM0_RTA_CORRECTION";
+		case SetDATM::DATM1_RTA_CORRECTION:
+			return "DATM1_RTA_CORRECTION";
 	}
 	return "Unknown";
 }
@@ -1754,10 +1921,14 @@ static const char* GetPSAA1Name(GSHWDrawConfig::PS_AA1 aa1)
 {
 	switch (aa1)
 	{
-		case GSHWDrawConfig::PS_AA1::NONE: return "NONE";
-		case GSHWDrawConfig::PS_AA1::LINE: return "LINE";
-		case GSHWDrawConfig::PS_AA1::TRIANGLE: return "TRIANGLE";
-		case GSHWDrawConfig::PS_AA1::TRIANGLE_SW_Z: return "TRIANGLE_SW_Z";
+		case GSHWDrawConfig::PS_AA1::NONE:
+			return "NONE";
+		case GSHWDrawConfig::PS_AA1::LINE:
+			return "LINE";
+		case GSHWDrawConfig::PS_AA1::TRIANGLE:
+			return "TRIANGLE";
+		case GSHWDrawConfig::PS_AA1::TRIANGLE_SW_Z:
+			return "TRIANGLE_SW_Z";
 	}
 	return "Unknown";
 }
@@ -1766,9 +1937,12 @@ static const char* GetTexHazardName(u32 tex_hazard)
 {
 	switch (tex_hazard)
 	{
-		case GSHWDrawConfig::TEX_HAZARD_NONE: return "NONE";
-		case GSHWDrawConfig::TEX_HAZARD_RT: return "RT";
-		case GSHWDrawConfig::TEX_HAZARD_DEPTH: return "DEPTH";
+		case GSHWDrawConfig::TEX_HAZARD_NONE:
+			return "NONE";
+		case GSHWDrawConfig::TEX_HAZARD_RT:
+			return "RT";
+		case GSHWDrawConfig::TEX_HAZARD_DEPTH:
+			return "DEPTH";
 	}
 	return "Unknown";
 }
@@ -1777,9 +1951,12 @@ static const char* GetPSROVDepthname(GSHWDrawConfig::PS_ROV_DEPTH rov_depth)
 {
 	switch (rov_depth)
 	{
-		case GSHWDrawConfig::PS_ROV_DEPTH::NONE: return "NONE";
-		case GSHWDrawConfig::PS_ROV_DEPTH::READ_ONLY: return "READ_ONLY";
-		case GSHWDrawConfig::PS_ROV_DEPTH::READ_WRITE: return "READ_WRITE";
+		case GSHWDrawConfig::PS_ROV_DEPTH::NONE:
+			return "NONE";
+		case GSHWDrawConfig::PS_ROV_DEPTH::READ_ONLY:
+			return "READ_ONLY";
+		case GSHWDrawConfig::PS_ROV_DEPTH::READ_WRITE:
+			return "READ_WRITE";
 	}
 	return "Unknown";
 }
@@ -1920,13 +2097,13 @@ static void DumpBlendMultipass(DrawConfigWriter& out, const GSHWDrawConfig::Blen
 	DumpBlendState(out.WithIndent(), bmp.blend);
 }
 
-template<typename T>
+template <typename T>
 static void DumpVector4(DrawConfigWriter& out, const char* name, const T& val)
 {
 	out.WriteLn("{}: [{}, {}, {}, {}]", name, val.x, val.y, val.z, val.w);
 };
 
-template<typename T>
+template <typename T>
 static void DumpVector2(DrawConfigWriter& out, const char* name, const T& val)
 {
 	out.WriteLn("{}: [{}, {}]", name, val.x, val.y);
@@ -2015,7 +2192,7 @@ static void DumpConfig(DrawConfigWriter& out, const GSHWDrawConfig& conf,
 		out.WriteLn("depth:");
 		DumpDepthStencilSelctor(out.WithIndent(), conf.depth);
 	}
-	
+
 	if (asp)
 	{
 		out.WriteLn("alpha_second_pass:");
@@ -2033,7 +2210,7 @@ static void DumpConfig(DrawConfigWriter& out, const GSHWDrawConfig& conf,
 		out.WriteLn("cb_vs:");
 		DumpVSConstantBuffer(out.WithIndent(), conf.cb_vs);
 	}
-	
+
 	if (cbps)
 	{
 		out.WriteLn("cb_ps:");

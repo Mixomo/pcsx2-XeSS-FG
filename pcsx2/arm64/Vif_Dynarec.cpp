@@ -177,7 +177,7 @@ void dVifReset(int idx)
 	const size_t offset = idx ? HostMemoryMap::VIF1recOffset : HostMemoryMap::VIF0recOffset;
 	const size_t size = idx ? HostMemoryMap::VIF1recSize : HostMemoryMap::VIF0recSize;
 	nVif[idx].recWritePtr = SysMemory::GetCodePtr(offset);
-	nVif[idx].recEndPtr = nVif[idx].recWritePtr + (size - _256kb);
+	nVif[idx].recEndPtr = nVif[idx].recWritePtr + (size - Size256KiB);
 }
 
 void dVifRelease(int idx)
@@ -198,12 +198,12 @@ VifUnpackNEON_Dynarec::VifUnpackNEON_Dynarec(const nVifStruct& vif_, const nVifB
 	vCL = 0;
 }
 
-__fi void makeMergeMask(u32& x)
+PCSX2_FORCE_INLINE void makeMergeMask(u32& x)
 {
 	x = ((x & 0x40) >> 6) | ((x & 0x10) >> 3) | (x & 4) | ((x & 1) << 3);
 }
 
-__fi void VifUnpackNEON_Dynarec::SetMasks(int cS) const
+PCSX2_FORCE_INLINE void VifUnpackNEON_Dynarec::SetMasks(int cS) const
 {
 	const int idx = v.idx;
 	const vifStruct& vif = MTVU_VifX;
@@ -471,7 +471,7 @@ static u16 dVifComputeLength(uint cl, uint wl, u8 num, bool isFill)
 	return std::min(length, 0xFFFFu);
 }
 
-_vifT __fi nVifBlock* dVifCompile(nVifBlock& block, bool isFill)
+_vifT PCSX2_FORCE_INLINE nVifBlock* dVifCompile(nVifBlock& block, bool isFill)
 {
 	nVifStruct& v = nVif[idx];
 
@@ -492,13 +492,13 @@ _vifT __fi nVifBlock* dVifCompile(nVifBlock& block, bool isFill)
 
 	VifUnpackNEON_Dynarec(v, block).CompileRoutine();
 
-	Perf::vif.RegisterPC(v.recWritePtr, armGetCurrentCodePointer() - v.recWritePtr, block.upkType /* FIXME ideally a key*/);
+	Perf::vif.RegisterPC(Perf::CodeRegion{.data = v.recWritePtr, .size = static_cast<size_t>(armGetCurrentCodePointer() - v.recWritePtr)}, block.upkType /* FIXME ideally a key*/);
 	v.recWritePtr = armEndBlock();
 
 	return &block;
 }
 
-_vifT __fi void dVifUnpack(const u8* data, bool isFill)
+_vifT PCSX2_FORCE_INLINE void dVifUnpack(const u8* data, bool isFill)
 {
 	nVifStruct& v = nVif[idx];
 	vifStruct& vif = MTVU_VifX;
@@ -559,7 +559,7 @@ _vifT __fi void dVifUnpack(const u8* data, bool isFill)
 			static u8 tmpbuf[512 * 1024];
 			((nVifrecCall)b->startPtr)((uptr)tmpbuf, (uptr)data);
 
-			_nVifUnpack(idx, data, vifRegs.mode, isFill);
+			nVifUnpack(idx, data, vifRegs.mode, isFill);
 
 			const u32 words = b->length / 4;
 			for (u32 i = 0; i < words; i++)
@@ -578,7 +578,7 @@ _vifT __fi void dVifUnpack(const u8* data, bool isFill)
 		{
 			VIF_LOG("Running Interpreter Block: nVif%x - VU Mem Ptr Overflow; falling back to interpreter. Start = %x End = %x num = %x, wl = %x, cl = %x",
 				v.idx, vif.tag.addr, vif.tag.addr + (block.num * 16), block.num, block.wl, block.cl);
-			_nVifUnpack(idx, data, vifRegs.mode, isFill);
+			nVifUnpack(idx, data, vifRegs.mode, isFill);
 		}
 	}
 }

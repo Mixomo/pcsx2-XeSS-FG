@@ -46,10 +46,10 @@ bool vBlanking = false;
 #define IOPCNT_MODE_WRITE_MSK 0x63FF
 #define IOPCNT_MODE_FLAG_MSK 0x1C00
 
-#define IOPCNT_GATE_CNT_LOW 0           // Counts only when signal is low (V/H RENDER).
-#define IOPCNT_GATE_CLR_END 1           // Counts continuously, clears at end of BLANK.
+#define IOPCNT_GATE_CNT_LOW 0 // Counts only when signal is low (V/H RENDER).
+#define IOPCNT_GATE_CLR_END 1 // Counts continuously, clears at end of BLANK.
 #define IOPCNT_GATE_CNT_HIGH_ZERO_OFF 2 // Starts at beginning of next BLANK, counts only during BLANK, returns zero any other time.
-#define IOPCNT_GATE_START_AT_END 3      // Starts at end of next BLANK, continuous count, no clear.
+#define IOPCNT_GATE_START_AT_END 3 // Starts at end of next BLANK, continuous count, no clear.
 
 // Use an arbitrary value to flag HBLANK counters.
 // These counters will be counted by the hblank gates coming from the EE,
@@ -242,7 +242,7 @@ static void _rcntTestTarget(int i)
 		return;
 
 	PSXCNT_LOG("IOP Counter[%d] target 0x%I64x >= 0x%I64x (mode: %x)",
-			   i, psxCounters[i].count, psxCounters[i].target, psxCounters[i].mode.modeval);
+		i, psxCounters[i].count, psxCounters[i].target, psxCounters[i].mode.modeval);
 
 	if (psxCounters[i].mode.targetIntr)
 	{
@@ -262,14 +262,14 @@ static void _rcntTestTarget(int i)
 }
 
 
-static __fi void _rcntTestOverflow(int i)
+static PCSX2_FORCE_INLINE void _rcntTestOverflow(int i)
 {
 	u64 maxTarget = (i < 3) ? 0xffff : 0xfffffffful;
 	if (psxCounters[i].count <= maxTarget)
 		return;
 
 	PSXCNT_LOG("IOP Counter[%d] overflow 0x%I64x >= 0x%I64x (mode: %x)",
-			   i, psxCounters[i].count, maxTarget, psxCounters[i].mode.modeval);
+		i, psxCounters[i].count, maxTarget, psxCounters[i].mode.modeval);
 
 	if (psxCounters[i].mode.overflIntr)
 	{
@@ -334,8 +334,8 @@ static void _psxCheckStartGate(int i)
 
 			// get the current count at the time of stoppage:
 			psxCounters[i].count = (i < 3) ?
-									   psxRcntRcount16(i) :
-									   psxRcntRcount32(i);
+			                           psxRcntRcount16(i) :
+			                           psxRcntRcount32(i);
 
 			// Not strictly necessary.
 			psxCounters[i].startCycle = psxRegs.cycle & ~((u64)psxCounters[i].rate - 1);
@@ -431,7 +431,7 @@ void psxVBlankStart()
 {
 	cdvdVsync();
 	iopIntcIrq(0);
-	
+
 	_psxCheckStartGate(1);
 	_psxCheckStartGate(3);
 
@@ -444,7 +444,7 @@ void psxVBlankStart()
 void psxVBlankEnd()
 {
 	iopIntcIrq(11);
-	
+
 	_psxCheckEndGate(1);
 	_psxCheckEndGate(3);
 
@@ -485,7 +485,7 @@ void psxRcntUpdate()
 	SPU2async();
 	psxNextDeltaCounter = psxCounters[6].deltaCycles;
 
-	DEV9async(1);    
+	DEV9async(1);
 	const s32 diffusb = psxRegs.cycle - psxCounters[7].startCycle;
 	s32 cusb = psxCounters[7].deltaCycles;
 
@@ -553,7 +553,7 @@ void psxRcntWcount32(int index, u32 value)
 
 //////////////////////////////////////////////////////////////////////////////////////////
 //
-__fi void psxRcntWmode16(int index, u32 value)
+PCSX2_FORCE_INLINE void psxRcntWmode16(int index, u32 value)
 {
 	int irqmode = 0;
 	PSXCNT_LOG("16bit IOP Counter[%d] writeMode = 0x%04X", index, value);
@@ -569,7 +569,7 @@ __fi void psxRcntWmode16(int index, u32 value)
 
 	if (counter.mode.repeatIntr != counter.currentIrqMode.repeatInterrupt || counter.mode.toggleIntr != counter.currentIrqMode.toggleInterrupt)
 		DevCon.Warning("Write to psxCounter[%d] mode old repeat %d new %d old toggle %d new %d", index, counter.currentIrqMode.repeatInterrupt, counter.mode.repeatIntr, counter.currentIrqMode.toggleInterrupt, counter.mode.toggleIntr);
-	
+
 	if (value & (1 << 4))
 	{
 		irqmode += 1;
@@ -632,7 +632,7 @@ __fi void psxRcntWmode16(int index, u32 value)
 
 //////////////////////////////////////////////////////////////////////////////////////////
 //
-__fi void psxRcntWmode32(int index, u32 value)
+PCSX2_FORCE_INLINE void psxRcntWmode32(int index, u32 value)
 {
 	PSXCNT_LOG("32bit IOP Counter[%d] writeMode = 0x%04x", index, value);
 	int irqmode = 0;
@@ -647,7 +647,7 @@ __fi void psxRcntWmode32(int index, u32 value)
 
 	if (counter.mode.repeatIntr != counter.currentIrqMode.repeatInterrupt || counter.mode.toggleIntr != counter.currentIrqMode.toggleInterrupt)
 		DevCon.Warning("Write to psxCounter[%d] mode old repeat %d new %d old toggle %d new %d", index, counter.currentIrqMode.repeatInterrupt, counter.mode.repeatIntr, counter.currentIrqMode.toggleInterrupt, counter.mode.toggleIntr);
-	
+
 	if (value & (1 << 4))
 	{
 		irqmode += 1;
@@ -767,7 +767,7 @@ u16 psxRcntRcount16(int index)
 u32 psxRcntRcount32(int index)
 {
 	psxRcntSync(index);
-	
+
 	const u32 retval = (u32)psxCounters[index].count;
 
 	pxAssert(index >= 3 && index < 6);
@@ -785,7 +785,7 @@ void psxRcntSetNewIntrMode(int index)
 
 	//if (psxCounters[index].mode.repeatIntr != psxCounters[index].currentIrqMode.repeatInterrupt || psxCounters[index].mode.toggleIntr != psxCounters[index].currentIrqMode.toggleInterrupt)
 	//	DevCon.Warning("Updating psxCounter[%d] mode old repeat %d new %d old toggle %d new %d", index, psxCounters[index].mode.repeatIntr, psxCounters[index].currentIrqMode.repeatInterrupt, psxCounters[index].mode.toggleIntr, psxCounters[index].currentIrqMode.toggleInterrupt);
-	
+
 	psxCounters[index].currentIrqMode.repeatInterrupt = psxCounters[index].mode.repeatIntr;
 	psxCounters[index].currentIrqMode.toggleInterrupt = psxCounters[index].mode.toggleIntr;
 }

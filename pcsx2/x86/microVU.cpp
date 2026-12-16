@@ -16,14 +16,14 @@ void mVUinit(microVU& mVU, uint vuIndex)
 {
 	std::memset(&mVU.prog, 0, sizeof(mVU.prog));
 
-	mVU.index        =  vuIndex;
-	mVU.cop2         =  0;
-	mVU.vuMemSize    = (mVU.index ? 0x4000 : 0x1000);
+	mVU.index = vuIndex;
+	mVU.cop2 = 0;
+	mVU.vuMemSize = (mVU.index ? 0x4000 : 0x1000);
 	mVU.microMemSize = (mVU.index ? 0x4000 : 0x1000);
-	mVU.progSize     = (mVU.index ? 0x4000 : 0x1000) / 4;
-	mVU.progMemMask  =  mVU.progSize-1;
-	mVU.cache        = vuIndex ? SysMemory::GetVU1Rec() : SysMemory::GetVU0Rec();
-	mVU.prog.x86end  = (vuIndex ? SysMemory::GetVU1RecEnd() : SysMemory::GetVU0RecEnd()) - (mVUcacheSafeZone * _1mb);
+	mVU.progSize = (mVU.index ? 0x4000 : 0x1000) / 4;
+	mVU.progMemMask = mVU.progSize - 1;
+	mVU.cache = vuIndex ? SysMemory::GetVU1Rec() : SysMemory::GetVU0Rec();
+	mVU.prog.x86end = (vuIndex ? SysMemory::GetVU1RecEnd() : SysMemory::GetVU0RecEnd()) - (mVUcacheSafeZone * Size1MiB);
 
 	mVU.regAlloc.reset(new microRegAlloc(mVU.index));
 }
@@ -55,15 +55,15 @@ void mVUreset(microVU& mVU, bool resetReserve)
 	mVU.profiler.Reset(mVU.index);
 
 	// Program Variables
-	mVU.prog.cleared  =  1;
-	mVU.prog.isSame   = -1;
-	mVU.prog.cur      = NULL;
-	mVU.prog.total    =  0;
-	mVU.prog.curFrame =  0;
+	mVU.prog.cleared = 1;
+	mVU.prog.isSame = -1;
+	mVU.prog.cur = NULL;
+	mVU.prog.total = 0;
+	mVU.prog.curFrame = 0;
 
 	// Setup Dynarec Cache Limits for Each Program
 	mVU.prog.x86start = xGetAlignedCallTarget();
-	mVU.prog.x86ptr   = mVU.prog.x86start;
+	mVU.prog.x86ptr = mVU.prog.x86start;
 
 	for (u32 i = 0; i < (mVU.progSize / 2); i++)
 	{
@@ -99,7 +99,7 @@ void mVUclose(microVU& mVU)
 }
 
 // Clears Block Data in specified range
-__fi void mVUclear(mV, u32 addr, u32 size)
+PCSX2_FORCE_INLINE void mVUclear(mV, u32 addr, u32 size)
 {
 	if (!mVU.prog.cleared)
 	{
@@ -118,7 +118,7 @@ __fi void mVUclear(mV, u32 addr, u32 size)
 //------------------------------------------------------------------
 
 // Deletes a program
-__ri void mVUdeleteProg(microVU& mVU, microProgram*& prog)
+PCSX2_RELEASE_INLINE void mVUdeleteProg(microVU& mVU, microProgram*& prog)
 {
 	for (u32 i = 0; i < (mVU.progSize / 2); i++)
 	{
@@ -129,17 +129,17 @@ __ri void mVUdeleteProg(microVU& mVU, microProgram*& prog)
 }
 
 // Creates a new Micro Program
-__ri microProgram* mVUcreateProg(microVU& mVU, int startPC)
+PCSX2_RELEASE_INLINE microProgram* mVUcreateProg(microVU& mVU, int startPC)
 {
 	microProgram* prog = (microProgram*)_aligned_malloc(sizeof(microProgram), 64);
 	memset(prog, 0, sizeof(microProgram));
 	prog->idx = mVU.prog.total++;
 	prog->ranges = new std::deque<microRange>();
 	prog->startPC = startPC;
-	if(doWholeProgCompare)
+	if (doWholeProgCompare)
 		mVUcacheProg(mVU, *prog); // Cache Micro Program
 	double cacheSize = (double)((uptr)mVU.prog.x86end - (uptr)mVU.prog.x86start);
-	double cacheUsed = ((double)((uptr)mVU.prog.x86ptr - (uptr)mVU.prog.x86start)) / (double)_1mb;
+	double cacheUsed = ((double)((uptr)mVU.prog.x86ptr - (uptr)mVU.prog.x86start)) / (double)Size1MiB;
 	double cachePerc = ((double)((uptr)mVU.prog.x86ptr - (uptr)mVU.prog.x86start)) / cacheSize * 100;
 	ConsoleColors c = mVU.index ? Color_Orange : Color_Magenta;
 	DevCon.WriteLn(c, "microVU%d: Cached Prog = [%03d] [PC=%04x] [List=%02d] (Cache=%3.3f%%) [%3.1fmb]",
@@ -148,7 +148,7 @@ __ri microProgram* mVUcreateProg(microVU& mVU, int startPC)
 }
 
 // Caches Micro Program
-__ri void mVUcacheProg(microVU& mVU, microProgram& prog)
+PCSX2_RELEASE_INLINE void mVUcacheProg(microVU& mVU, microProgram& prog)
 {
 	if (!doWholeProgCompare)
 	{
@@ -213,7 +213,7 @@ void mVUprintUniqueRatio(microVU& mVU)
 }
 
 // Compare Cached microProgram to mVU.regs().Micro
-__fi bool mVUcmpProg(microVU& mVU, microProgram& prog)
+PCSX2_FORCE_INLINE bool mVUcmpProg(microVU& mVU, microProgram& prog)
 {
 	if (doWholeProgCompare)
 	{
@@ -241,11 +241,11 @@ __fi bool mVUcmpProg(microVU& mVU, microProgram& prog)
 }
 
 // Searches for Cached Micro Program and sets prog.cur to it (returns entry-point to program)
-_mVUt __fi void* mVUsearchProg(u32 startPC, uptr pState)
+_mVUt PCSX2_FORCE_INLINE void* mVUsearchProg(u32 startPC, uptr pState)
 {
 	microVU& mVU = mVUx;
 	microProgramQuick& quick = mVU.prog.quick[mVU.regs().start_pc / 8];
-	microProgramList*  list  = mVU.prog.prog [mVU.regs().start_pc / 8];
+	microProgramList* list = mVU.prog.prog[mVU.regs().start_pc / 8];
 
 	if (!quick.prog) // If null, we need to search for new program
 	{
@@ -256,7 +256,7 @@ _mVUt __fi void* mVUsearchProg(u32 startPC, uptr pState)
 			if (b)
 			{
 				quick.block = it[0]->block[startPC / 8];
-				quick.prog  = it[0];
+				quick.prog = it[0];
 				list->erase(it);
 				list->push_front(quick.prog);
 
@@ -272,11 +272,11 @@ _mVUt __fi void* mVUsearchProg(u32 startPC, uptr pState)
 
 		// If cleared and program not found, make a new program instance
 		mVU.prog.cleared = 0;
-		mVU.prog.isSame  = 1;
-		mVU.prog.cur     = mVUcreateProg(mVU, mVU.regs().start_pc/8);
-		void* entryPoint = mVUblockFetch(mVU,  startPC, pState);
-		quick.block      = mVU.prog.cur->block[startPC/8];
-		quick.prog       = mVU.prog.cur;
+		mVU.prog.isSame = 1;
+		mVU.prog.cur = mVUcreateProg(mVU, mVU.regs().start_pc / 8);
+		void* entryPoint = mVUblockFetch(mVU, startPC, pState);
+		quick.block = mVU.prog.cur->block[startPC / 8];
+		quick.prog = mVU.prog.cur;
 		list->push_front(mVU.prog.cur);
 		//mVUprintUniqueRatio(mVU);
 		return entryPoint;
@@ -305,8 +305,16 @@ _mVUt __fi void* mVUsearchProg(u32 startPC, uptr pState)
 recMicroVU0 CpuMicroVU0;
 recMicroVU1 CpuMicroVU1;
 
-recMicroVU0::recMicroVU0() { m_Idx = 0; IsInterpreter = false; }
-recMicroVU1::recMicroVU1() { m_Idx = 1; IsInterpreter = false; }
+recMicroVU0::recMicroVU0()
+{
+	m_Idx = 0;
+	IsInterpreter = false;
+}
+recMicroVU1::recMicroVU1()
+{
+	m_Idx = 1;
+	IsInterpreter = false;
+}
 
 void recMicroVU0::Reserve()
 {

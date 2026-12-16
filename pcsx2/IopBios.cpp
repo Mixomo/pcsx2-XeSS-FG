@@ -4,6 +4,7 @@
 #include "Common.h"
 #include "DebugTools/SymbolGuardian.h"
 #include "IopBios.h"
+#include "CDVD/CDVD.h"
 #include "IopMem.h"
 #include "R3000A.h"
 #include "R5900.h"
@@ -153,7 +154,7 @@ namespace R3000A
 	// This is a workaround for GHS on *NIX platforms
 	// Whenever a program splits directories with a backslash (ulaunchelf)
 	// the directory is considered non-existant
-	static __fi std::string clean_path(const std::string& path)
+	static PCSX2_FORCE_INLINE std::string clean_path(const std::string& path)
 	{
 #ifndef _WIN32
 		std::string ret = path;
@@ -241,7 +242,7 @@ namespace R3000A
 
 		virtual ~HostFile() = default;
 
-		static __fi int translate_error(int err)
+		static PCSX2_FORCE_INLINE int translate_error(int err)
 		{
 			if (err >= 0)
 				return err;
@@ -1343,8 +1344,48 @@ namespace R3000A
 		return n##_HLE;
 	// clang-format on
 
-	irxHLE irxImportHLE(const std::string& libname, u16 index)
+	// Relocated offsets in cdvd_ee_driver revision 0x020a. Its read worker sleeps for 5 ms
+	// before checking the SIF transfer and synchronizing with cdvdman.
+	static constexpr u32 OPTICAL_WORKER_RETURN = 0xbdc;
+	static constexpr u32 OPTICAL_THBASE_TABLE = 0x46fc;
+
+	static bool IsOpticalWorkerModule(u32 text)
 	{
+		constexpr u32 text_size = 0x48e0;
+		constexpr char name[] = "cdvd_ee_driver";
+		if ((text & 3) || text < 0x30 || text > Ps2MemSize::ExposedIopRam - text_size - sizeof(name))
+			return false;
+
+		// loadcore places the module record before the text. This revision places
+		// its name at the start of data. Check both before reading the call site.
+		const u32 record = text - 0x30;
+		if (iopMemRead16(record + 0x08) != 0x020a || iopMemRead32(record + 0x18) != text ||
+			iopMemRead32(record + 0x1c) != text_size || iopMemRead32(record + 0x04) != text + text_size ||
+			std::memcmp(iopPhysMem(text + text_size), name, sizeof(name)) != 0)
+			return false;
+
+		// jal DelayThread; addiu a0, zero, 5000. The import stub is relocated with the module.
+		const u32 delay_stub = text + 0x4730;
+		return iopMemRead32(text + OPTICAL_WORKER_RETURN - 8) == (0x0c000000u | (delay_stub >> 2)) &&
+			iopMemRead32(text + OPTICAL_WORKER_RETURN - 4) == 0x24041388u;
+	}
+
+	static int OpticalWorkerDelay()
+	{
+		if (a0 == 5000 && EmuConfig.Cpu.EnhancedHardware && EmuConfig.Speedhacks.DiscWorkerDelay != 0 &&
+			cdvdIsImageDataRead() &&
+			IsOpticalWorkerModule(ra - OPTICAL_WORKER_RETURN))
+		{
+			a0 = Pcsx2Config::SpeedhackOptions::DISC_WORKER_DELAYS_US[EmuConfig.Speedhacks.DiscWorkerDelay];
+		}
+		return 0; // Execute the guest kernel's DelayThread with its normal wakeup and return path.
+	}
+
+	irxHLE irxImportHLE(const std::string& libname, u16 index, u32 import_table)
+	{
+		if (index == 33 && libname == "thbase" && IsOpticalWorkerModule(import_table - OPTICAL_THBASE_TABLE))
+			return OpticalWorkerDelay;
+
 		// debugging output
 		// clang-format off
 		MODULE(loadcore)
@@ -1427,7 +1468,7 @@ namespace R3000A
 
 		std::string libname = iopMemReadString(import_table + 12, 8);
 		const char* funcname = irxImportFuncname(libname, index);
-		irxHLE hle = irxImportHLE(libname, index);
+		irxHLE hle = irxImportHLE(libname, index, import_table);
 		irxDEBUG debug = irxImportDebug(libname, index);
 
 		irxImportLog(libname, index, funcname);
@@ -1448,56 +1489,82 @@ bool SaveStateBase::handleFreeze()
 	if (!FreezeTag("hostHandles"))
 		return false;
 
-	if (EmuConfig.HostFs && IsLoading())
-		R3000A::ioman::reset();
-
 	const int firstfd = R3000A::ioman::firstfd;
 	size_t handleCount = EmuConfig.HostFs ? R3000A::handles.size() : 0;
 	Freeze(handleCount);
+	if (!IsOkay())
+		return false;
 
 	if (!EmuConfig.HostFs) //if hostfs isn't enabled, skip loading/saving file handles
-		return IsOkay();
-
-	for (size_t i = 0; i < handleCount; i++)
+		return true;
+	constexpr size_t maximum_handles = static_cast<size_t>(R3000A::ioman::maxfds);
+	if (handleCount > maximum_handles)
 	{
-		if (IsLoading())
+		SetError("Host handle count exceeds the descriptor table capacity.");
+		return false;
+	}
+
+	if (!IsLoading())
+	{
+		for (size_t i = 0; i < handleCount; i++)
 		{
-			//load the parameters for opening the file
-			s32 pos;
-			Freeze(pos);
-
-			R3000A::fileHandle handle;
-			Freeze(handle.flags);
-			FreezeString(handle.full_path);
-			Freeze(handle.mode);
-			R3000A::handles.push_back(handle);
-
-			//reopen the file
-			IOManFile* file = NULL;
-			R3000A::HostFile::open(&file, handle.full_path, handle.flags, handle.mode);
-			if (!file)
-			{
-				Console.Warning("Failed to open file: '%s'", handle.full_path.c_str());
-				continue;
-			}
-			R3000A::handles[i].fd_index = R3000A::ioman::allocfd(file) - firstfd;
-
-			//seek file to position when saved
-			file->lseek(pos, SEEK_SET);
-		}
-		else
-		{
-			//save the current file position
 			const u32 fd = R3000A::handles[i].fd_index;
-			IOManFile* file = R3000A::ioman::getfd<IOManFile>(fd + firstfd);
+			if (fd >= maximum_handles)
+			{
+				SetError("Host handle descriptor index exceeds the table capacity.");
+				return false;
+			}
+			IOManFile* const file = R3000A::ioman::getfd<IOManFile>(static_cast<int>(fd) + firstfd);
 			s32 pos = file ? file->lseek(0, SEEK_CUR) : 0;
 			Freeze(pos);
-
-			//save the parameters for opening the file
 			Freeze(R3000A::handles[i].flags);
 			FreezeString(R3000A::handles[i].full_path);
 			Freeze(R3000A::handles[i].mode);
+			if (!IsOkay())
+				return false;
 		}
+		return true;
 	}
-	return IsOkay();
+
+	constexpr size_t minimum_handle_bytes = sizeof(s32) + sizeof(s32) + sizeof(u32) + sizeof(u16);
+	if (!PrepBlock(handleCount * minimum_handle_bytes))
+		return false;
+	struct SavedHostHandle
+	{
+		s32 position = 0;
+		R3000A::fileHandle handle = {};
+	};
+	std::vector<SavedHostHandle> saved_handles(handleCount);
+	for (SavedHostHandle& saved : saved_handles)
+	{
+		Freeze(saved.position);
+		Freeze(saved.handle.flags);
+		FreezeString(saved.handle.full_path);
+		Freeze(saved.handle.mode);
+		if (!IsOkay())
+			return false;
+	}
+
+	R3000A::ioman::reset();
+	R3000A::handles.reserve(handleCount);
+	for (SavedHostHandle& saved : saved_handles)
+	{
+		IOManFile* file = nullptr;
+		R3000A::HostFile::open(&file, saved.handle.full_path, saved.handle.flags, saved.handle.mode);
+		if (!file)
+		{
+			Console.Warning("Failed to open file: '%s'", saved.handle.full_path.c_str());
+			continue;
+		}
+		const int fd = R3000A::ioman::allocfd(file);
+		if (fd < firstfd)
+		{
+			SetError("Failed to allocate a restored host file descriptor.");
+			return false;
+		}
+		saved.handle.fd_index = static_cast<u32>(fd - firstfd);
+		R3000A::handles.push_back(std::move(saved.handle));
+		file->lseek(saved.position, SEEK_SET);
+	}
+	return true;
 }

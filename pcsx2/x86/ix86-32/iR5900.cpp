@@ -49,10 +49,10 @@ static bool g_resetEeScalingStats = false;
 #define PC_GETBLOCK(x) PC_GETBLOCK_(x, recLUT)
 
 u32 maxrecmem = 0;
-alignas(16) static uptr recLUT[_64kb];
-alignas(16) static u32 hwLUT[_64kb];
+alignas(16) static uptr recLUT[Size64KiB];
+alignas(16) static u32 hwLUT[Size64KiB];
 
-static __fi u32 HWADDR(u32 mem) { return hwLUT[mem >> 16] + mem; }
+static PCSX2_FORCE_INLINE u32 HWADDR(u32 mem) { return hwLUT[mem >> 16u] + mem; }
 
 u32 s_nBlockCycles = 0; // cycles of current block recompiling
 bool s_nBlockInterlocked = false; // Block is VU0 interlocked
@@ -123,7 +123,7 @@ static void pauseAAA()
 static ZydisFormatterFunc s_old_print_address;
 static ZydisFormatterFunc s_old_print_disp;
 
-static bool Address2Symbol(u64 address, SmallString &buf)
+static bool Address2Symbol(u64 address, SmallString& buf)
 {
 
 #define A(x) ((u64)(x))
@@ -141,17 +141,25 @@ static bool Address2Symbol(u64 address, SmallString &buf)
 	{
 		const u32 offset = static_cast<u32>(address - A(&cpuRegs)) % 16u;
 		if (offset != 0)
+		{
 			buf.append_format("cpuRegs.GPR.{}+{}", GPR_REG[static_cast<u32>(address - A(&cpuRegs)) / 16u], offset);
+		}
 		else
+		{
 			buf.append_format("cpuRegs.GPR.{}", GPR_REG[static_cast<u32>(address - A(&cpuRegs)) / 16u]);
+		}
 	}
 	else if (address >= A(&cpuRegs.HI) && address < A(&cpuRegs.CP0))
 	{
 		const u32 offset = static_cast<u32>(address - A(&cpuRegs.HI)) % 16u;
 		if (offset != 0)
+		{
 			buf.append_format("cpuRegs.{}+{}", (address >= A(&cpuRegs.LO) ? "LO" : "HI"), offset);
+		}
 		else
+		{
 			buf.append_format("cpuRegs.{}", (address >= A(&cpuRegs.LO) ? "LO" : "HI"));
+		}
 	}
 	else if (address == A(&cpuRegs.pc))
 	{
@@ -173,35 +181,51 @@ static bool Address2Symbol(u64 address, SmallString &buf)
 	{
 		const u32 offset = static_cast<u32>(address - A(&VU0.VF[0])) % 16u;
 		if (offset != 0)
+		{
 			buf.append_format("VU0.VF[{:02}]+{}", static_cast<u32>(address - A(&VU0.VF[0])) / 16u, offset);
+		}
 		else
+		{
 			buf.append_format("VU0.VF[{:02}]", static_cast<u32>(address - A(&VU0.VF[0])) / 16u);
+		}
 	}
 	else if (address >= A(&VU0.VI[0]) && address < A(&VU0.ACC))
 	{
 		const u32 offset = static_cast<u32>(address - A(&VU0.VI[0])) % 16u;
 		const u32 vi = static_cast<u32>(address - A(&VU0.VI[0])) / 16u;
 		if (offset != 0)
+		{
 			buf.append_format("VU0.{}+{}", COP2_REG_CTL[vi], offset);
+		}
 		else
+		{
 			buf.append_format("VU0.{}", COP2_REG_CTL[vi]);
+		}
 	}
 	else if (address >= A(&VU0.ACC) && address < A(&VU0.q))
 	{
 		const u32 offset = static_cast<u32>(address - A(&VU0.ACC));
 		if (offset != 0)
+		{
 			buf.append_format("VU0.ACC+{}", offset);
+		}
 		else
+		{
 			buf.append("VU0.ACC");
+		}
 	}
 	else if (address >= A(&VU0.q) && address < A(&VU0.idx))
 	{
 		const u32 offset = static_cast<u32>(address - A(&VU0.q)) % 16u;
 		const char* reg = (address >= A(&VU0.p)) ? "p" : "q";
 		if (offset != 0)
+		{
 			buf.append_format("VU0.{}+{}", reg, offset);
+		}
 		else
+		{
 			buf.append_format("VU0.{}", reg);
+		}
 	}
 	else
 	{
@@ -221,7 +245,8 @@ static ZyanStatus ZydisFormatterPrintDisplacement(const ZydisFormatter* formatte
 	SmallString buf;
 
 	// hardcoded RTEXTPTR
-	if (context->operand->mem.base == ZYDIS_REGISTER_RBX) {
+	if (context->operand->mem.base == ZYDIS_REGISTER_RBX)
+	{
 		did_print = Address2Symbol(address, buf);
 	}
 
@@ -272,9 +297,13 @@ void _eeFlushAllDirty()
 void _eeMoveGPRtoR(const xRegister32& to, int fromgpr, bool allow_preload)
 {
 	if (fromgpr == 0)
+	{
 		xXOR(to, to);
+	}
 	else if (GPR_IS_CONST1(fromgpr))
+	{
 		xMOV(to, g_cpuConstRegs[fromgpr].UL[0]);
+	}
 	else
 	{
 		int x86reg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
@@ -283,26 +312,40 @@ void _eeMoveGPRtoR(const xRegister32& to, int fromgpr, bool allow_preload)
 		if (allow_preload && x86reg < 0 && xmmreg < 0)
 		{
 			if (EEINST_XMMUSEDTEST(fromgpr))
+			{
 				xmmreg = _allocGPRtoXMMreg(fromgpr, MODE_READ);
+			}
 			else if (EEINST_USEDTEST(fromgpr))
+			{
 				x86reg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+			}
 		}
 
 		if (x86reg >= 0)
+		{
 			xMOV(to, xRegister32(x86reg));
+		}
 		else if (xmmreg >= 0)
+		{
 			xMOVD(to, xRegisterSSE(xmmreg));
+		}
 		else
+		{
 			xMOV(to, ptr[&cpuRegs.GPR.r[fromgpr].UL[0]]);
+		}
 	}
 }
 
 void _eeMoveGPRtoR(const xRegister64& to, int fromgpr, bool allow_preload)
 {
 	if (fromgpr == 0)
+	{
 		xXOR(xRegister32(to), xRegister32(to));
+	}
 	else if (GPR_IS_CONST1(fromgpr))
-		xMOV64(to, g_cpuConstRegs[fromgpr].UD[0]);
+	{
+		xMOV64(to, static_cast<s64>(g_cpuConstRegs[fromgpr].UD[0]));
+	}
 	else
 	{
 		int x86reg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
@@ -311,24 +354,36 @@ void _eeMoveGPRtoR(const xRegister64& to, int fromgpr, bool allow_preload)
 		if (allow_preload && x86reg < 0 && xmmreg < 0)
 		{
 			if (EEINST_XMMUSEDTEST(fromgpr))
+			{
 				xmmreg = _allocGPRtoXMMreg(fromgpr, MODE_READ);
+			}
 			else if (EEINST_USEDTEST(fromgpr))
+			{
 				x86reg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+			}
 		}
 
 		if (x86reg >= 0)
+		{
 			xMOV(to, xRegister64(x86reg));
+		}
 		else if (xmmreg >= 0)
+		{
 			xMOVD(to, xRegisterSSE(xmmreg));
+		}
 		else
+		{
 			xMOV(to, ptr32[&cpuRegs.GPR.r[fromgpr].UD[0]]);
+		}
 	}
 }
 
 void _eeMoveGPRtoM(uptr to, int fromgpr)
 {
 	if (GPR_IS_CONST1(fromgpr))
+	{
 		xMOV(ptr32[(u32*)(to)], g_cpuConstRegs[fromgpr].UL[0]);
+	}
 	else
 	{
 		int x86reg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
@@ -337,9 +392,13 @@ void _eeMoveGPRtoM(uptr to, int fromgpr)
 		if (x86reg < 0 && xmmreg < 0)
 		{
 			if (EEINST_XMMUSEDTEST(fromgpr))
+			{
 				xmmreg = _allocGPRtoXMMreg(fromgpr, MODE_READ);
+			}
 			else if (EEINST_USEDTEST(fromgpr))
+			{
 				x86reg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+			}
 		}
 
 		if (x86reg >= 0)
@@ -397,7 +456,7 @@ static const void* UnmappedRecLUTPage = nullptr;
 
 static void recEventTest()
 {
-	_cpuEventTest_Shared();
+	cpuEventTest_Shared();
 
 	if (eeRecExitRequested)
 	{
@@ -412,7 +471,7 @@ static const void* _DynGen_JITCompile()
 {
 	pxAssertMsg(DispatcherReg != NULL, "Please compile the DispatcherReg subroutine *before* JITComple.  Thanks.");
 
-	u8* retval = xGetAlignedCallTarget();
+	const u8* retval = xGetAlignedCallTarget();
 
 	xFastCall((const void*)recRecompile, ptr32[&cpuRegs.pc]);
 
@@ -432,7 +491,7 @@ static const void* _DynGen_JITCompile()
 // called when jumping to variable pc address
 static const void* _DynGen_DispatcherReg()
 {
-	u8* retval = xGetPtr(); // fallthrough target, can't align it!
+	const u8* retval = xGetPtr(); // fallthrough target, can't align it!
 
 	// C equivalent:
 	// u32 addr = cpuRegs.pc;
@@ -449,7 +508,7 @@ static const void* _DynGen_DispatcherReg()
 
 static const void* _DynGen_DispatcherEvent()
 {
-	u8* retval = xGetPtr();
+	const u8* retval = xGetPtr();
 
 	xFastCall((const void*)recEventTest);
 
@@ -460,7 +519,7 @@ static const void* _DynGen_EnterRecompiledCode()
 {
 	pxAssertMsg(DispatcherReg, "Dynamically generated dispatchers are required prior to generating EnterRecompiledCode!");
 
-	u8* retval = xGetAlignedCallTarget();
+	const u8* retval = xGetAlignedCallTarget();
 
 #ifdef ENABLE_VTUNE
 	xScopedStackFrame frame(true, true);
@@ -478,11 +537,15 @@ static const void* _DynGen_EnterRecompiledCode()
 	xSUB(rsp, stack_size);
 
 	if (u8* ptr = xGetTextPtr())
+	{
 		xLoadFarAddr(RTEXTPTR, ptr);
+	}
 #endif
 
 	if (CHECK_FASTMEM)
+	{
 		xMOV(RFASTMEMBASE, ptrNative[&vtlb_private::vtlbdata.fastmem_base]);
+	}
 
 	xJMP(DispatcherReg);
 
@@ -491,7 +554,7 @@ static const void* _DynGen_EnterRecompiledCode()
 
 static const void* _DynGen_DispatchBlockDiscard()
 {
-	u8* retval = xGetPtr();
+	const u8* retval = xGetPtr();
 	xFastCall((const void*)dyna_block_discard);
 	xJMP(DispatcherReg);
 	return retval;
@@ -499,7 +562,7 @@ static const void* _DynGen_DispatchBlockDiscard()
 
 static const void* _DynGen_DispatchPageReset()
 {
-	u8* retval = xGetPtr();
+	const u8* retval = xGetPtr();
 	xFastCall((const void*)dyna_page_reset);
 	xJMP(DispatcherReg);
 	return retval;
@@ -507,7 +570,7 @@ static const void* _DynGen_DispatchPageReset()
 
 static const void* _DynGen_UnmappedRecLUTPage()
 {
-	u8* retval = xGetPtr();
+	const u8* retval = xGetPtr();
 	xFastCall((const void*)recError, 0);
 	return retval;
 }
@@ -529,7 +592,7 @@ static void _DynGen_Dispatchers()
 
 	recBlocks.SetJITCompile(JITCompile);
 
-	Perf::any.Register(start, static_cast<u32>(xGetPtr() - start), "EE Dispatcher");
+	Perf::any.Register(Perf::CodeRegion{.data = start, .size = static_cast<u32>(xGetPtr() - start)}, "EE Dispatcher");
 }
 
 
@@ -552,10 +615,12 @@ static void recError(u32 error)
 	recExitExecution();
 }
 
-static __ri void ClearRecLUT(BASEBLOCK* base, int memsize)
+static PCSX2_RELEASE_INLINE void ClearRecLUT(BASEBLOCK* base, int memsize)
 {
 	for (int i = 0; i < memsize / 4; i++)
+	{
 		base[i].SetFnptr((uptr)JITCompile);
+	}
 }
 
 static void recReserveRAM()
@@ -564,13 +629,17 @@ static void recReserveRAM()
 	recLutEntries = (Ps2MemSize::ExposedRam + Ps2MemSize::Rom + Ps2MemSize::Rom1 + Ps2MemSize::Rom2) / 4;
 
 	if (recRAMCopy.size() != Ps2MemSize::ExposedRam)
+	{
 		recRAMCopy.resize(Ps2MemSize::ExposedRam);
+	}
 
 	if (recLutReserve_RAM.size() != recLutEntries)
+	{
 		recLutReserve_RAM.resize(recLutEntries);
+	}
 
 	// Allocate one LUT page of memory for unmapped pages to reference
-	recLutUnmapped.resize(_64kb / 4);
+	recLutUnmapped.resize(Size64KiB / 4);
 
 	BASEBLOCK* basepos = recLutReserve_RAM.data();
 	recRAM = basepos;
@@ -580,7 +649,7 @@ static void recReserveRAM()
 	recROM1 = basepos;
 	basepos += (Ps2MemSize::Rom1 / 4);
 	recROM2 = basepos;
-	basepos += (Ps2MemSize::Rom2 / 4);
+
 
 	BASEBLOCK* unmapped = recLutUnmapped.data();
 	for (int i = 0; i < 0x10000; i++)
@@ -625,14 +694,16 @@ static void recReserveRAM()
 static void recReserve()
 {
 	recPtr = SysMemory::GetEERec();
-	recPtrEnd = SysMemory::GetEERecEnd() - _64kb;
+	recPtrEnd = SysMemory::GetEERecEnd() - Size64KiB;
 	recReserveRAM();
 
 	pxAssertRel(!s_pInstCache, "InstCache not allocated");
 	s_nInstCacheSize = 128;
 	s_pInstCache = (EEINST*)malloc(sizeof(EEINST) * s_nInstCacheSize);
 	if (!s_pInstCache)
+	{
 		pxFailRel("Failed to allocate R5900 InstCache array");
+	}
 }
 
 alignas(16) static u16 manual_page[Ps2MemSize::TotalRam >> 12];
@@ -660,15 +731,19 @@ static void recResetRaw()
 	ClearRecLUT(recLutReserve_RAM.data(),
 		Ps2MemSize::ExposedRam + Ps2MemSize::Rom + Ps2MemSize::Rom1 + Ps2MemSize::Rom2);
 
-	for (int i = 0; i < _64kb / 4; i++)
+	for (int i = 0; i < Size64KiB / 4; i++)
+	{
 		recLutUnmapped.data()[i].SetFnptr((uptr)UnmappedRecLUTPage);
+	}
 
 	recRAMCopy.fill(0);
 
 	maxrecmem = 0;
 
 	if (s_pInstCache)
+	{
 		memset(s_pInstCache, 0, sizeof(EEINST) * s_nInstCacheSize);
+	}
 
 	recBlocks.Reset();
 	vtlb_ClearLoadStoreInfo();
@@ -808,26 +883,32 @@ void R5900::Dynarec::OpcodeImpl::recBREAK()
 void recClear(u32 addr, u32 size)
 {
 	if ((addr) >= maxrecmem || !(recLUT[(addr) >> 16] + (addr & ~0xFFFFUL)))
+	{
 		return;
+	}
 	addr = HWADDR(addr);
 
 	int blockidx = recBlocks.LastIndex(addr + size * 4 - 4);
 
 	if (blockidx == -1)
+	{
 		return;
+	}
 
 	u32 lowerextent = static_cast<u32>(-1), upperextent = 0, ceiling = static_cast<u32>(-1);
 
-	BASEBLOCKEX* pexblock = recBlocks[blockidx + 1];
+	const BASEBLOCKEX* pexblock = recBlocks[blockidx + 1];
 	if (pexblock)
+	{
 		ceiling = pexblock->startpc;
+	}
 
 	int toRemoveLast = blockidx;
 
 	while ((pexblock = recBlocks[blockidx]))
 	{
-		u32 blockstart = pexblock->startpc;
-		u32 blockend = pexblock->startpc + pexblock->size * 4;
+		u32 const blockstart = pexblock->startpc;
+		u32 const blockend = pexblock->startpc + pexblock->size * 4;
 		BASEBLOCK* pblock = PC_GETBLOCK(blockstart);
 
 		if (pblock == s_pCurBlock)
@@ -863,8 +944,10 @@ void recClear(u32 addr, u32 size)
 	for (int i = 0; (pexblock = recBlocks[i]); i++)
 	{
 		if (s_pCurBlock == PC_GETBLOCK(pexblock->startpc))
+		{
 			continue;
-		u32 blockend = pexblock->startpc + pexblock->size * 4;
+		}
+		u32 const blockend = pexblock->startpc + pexblock->size * 4;
 		if ((pexblock->startpc >= addr && pexblock->startpc < addr + size * 4) || (pexblock->startpc < addr && blockend > addr)) [[unlikely]]
 		{
 			Console.Error("[EE] Impossible block clearing failure");
@@ -873,7 +956,9 @@ void recClear(u32 addr, u32 size)
 	}
 
 	if (upperextent > lowerextent)
+	{
 		ClearRecLUT(PC_GETBLOCK(lowerextent), upperextent - lowerextent);
+	}
 }
 
 
@@ -891,7 +976,7 @@ void SetBranchReg()
 	// Test for jump to unaligned, only needed for register branches
 	//  since unaligned targets can't be encoded with imm
 	xTEST(eax, 3);
-	xForwardJNZ32 unaligned;
+	const xForwardJNZ32 unaligned;
 
 	iFlushCall(FLUSH_EVERYTHING);
 	iBranchTest();
@@ -916,7 +1001,9 @@ u8* recBeginThunk()
 {
 	// if recPtr reached the mem limit reset whole mem
 	if (recPtr >= recPtrEnd)
+	{
 		eeRecNeedsReset = true;
+	}
 
 	xSetTextPtr(R5900_TEXTPTR);
 	xSetPtr(recPtr);
@@ -939,7 +1026,9 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 {
 #if 1
 	if (g_recompilingDelaySlot)
+	{
 		return false;
+	}
 
 	const u32 opcode_encoded = *(u32*)PSM(pc);
 	if (opcode_encoded == 0)
@@ -951,11 +1040,11 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 	//std::string disasm;
 	//disR5900Fasm(disasm, opcode_encoded, pc, false);
 
-	const u32 opcode_rs = ((opcode_encoded >> 21) & 0x1F);
-	const u32 opcode_rt = ((opcode_encoded >> 16) & 0x1F);
-	const u32 opcode_rd = ((opcode_encoded >> 11) & 0x1F);
+	const u32 opcode_rs = ((opcode_encoded >> 21u) & 0x1Fu);
+	const u32 opcode_rt = ((opcode_encoded >> 16u) & 0x1Fu);
+	const u32 opcode_rd = ((opcode_encoded >> 11u) & 0x1Fu);
 
-	switch (opcode_encoded >> 26)
+	switch (opcode_encoded >> 26u)
 	{
 		case 8: // ADDI
 		case 9: // ADDIU
@@ -968,7 +1057,9 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 		case 25: // DADDIU
 		{
 			if ((rs != 0 && rs == opcode_rt) || (rt != 0 && rt == opcode_rt) || (rd != 0 && (rd == opcode_rs || rd == opcode_rt)))
+			{
 				goto is_unsafe;
+			}
 		}
 		break;
 
@@ -996,14 +1087,18 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 		{
 			// We can't allow loadstore swaps for BC0x/BC2x, since they could affect the condition.
 			if (!allow_loadstore || (rs != 0 && rs == opcode_rt) || (rt != 0 && rt == opcode_rt) || (rd != 0 && (rd == opcode_rs || rd == opcode_rt)))
+			{
 				goto is_unsafe;
+			}
 		}
 		break;
 
 		case 15: // LUI
 		{
 			if ((rs != 0 && rs == opcode_rt) || (rt != 0 && rt == opcode_rt) || (rd != 0 && rd == opcode_rt))
+			{
 				goto is_unsafe;
+			}
 		}
 		break;
 
@@ -1016,7 +1111,7 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 
 		case 0: // SPECIAL
 		{
-			switch (opcode_encoded & 0x3F)
+			switch (opcode_encoded & 0x3Fu)
 			{
 				case 0: // SLL
 				case 2: // SRL
@@ -1053,7 +1148,9 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 				case 64: // DSRA32
 				{
 					if ((rs != 0 && rs == opcode_rd) || (rt != 0 && rt == opcode_rd) || (rd != 0 && (rd == opcode_rs || rd == opcode_rt)))
+					{
 						goto is_unsafe;
+					}
 				}
 				break;
 
@@ -1070,13 +1167,15 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 
 		case 16: // COP0
 		{
-			switch ((opcode_encoded >> 21) & 0x1F)
+			switch ((opcode_encoded >> 21u) & 0x1Fu)
 			{
 				case 0: // MFC0
 				case 2: // CFC0
 				{
 					if ((rs != 0 && rs == opcode_rt) || (rt != 0 && rt == opcode_rt) || (rd != 0 && rd == opcode_rt))
+					{
 						goto is_unsafe;
+					}
 				}
 				break;
 
@@ -1094,13 +1193,15 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 
 		case 17: // COP1
 		{
-			switch ((opcode_encoded >> 21) & 0x1F)
+			switch ((opcode_encoded >> 21u) & 0x1Fu)
 			{
 				case 0: // MFC1
 				case 2: // CFC1
 				{
 					if ((rs != 0 && rs == opcode_rt) || (rt != 0 && rt == opcode_rt) || (rd != 0 && rd == opcode_rt))
+					{
 						goto is_unsafe;
+					}
 				}
 				break;
 
@@ -1108,7 +1209,7 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 				case 6: // CTC1
 				case 16: // S
 				{
-					const u32 funct = (opcode_encoded & 0x3F);
+					const u32 funct = (opcode_encoded & 0x3Fu);
 					if (funct == 50 || funct == 52 || funct == 54) // C.EQ, C.LT, C.LE
 					{
 						// affects flags that we're comparing
@@ -1131,7 +1232,7 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 
 		case 18: // COP2
 		{
-			switch ((opcode_encoded >> 21) & 0x1F)
+			switch ((opcode_encoded >> 21u) & 0x1Fu)
 			{
 				case 8: // BC2XX
 					goto is_unsafe;
@@ -1140,7 +1241,9 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 				case 2: // CFC2
 				{
 					if ((rs != 0 && rs == opcode_rt) || (rt != 0 && rt == opcode_rt) || (rd != 0 && rd == opcode_rt))
+					{
 						goto is_unsafe;
+					}
 				}
 				break;
 
@@ -1154,7 +1257,7 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 
 		case 28: // MMI
 		{
-			switch (opcode_encoded & 0x3F)
+			switch (opcode_encoded & 0x3Fu)
 			{
 				case 8: // MMI0
 				case 9: // MMI1
@@ -1169,7 +1272,9 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 				case 63: // PSRAW
 				{
 					if ((rs != 0 && rs == opcode_rd) || (rt != 0 && rt == opcode_rd) || (rd != 0 && rd == opcode_rd))
+					{
 						goto is_unsafe;
+					}
 				}
 				break;
 
@@ -1224,38 +1329,48 @@ void iFlushCall(int flushtype)
 	for (u32 i = 0; i < iREGCNT_GPR; i++)
 	{
 		if (!x86regs[i].inuse)
+		{
 			continue;
+		}
 
 		if (xRegisterBase::IsCallerSaved(i) ||
 			((flushtype & FLUSH_FREE_VU0) && x86regs[i].type == X86TYPE_VIREG) ||
 			((flushtype & FLUSH_FREE_NONTEMP_X86) && x86regs[i].type != X86TYPE_TEMP) ||
 			((flushtype & FLUSH_FREE_TEMP_X86) && x86regs[i].type == X86TYPE_TEMP))
 		{
-			_freeX86reg(i);
+			_freeX86reg(static_cast<int>(i));
 		}
 	}
 
 	for (u32 i = 0; i < iREGCNT_XMM; i++)
 	{
 		if (!xmmregs[i].inuse)
+		{
 			continue;
+		}
 
 		if (xRegisterSSE::IsCallerSaved(i) ||
 			(flushtype & FLUSH_FREE_XMM) ||
 			((flushtype & FLUSH_FREE_VU0) && xmmregs[i].type == XMMTYPE_VFREG))
 		{
-			_freeXMMreg(i);
+			_freeXMMreg(static_cast<int>(i));
 		}
 	}
 
 	if (flushtype & FLUSH_ALL_X86)
+	{
 		_flushX86regs();
+	}
 
 	if (flushtype & FLUSH_FLUSH_XMM)
+	{
 		_flushXMMregs();
+	}
 
 	if (flushtype & FLUSH_CONSTANT_REGS)
+	{
 		_flushConstRegs(true);
+	}
 
 	if ((flushtype & FLUSH_PC) && !g_cpuFlushedPC)
 	{
@@ -1279,96 +1394,16 @@ void iFlushCall(int flushtype)
 #endif
 }
 
-// Note: scaleblockcycles() scales s_nBlockCycles respective to the EECycleRate value for manipulating the cycles of current block recompiling.
-// s_nBlockCycles is 3 bit fixed point.  Divide by 8 when done!
-// Scaling blocks under 40 cycles seems to produce countless problem, so let's try to avoid them.
-
-#define DEFAULT_SCALED_BLOCKS() (s_nBlockCycles >> 3)
-
-static u32 scaleblockcycles_calculation()
-{
-	const bool lowcycles = (s_nBlockCycles <= 40);
-	const s8 cyclerate = EmuConfig.Speedhacks.EECycleRate;
-	u32 scale_cycles = 0;
-
-	if (cyclerate == 0 || lowcycles || cyclerate < -99 || cyclerate > 3)
-		scale_cycles = DEFAULT_SCALED_BLOCKS();
-
-	else if (cyclerate > 1)
-		scale_cycles = s_nBlockCycles >> (2 + cyclerate);
-
-	else if (cyclerate == 1)
-		scale_cycles = DEFAULT_SCALED_BLOCKS() / 1.3f; // Adds a mild 30% increase in clockspeed for value 1.
-
-	else if (cyclerate == -1) // the mildest value.
-		// These values were manually tuned to yield mild speedup with high compatibility
-		scale_cycles = (s_nBlockCycles <= 80 || s_nBlockCycles > 168 ? 5 : 7) * s_nBlockCycles / 32;
-
-	else
-		scale_cycles = ((5 + (-2 * (cyclerate + 1))) * s_nBlockCycles) >> 5;
-
-	// Ensure block cycle count is never less than 1.
-	return (scale_cycles < 1) ? 1 : scale_cycles;
-}
-
 static u32 scaleblockcycles()
 {
-	const u32 scaled = scaleblockcycles_calculation();
-
-#if 0 // Enable this to get some runtime statistics about the scaling result in practice
-	static u32 scaled_overall = 0, unscaled_overall = 0;
-	if (g_resetEeScalingStats)
-	{
-		scaled_overall = unscaled_overall = 0;
-		g_resetEeScalingStats = false;
-	}
-	u32 unscaled = DEFAULT_SCALED_BLOCKS();
-	if (!unscaled) unscaled = 1;
-
-	scaled_overall += scaled;
-	unscaled_overall += unscaled;
-	float ratio = static_cast<float>(unscaled_overall) / scaled_overall;
-
-	DevCon.WriteLn(L"Unscaled overall: %d,  scaled overall: %d,  relative EE clock speed: %d %%",
-	               unscaled_overall, scaled_overall, static_cast<int>(100 * ratio));
-#endif
-
-	return scaled;
+	return ScaleEEBlockCycles(s_nBlockCycles, EmuConfig.Speedhacks.EECycleRate).elapsed;
 }
+
 u32 scaleblockcycles_clear()
 {
-	u32 scaled = scaleblockcycles_calculation();
-
-#if 0 // Enable this to get some runtime statistics about the scaling result in practice
-	static u32 scaled_overall = 0, unscaled_overall = 0;
-	if (g_resetEeScalingStats)
-	{
-		scaled_overall = unscaled_overall = 0;
-		g_resetEeScalingStats = false;
-	}
-	u32 unscaled = DEFAULT_SCALED_BLOCKS();
-	if (!unscaled) unscaled = 1;
-
-	scaled_overall += scaled;
-	unscaled_overall += unscaled;
-	float ratio = static_cast<float>(unscaled_overall) / scaled_overall;
-
-	DevCon.WriteLn(L"Unscaled overall: %d,  scaled overall: %d,  relative EE clock speed: %d %%",
-		unscaled_overall, scaled_overall, static_cast<int>(100 * ratio));
-#endif
-	const s8 cyclerate = EmuConfig.Speedhacks.EECycleRate;
-	const bool lowcycles = (s_nBlockCycles <= 40);
-
-	if (!lowcycles && cyclerate > 1)
-	{
-		s_nBlockCycles &= (0x1 << (cyclerate + 2)) - 1;
-	}
-	else
-	{
-		s_nBlockCycles &= 0x7;
-	}
-
-	return scaled;
+	const EEBlockTiming timing = ScaleEEBlockCycles(s_nBlockCycles, EmuConfig.Speedhacks.EECycleRate);
+	s_nBlockCycles = timing.remainder;
+	return timing.elapsed;
 }
 
 // Generates dynarec code for Event tests followed by a block dispatch (branch).
@@ -1391,7 +1426,7 @@ static void iBranchTest(u32 newpc)
 	if (EmuConfig.Speedhacks.WaitLoop && s_nBlockFF && newpc == s_branchTo)
 	{
 		xMOV(rax, ptr64[&cpuRegs.nextEventCycle]);
-		xADD(ptr64[&cpuRegs.cycle], scaleblockcycles());
+		xADD(ptr64[&cpuRegs.cycle], static_cast<s32>(scaleblockcycles()));
 		xCMP(rax, ptr64[&cpuRegs.cycle]);
 		xCMOVS(rax, ptr64[&cpuRegs.cycle]);
 		xMOV(ptr64[&cpuRegs.cycle], rax);
@@ -1401,14 +1436,22 @@ static void iBranchTest(u32 newpc)
 	else
 	{
 		xMOV(rax, ptr64[&cpuRegs.cycle]);
-		xADD(rax, scaleblockcycles());
+		const u32 cycles = scaleblockcycles();
+		if (cycles == 1)
+			xINC(rax);
+		else
+			xADD(rax, static_cast<s32>(cycles));
 		xMOV(ptr64[&cpuRegs.cycle], rax); // update cycles
 		xSUB(rax, ptr64[&cpuRegs.nextEventCycle]);
 
 		if (newpc == 0xffffffff)
+		{
 			xJS(DispatcherReg);
+		}
 		else
+		{
 			recBlocks.Link(HWADDR(newpc), xJcc32(Jcc_Signed));
+		}
 
 		xJMP((void*)DispatcherEvent);
 	}
@@ -1420,15 +1463,19 @@ static void iBranchTest(u32 newpc)
 // 4: clip
 int cop2flags(u32 code)
 {
-	if (code >> 26 != 022)
+	if (code >> 26u != 022)
+	{
 		return 0; // not COP2
-	if ((code >> 25 & 1) == 0)
+	}
+	if ((code >> 25u & 1u) == 0)
+	{
 		return 0; // a branch or transfer instruction
+	}
 
-	switch (code >> 2 & 15)
+	switch (code >> 2u & 15u)
 	{
 		case 15:
-			switch (code >> 6 & 0x1f)
+			switch (code >> 6u & 0x1fu)
 			{
 				case 4: // ITOF*
 				case 5: // FTOI*
@@ -1438,18 +1485,26 @@ int cop2flags(u32 code)
 				case 16: // RNEXT RGET RINIT RXOR
 					return 0;
 				case 7: // MULAq, ABS, MULAi, CLIP
-					if ((code & 3) == 1) // ABS
+					if ((code & 3u) == 1)
+					{ // ABS
 						return 0;
-					if ((code & 3) == 3) // CLIP
+					}
+					if ((code & 3u) == 3)
+					{ // CLIP
 						return 4;
+					}
 					return 3;
 				case 11: // SUBA, MSUBA, OPMULA, NOP
-					if ((code & 3) == 3) // NOP
+					if ((code & 3u) == 3)
+					{ // NOP
 						return 0;
+					}
 					return 3;
 				case 14: // DIV, SQRT, RSQRT, WAITQ
-					if ((code & 3) == 3) // WAITQ
+					if ((code & 3u) == 3)
+					{ // WAITQ
 						return 0;
+					}
 					return 1; // but different timing, ugh
 				default:
 					break;
@@ -1462,16 +1517,22 @@ int cop2flags(u32 code)
 		case 14: // VCALLMS, VCALLMSR
 			return 0;
 		case 7:
-			if ((code & 1) == 1) // MAXi, MINIi
+			if ((code & 1u) == 1)
+			{ // MAXi, MINIi
 				return 0;
+			}
 			return 3;
 		case 10:
-			if ((code & 3) == 3) // MAX
+			if ((code & 3u) == 3)
+			{ // MAX
 				return 0;
+			}
 			return 3;
 		case 11:
-			if ((code & 3) == 3) // MINI
+			if ((code & 3u) == 3)
+			{ // MINI
 				return 0;
+			}
 			return 3;
 		default:
 			break;
@@ -1482,7 +1543,7 @@ int cop2flags(u32 code)
 int COP2DivUnitTimings(u32 code)
 {
 	// Note: Cycles are off by 1 since the check ignores the actual op, so they are off by 1
-	switch (code & 0x3FF)
+	switch (code & 0x3FFu)
 	{
 		case 0x3BC: // DIV
 		case 0x3BD: // SQRT
@@ -1496,29 +1557,51 @@ int COP2DivUnitTimings(u32 code)
 
 bool COP2IsQOP(u32 code)
 {
-	if (_Opcode_ != 022) // Not COP2 operation
+	if (MIPS_Opcode != 022)
+	{ // Not COP2 operation
 		return false;
+	}
 
-	if ((code & 0x3f) == 0x20) // VADDq
+	if ((code & 0x3fu) == 0x20)
+	{ // VADDq
 		return true;
-	if ((code & 0x3f) == 0x21) // VMADDq
+	}
+	if ((code & 0x3fu) == 0x21)
+	{ // VMADDq
 		return true;
-	if ((code & 0x3f) == 0x24) // VSUBq
+	}
+	if ((code & 0x3fu) == 0x24)
+	{ // VSUBq
 		return true;
-	if ((code & 0x3f) == 0x25) // VMSUBq
+	}
+	if ((code & 0x3fu) == 0x25)
+	{ // VMSUBq
 		return true;
-	if ((code & 0x3f) == 0x1C) // VMULq
+	}
+	if ((code & 0x3fu) == 0x1C)
+	{ // VMULq
 		return true;
-	if ((code & 0x7FF) == 0x1FC) // VMULAq
+	}
+	if ((code & 0x7FFu) == 0x1FC)
+	{ // VMULAq
 		return true;
-	if ((code & 0x7FF) == 0x23C) // VADDAq
+	}
+	if ((code & 0x7FFu) == 0x23C)
+	{ // VADDAq
 		return true;
-	if ((code & 0x7FF) == 0x23D) // VMADDAq
+	}
+	if ((code & 0x7FFu) == 0x23D)
+	{ // VMADDAq
 		return true;
-	if ((code & 0x7FF) == 0x27C) // VSUBAq
+	}
+	if ((code & 0x7FFu) == 0x27C)
+	{ // VSUBAq
 		return true;
-	if ((code & 0x7FF) == 0x27D) // VMSUBAq
+	}
+	if ((code & 0x7FFu) == 0x27D)
+	{ // VMSUBAq
 		return true;
+	}
 
 	return false;
 }
@@ -1526,7 +1609,7 @@ bool COP2IsQOP(u32 code)
 
 void dynarecCheckBreakpoint()
 {
-	u32 pc = cpuRegs.pc;
+	u32 const pc = cpuRegs.pc;
 	if (CBreakPoints::CheckSkipFirst(BREAKPOINT_EE, pc) != 0)
 	{
 		CBreakPoints::ClearSkipFirst(BREAKPOINT_EE);
@@ -1541,8 +1624,10 @@ void dynarecCheckBreakpoint()
 		auto cond = CBreakPoints::GetBreakPointCondition(BREAKPOINT_EE, pc);
 		if (cond == NULL || cond->Evaluate())
 		{
-			if(CBreakPoints::HandleBreakpointHit(BREAKPOINT_EE, pc))
+			if (CBreakPoints::HandleBreakpointHit(BREAKPOINT_EE, pc))
+			{
 				hit = true;
+			}
 		}
 	}
 	//check breakpoint in delay slot
@@ -1550,12 +1635,18 @@ void dynarecCheckBreakpoint()
 	{
 		auto cond = CBreakPoints::GetBreakPointCondition(BREAKPOINT_EE, pc + 4);
 		if (cond == NULL || cond->Evaluate())
-			if(CBreakPoints::HandleBreakpointHit(BREAKPOINT_EE, pc + 4))
+		{
+			if (CBreakPoints::HandleBreakpointHit(BREAKPOINT_EE, pc + 4))
+			{
 				hit = true;
+			}
+		}
 	}
 
 	if (!hit)
+	{
 		return;
+	}
 
 	CBreakPoints::SetBreakpointTriggered(true, BREAKPOINT_EE);
 	VMManager::SetPaused(true);
@@ -1575,11 +1666,15 @@ void dynarecMemcheck(size_t i)
 	if (mc.hasCond)
 	{
 		if (!mc.cond.Evaluate())
+		{
 			return;
+		}
 	}
 
 	if (!CBreakPoints::HandleMemCheckHit(BREAKPOINT_EE, mc.start, mc.end))
+	{
 		return;
+	}
 
 	CBreakPoints::SetBreakpointTriggered(true, BREAKPOINT_EE);
 	VMManager::SetPaused(true);
@@ -1594,9 +1689,13 @@ void recMemcheck(u32 op, u32 bits, bool store)
 	// Do not cache reg, we'll call outside jit here
 	_eeMoveGPRtoR(ecx, (op >> 21) & 0x1F, false);
 	if (static_cast<s16>(op) != 0)
+	{
 		xADD(ecx, static_cast<s16>(op));
+	}
 	if (bits == 128)
+	{
 		xAND(ecx, ~0x0F);
+	}
 
 	xFastCall((void*)standardizeBreakpointAddress, ecx);
 	xMOV(ecx, eax);
@@ -1610,21 +1709,27 @@ void recMemcheck(u32 op, u32 bits, bool store)
 	for (size_t i = 0; i < checks.size(); i++)
 	{
 		if (checks[i].result == 0)
+		{
 			continue;
+		}
 		if ((checks[i].memCond & MEMCHECK_WRITE) == 0 && store)
+		{
 			continue;
+		}
 		if ((checks[i].memCond & MEMCHECK_READ) == 0 && !store)
+		{
 			continue;
+		}
 
 		// logic: memAddress < bpEnd && bpStart < memAddress+memSize
 
 		xMOV(eax, standardizeBreakpointAddress(checks[i].end));
 		xCMP(ecx, eax); // address < end
-		xForwardJGE8 next1; // if address >= end then goto next1
+		xForwardJGE8 const next1; // if address >= end then goto next1
 
 		xMOV(eax, standardizeBreakpointAddress(checks[i].start));
 		xCMP(eax, edx); // start < address+size
-		xForwardJGE8 next2; // if start >= address+size then goto next2
+		xForwardJGE8 const next2; // if start >= address+size then goto next2
 
 		// hit the breakpoint
 		if (checks[i].result & MEMCHECK_BREAK)
@@ -1653,7 +1758,9 @@ bool encodeMemcheck()
 {
 	const int needed = isMemcheckNeeded(pc);
 	if (needed == 0)
+	{
 		return false;
+	}
 
 	const u32 op = memRead32(needed == 2 ? pc + 4 : pc);
 	const OPCODE& opcode = GetInstruction(op);
@@ -1683,13 +1790,17 @@ bool encodeMemcheck()
 void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 {
 	if (EmuConfig.EnablePatches)
+	{
 		Patch::ApplyDynamicPatches(pc);
+	}
 
 	// add breakpoint
 	if (!delayslot)
 	{
-		if(encodeBreakpoint() || encodeMemcheck())
+		if (encodeBreakpoint() || encodeMemcheck())
+		{
 			xFastCall((void*)CBreakPoints::CommitClearSkipFirst, BREAKPOINT_EE);
+		}
 	}
 	else
 	{
@@ -1743,9 +1854,13 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 			{
 				count = _recIsRegReadOrWritten(g_pCurInstInfo, (s_nEndBlock - pc) / 4 + 1, x86regs[i].type, x86regs[i].reg);
 				if (count > 0)
+				{
 					x86regs[i].counter = 1000 - count;
+				}
 				else
+				{
 					x86regs[i].counter = 0;
+				}
 			}
 		}
 
@@ -1755,9 +1870,13 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 			{
 				count = _recIsRegReadOrWritten(g_pCurInstInfo, (s_nEndBlock - pc) / 4 + 1, xmmregs[i].type, xmmregs[i].reg);
 				if (count > 0)
+				{
 					xmmregs[i].counter = 1000 - count;
+				}
 				else
+				{
 					xmmregs[i].counter = 0;
+				}
 			}
 		}
 	}
@@ -1776,10 +1895,10 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 	if (delayslot)
 	{
 		bool check_branch_delay = false;
-		switch (_Opcode_)
+		switch (MIPS_Opcode)
 		{
 			case 0:
-				switch (_Funct_)
+				switch (MIPS_Funct)
 				{
 					case 8: // jr
 					case 9: // jalr
@@ -1789,7 +1908,7 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 				break;
 
 			case 1:
-				switch (_Rt_)
+				switch (MIPS_Rt)
 				{
 					case 0:
 					case 1:
@@ -1829,7 +1948,9 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 			g_cpuFlushedPC = false;
 			g_cpuFlushedCode = false;
 			if (g_maySignalException)
-				xAND(ptr32[&cpuRegs.CP0.n.Cause], ~(1 << 31)); // BD
+			{
+				xAND(ptr32[&cpuRegs.CP0.n.Cause], 0x7fffffff); // BD
+			}
 
 			g_recompilingDelaySlot = false;
 			return;
@@ -1861,7 +1982,9 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 		g_cpuFlushedPC = false;
 		g_cpuFlushedCode = false;
 		if (g_maySignalException)
-			xAND(ptr32[&cpuRegs.CP0.n.Cause], ~(1 << 31)); // BD
+		{
+			xAND(ptr32[&cpuRegs.CP0.n.Cause], 0x7fffffff); // BD
+		}
 		g_recompilingDelaySlot = false;
 	}
 
@@ -1885,22 +2008,27 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 	// CTC2 CMSAR0, VCALLMSR CMSAR0: 3 cycles but I want to do some tests.
 	// Don't even want to think about DIV, SQRT, RSQRT now.
 
-	if (_Opcode_ == 022) // COP2
+	if (MIPS_Opcode == 022) // COP2
 	{
-		if ((cpuRegs.code >> 25 & 1) == 1 && (cpuRegs.code >> 2 & 0x1ff) == 0xdf) // [LS]Q[DI]
+		if ((cpuRegs.code >> 25u & 1u) == 1 && (cpuRegs.code >> 2u & 0x1ffu) == 0xdf)
+		{ // [LS]Q[DI]
 			; // TODO
-		else if (_Rs_ == 6) // CTC2
+		}
+		else if (MIPS_Rs == 6)
+		{ // CTC2
 			; // TODO
-		else if ((cpuRegs.code & 0x7FC) == 0x3BC) // DIV/RSQRT/SQRT/WAITQ
+		}
+		else if ((cpuRegs.code & 0x7FCu) == 0x3BC) // DIV/RSQRT/SQRT/WAITQ
 		{
 			int cycles = COP2DivUnitTimings(cpuRegs.code);
 			for (u32 p = pc; cycles > 0 && p < s_nEndBlock; p += 4, cycles--)
 			{
 				cpuRegs.code = memRead32(p);
 
-				if ((_Opcode_ == 022) && (cpuRegs.code & 0x7FC) == 0x3BC) // WaitQ or another DIV op hit (stalled), we're safe
+				if ((MIPS_Opcode == 022) && (cpuRegs.code & 0x7FCu) == 0x3BC)
+				{ // WaitQ or another DIV op hit (stalled), we're safe
 					break;
-
+				}
 				else if (COP2IsQOP(cpuRegs.code))
 				{
 					Console.Warning("Possible incorrect Q value used in COP2. If the game is broken, please report to https://github.com/pcsx2/pcsx2.");
@@ -1924,9 +2052,10 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 			{
 				// I am so sorry.
 				cpuRegs.code = memRead32(p);
-				if (_Opcode_ == 022 && _Rs_ == 2) // CFC2
+				if (MIPS_Opcode == 022 && MIPS_Rs == 2)
+				{ // CFC2
 					// rd is fs
-					if ((_Rd_ == 16 && s & 1) || (_Rd_ == 17 && s & 2) || (_Rd_ == 18 && s & 4))
+					if ((MIPS_Rd == 16 && s & 1) || (MIPS_Rd == 17 && s & 2) || (MIPS_Rd == 18 && s & 4))
 					{
 						std::string disasm;
 						Console.Warning("Possible old value used in COP2 code. If the game is broken, please report to https://github.com/pcsx2/pcsx2.");
@@ -1940,14 +2069,21 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 						}
 						break;
 					}
+				}
 				s &= ~cop2flags(cpuRegs.code);
 				all_count++;
-				if (_Opcode_ == 022 && _Rs_ == 8) // COP2 branch, handled incorrectly like most things
+				if (MIPS_Opcode == 022 && MIPS_Rs == 8)
+				{ // COP2 branch, handled incorrectly like most things
 					;
-				else if (_Opcode_ == 022 && (cpuRegs.code >> 25 & 1) == 0)
+				}
+				else if (MIPS_Opcode == 022 && (cpuRegs.code >> 25u & 1u) == 0)
+				{
 					cop2m_count++;
-				else if (_Opcode_ == 022)
+				}
+				else if (MIPS_Opcode == 022)
+				{
 					cop2o_count++;
+				}
 			}
 		}
 	}
@@ -2038,12 +2174,12 @@ void dyna_page_reset(u32 start, u32 sz)
 
 static void memory_protect_recompiled_code(u32 startpc, u32 size)
 {
-	u32 inpage_ptr = HWADDR(startpc);
+	u32 const inpage_ptr = HWADDR(startpc);
 	const u32 inpage_sz = size * 4;
 
 	// The kernel context register is stored @ 0x800010C0-0x80001300
 	// The EENULL thread context register is stored @ 0x81000-....
-	const bool contains_thread_stack = ((startpc >> 12) == 0x81) || ((startpc >> 12) == 0x80001);
+	const bool contains_thread_stack = ((startpc >> 12u) == 0x81) || ((startpc >> 12u) == 0x80001);
 
 	// note: blocks are guaranteed to reside within the confines of a single page.
 	const vtlb_ProtectionMode PageType = contains_thread_stack ? ProtMode_Manual : mmap_GetRamPageInfo(inpage_ptr);
@@ -2069,7 +2205,7 @@ static void memory_protect_recompiled_code(u32 startpc, u32 size)
 
 			while (stg > 0)
 			{
-				xCMP(ptr32[PSM(lpc)], *(u32*)PSM(lpc));
+				xCMP(ptr32[PSM(lpc)], static_cast<s32>(*(u32*)PSM(lpc)));
 				xJNE(DispatchBlockDiscard);
 
 				stg -= 4;
@@ -2102,17 +2238,17 @@ static void memory_protect_recompiled_code(u32 startpc, u32 size)
 				// not worth the effort (tests show that we have lots of recompiler memory to spare, and
 				// that the current amount of recompilation is fairly cheap).
 
-				xADD(ptr16[&manual_page[inpage_ptr >> 12]], size);
+				xADD(ptr16[&manual_page[inpage_ptr >> 12]], static_cast<s32>(size));
 				xJC(DispatchPageReset);
 
 				// note: clearcnt is measured per-page, not per-block!
 				eeRecPerfLog.Write("Manual block @ %08X : size =%3d  page/offs = 0x%05X/0x%03X  inpgsz = %d  clearcnt = %d",
-					startpc, size, inpage_ptr >> 12, inpage_ptr & 0xfff, inpage_sz, manual_counter[inpage_ptr >> 12]);
+					startpc, size, inpage_ptr >> 12u, inpage_ptr & 0xfffu, inpage_sz, manual_counter[inpage_ptr >> 12u]);
 			}
 			else
 			{
 				eeRecPerfLog.Write("Uncounted Manual block @ 0x%08X : size =%3d page/offs = 0x%05X/0x%03X  inpgsz = %d",
-					startpc, size, inpage_ptr >> 12, inpage_ptr & 0xfff, inpage_sz);
+					startpc, size, inpage_ptr >> 12u, inpage_ptr & 0xfffu, inpage_sz);
 			}
 			break;
 	}
@@ -2123,18 +2259,24 @@ static bool skipMPEG_By_Pattern(u32 sPC)
 {
 
 	if (!CHECK_SKIPMPEGHACK)
+	{
 		return 0;
+	}
 
 	// sceMpegIsEnd: lw reg, 0x40(a0); jr ra; lw v0, 0(reg)
 	if ((s_nEndBlock == sPC + 12) && (memRead32(sPC + 4) == 0x03e00008))
 	{
 		const u32 code = memRead32(sPC);
 		const u32 p1 = 0x8c800040;
-		const u32 p2 = 0x8c020000 | (code & 0x1f0000) << 5;
+		const u32 p2 = 0x8c020000 | (code & 0x1f0000u) << 5u;
 		if ((code & 0xffe0ffff) != p1)
+		{
 			return 0;
+		}
 		if (memRead32(sPC + 8) != p2)
+		{
 			return 0;
+		}
 		xMOV(ptr32[&cpuRegs.GPR.n.v0.UL[0]], 1);
 		xMOV(ptr32[&cpuRegs.GPR.n.v0.UL[1]], 0);
 		xMOV(eax, ptr32[&cpuRegs.GPR.n.ra.UL[0]]);
@@ -2151,7 +2293,9 @@ static bool skipMPEG_By_Pattern(u32 sPC)
 static bool recSkipTimeoutLoop(s32 reg, bool is_timeout_loop)
 {
 	if (!EmuConfig.Speedhacks.WaitLoop || !is_timeout_loop)
+	{
 		return false;
+	}
 
 	DevCon.WriteLn("[EE] Skipping timeout loop at 0x%08X -> 0x%08X", s_pCurBlockEx->startpc, s_nEndBlock);
 
@@ -2198,10 +2342,14 @@ static void recRecompile(const u32 startpc)
 
 	// if recPtr reached the mem limit reset whole mem
 	if (recPtr >= recPtrEnd)
+	{
 		eeRecNeedsReset = true;
+	}
 
 	if (HWADDR(startpc) == VMManager::Internal::GetCurrentELFEntryPoint())
+	{
 		VMManager::Internal::EntryPointCompilingOnCPUThread();
+	}
 
 	if (eeRecNeedsReset)
 	{
@@ -2228,8 +2376,10 @@ static void recRecompile(const u32 startpc)
 	{
 		// The EELOAD _start function is the same across all BIOS versions
 		const u32 mainjump = memRead32(EELOAD_START + 0x9c);
-		if (mainjump >> 26 == 3) // JAL
-			g_eeloadMain = ((EELOAD_START + 0xa0) & 0xf0000000U) | (mainjump << 2 & 0x0fffffffU);
+		if (mainjump >> 26u == 3)
+		{ // JAL
+			g_eeloadMain = ((EELOAD_START + 0xa0) & 0xf0000000U) | (mainjump << 2u & 0x0fffffffU);
+		}
 	}
 
 	if (g_eeloadMain && HWADDR(startpc) == HWADDR(g_eeloadMain))
@@ -2243,17 +2393,25 @@ static void recRecompile(const u32 startpc)
 			const u32 typeBexecjump = memRead32(EELOAD_START + 0x5B0); // v1.20, v1.50, v1.60 (3000x models)
 			const u32 typeCexecjump = memRead32(EELOAD_START + 0x618); // v1.60 (3900x models)
 			const u32 typeDexecjump = memRead32(EELOAD_START + 0x600); // v1.70, v1.90, v2.00, v2.20, v2.30
-			if ((typeBexecjump >> 26 == 3) || (typeCexecjump >> 26 == 3) || (typeDexecjump >> 26 == 3)) // JAL to 0x822B8
+			if ((typeBexecjump >> 26u == 3) || (typeCexecjump >> 26u == 3) || (typeDexecjump >> 26u == 3))
+			{ // JAL to 0x822B8
 				g_eeloadExec = EELOAD_START + 0x2B8;
-			else if (typeAexecjump >> 26 == 3) // JAL to 0x82170
+			}
+			else if (typeAexecjump >> 26u == 3)
+			{ // JAL to 0x82170
 				g_eeloadExec = EELOAD_START + 0x170;
-			else // There might be other types of EELOAD, because these models' BIOSs have not been examined: 18000, 3500x, 3700x, 5500x, and 7900x. However, all BIOS versions have been examined except for v1.01 and v1.10.
+			}
+			else
+			{ // There might be other types of EELOAD, because these models' BIOSs have not been examined: 18000, 3500x, 3700x, 5500x, and 7900x. However, all BIOS versions have been examined except for v1.01 and v1.10.
 				Console.WriteLn("recRecompile: Could not enable launch arguments for fast boot mode; unidentified BIOS version! Please report this to the PCSX2 developers.");
+			}
 		}
 	}
 
 	if (g_eeloadExec && HWADDR(startpc) == HWADDR(g_eeloadExec))
+	{
 		xFastCall((void*)eeloadHook2);
+	}
 
 	g_branch = 0;
 
@@ -2324,7 +2482,7 @@ static void recRecompile(const u32 startpc)
 
 	while (1)
 	{
-		BASEBLOCK* pblock = PC_GETBLOCK(i);
+		const BASEBLOCK* pblock = PC_GETBLOCK(i);
 
 		// stop before breakpoints
 		if (isBreakpointNeeded(i) != 0 || isMemcheckNeeded(i) != 0)
@@ -2335,7 +2493,7 @@ static void recRecompile(const u32 startpc)
 
 		if (i != startpc) // Block size truncation checks.
 		{
-			if ((i & 0xffc) == 0x0) // breaks blocks at 4k page boundaries
+			if ((i & 0xffcu) == 0x0) // breaks blocks at 4k page boundaries
 			{
 				willbranch3 = 1;
 				s_nEndBlock = i;
@@ -2357,19 +2515,25 @@ static void recRecompile(const u32 startpc)
 
 		if (is_timeout_loop)
 		{
-			if ((cpuRegs.code >> 26) == 8 || (cpuRegs.code >> 26) == 9)
+			if ((cpuRegs.code >> 26u) == 8 || (cpuRegs.code >> 26u) == 9)
 			{
 				// addi/addiu
-				if (timeout_reg >= 0 || _Rs_ != _Rt_ || _Imm_ >= 0)
+				if (timeout_reg >= 0 || MIPS_Rs != MIPS_Rt || MIPS_Imm >= 0)
+				{
 					is_timeout_loop = false;
+				}
 				else
-					timeout_reg = _Rs_;
+				{
+					timeout_reg = MIPS_Rs;
+				}
 			}
-			else if ((cpuRegs.code >> 26) == 5)
+			else if ((cpuRegs.code >> 26u) == 5)
 			{
 				// bne
-				if (timeout_reg != static_cast<s32>(_Rs_) || _Rt_ != 0 || memRead32(i + 4) != 0)
+				if (timeout_reg != static_cast<s32>(MIPS_Rs) || MIPS_Rt != 0 || memRead32(i + 4) != 0)
+				{
 					is_timeout_loop = false;
+				}
 			}
 			else if (cpuRegs.code != 0)
 			{
@@ -2377,15 +2541,15 @@ static void recRecompile(const u32 startpc)
 			}
 		}
 
-		switch (cpuRegs.code >> 26)
+		switch (cpuRegs.code >> 26u)
 		{
 			case 0: // special
-				if (_Funct_ == 8 || _Funct_ == 9) // JR, JALR
+				if (MIPS_Funct == 8 || MIPS_Funct == 9) // JR, JALR
 				{
 					s_nEndBlock = i + 8;
 					goto StartRecomp;
 				}
-				else if (_Funct_ == 12 || _Funct_ == 13) // SYSCALL, BREAK
+				else if (MIPS_Funct == 12 || MIPS_Funct == 13) // SYSCALL, BREAK
 				{
 					s_nEndBlock = i + 4; // No delay slot.
 					goto StartRecomp;
@@ -2394,14 +2558,18 @@ static void recRecompile(const u32 startpc)
 
 			case 1: // regimm
 
-				if (_Rt_ < 4 || (_Rt_ >= 16 && _Rt_ < 20))
+				if (MIPS_Rt < 4 || (MIPS_Rt >= 16 && MIPS_Rt < 20))
 				{
 					// branches
-					s_branchTo = _Imm_ * 4 + i + 4;
+					s_branchTo = MIPS_Imm * 4 + i + 4;
 					if (s_branchTo > startpc && s_branchTo < i)
+					{
 						s_nEndBlock = s_branchTo;
+					}
 					else
+					{
 						s_nEndBlock = i + 8;
+					}
 
 					goto StartRecomp;
 				}
@@ -2409,7 +2577,7 @@ static void recRecompile(const u32 startpc)
 
 			case 2: // J
 			case 3: // JAL
-				s_branchTo = (_InstrucTarget_ << 2) | ((i + 4) & 0xf0000000);
+				s_branchTo = (MIPS_InstrucTarget << 2u) | ((i + 4) & 0xf0000000u);
 				s_nEndBlock = i + 8;
 				goto StartRecomp;
 
@@ -2422,18 +2590,22 @@ static void recRecompile(const u32 startpc)
 			case 21:
 			case 22:
 			case 23:
-				s_branchTo = _Imm_ * 4 + i + 4;
+				s_branchTo = MIPS_Imm * 4 + i + 4;
 				if (s_branchTo > startpc && s_branchTo < i)
+				{
 					s_nEndBlock = s_branchTo;
+				}
 				else
+				{
 					s_nEndBlock = i + 8;
+				}
 
 				goto StartRecomp;
 
 			case 16: // cp0
-				if (_Rs_ == 16)
+				if (MIPS_Rs == 16)
 				{
-					if (_Funct_ == 24) // eret
+					if (MIPS_Funct == 24) // eret
 					{
 						s_nEndBlock = i + 4;
 						goto StartRecomp;
@@ -2444,15 +2616,19 @@ static void recRecompile(const u32 startpc)
 
 			case 17: // cp1
 			case 18: // cp2
-				if (_Rs_ == 8)
+				if (MIPS_Rs == 8)
 				{
 					// BC1F, BC1T, BC1FL, BC1TL
 					// BC2F, BC2T, BC2FL, BC2TL
-					s_branchTo = _Imm_ * 4 + i + 4;
+					s_branchTo = MIPS_Imm * 4 + i + 4;
 					if (s_branchTo > startpc && s_branchTo < i)
+					{
 						s_nEndBlock = s_branchTo;
+					}
 					else
+					{
 						s_nEndBlock = i + 8;
+					}
 
 					goto StartRecomp;
 				}
@@ -2478,66 +2654,78 @@ StartRecomp:
 		for (i = startpc; i < s_nEndBlock; i += 4)
 		{
 			if (i == s_nEndBlock - 8)
+			{
 				continue;
+			}
 			cpuRegs.code = *(u32*)PSM(i);
 			// nop
 			if (cpuRegs.code == 0)
-				continue;
-			// cache, sync
-			else if (_Opcode_ == 057 || (_Opcode_ == 0 && _Funct_ == 017))
-				continue;
-			// imm arithmetic
-			else if ((_Opcode_ & 070) == 010 || (_Opcode_ & 076) == 030)
 			{
-				if (loads & 1 << _Rs_)
+				continue;
+				// cache, sync
+			}
+			else if (MIPS_Opcode == 057 || (MIPS_Opcode == 0 && MIPS_Funct == 017))
+			{
+				continue;
+				// imm arithmetic
+			}
+			else if ((MIPS_Opcode & 070u) == 010 || (MIPS_Opcode & 076u) == 030)
+			{
+				if (loads & 1u << MIPS_Rs)
 				{
-					loads |= 1 << _Rt_;
+					loads |= 1u << MIPS_Rt;
 					continue;
 				}
 				else
-					reads |= 1 << _Rs_;
-				if (reads & 1 << _Rt_)
+				{
+					reads |= 1u << MIPS_Rs;
+				}
+				if (reads & 1u << MIPS_Rt)
 				{
 					s_nBlockFF = false;
 					break;
 				}
 			}
 			// common register arithmetic instructions
-			else if (_Opcode_ == 0 && (_Funct_ & 060) == 040 && (_Funct_ & 076) != 050)
+			else if (MIPS_Opcode == 0 && (MIPS_Funct & 060u) == 040 && (MIPS_Funct & 076u) != 050)
 			{
-				if (loads & 1 << _Rs_ && loads & 1 << _Rt_)
+				if (loads & 1u << MIPS_Rs && loads & 1u << MIPS_Rt)
 				{
-					loads |= 1 << _Rd_;
+					loads |= 1u << MIPS_Rd;
 					continue;
 				}
 				else
-					reads |= 1 << _Rs_ | 1 << _Rt_;
-				if (reads & 1 << _Rd_)
+				{
+					reads |= 1u << MIPS_Rs | 1u << MIPS_Rt;
+				}
+				if (reads & 1u << MIPS_Rd)
 				{
 					s_nBlockFF = false;
 					break;
 				}
 			}
 			// loads
-			else if ((_Opcode_ & 070) == 040 || (_Opcode_ & 076) == 032 || _Opcode_ == 067)
+			else if ((MIPS_Opcode & 070u) == 040 || (MIPS_Opcode & 076u) == 032 || MIPS_Opcode == 067)
 			{
-				if (loads & 1 << _Rs_)
+				if (loads & 1u << MIPS_Rs)
 				{
-					loads |= 1 << _Rt_;
+					loads |= 1u << MIPS_Rt;
 					continue;
 				}
 				else
-					reads |= 1 << _Rs_;
-				if (reads & 1 << _Rt_)
+				{
+					reads |= 1u << MIPS_Rs;
+				}
+				if (reads & 1u << MIPS_Rt)
 				{
 					s_nBlockFF = false;
 					break;
 				}
 			}
 			// mfc*, cfc*
-			else if ((_Opcode_ & 074) == 020 && _Rs_ < 4)
+			else if ((MIPS_Opcode & 074u) == 020 && MIPS_Rs < 4u)
 			{
-				loads |= 1 << _Rt_;
+				loads |= 1u << MIPS_Rt;
 			}
 			else
 			{
@@ -2573,7 +2761,7 @@ StartRecomp:
 			recBackpropBSC(cpuRegs.code, pcur - 1, pcur);
 			pcur--;
 
-			has_cop2_instructions |= (_Opcode_ == 022 || _Opcode_ == 066 || _Opcode_ == 076);
+			has_cop2_instructions |= (MIPS_Opcode == 022 || MIPS_Opcode == 066 || MIPS_Opcode == 076);
 		}
 	}
 
@@ -2583,7 +2771,9 @@ StartRecomp:
 		COP2MicroFinishPass().Run(startpc, s_nEndBlock, s_pInstCache + 1);
 
 		if (EmuConfig.Speedhacks.vuFlagHack)
+		{
 			COP2FlagHackPass().Run(startpc, s_nEndBlock, s_pInstCache + 1);
+		}
 	}
 
 #ifdef DUMP_BLOCKS
@@ -2608,7 +2798,7 @@ StartRecomp:
 #endif
 
 	// Detect and handle self-modified code
-	memory_protect_recompiled_code(startpc, (s_nEndBlock - startpc) >> 2);
+	memory_protect_recompiled_code(startpc, (s_nEndBlock - startpc) >> 2u);
 
 	// Skip Recompilation if sceMpegIsEnd Pattern detected
 	const bool doRecompilation = !skipMPEG_By_Pattern(startpc) && !recSkipTimeoutLoop(timeout_reg, is_timeout_loop);
@@ -2649,7 +2839,9 @@ StartRecomp:
 						nullptr);
 
 					if (ZYAN_SUCCESS(status))
+					{
 						std::fprintf(stderr, "    %016" PRIX64 "    %s\n", reinterpret_cast<u64>(inst_ptr), buffer);
+					}
 
 					inst_ptr += instruction.length;
 					inst_length -= instruction.length;
@@ -2666,7 +2858,7 @@ StartRecomp:
 	}
 
 	pxAssert((pc - startpc) >> 2 <= 0xffff);
-	s_pCurBlockEx->size = (pc - startpc) >> 2;
+	s_pCurBlockEx->size = (pc - startpc) >> 2u;
 
 	if (HWADDR(pc) <= Ps2MemSize::ExposedRam)
 	{
@@ -2677,14 +2869,20 @@ StartRecomp:
 		while ((oldBlock = recBlocks[i--]))
 		{
 			if (oldBlock == s_pCurBlockEx)
+			{
 				continue;
+			}
 			if (oldBlock->startpc >= HWADDR(pc))
+			{
 				continue;
+			}
 			if ((oldBlock->startpc + oldBlock->size * 4) <= HWADDR(startpc))
+			{
 				break;
+			}
 
 			if (memcmp(&recRAMCopy[oldBlock->startpc], PSM(oldBlock->startpc),
-					oldBlock->size * 4))
+					oldBlock->size * 4) != 0)
 			{
 				recClear(startpc, (pc - startpc) / 4);
 				s_pCurBlockEx = recBlocks.Get(HWADDR(startpc));
@@ -2698,8 +2896,10 @@ StartRecomp:
 
 	s_pCurBlock->SetFnptr((uptr)recPtr);
 
-	if (!(pc & 0x10000000))
+	if (!(pc & 0x10000000u))
+	{
 		maxrecmem = std::max((pc & ~0xa0000000), maxrecmem);
+	}
 
 	if (g_branch == 2)
 	{
@@ -2715,7 +2915,9 @@ StartRecomp:
 	else
 	{
 		if (g_branch)
+		{
 			pxAssert(!willbranch3);
+		}
 
 		if (willbranch3 || !g_branch)
 		{
@@ -2730,11 +2932,13 @@ StartRecomp:
 
 			const int numinsts = (pc - startpc) / 4;
 			if (numinsts > 6)
+			{
 				SetBranchImm(pc);
+			}
 			else
 			{
 				xMOV(ptr32[&cpuRegs.pc], pc);
-				xADD(ptr64[&cpuRegs.cycle], scaleblockcycles());
+				xADD(ptr64[&cpuRegs.cycle], static_cast<s32>(scaleblockcycles()));
 				recBlocks.Link(HWADDR(pc), xJcc32());
 			}
 		}
@@ -2750,7 +2954,7 @@ StartRecomp:
 		iDumpBlock(s_pCurBlockEx->startpc, s_pCurBlockEx->size*4, s_pCurBlockEx->fnptr, s_pCurBlockEx->x86size);
 	}
 #endif
-	Perf::ee.RegisterPC((void*)s_pCurBlockEx->fnptr, s_pCurBlockEx->x86size, s_pCurBlockEx->startpc);
+	Perf::ee.RegisterPC(Perf::CodeRegion{.data = reinterpret_cast<const void*>(s_pCurBlockEx->fnptr), .size = s_pCurBlockEx->x86size}, s_pCurBlockEx->startpc);
 
 	recPtr = xGetPtr();
 

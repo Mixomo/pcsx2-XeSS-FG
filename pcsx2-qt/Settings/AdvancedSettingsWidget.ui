@@ -22,6 +22,223 @@
     </widget>
    </item>
    <item>
+    <widget class="QGroupBox" name="enhancedHardwareGroup">
+     <property name="title"><string>Enhanced Hardware</string></property>
+     <layout class="QGridLayout" name="enhancedHardwareGroupLayout">
+      <item row="0" column="0" colspan="2">
+       <widget class="QCheckBox" name="enhancedHardware">
+        <property name="text">
+         <string>Enhanced Hardware Profile</string>
+        </property>
+        <property name="toolTip">
+         <string>Enable enhanced processor rates and restore guest RAM and processor timing with each save state.</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0" colspan="2">
+       <widget class="QCheckBox" name="extraMemory">
+        <property name="text">
+         <string>Enable Extended RAM (Dev Console)</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="eeClockLabel">
+        <property name="text">
+         <string>EE Cycle Rate:</string>
+        </property>
+        <property name="buddy">
+         <cstring>eeCycleRate</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QComboBox" name="eeCycleRate">
+        <item>
+         <property name="text">
+          <string>50% (Underclock)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>60% (Underclock)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>75% (Underclock)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>100% (Normal Speed)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>130% (Overclock)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>180% (Overclock)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>300% (Overclock)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>400% (Enhanced Hardware Profile)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>500% (Enhanced Hardware Profile)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>600% (Enhanced Hardware Profile)</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="vu0ClockRateLabel">
+        <property name="text"><string>VU0 Clock</string></property>
+        <property name="buddy"><cstring>vu0ClockRate</cstring></property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QComboBox" name="vu0ClockRate">
+        <property name="toolTip"><string>Explicit overclocks use microVU. The interpreter and timing-sensitive title fixes use the normal rate.</string></property>
+        <item><property name="text"><string>Follow EE</string></property></item>
+        <item><property name="text"><string>100%</string></property></item>
+        <item><property name="text"><string>200%</string></property></item>
+        <item><property name="text"><string>300%</string></property></item>
+        <item><property name="text"><string>500%</string></property></item>
+       </widget>
+      </item>
+      <item row="4" column="0">
+       <widget class="QLabel" name="vu1ClockRateLabel">
+        <property name="text"><string>VU1 Clock</string></property>
+        <property name="buddy"><cstring>vu1ClockRate</cstring></property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QComboBox" name="vu1ClockRate">
+        <property name="toolTip"><string>Explicit overclocks use microVU. The interpreter and timing-sensitive title fixes use the normal rate.</string></property>
+        <item><property name="text"><string>100%</string></property></item>
+        <item><property name="text"><string>200%</string></property></item>
+        <item><property name="text"><string>300%</string></property></item>
+        <item><property name="text"><string>500%</string></property></item>
+       </widget>
+      </item>
+      <item row="5" column="0">
+       <widget class="QLabel" name="iopClockRateLabel">
+        <property name="text"><string>IOP Clock</string></property>
+        <property name="buddy"><cstring>iopClockRate</cstring></property>
+       </widget>
+      </item>
+      <item row="5" column="1">
+       <widget class="QComboBox" name="iopClockRate">
+        <property name="toolTip"><string>Sets the IOP instruction rate in PS2 mode. IOP timers and peripheral events use their normal clock.</string></property>
+        <item><property name="text"><string>100%</string></property></item>
+        <item><property name="text"><string>200%</string></property></item>
+        <item><property name="text"><string>300%</string></property></item>
+        <item><property name="text"><string>500%</string></property></item>
+       </widget>
+      </item>
+      <item row="6" column="0" colspan="2">
+       <widget class="QCheckBox" name="fastGraphicsDMA">
+        <property name="text"><string>Double Graphics DMA Bandwidth (Experimental)</string></property>
+        <property name="toolTip"><string>Halves the transfer time charged for VIF1 and GIF data. Games that depend on DMA timing can behave differently.</string></property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="discTimingGroup">
+     <property name="title"><string>Disc Speed and Caching</string></property>
+     <layout class="QGridLayout" name="discTimingGroupLayout">
+      <item row="0" column="0">
+       <widget class="QLabel" name="discReadRateLabel">
+        <property name="text"><string>Disc Data Read Rate</string></property>
+        <property name="buddy"><cstring>discReadRate</cstring></property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="discReadRate">
+        <property name="toolTip"><string>Applies to disc image data commands and overrides Fast CDVD when enabled. Earliest Cached Sector uses 1x timing until the sector is available in the decoded image cache. Uncapped schedules the earliest optical event.</string></property>
+        <item><property name="text"><string>1x</string></property></item>
+        <item><property name="text"><string>2x</string></property></item>
+        <item><property name="text"><string>4x</string></property></item>
+        <item><property name="text"><string>8x</string></property></item>
+        <item><property name="text"><string>Earliest Cached Sector (Experimental)</string></property></item>
+        <item><property name="text"><string>16x</string></property></item>
+        <item><property name="text"><string>32x</string></property></item>
+        <item><property name="text"><string>128x</string></property></item>
+        <item><property name="text"><string>Uncapped (Experimental)</string></property></item>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="discSeekRateLabel">
+        <property name="text"><string>Disc Seek Rate</string></property>
+        <property name="buddy"><cstring>discSeekRate</cstring></property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="discSeekRate">
+        <property name="toolTip"><string>Applies to disc image data commands and overrides Fast CDVD when enabled. Earliest Cached Sector uses 1x timing until the sector is available in the decoded image cache. Uncapped uses the earliest optical event the emulator can schedule.</string></property>
+        <item><property name="text"><string>1x</string></property></item>
+        <item><property name="text"><string>2x</string></property></item>
+        <item><property name="text"><string>4x</string></property></item>
+        <item><property name="text"><string>8x</string></property></item>
+        <item><property name="text"><string>Earliest Cached Sector (Experimental)</string></property></item>
+        <item><property name="text"><string>16x</string></property></item>
+        <item><property name="text"><string>32x</string></property></item>
+        <item><property name="text"><string>128x</string></property></item>
+        <item><property name="text"><string>Uncapped (Experimental)</string></property></item>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="discWorkerDelayLabel">
+        <property name="text"><string>Disc Read Worker Delay</string></property>
+        <property name="buddy"><cstring>discWorkerDelay</cstring></property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QComboBox" name="discWorkerDelay">
+        <property name="toolTip"><string>Time a supported disc image driver waits before checking read completion again. Shorter waits can reduce loading times and make the IOP poll more often.</string></property>
+        <item><property name="text"><string>5 ms (Original)</string></property></item>
+        <item><property name="text"><string>3 ms</string></property></item>
+        <item><property name="text"><string>1 ms (Default)</string></property></item>
+        <item><property name="text"><string>0.5 ms</string></property></item>
+        <item><property name="text"><string>0.1 ms (Experimental)</string></property></item>
+       </widget>
+      </item>
+      <item row="3" column="0" colspan="2">
+       <widget class="QCheckBox" name="backgroundDiscCache">
+        <property name="text">
+         <string>Cache Disc in Background</string>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="0" colspan="2">
+       <widget class="QCheckBox" name="precacheCDVD">
+        <property name="text">
+         <string>Enable CDVD Precaching</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <widget class="QGroupBox" name="eeSettings">
      <property name="title">
       <string extracomment="Emotion Engine = Commercial name of one of PS2's processors. Leave as-is unless there's an official name (like for Japanese).">EmotionEngine (MIPS-IV)</string>
@@ -170,13 +387,6 @@
          <widget class="QCheckBox" name="pauseOnTLBMiss">
           <property name="text">
            <string>Pause On TLB Miss</string>
-          </property>
-         </widget>
-        </item>
-        <item row="3" column="0">
-         <widget class="QCheckBox" name="extraMemory">
-          <property name="text">
-           <string>Enable Extended RAM (Dev Console)</string>
           </property>
          </widget>
         </item>
@@ -545,6 +755,18 @@
   </layout>
  </widget>
  <tabstops>
+  <tabstop>enhancedHardware</tabstop>
+  <tabstop>extraMemory</tabstop>
+  <tabstop>eeCycleRate</tabstop>
+  <tabstop>vu0ClockRate</tabstop>
+  <tabstop>vu1ClockRate</tabstop>
+  <tabstop>iopClockRate</tabstop>
+  <tabstop>fastGraphicsDMA</tabstop>
+  <tabstop>discReadRate</tabstop>
+  <tabstop>discSeekRate</tabstop>
+  <tabstop>discWorkerDelay</tabstop>
+  <tabstop>backgroundDiscCache</tabstop>
+  <tabstop>precacheCDVD</tabstop>
   <tabstop>eeRoundingMode</tabstop>
   <tabstop>eeDivRoundingMode</tabstop>
   <tabstop>eeClampMode</tabstop>
@@ -554,7 +776,6 @@
   <tabstop>eeINTCSpinDetection</tabstop>
   <tabstop>eeFastmem</tabstop>
   <tabstop>pauseOnTLBMiss</tabstop>
-  <tabstop>extraMemory</tabstop>
   <tabstop>vu0RoundingMode</tabstop>
   <tabstop>vu0ClampMode</tabstop>
   <tabstop>vu1RoundingMode</tabstop>

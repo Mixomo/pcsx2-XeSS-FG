@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/Pcsx2Types.h"
 #include "common/WindowInfo.h"
 
 #include <QtCore/QByteArray>
@@ -15,7 +16,6 @@
 #include <qpa/qplatformnativeinterface.h>
 #endif
 #include <QtGui/QScreen>
-#include <functional>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -60,7 +60,7 @@ namespace QtUtils
 	void ResizeColumnsForTableView(QTableView* view, const std::initializer_list<int>& widths);
 	void ResizeColumnsForTreeView(QTreeView* view, const std::initializer_list<int>& widths);
 
-	enum struct ScalingMode
+	enum class ScalingMode : u8
 	{
 		Fit,
 		Fill,
@@ -100,7 +100,7 @@ namespace QtUtils
 	void SetWidgetFontForInheritedSetting(QWidget* widget, bool inherited);
 
 	/// Binds a label to a slider's value.
-	void BindLabelToSlider(QSlider* slider, QLabel* label, float range = 1.0f);
+	void BindLabelToSlider(const QSlider* slider, QLabel* label, float range = 1.0f);
 
 	/// Changes whether a window is resizable.
 	void SetWindowResizeable(QWidget* widget, bool resizeable);
@@ -195,7 +195,7 @@ namespace QtUtils
 	};
 
 	/// Converts an abstract item model to a CSV string.
-	QString AbstractItemModelToCSV(QAbstractItemModel* model, int role = Qt::DisplayRole, bool useQuotes = false);
+	QString AbstractItemModelToCSV(const QAbstractItemModel* model, int role = Qt::DisplayRole, bool useQuotes = false);
 
 	/// Checks if we can use transparency effects e.g. for dock drop indicators.
 	bool IsCompositorManagerRunning();

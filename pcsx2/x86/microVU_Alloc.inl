@@ -11,14 +11,14 @@
 // Flag Allocators
 //------------------------------------------------------------------
 
-__fi static const x32& getFlagReg(uint fInst)
+PCSX2_FORCE_INLINE static const x32& getFlagReg(uint fInst)
 {
 	static const x32* const gprFlags[4] = {&gprF0, &gprF1, &gprF2, &gprF3};
 	pxAssert(fInst < 4);
 	return *gprFlags[fInst];
 }
 
-__fi void setBitSFLAG(const x32& reg, const x32& regT, int bitTest, int bitSet)
+PCSX2_FORCE_INLINE void setBitSFLAG(const x32& reg, const x32& regT, int bitTest, int bitSet)
 {
 	xTEST(regT, bitTest);
 	xForwardJZ8 skip;
@@ -26,7 +26,7 @@ __fi void setBitSFLAG(const x32& reg, const x32& regT, int bitTest, int bitSet)
 	skip.SetTarget();
 }
 
-__fi void setBitFSEQ(const x32& reg, int bitX)
+PCSX2_FORCE_INLINE void setBitFSEQ(const x32& reg, int bitX)
 {
 	xTEST(reg, bitX);
 	xForwardJump8 skip(Jcc_Zero);
@@ -34,18 +34,18 @@ __fi void setBitFSEQ(const x32& reg, int bitX)
 	skip.SetTarget();
 }
 
-__fi void mVUallocSFLAGa(const x32& reg, int fInstance)
+PCSX2_FORCE_INLINE void mVUallocSFLAGa(const x32& reg, int fInstance)
 {
 	xMOV(reg, getFlagReg(fInstance));
 }
 
-__fi void mVUallocSFLAGb(const x32& reg, int fInstance)
+PCSX2_FORCE_INLINE void mVUallocSFLAGb(const x32& reg, int fInstance)
 {
 	xMOV(getFlagReg(fInstance), reg);
 }
 
 // Normalize Status Flag
-__ri void mVUallocSFLAGc(const x32& reg, const x32& regT, int fInstance)
+PCSX2_RELEASE_INLINE void mVUallocSFLAGc(const x32& reg, const x32& regT, int fInstance)
 {
 	xXOR(reg, reg);
 	mVUallocSFLAGa(regT, fInstance);
@@ -59,7 +59,7 @@ __ri void mVUallocSFLAGc(const x32& reg, const x32& regT, int fInstance)
 }
 
 // Denormalizes Status Flag; destroys tmp1/tmp2
-__ri void mVUallocSFLAGd(u32* memAddr, const x32& reg = eax, const x32& tmp1 = ecx, const x32& tmp2 = edx)
+PCSX2_RELEASE_INLINE void mVUallocSFLAGd(u32* memAddr, const x32& reg = eax, const x32& tmp1 = ecx, const x32& tmp2 = edx)
 {
 	xMOV(tmp2, ptr32[memAddr]);
 	xMOV(reg, tmp2);
@@ -76,28 +76,34 @@ __ri void mVUallocSFLAGd(u32* memAddr, const x32& reg = eax, const x32& tmp1 = e
 	xOR(reg, tmp2);
 }
 
-__fi void mVUallocMFLAGa(mV, const x32& reg, int fInstance)
+PCSX2_FORCE_INLINE void mVUallocMFLAGa(mV, const x32& reg, int fInstance)
 {
 	xMOVZX(reg, ptr16[&mVU.macFlag[fInstance]]);
 }
 
-__fi void mVUallocMFLAGb(mV, const x32& reg, int fInstance)
+PCSX2_FORCE_INLINE void mVUallocMFLAGb(mV, const x32& reg, int fInstance)
 {
 	//xAND(reg, 0xffff);
-	if (fInstance < 4) xMOV(ptr32[&mVU.macFlag[fInstance]], reg);         // microVU
-	else               xMOV(ptr32[&mVU.regs().VI[REG_MAC_FLAG].UL], reg); // macroVU
+	if (fInstance < 4)
+		xMOV(ptr32[&mVU.macFlag[fInstance]], reg); // microVU
+	else
+		xMOV(ptr32[&mVU.regs().VI[REG_MAC_FLAG].UL], reg); // macroVU
 }
 
-__fi void mVUallocCFLAGa(mV, const x32& reg, int fInstance)
+PCSX2_FORCE_INLINE void mVUallocCFLAGa(mV, const x32& reg, int fInstance)
 {
-	if (fInstance < 4) xMOV(reg, ptr32[&mVU.clipFlag[fInstance]]);         // microVU
-	else               xMOV(reg, ptr32[&mVU.regs().VI[REG_CLIP_FLAG].UL]); // macroVU
+	if (fInstance < 4)
+		xMOV(reg, ptr32[&mVU.clipFlag[fInstance]]); // microVU
+	else
+		xMOV(reg, ptr32[&mVU.regs().VI[REG_CLIP_FLAG].UL]); // macroVU
 }
 
-__fi void mVUallocCFLAGb(mV, const x32& reg, int fInstance)
+PCSX2_FORCE_INLINE void mVUallocCFLAGb(mV, const x32& reg, int fInstance)
 {
-	if (fInstance < 4) xMOV(ptr32[&mVU.clipFlag[fInstance]], reg);         // microVU
-	else               xMOV(ptr32[&mVU.regs().VI[REG_CLIP_FLAG].UL], reg); // macroVU
+	if (fInstance < 4)
+		xMOV(ptr32[&mVU.clipFlag[fInstance]], reg); // microVU
+	else
+		xMOV(ptr32[&mVU.regs().VI[REG_CLIP_FLAG].UL], reg); // macroVU
 }
 
 //------------------------------------------------------------------
@@ -114,17 +120,17 @@ void microRegAlloc::writeVIBackup(const xRegisterInt& reg)
 // P/Q Reg Allocators
 //------------------------------------------------------------------
 
-__fi void getPreg(mV, const xmm& reg)
+PCSX2_FORCE_INLINE void getPreg(mV, const xmm& reg)
 {
 	mVUunpack_xyzw(reg, xmmPQ, (2 + mVUinfo.readP));
 }
 
-__fi void getQreg(const xmm& reg, int qInstance)
+PCSX2_FORCE_INLINE void getQreg(const xmm& reg, int qInstance)
 {
 	mVUunpack_xyzw(reg, xmmPQ, qInstance);
 }
 
-__ri void writeQreg(const xmm& reg, int qInstance)
+PCSX2_RELEASE_INLINE void writeQreg(const xmm& reg, int qInstance)
 {
 	if (qInstance)
 		xINSERTPS(xmmPQ, reg, _MM_MK_INSERTPS_NDX(0, 1, 0));

@@ -8,10 +8,10 @@
 
 #include "common/Console.h"
 
+#include <algorithm>
 #include <cstring>
+#include <span>
 
-#define DMA_DIRECTION_TO_DEVICE 0
-#define DMA_DIRECTION_FROM_DEVICE 1
 #define ED_LINK_LIMIT 32
 
 extern s64 g_usb_last_cycle;
@@ -280,7 +280,7 @@ void ohci_hard_reset(OHCIState* ohci)
 }
 
 /* Get an array of dwords from main memory */
-__fi static int get_dwords(u32 addr, u32* buf, u32 num)
+PCSX2_FORCE_INLINE static int get_dwords(u32 addr, u32* buf, u32 num)
 {
 	if ((addr + (num * sizeof(u32))) > Ps2MemSize::ExposedIopRam)
 		return 0;
@@ -290,7 +290,7 @@ __fi static int get_dwords(u32 addr, u32* buf, u32 num)
 }
 
 /* Get an array of words from main memory */
-__fi static int get_words(u32 addr, u16* buf, u32 num)
+PCSX2_FORCE_INLINE static int get_words(u32 addr, u16* buf, u32 num)
 {
 	if ((addr + (num * sizeof(u16))) > Ps2MemSize::ExposedIopRam)
 		return 0;
@@ -300,7 +300,7 @@ __fi static int get_words(u32 addr, u16* buf, u32 num)
 }
 
 /* Put an array of dwords in to main memory */
-__fi static int put_dwords(u32 addr, u32* buf, u32 num)
+PCSX2_FORCE_INLINE static int put_dwords(u32 addr, u32* buf, u32 num)
 {
 	if ((addr + (num * sizeof(u32))) > Ps2MemSize::ExposedIopRam)
 		return 0;
@@ -310,7 +310,7 @@ __fi static int put_dwords(u32 addr, u32* buf, u32 num)
 }
 
 /* Put an array of dwords in to main memory */
-__fi static int put_words(u32 addr, u16* buf, u32 num)
+PCSX2_FORCE_INLINE static int put_words(u32 addr, u16* buf, u32 num)
 {
 	if ((addr + (num * sizeof(u16))) > Ps2MemSize::ExposedIopRam)
 		return 0;
@@ -332,7 +332,7 @@ static inline int ohci_read_td(OHCIState* ohci, u32 addr, struct ohci_td* td)
 static inline int ohci_read_iso_td(OHCIState* ohci, u32 addr, struct ohci_iso_td* td)
 {
 	return get_dwords(addr, (u32*)td, 4) &&
-		   get_words(addr + 16, td->offset, 8);
+	       get_words(addr + 16, td->offset, 8);
 }
 
 static inline int ohci_put_ed(OHCIState* ohci, u32 addr, struct ohci_ed* ed)
@@ -341,8 +341,8 @@ static inline int ohci_put_ed(OHCIState* ohci, u32 addr, struct ohci_ed* ed)
      * Since just ed->head is changed by HC, just write back this
      */
 	return put_dwords(addr + ED_WBACK_OFFSET,
-					  (u32*)((char*)ed + ED_WBACK_OFFSET),
-					  ED_WBACK_SIZE >> 2);
+		(u32*)((char*)ed + ED_WBACK_OFFSET),
+		ED_WBACK_SIZE >> 2);
 }
 
 static inline int ohci_put_td(OHCIState* ohci, u32 addr, struct ohci_td* td)
@@ -353,70 +353,64 @@ static inline int ohci_put_td(OHCIState* ohci, u32 addr, struct ohci_td* td)
 static inline int ohci_put_iso_td(OHCIState* ohci, u32 addr, struct ohci_iso_td* td)
 {
 	return put_dwords(addr, (u32*)td, 4) &&
-		   put_words(addr + 16, td->offset, 8);
+	       put_words(addr + 16, td->offset, 8);
 }
 
-/* Read/Write the contents of a TD from/to main memory.  */
-static int ohci_copy_td(OHCIState* ohci, struct ohci_td* td, uint8_t* buf, u32 len, int write)
+enum class OhciDmaDirection : u8
 {
-	u32 ptr = td->cbp;
-	const u32 n = std::min<u32>(0x1000 - (ptr & 0xfff), len);
+	ToDevice,
+	FromDevice
+};
 
-	if ((ptr + n) > Ps2MemSize::ExposedIopRam)
-		return 1;
+struct OhciPacketPages
+{
+	u32 start;
+	u32 end;
+};
 
-	if (write)
-		std::memcpy(iopMem->Main + ptr, buf, len);
+static void ohci_copy_page(u32 address, std::span<u8> bytes, OhciDmaDirection direction)
+{
+	if (direction == OhciDmaDirection::ToDevice)
+	{
+		std::memcpy(bytes.data(), iopMem->Main + address, bytes.size());
+	}
 	else
-		std::memcpy(buf, iopMem->Main + ptr, len);
-
-	if (n == len)
-		return 0;
-	ptr = td->be & ~0xfffu;
-	buf += n;
-	len -= n;
-
-	if ((ptr + n) > Ps2MemSize::ExposedIopRam)
-		return 1;
-
-	if (write)
-		std::memcpy(iopMem->Main + ptr, buf, len);
-	else
-		std::memcpy(buf, iopMem->Main + ptr, len);
-
-	return 0;
+	{
+		std::memcpy(iopMem->Main + address, bytes.data(), bytes.size());
+	}
 }
 
-/* Read/Write the contents of an ISO TD from/to main memory.  */
-static int ohci_copy_iso_td(OHCIState* ohci, u32 start_addr, u32 end_addr,
-							uint8_t* buf, u32 len, int write)
+static bool ohci_copy_packet(OhciPacketPages pages, std::span<u8> packet, OhciDmaDirection direction)
 {
-	u32 ptr = start_addr;
-	const u32 n = std::min<u32>(0x1000 - (ptr & 0xfff), len);
+	if (packet.empty())
+	{
+		return true;
+	}
 
-	if ((ptr + n) > Ps2MemSize::ExposedIopRam)
-		return 1;
+	const size_t first_size = std::min<size_t>(0x1000u - (pages.start & OHCI_OFFSET_MASK), packet.size());
+	const size_t second_size = packet.size() - first_size;
+	const u32 second_page = pages.end & OHCI_PAGE_MASK;
+	const u32 ram_size = Ps2MemSize::ExposedIopRam;
 
-	if (write)
-		std::memcpy(iopMem->Main + ptr, buf, len);
-	else
-		std::memcpy(buf, iopMem->Main + ptr, len);
+	// Both pages must be valid before copying any part of the packet.
+	if (static_cast<u64>(pages.start) + first_size > ram_size)
+	{
+		return false;
+	}
+	if (second_size != 0)
+	{
+		if (static_cast<u64>(second_page) + second_size > ram_size)
+		{
+			return false;
+		}
+	}
 
-	if (n == len)
-		return 0;
-	ptr = end_addr & ~0xfffu;
-	buf += n;
-	len -= n;
-
-	if ((ptr + n) > Ps2MemSize::ExposedIopRam)
-		return 1;
-
-	if (write)
-		std::memcpy(iopMem->Main + ptr, buf, len);
-	else
-		std::memcpy(buf, iopMem->Main + ptr, len);
-
-	return 0;
+	ohci_copy_page(pages.start, packet.first(first_size), direction);
+	if (second_size != 0)
+	{
+		ohci_copy_page(second_page, packet.last(second_size), direction);
+	}
+	return true;
 }
 
 static void ohci_process_lists(OHCIState* ohci, int completion);
@@ -433,7 +427,7 @@ static void ohci_async_complete_packet(USBPort* port, USBPacket* packet)
 #define USUB(a, b) ((int16_t)((u16)(a) - (u16)(b)))
 
 static int ohci_service_iso_td(OHCIState* ohci, struct ohci_ed* ed,
-							   int completion)
+	int completion)
 {
 	u32 len = 0;
 	[[maybe_unused]] const char* str = nullptr;
@@ -441,8 +435,6 @@ static int ohci_service_iso_td(OHCIState* ohci, struct ohci_ed* ed,
 	int ret;
 	int i;
 	struct ohci_iso_td iso_td;
-	u32 next_offset;
-	u32 start_addr, end_addr;
 
 	const u32 addr = ed->head & OHCI_DPTR_MASK;
 
@@ -526,84 +518,40 @@ static int ohci_service_iso_td(OHCIState* ohci, struct ohci_ed* ed,
 		return 1;
 	}
 
-	const u32 start_offset = iso_td.offset[relative_frame_number];
+	const u32 start_psw = iso_td.offset[relative_frame_number];
+	if (!(OHCI_BM(start_psw, TD_PSW_CC) & 0xe))
+		return 1;
+
+	// Offset bit 12 selects a descriptor page, independent of its physical address.
+	constexpr u32 page_select = OHCI_OFFSET_MASK + 1;
+	constexpr u32 position_mask = page_select | OHCI_OFFSET_MASK;
+	const u32 start = start_psw & position_mask;
+	const u32 first_page = iso_td.bp & OHCI_PAGE_MASK;
+	const u32 second_page = iso_td.be & OHCI_PAGE_MASK;
+	u32 limit;
 	if (relative_frame_number < frame_count)
 	{
-		next_offset = iso_td.offset[relative_frame_number + 1];
+		const u32 next_psw = iso_td.offset[relative_frame_number + 1];
+		if (!(OHCI_BM(next_psw, TD_PSW_CC) & 0xe))
+			return 1;
+		limit = next_psw & position_mask;
 	}
 	else
 	{
-		next_offset = iso_td.be;
+		const bool ends_on_second_page = first_page != second_page || (start & page_select);
+		limit = (ends_on_second_page ? page_select : 0) + (iso_td.be & OHCI_OFFSET_MASK) + 1;
 	}
 
-	if (!(OHCI_BM(start_offset, TD_PSW_CC) & 0xe) ||
-		((relative_frame_number < frame_count) &&
-		 !(OHCI_BM(next_offset, TD_PSW_CC) & 0xe)))
-	{
-		//trace_usb_ohci_iso_td_bad_cc_not_accessed(start_offset, next_offset);
+	if (limit < start)
 		return 1;
-	}
 
-	if ((relative_frame_number < frame_count) && (start_offset > next_offset))
-	{
-		//trace_usb_ohci_iso_td_bad_cc_overrun(start_offset, next_offset);
-		return 1;
-	}
-
-	if ((start_offset & 0x1000) == 0)
-	{
-		start_addr = (iso_td.bp & OHCI_PAGE_MASK) |
-					 (start_offset & OHCI_OFFSET_MASK);
-	}
-	else
-	{
-		start_addr = (iso_td.be & OHCI_PAGE_MASK) |
-					 (start_offset & OHCI_OFFSET_MASK);
-	}
-
-	if (relative_frame_number < frame_count)
-	{
-		const u32 end_offset = next_offset - 1;
-		if ((end_offset & 0x1000) == 0)
-		{
-			end_addr = (iso_td.bp & OHCI_PAGE_MASK) |
-					   (end_offset & OHCI_OFFSET_MASK);
-		}
-		else
-		{
-			end_addr = (iso_td.be & OHCI_PAGE_MASK) |
-					   (end_offset & OHCI_OFFSET_MASK);
-		}
-	}
-	else
-	{
-		/* Last packet in the ISO TD */
-		end_addr = next_offset;
-	}
-
-	if (start_addr > end_addr)
-	{
-		//trace_usb_ohci_iso_td_bad_cc_overrun(start_addr, end_addr);
-		return 1;
-	}
-
-	if ((start_addr & OHCI_PAGE_MASK) != (end_addr & OHCI_PAGE_MASK))
-	{
-		len = (end_addr & OHCI_OFFSET_MASK) + 0x1001 - (start_addr & OHCI_OFFSET_MASK);
-	}
-	else
-	{
-		len = end_addr - start_addr + 1;
-	}
-	if (len > sizeof(ohci->usb_buf))
-	{
-		len = sizeof(ohci->usb_buf);
-	}
+	len = limit - start;
+	static_assert(sizeof(ohci->usb_buf) >= position_mask + 1);
+	const u32 start_addr = ((start & page_select) ? second_page : first_page) | (start & OHCI_OFFSET_MASK);
 
 	if (len && dir != OHCI_TD_DIR_IN)
 	{
-		if (ohci_copy_iso_td(ohci, start_addr, end_addr, ohci->usb_buf, len,
-							 DMA_DIRECTION_TO_DEVICE))
+		if (!ohci_copy_packet({start_addr, second_page}, std::span(ohci->usb_buf).first(len), OhciDmaDirection::ToDevice))
 		{
 			ohci_die(ohci);
 			return 1;
@@ -613,7 +561,7 @@ static int ohci_service_iso_td(OHCIState* ohci, struct ohci_ed* ed,
 	if (!completion)
 	{
 		const bool int_req = relative_frame_number == frame_count &&
-					   OHCI_BM(iso_td.flags, TD_DI) == 0;
+		                     OHCI_BM(iso_td.flags, TD_DI) == 0;
 		USBDevice* dev = ohci_find_device(ohci, OHCI_BM(ed->flags, ED_FA));
 		if (dev == nullptr)
 		{
@@ -639,28 +587,24 @@ static int ohci_service_iso_td(OHCIState* ohci, struct ohci_ed* ed,
 		ret = ohci->usb_packet.status;
 	}
 
-	//trace_usb_ohci_iso_td_so(start_offset, end_offset, start_addr, end_addr,
-	//                         str, len, ret);
-
 	/* Writeback */
 	if (dir == OHCI_TD_DIR_IN && ret >= 0 && ret <= (int)len)
 	{
 		/* IN transfer succeeded */
-		if (ohci_copy_iso_td(ohci, start_addr, end_addr, ohci->usb_buf, ret,
-							 DMA_DIRECTION_FROM_DEVICE))
+		if (!ohci_copy_packet({start_addr, second_page}, std::span(ohci->usb_buf).first(static_cast<size_t>(ret)), OhciDmaDirection::FromDevice))
 		{
 			ohci_die(ohci);
 			return 1;
 		}
 		OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_CC,
-					OHCI_CC_NOERROR);
+			OHCI_CC_NOERROR);
 		OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_SIZE, ret);
 	}
 	else if (dir == OHCI_TD_DIR_OUT && (ret == (int)len))
 	{
 		/* OUT transfer succeeded */
 		OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_CC,
-					OHCI_CC_NOERROR);
+			OHCI_CC_NOERROR);
 		OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_SIZE, 0);
 	}
 	else
@@ -669,15 +613,15 @@ static int ohci_service_iso_td(OHCIState* ohci, struct ohci_ed* ed,
 		{
 			//trace_usb_ohci_iso_td_data_overrun(ret, len);
 			OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_CC,
-						OHCI_CC_DATAOVERRUN);
+				OHCI_CC_DATAOVERRUN);
 			OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_SIZE,
-						len);
+				len);
 		}
 		else if (ret >= 0)
 		{
 			//trace_usb_ohci_iso_td_data_underrun(ret);
 			OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_CC,
-						OHCI_CC_DATAUNDERRUN);
+				OHCI_CC_DATAUNDERRUN);
 		}
 		else
 		{
@@ -686,22 +630,22 @@ static int ohci_service_iso_td(OHCIState* ohci, struct ohci_ed* ed,
 				case USB_RET_IOERROR:
 				case USB_RET_NODEV:
 					OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_CC,
-								OHCI_CC_DEVICENOTRESPONDING);
+						OHCI_CC_DEVICENOTRESPONDING);
 					OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_SIZE,
-								0);
+						0);
 					break;
 				case USB_RET_NAK:
 				case USB_RET_STALL:
 					//trace_usb_ohci_iso_td_nak(ret);
 					OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_CC,
-								OHCI_CC_STALL);
+						OHCI_CC_STALL);
 					OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_SIZE,
-								0);
+						0);
 					break;
 				default:
 					//trace_usb_ohci_iso_td_bad_response(ret);
 					OHCI_SET_BM(iso_td.offset[relative_frame_number], TD_PSW_CC,
-								OHCI_CC_UNDEXPETEDPID);
+						OHCI_CC_UNDEXPETEDPID);
 					break;
 			}
 		}
@@ -732,7 +676,7 @@ static int ohci_service_iso_td(OHCIState* ohci, struct ohci_ed* ed,
 static int ohci_service_td(OHCIState* ohci, struct ohci_ed* ed)
 {
 	u32 len = 0, pktlen = 0;
-	[[maybe_unused]]const char* str = nullptr;
+	[[maybe_unused]] const char* str = nullptr;
 	int pid;
 	int ret;
 	int i;
@@ -817,10 +761,10 @@ static int ohci_service_td(OHCIState* ohci, struct ohci_ed* ed)
 			}
 			if (!completion)
 			{
-				if (ohci_copy_td(ohci, &td, ohci->usb_buf, pktlen,
-								 DMA_DIRECTION_TO_DEVICE))
+				if (!ohci_copy_packet({td.cbp, td.be}, std::span(ohci->usb_buf).first(pktlen), OhciDmaDirection::ToDevice))
 				{
 					ohci_die(ohci);
+					return 1;
 				}
 			}
 		}
@@ -856,7 +800,7 @@ static int ohci_service_td(OHCIState* ohci, struct ohci_ed* ed)
 		}
 		ep = usb_ep_get(dev, pid, OHCI_BM(ed->flags, ED_EN));
 		usb_packet_setup(&ohci->usb_packet, pid, ep, 0, addr, !flag_r,
-						 OHCI_BM(td.flags, TD_DI) == 0);
+			OHCI_BM(td.flags, TD_DI) == 0);
 		usb_packet_addbuf(&ohci->usb_packet, ohci->usb_buf, pktlen);
 		usb_handle_packet(dev, &ohci->usb_packet);
 		//trace_usb_ohci_td_packet_status(ohci->usb_packet.status);
@@ -871,6 +815,10 @@ static int ohci_service_td(OHCIState* ohci, struct ohci_ed* ed)
 	if (ohci->usb_packet.status == USB_RET_SUCCESS)
 	{
 		ret = ohci->usb_packet.actual_length;
+		if (dir == OHCI_TD_DIR_IN && ret > static_cast<int>(pktlen))
+		{
+			ret = USB_RET_BABBLE;
+		}
 	}
 	else
 	{
@@ -881,16 +829,16 @@ static int ohci_service_td(OHCIState* ohci, struct ohci_ed* ed)
 	{
 		if (dir == OHCI_TD_DIR_IN)
 		{
-			if (ohci_copy_td(ohci, &td, ohci->usb_buf, ret,
-							 DMA_DIRECTION_FROM_DEVICE))
+			if (!ohci_copy_packet({td.cbp, td.be}, std::span(ohci->usb_buf).first(static_cast<size_t>(ret)), OhciDmaDirection::FromDevice))
 			{
 				ohci_die(ohci);
+				return 1;
 			}
 			//ohci_td_pkt("IN", ohci->usb_buf, pktlen);
 		}
 		else
 		{
-			ret = pktlen;
+			ret = static_cast<int>(pktlen);
 		}
 	}
 
@@ -1020,7 +968,7 @@ static int ohci_service_ed_list(OHCIState* ohci, u32 head, int completion)
 				usb_cancel_packet(&ohci->usb_packet);
 				ohci->async_td = 0;
 				usb_device_ep_stopped(ohci->usb_packet.ep->dev,
-									  ohci->usb_packet.ep);
+					ohci->usb_packet.ep);
 			}
 			continue;
 		}

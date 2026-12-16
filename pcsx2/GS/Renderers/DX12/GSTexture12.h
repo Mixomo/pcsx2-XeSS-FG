@@ -46,15 +46,15 @@ public:
 		int width, int height, int levels, DXGI_FORMAT dxgi_format, DXGI_FORMAT srv_format, DXGI_FORMAT rtv_format,
 		DXGI_FORMAT dsv_format, DXGI_FORMAT uav_format, ResourceState resource_state);
 
-	__fi const D3D12DescriptorHandle& GetSRVDescriptor() const { return m_srv_descriptor; }
-	__fi const D3D12DescriptorHandle& GetWriteDescriptor() const { return m_write_descriptor; }
-	__fi const D3D12DescriptorHandle& GetReadDepthViewDescriptor() const { return m_read_dsv_descriptor; }
-	__fi const D3D12DescriptorHandle& GetUAVDescriptor() const { return m_uav_descriptor; }
-	__fi const D3D12DescriptorHandle& GetFBLDescriptor() const { return m_fbl_descriptor; }
-	__fi ResourceState GetResourceState() const { return m_resource_state; }
-	__fi DXGI_FORMAT GetDXGIFormat() const { return m_dxgi_format; }
-	__fi ID3D12Resource* GetResource() const { return m_resource.get(); }
-	__fi ID3D12Resource* GetFBLResource() const { return m_resource_fbl.get(); }
+	PCSX2_FORCE_INLINE const D3D12DescriptorHandle& GetSRVDescriptor() const { return m_srv_descriptor; }
+	PCSX2_FORCE_INLINE const D3D12DescriptorHandle& GetWriteDescriptor() const { return m_write_descriptor; }
+	PCSX2_FORCE_INLINE const D3D12DescriptorHandle& GetReadDepthViewDescriptor() const { return m_read_dsv_descriptor; }
+	PCSX2_FORCE_INLINE const D3D12DescriptorHandle& GetUAVDescriptor() const { return m_uav_descriptor; }
+	PCSX2_FORCE_INLINE const D3D12DescriptorHandle& GetFBLDescriptor() const { return m_fbl_descriptor; }
+	PCSX2_FORCE_INLINE ResourceState GetResourceState() const { return m_resource_state; }
+	PCSX2_FORCE_INLINE DXGI_FORMAT GetDXGIFormat() const { return m_dxgi_format; }
+	PCSX2_FORCE_INLINE ID3D12Resource* GetResource() const { return m_resource.get(); }
+	PCSX2_FORCE_INLINE ID3D12Resource* GetFBLResource() const { return m_resource_fbl.get(); }
 
 	bool IsShaderWriteMode() const override { return GetResourceState() == ResourceState::PixelShaderUAV; }
 
@@ -80,7 +80,7 @@ public:
 		ResourceState after_state) const;
 
 	// Call when the texture is bound to the pipeline, or read from in a copy.
-	__fi void SetUseFenceCounter(u64 val) { m_use_fence_counter = val; }
+	PCSX2_FORCE_INLINE void SetUseFenceCounter(u64 val) { m_use_fence_counter = val; }
 
 private:
 	enum class WriteDescriptorType : u8
@@ -105,7 +105,7 @@ private:
 
 	const D3D12CommandList& GetCommandBufferForUpdate();
 	ID3D12Resource* AllocateUploadStagingBuffer(const void* data, u32 pitch, u32 upload_pitch, u32 height) const;
-	void CopyTextureDataForUpload(void* dst, const void* src, u32 pitch, u32 upload_pitch, u32 height) const;
+	[[nodiscard]] bool CopyTextureDataForUpload(void* dst, const void* src, u32 pitch, u32 upload_pitch, u32 height) const;
 
 	wil::com_ptr_nothrow<ID3D12Resource> m_resource;
 	wil::com_ptr_nothrow<ID3D12Resource> m_resource_fbl;

@@ -12,30 +12,74 @@
 //------------------------------------------------------------------
 
 // Read a VF reg
-__ri void analyzeReg1(mV, int xReg, microVFreg& vfRead) {
-	if (xReg) {
-		if (_X) { mVUstall = std::max(mVUstall, mVUregs.VF[xReg].x); vfRead.reg = xReg; vfRead.x = 1; }
-		if (_Y) { mVUstall = std::max(mVUstall, mVUregs.VF[xReg].y); vfRead.reg = xReg; vfRead.y = 1; }
-		if (_Z) { mVUstall = std::max(mVUstall, mVUregs.VF[xReg].z); vfRead.reg = xReg; vfRead.z = 1; }
-		if (_W) { mVUstall = std::max(mVUstall, mVUregs.VF[xReg].w); vfRead.reg = xReg; vfRead.w = 1; }
+PCSX2_RELEASE_INLINE void analyzeReg1(mV, int xReg, microVFreg& vfRead)
+{
+	if (xReg)
+	{
+		if (_X)
+		{
+			mVUstall = std::max(mVUstall, mVUregs.VF[xReg].x);
+			vfRead.reg = xReg;
+			vfRead.x = 1;
+		}
+		if (_Y)
+		{
+			mVUstall = std::max(mVUstall, mVUregs.VF[xReg].y);
+			vfRead.reg = xReg;
+			vfRead.y = 1;
+		}
+		if (_Z)
+		{
+			mVUstall = std::max(mVUstall, mVUregs.VF[xReg].z);
+			vfRead.reg = xReg;
+			vfRead.z = 1;
+		}
+		if (_W)
+		{
+			mVUstall = std::max(mVUstall, mVUregs.VF[xReg].w);
+			vfRead.reg = xReg;
+			vfRead.w = 1;
+		}
 	}
 }
 
 // Write to a VF reg
-__ri void analyzeReg2(mV, int xReg, microVFreg& vfWrite, bool isLowOp)
+PCSX2_RELEASE_INLINE void analyzeReg2(mV, int xReg, microVFreg& vfWrite, bool isLowOp)
 {
 	if (xReg)
 	{
-		#define bReg(x, y) mVUregsTemp.VFreg[y] = x; mVUregsTemp.VF[y]
-		if (_X) { bReg(xReg, isLowOp).x = 4; vfWrite.reg = xReg; vfWrite.x = 4; }
-		if (_Y) { bReg(xReg, isLowOp).y = 4; vfWrite.reg = xReg; vfWrite.y = 4; }
-		if (_Z) { bReg(xReg, isLowOp).z = 4; vfWrite.reg = xReg; vfWrite.z = 4; }
-		if (_W) { bReg(xReg, isLowOp).w = 4; vfWrite.reg = xReg; vfWrite.w = 4; }
+#define bReg(x, y) \
+	mVUregsTemp.VFreg[y] = x; \
+	mVUregsTemp.VF[y]
+		if (_X)
+		{
+			bReg(xReg, isLowOp).x = 4;
+			vfWrite.reg = xReg;
+			vfWrite.x = 4;
+		}
+		if (_Y)
+		{
+			bReg(xReg, isLowOp).y = 4;
+			vfWrite.reg = xReg;
+			vfWrite.y = 4;
+		}
+		if (_Z)
+		{
+			bReg(xReg, isLowOp).z = 4;
+			vfWrite.reg = xReg;
+			vfWrite.z = 4;
+		}
+		if (_W)
+		{
+			bReg(xReg, isLowOp).w = 4;
+			vfWrite.reg = xReg;
+			vfWrite.w = 4;
+		}
 	}
 }
 
 // Read a VF reg (BC opcodes)
-__ri void analyzeReg3(mV, int xReg, microVFreg& vfRead)
+PCSX2_RELEASE_INLINE void analyzeReg3(mV, int xReg, microVFreg& vfRead)
 {
 	if (xReg)
 	{
@@ -67,63 +111,99 @@ __ri void analyzeReg3(mV, int xReg, microVFreg& vfRead)
 }
 
 // For Clip Opcode
-__ri void analyzeReg4(mV, int xReg, microVFreg& vfRead)
+PCSX2_RELEASE_INLINE void analyzeReg4(mV, int xReg, microVFreg& vfRead)
 {
 	if (xReg)
 	{
-		mVUstall   = std::max(mVUstall, mVUregs.VF[xReg].w);
+		mVUstall = std::max(mVUstall, mVUregs.VF[xReg].w);
 		vfRead.reg = xReg;
-		vfRead.w   = 1;
+		vfRead.w = 1;
 	}
 }
 
 // Read VF reg (FsF/FtF)
-__ri void analyzeReg5(mV, int xReg, int fxf, microVFreg& vfRead)
+PCSX2_RELEASE_INLINE void analyzeReg5(mV, int xReg, int fxf, microVFreg& vfRead)
 {
 	if (xReg)
 	{
 		switch (fxf)
 		{
-			case 0: mVUstall = std::max(mVUstall, mVUregs.VF[xReg].x); vfRead.reg = xReg; vfRead.x = 1; break;
-			case 1: mVUstall = std::max(mVUstall, mVUregs.VF[xReg].y); vfRead.reg = xReg; vfRead.y = 1; break;
-			case 2: mVUstall = std::max(mVUstall, mVUregs.VF[xReg].z); vfRead.reg = xReg; vfRead.z = 1; break;
-			case 3: mVUstall = std::max(mVUstall, mVUregs.VF[xReg].w); vfRead.reg = xReg; vfRead.w = 1; break;
+			case 0:
+				mVUstall = std::max(mVUstall, mVUregs.VF[xReg].x);
+				vfRead.reg = xReg;
+				vfRead.x = 1;
+				break;
+			case 1:
+				mVUstall = std::max(mVUstall, mVUregs.VF[xReg].y);
+				vfRead.reg = xReg;
+				vfRead.y = 1;
+				break;
+			case 2:
+				mVUstall = std::max(mVUstall, mVUregs.VF[xReg].z);
+				vfRead.reg = xReg;
+				vfRead.z = 1;
+				break;
+			case 3:
+				mVUstall = std::max(mVUstall, mVUregs.VF[xReg].w);
+				vfRead.reg = xReg;
+				vfRead.w = 1;
+				break;
 		}
 	}
 }
 
 // Flips xyzw stalls to yzwx (MR32 Opcode)
-__ri void analyzeReg6(mV, int xReg, microVFreg& vfRead)
+PCSX2_RELEASE_INLINE void analyzeReg6(mV, int xReg, microVFreg& vfRead)
 {
 	if (xReg)
 	{
-		if (_X) { mVUstall = std::max(mVUstall, mVUregs.VF[xReg].y); vfRead.reg = xReg; vfRead.y = 1; }
-		if (_Y) { mVUstall = std::max(mVUstall, mVUregs.VF[xReg].z); vfRead.reg = xReg; vfRead.z = 1; }
-		if (_Z) { mVUstall = std::max(mVUstall, mVUregs.VF[xReg].w); vfRead.reg = xReg; vfRead.w = 1; }
-		if (_W) { mVUstall = std::max(mVUstall, mVUregs.VF[xReg].x); vfRead.reg = xReg; vfRead.x = 1; }
+		if (_X)
+		{
+			mVUstall = std::max(mVUstall, mVUregs.VF[xReg].y);
+			vfRead.reg = xReg;
+			vfRead.y = 1;
+		}
+		if (_Y)
+		{
+			mVUstall = std::max(mVUstall, mVUregs.VF[xReg].z);
+			vfRead.reg = xReg;
+			vfRead.z = 1;
+		}
+		if (_Z)
+		{
+			mVUstall = std::max(mVUstall, mVUregs.VF[xReg].w);
+			vfRead.reg = xReg;
+			vfRead.w = 1;
+		}
+		if (_W)
+		{
+			mVUstall = std::max(mVUstall, mVUregs.VF[xReg].x);
+			vfRead.reg = xReg;
+			vfRead.x = 1;
+		}
 	}
 }
 
 // Reading a VI reg
-__ri void analyzeVIreg1(mV, int xReg, microVIreg& viRead)
+PCSX2_RELEASE_INLINE void analyzeVIreg1(mV, int xReg, microVIreg& viRead)
 {
 	if (xReg)
 	{
-		mVUstall    = std::max(mVUstall, mVUregs.VI[xReg]);
-		viRead.reg  = xReg;
+		mVUstall = std::max(mVUstall, mVUregs.VI[xReg]);
+		viRead.reg = xReg;
 		viRead.used = 1;
 	}
 }
 
 // Writing to a VI reg
-__ri void analyzeVIreg2(mV, int xReg, microVIreg& viWrite, int aCycles)
+PCSX2_RELEASE_INLINE void analyzeVIreg2(mV, int xReg, microVIreg& viWrite, int aCycles)
 {
 	if (xReg)
 	{
 		mVUconstReg[xReg].isValid = 0;
 		mVUregsTemp.VIreg = xReg;
-		mVUregsTemp.VI    = aCycles;
-		viWrite.reg  = xReg;
+		mVUregsTemp.VI = aCycles;
+		viWrite.reg = xReg;
 		viWrite.used = aCycles;
 	}
 }
@@ -163,7 +243,7 @@ __ri void analyzeVIreg2(mV, int xReg, microVIreg& viWrite, int aCycles)
 // FMAC1 - Normal FMAC Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeFMAC1(mV, int Fd, int Fs, int Ft)
+PCSX2_FORCE_INLINE void mVUanalyzeFMAC1(mV, int Fd, int Fs, int Ft)
 {
 	sFLAG.doFlag = 1;
 	analyzeReg1(mVU, Fs, mVUup.VF_read[0]);
@@ -175,7 +255,7 @@ __fi void mVUanalyzeFMAC1(mV, int Fd, int Fs, int Ft)
 // FMAC2 - ABS/FTOI/ITOF Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeFMAC2(mV, int Fs, int Ft)
+PCSX2_FORCE_INLINE void mVUanalyzeFMAC2(mV, int Fs, int Ft)
 {
 	analyzeReg1(mVU, Fs, mVUup.VF_read[0]);
 	analyzeReg2(mVU, Ft, mVUup.VF_write, 0);
@@ -185,7 +265,7 @@ __fi void mVUanalyzeFMAC2(mV, int Fs, int Ft)
 // FMAC3 - BC(xyzw) FMAC Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeFMAC3(mV, int Fd, int Fs, int Ft)
+PCSX2_FORCE_INLINE void mVUanalyzeFMAC3(mV, int Fd, int Fs, int Ft)
 {
 	sFLAG.doFlag = 1;
 	analyzeReg1(mVU, Fs, mVUup.VF_read[0]);
@@ -197,7 +277,7 @@ __fi void mVUanalyzeFMAC3(mV, int Fd, int Fs, int Ft)
 // FMAC4 - Clip FMAC Opcode
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeFMAC4(mV, int Fs, int Ft)
+PCSX2_FORCE_INLINE void mVUanalyzeFMAC4(mV, int Fs, int Ft)
 {
 	cFLAG.doFlag = 1;
 	analyzeReg1(mVU, Fs, mVUup.VF_read[0]);
@@ -208,7 +288,7 @@ __fi void mVUanalyzeFMAC4(mV, int Fs, int Ft)
 // IALU - IALU Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeIALU1(mV, int Id, int Is, int It)
+PCSX2_FORCE_INLINE void mVUanalyzeIALU1(mV, int Id, int Is, int It)
 {
 	if (!Id)
 		mVUlow.isNOP = 1;
@@ -217,7 +297,7 @@ __fi void mVUanalyzeIALU1(mV, int Id, int Is, int It)
 	analyzeVIreg2(mVU, Id, mVUlow.VI_write, 1);
 }
 
-__fi void mVUanalyzeIALU2(mV, int Is, int It)
+PCSX2_FORCE_INLINE void mVUanalyzeIALU2(mV, int Is, int It)
 {
 	if (!It)
 		mVUlow.isNOP = 1;
@@ -225,7 +305,7 @@ __fi void mVUanalyzeIALU2(mV, int Is, int It)
 	analyzeVIreg2(mVU, It, mVUlow.VI_write, 1);
 }
 
-__fi void mVUanalyzeIADDI(mV, int Is, int It, s16 imm)
+PCSX2_FORCE_INLINE void mVUanalyzeIADDI(mV, int Is, int It, s16 imm)
 {
 	mVUanalyzeIALU2(mVU, Is, It);
 	if (!Is && !EmuConfig.Gamefixes.IbitHack)
@@ -238,7 +318,7 @@ __fi void mVUanalyzeIADDI(mV, int Is, int It, s16 imm)
 // MR32 - MR32 Opcode
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeMR32(mV, int Fs, int Ft)
+PCSX2_FORCE_INLINE void mVUanalyzeMR32(mV, int Fs, int Ft)
 {
 	if (!Ft)
 	{
@@ -252,7 +332,7 @@ __fi void mVUanalyzeMR32(mV, int Fs, int Ft)
 // FDIV - DIV/SQRT/RSQRT Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeFDIV(mV, int Fs, int Fsf, int Ft, int Ftf, u8 xCycles)
+PCSX2_FORCE_INLINE void mVUanalyzeFDIV(mV, int Fs, int Fsf, int Ft, int Ftf, u8 xCycles)
 {
 	analyzeReg5(mVU, Fs, Fsf, mVUlow.VF_read[0]);
 	analyzeReg5(mVU, Ft, Ftf, mVUlow.VF_read[1]);
@@ -263,13 +343,13 @@ __fi void mVUanalyzeFDIV(mV, int Fs, int Fsf, int Ft, int Ftf, u8 xCycles)
 // EFU - EFU Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeEFU1(mV, int Fs, int Fsf, u8 xCycles)
+PCSX2_FORCE_INLINE void mVUanalyzeEFU1(mV, int Fs, int Fsf, u8 xCycles)
 {
 	analyzeReg5(mVU, Fs, Fsf, mVUlow.VF_read[0]);
 	analyzePreg(xCycles);
 }
 
-__fi void mVUanalyzeEFU2(mV, int Fs, u8 xCycles)
+PCSX2_FORCE_INLINE void mVUanalyzeEFU2(mV, int Fs, u8 xCycles)
 {
 	analyzeReg1(mVU, Fs, mVUlow.VF_read[0]);
 	analyzePreg(xCycles);
@@ -279,7 +359,7 @@ __fi void mVUanalyzeEFU2(mV, int Fs, u8 xCycles)
 // MFP - MFP Opcode
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeMFP(mV, int Ft)
+PCSX2_FORCE_INLINE void mVUanalyzeMFP(mV, int Ft)
 {
 	if (!Ft)
 		mVUlow.isNOP = 1;
@@ -290,7 +370,7 @@ __fi void mVUanalyzeMFP(mV, int Ft)
 // MOVE - MOVE Opcode
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeMOVE(mV, int Fs, int Ft)
+PCSX2_FORCE_INLINE void mVUanalyzeMOVE(mV, int Fs, int Ft)
 {
 	if (!Ft || (Ft == Fs))
 		mVUlow.isNOP = 1;
@@ -302,7 +382,7 @@ __fi void mVUanalyzeMOVE(mV, int Fs, int Ft)
 // LQx - LQ/LQD/LQI Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeLQ(mV, int Ft, int Is, bool writeIs)
+PCSX2_FORCE_INLINE void mVUanalyzeLQ(mV, int Ft, int Is, bool writeIs)
 {
 	analyzeVIreg1(mVU, Is, mVUlow.VI_read[0]);
 	analyzeReg2(mVU, Ft, mVUlow.VF_write, 1);
@@ -327,7 +407,7 @@ __fi void mVUanalyzeLQ(mV, int Ft, int Is, bool writeIs)
 // SQx - SQ/SQD/SQI Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeSQ(mV, int Fs, int It, bool writeIt)
+PCSX2_FORCE_INLINE void mVUanalyzeSQ(mV, int Fs, int It, bool writeIt)
 {
 	mVUlow.isMemWrite = true;
 	analyzeReg1(mVU, Fs, mVUlow.VF_read[0]);
@@ -342,13 +422,13 @@ __fi void mVUanalyzeSQ(mV, int Fs, int It, bool writeIt)
 // R*** - R Reg Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeR1(mV, int Fs, int Fsf)
+PCSX2_FORCE_INLINE void mVUanalyzeR1(mV, int Fs, int Fsf)
 {
 	analyzeReg5(mVU, Fs, Fsf, mVUlow.VF_read[0]);
 	analyzeRreg();
 }
 
-__fi void mVUanalyzeR2(mV, int Ft, bool canBeNOP)
+PCSX2_FORCE_INLINE void mVUanalyzeR2(mV, int Ft, bool canBeNOP)
 {
 	if (!Ft)
 	{
@@ -364,7 +444,7 @@ __fi void mVUanalyzeR2(mV, int Ft, bool canBeNOP)
 //------------------------------------------------------------------
 // Sflag - Status Flag Opcodes
 //------------------------------------------------------------------
-__ri void flagSet(mV, bool setMacFlag)
+PCSX2_RELEASE_INLINE void flagSet(mV, bool setMacFlag)
 {
 	int curPC = iPC;
 	int calcOPS = 0;
@@ -392,7 +472,7 @@ __ri void flagSet(mV, bool setMacFlag)
 	setCode();
 }
 
-__ri void mVUanalyzeSflag(mV, int It)
+PCSX2_RELEASE_INLINE void mVUanalyzeSflag(mV, int It)
 {
 	mVUlow.readFlags = true;
 	analyzeVIreg2(mVU, It, mVUlow.VI_write, 1);
@@ -413,7 +493,7 @@ __ri void mVUanalyzeSflag(mV, int It)
 	}
 }
 
-__ri void mVUanalyzeFSSET(mV)
+PCSX2_RELEASE_INLINE void mVUanalyzeFSSET(mV)
 {
 	mVUlow.isFSSET = 1;
 	mVUlow.readFlags = true;
@@ -423,7 +503,7 @@ __ri void mVUanalyzeFSSET(mV)
 // Mflag - Mac Flag Opcodes
 //------------------------------------------------------------------
 
-__ri void mVUanalyzeMflag(mV, int Is, int It)
+PCSX2_RELEASE_INLINE void mVUanalyzeMflag(mV, int Is, int It)
 {
 	mVUlow.readFlags = true;
 	analyzeVIreg1(mVU, Is, mVUlow.VI_read[0]);
@@ -448,7 +528,7 @@ __ri void mVUanalyzeMflag(mV, int Is, int It)
 // Cflag - Clip Flag Opcodes
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeCflag(mV, int It)
+PCSX2_FORCE_INLINE void mVUanalyzeCflag(mV, int It)
 {
 	mVUinfo.swapOps = 1;
 	mVUlow.readFlags = true;
@@ -464,7 +544,7 @@ __fi void mVUanalyzeCflag(mV, int It)
 // XGkick
 //------------------------------------------------------------------
 
-__fi void mVUanalyzeXGkick(mV, int Fs, int xCycles)
+PCSX2_FORCE_INLINE void mVUanalyzeXGkick(mV, int Fs, int xCycles)
 {
 	mVUlow.isKick = true;
 	mVUregs.xgkickcycles = 0;
@@ -501,9 +581,9 @@ static void analyzeBranchVI(mV, int xReg, bool& infoVar)
 		return;
 	}
 	int i, j = 0;
-	int cyc  = 0;
+	int cyc = 0;
 	int iEnd = 4;
-	int bPC  = iPC;
+	int bPC = iPC;
 	incPC2(-2);
 	for (i = 0; i < iEnd && cyc < iEnd; i++)
 	{
@@ -570,7 +650,7 @@ static void analyzeBranchVI(mV, int xReg, bool& infoVar)
 }
 
 // Branch in Branch Delay-Slots
-__ri int mVUbranchCheck(mV)
+PCSX2_RELEASE_INLINE int mVUbranchCheck(mV)
 {
 	if (!mVUcount && !isEvilBlock)
 		return 0;
@@ -628,7 +708,7 @@ __ri int mVUbranchCheck(mV)
 	return 0;
 }
 
-__fi void mVUanalyzeCondBranch1(mV, int Is)
+PCSX2_FORCE_INLINE void mVUanalyzeCondBranch1(mV, int Is)
 {
 	analyzeVIreg1(mVU, Is, mVUlow.VI_read[0]);
 	if (!mVUbranchCheck(mVU))
@@ -637,7 +717,7 @@ __fi void mVUanalyzeCondBranch1(mV, int Is)
 	}
 }
 
-__fi void mVUanalyzeCondBranch2(mV, int Is, int It)
+PCSX2_FORCE_INLINE void mVUanalyzeCondBranch2(mV, int Is, int It)
 {
 	analyzeVIreg1(mVU, Is, mVUlow.VI_read[0]);
 	analyzeVIreg1(mVU, It, mVUlow.VI_read[1]);
@@ -648,24 +728,24 @@ __fi void mVUanalyzeCondBranch2(mV, int Is, int It)
 	}
 }
 
-__fi void mVUanalyzeNormBranch(mV, int It, bool isBAL)
+PCSX2_FORCE_INLINE void mVUanalyzeNormBranch(mV, int It, bool isBAL)
 {
 	mVUbranchCheck(mVU);
 	if (isBAL)
 	{
 		analyzeVIreg2(mVU, It, mVUlow.VI_write, 1);
-		if(!mVUlow.evilBranch)
+		if (!mVUlow.evilBranch)
 			setConstReg(It, bSaveAddr);
 	}
 }
 
-__ri void mVUanalyzeJump(mV, int Is, int It, bool isJALR)
+PCSX2_RELEASE_INLINE void mVUanalyzeJump(mV, int Is, int It, bool isJALR)
 {
 	mVUlow.branch = (isJALR) ? 10 : 9;
 	mVUbranchCheck(mVU);
 	if (mVUconstReg[Is].isValid && doConstProp)
 	{
-		mVUlow.constJump.isValid  = 1;
+		mVUlow.constJump.isValid = 1;
 		mVUlow.constJump.regValue = mVUconstReg[Is].regValue;
 	}
 	analyzeVIreg1(mVU, Is, mVUlow.VI_read[0]);

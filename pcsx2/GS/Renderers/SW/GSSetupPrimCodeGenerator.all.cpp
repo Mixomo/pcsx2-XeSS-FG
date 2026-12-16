@@ -30,27 +30,29 @@ using namespace Xbyak;
 	} while (0)
 
 #if _M_SSE >= 0x501
-	#define _rip_local_d(x) _rip_local(d8.x)
-	#define _rip_local_d_p(x) _rip_local_d(p.x)
+#define _rip_local_d(x) _rip_local(d8.x)
+#define _rip_local_d_p(x) _rip_local_d(p.x)
 #else
-	#define _rip_local_d(x) _rip_local(d4.x)
-	#define _rip_local_d_p(x) _rip_local_d(x)
+#define _rip_local_d(x) _rip_local(d4.x)
+#define _rip_local_d_p(x) _rip_local_d(x)
 #endif
 
 GSSetupPrimCodeGenerator::GSSetupPrimCodeGenerator(u64 key, void* code, size_t maxsize)
 	: GSNewCodeGenerator(code, maxsize)
 	, many_regs(false)
-	// On x86 arg registers are very temporary but on x64 they aren't, so on x86 some registers overlap
+// On x86 arg registers are very temporary but on x64 they aren't, so on x86 some registers overlap
 #ifdef _WIN32
 	, _64_vertex(rcx)
 	, _index(rdx)
 	, _dscan(r8)
-	, _m_local(r9), t1(r10)
+	, _m_local(r9)
+	, t1(r10)
 #else
 	, _64_vertex(rdi)
 	, _index(rsi)
 	, _dscan(rdx)
-	, _m_local(rcx), t1(r8)
+	, _m_local(rcx)
+	, t1(r8)
 #endif
 {
 	m_sel.key = key;
@@ -89,7 +91,8 @@ void GSSetupPrimCodeGenerator::Generate()
 	many_regs = isYmm && !m_sel.notest && needs_shift;
 
 #ifdef _WIN64
-	int needs_saving = many_regs ? 7 : m_sel.notest ? 1 : 3;
+	int needs_saving = many_regs ? 7 : m_sel.notest ? 1 :
+	                                                  3;
 	if (needs_saving)
 	{
 		sub(rsp, 8 + 16 * needs_saving);
@@ -108,7 +111,9 @@ void GSSetupPrimCodeGenerator::Generate()
 		else
 			mov(rax, (size_t)g_const_256b.m_shift);
 
-		for (int i = 0; i < (m_sel.notest ? 2 : many_regs ? 9 : 5); i++)
+		for (int i = 0; i < (m_sel.notest ? 2 : many_regs ? 9 :
+															5);
+			i++)
 		{
 			if (isXmm)
 				movaps(XYm(3 + i), ptr[rax + i * vecsize]);
@@ -142,7 +147,7 @@ void GSSetupPrimCodeGenerator::Generate()
 		vzeroupper();
 	ret();
 
-	Perf::any.RegisterKey(actual.getCode(), actual.getSize(), "GSSetupPrim_", m_sel.key);
+	Perf::any.RegisterKey(Perf::CodeRegion{.data = actual.getCode(), .size = actual.getSize()}, "GSSetupPrim_", m_sel.key);
 }
 
 void GSSetupPrimCodeGenerator::Depth_XMM()
@@ -371,8 +376,12 @@ void GSSetupPrimCodeGenerator::Texture()
 
 				switch (j)
 				{
-					case 0: movdqa(_rip_local_di(i, s), xym2); break;
-					case 1: movdqa(_rip_local_di(i, t), xym2); break;
+					case 0:
+						movdqa(_rip_local_di(i, s), xym2);
+						break;
+					case 1:
+						movdqa(_rip_local_di(i, t), xym2);
+						break;
 				}
 			}
 			else
@@ -381,9 +390,15 @@ void GSSetupPrimCodeGenerator::Texture()
 
 				switch (j)
 				{
-					case 0: movaps(_rip_local_di(i, s), xym2); break;
-					case 1: movaps(_rip_local_di(i, t), xym2); break;
-					case 2: movaps(_rip_local_di(i, q), xym2); break;
+					case 0:
+						movaps(_rip_local_di(i, s), xym2);
+						break;
+					case 1:
+						movaps(_rip_local_di(i, t), xym2);
+						break;
+					case 2:
+						movaps(_rip_local_di(i, q), xym2);
+						break;
 				}
 			}
 		}
@@ -404,7 +419,8 @@ void GSSetupPrimCodeGenerator::Color()
 		broadcastf128(xym0, ptr[_dscan + offsetof(GSVertexSW, c)]);
 
 		// constexpr VectorI mask16 = VectorI::cxpr(0xFFFF);
-		XYm mask16 = XYm(many_regs ? 12 : m_sel.notest ? 6 : 8);
+		XYm mask16 = XYm(many_regs ? 12 : m_sel.notest ? 6 :
+														 8);
 		pcmpeqd(mask16, mask16);
 		psrld(mask16, 16);
 
@@ -501,10 +517,18 @@ void GSSetupPrimCodeGenerator::Color()
 
 		switch (m_sel.prim)
 		{
-			case GS_POINT_CLASS:    last = 0; break;
-			case GS_LINE_CLASS:     last = 1; break;
-			case GS_TRIANGLE_CLASS: last = 2; break;
-			case GS_SPRITE_CLASS:   last = 1; break;
+			case GS_POINT_CLASS:
+				last = 0;
+				break;
+			case GS_LINE_CLASS:
+				last = 1;
+				break;
+			case GS_TRIANGLE_CLASS:
+				last = 2;
+				break;
+			case GS_SPRITE_CLASS:
+				last = 1;
+				break;
 		}
 
 		if (!(m_sel.prim == GS_SPRITE_CLASS && (m_en.z || m_en.f))) // if this is a sprite, the last vertex was already loaded in Depth()

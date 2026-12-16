@@ -17,26 +17,32 @@ class NewSymbolDialog : public QDialog
 
 public:
 	// Used to apply default settings.
-	void setName(QString name);
+	void setName(const QString& name);
 	void setAddress(u32 address);
 	void setCustomSize(u32 size);
 
 protected:
-	explicit NewSymbolDialog(u32 flags, u32 alignment, DebugInterface& cpu, QWidget* parent = nullptr);
-
-	enum Flags
+	struct Options
 	{
-		GLOBAL_STORAGE = 1 << 0,
-		REGISTER_STORAGE = 1 << 1,
-		STACK_STORAGE = 1 << 2,
-		SIZE_FIELD = 1 << 3,
-		EXISTING_FUNCTIONS_FIELD = 1 << 4,
-		TYPE_FIELD = 1 << 5,
-		FUNCTION_FIELD = 1 << 6
+		u32 flags;
+		u32 alignment;
+	};
+
+	explicit NewSymbolDialog(Options options, DebugInterface& cpu, QWidget* parent = nullptr);
+
+	enum Flags : u8
+	{
+		GLOBAL_STORAGE = 1u << 0u,
+		REGISTER_STORAGE = 1u << 1u,
+		STACK_STORAGE = 1u << 2u,
+		SIZE_FIELD = 1u << 3u,
+		EXISTING_FUNCTIONS_FIELD = 1u << 4u,
+		TYPE_FIELD = 1u << 5u,
+		FUNCTION_FIELD = 1u << 6u
 	};
 
 	// Used for setting up row visibility. Keep in sync with the .ui file!
-	enum Row
+	enum Row : u8
 	{
 		NAME,
 		ADDRESS,
@@ -59,9 +65,9 @@ protected:
 	void setupFunctionField();
 
 	void connectInputWidgets();
-	void updateErrorMessage(QString error_message);
+	void updateErrorMessage(const QString& error_message);
 
-	enum FunctionSizeType
+	enum FunctionSizeType : u8
 	{
 		FILL_EXISTING_FUNCTION,
 		FILL_EMPTY_SPACE,

@@ -92,7 +92,7 @@ void WriteFIFO_VIF1(const mem128_t* value)
 		DevCon.Warning("Offset on VIF1 FIFO start!");
 	}
 
-	[[maybe_unused]] bool ret = VIF1transfer((u32*)value, 4);
+	VIF1writeFifo((u32*)value);
 
 	if (vif1.cmd)
 	{

@@ -5,25 +5,34 @@
 
 #include "common/Pcsx2Defs.h"
 
-#ifndef __pxFUNCTION__
-#if defined(__GNUG__)
-#define __pxFUNCTION__ __PRETTY_FUNCTION__
+#ifndef PX_CURRENT_FUNCTION
+#if defined(__pxFUNCTION__)
+#define PX_CURRENT_FUNCTION __pxFUNCTION__
+#elif defined(__GNUG__)
+#define PX_CURRENT_FUNCTION __PRETTY_FUNCTION__
 #else
-#define __pxFUNCTION__ __FUNCTION__
+#define PX_CURRENT_FUNCTION __FUNCTION__
 #endif
 #endif
 
 // pxAssertRel - assertion check even in Release builds.
 // pxFailRel - aborts program even in Release builds.
-// 
+//
 // pxAssert[Msg] - assertion check only in Debug/Devel builds, noop in Release.
 // pxAssume[Msg] - assertion check in Debug/Devel builds, optimization hint in Release builds.
 // pxFail - aborts program only in Debug/Devel builds, noop in Release.
 
 extern void pxOnAssertFail(const char* file, int line, const char* func, const char* msg);
 
-#define pxAssertRel(cond, msg) do { if (!(cond)) [[unlikely]] { pxOnAssertFail(__FILE__, __LINE__, __pxFUNCTION__, msg); } } while(0)
-#define pxFailRel(msg) pxOnAssertFail(__FILE__, __LINE__, __pxFUNCTION__, msg)
+#define pxAssertRel(cond, msg) \
+	do \
+	{ \
+		if (!(cond)) [[unlikely]] \
+		{ \
+			pxOnAssertFail(__FILE__, __LINE__, PX_CURRENT_FUNCTION, msg); \
+		} \
+	} while (0)
+#define pxFailRel(msg) pxOnAssertFail(__FILE__, __LINE__, PX_CURRENT_FUNCTION, msg)
 
 #if defined(PCSX2_DEBUG) || defined(PCSX2_DEVBUILD)
 

@@ -9,6 +9,7 @@
 #include "common/Assertions.h"
 #include "common/CocoaTools.h"
 #include "common/Console.h"
+#include "common/Timer.h"
 
 #include <algorithm>
 #include <array>
@@ -306,6 +307,125 @@ bool VKSwapChain::SelectPresentMode(VkSurfaceKHR surface, GSVSyncMode* vsync_mod
 	return true;
 }
 
+bool VKSwapChain::SupportsScanoutTiming() const
+{
+	const GSDeviceVK* device = GSDeviceVK::GetInstance();
+	if (!device->GetOptionalExtensions().vk_present_timing)
+	{
+		return false;
+	}
+	const bool functions_loaded = vkGetPhysicalDeviceSurfaceCapabilities2KHR && vkSetSwapchainPresentTimingQueueSizeEXT &&
+		vkGetSwapchainTimeDomainPropertiesEXT && vkGetPastPresentationTimingEXT;
+	if (!functions_loaded)
+	{
+		return false;
+	}
+
+	VkPhysicalDeviceSurfaceInfo2KHR surface{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SURFACE_INFO_2_KHR, nullptr, m_surface};
+	VkSurfaceCapabilitiesPresentId2KHR ids{VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_PRESENT_ID_2_KHR};
+	VkPresentTimingSurfaceCapabilitiesEXT timing{VK_STRUCTURE_TYPE_PRESENT_TIMING_SURFACE_CAPABILITIES_EXT, &ids};
+	VkSurfaceCapabilities2KHR caps{VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_2_KHR, &timing};
+	return vkGetPhysicalDeviceSurfaceCapabilities2KHR(device->GetPhysicalDevice(), &surface, &caps) == VK_SUCCESS &&
+		ids.presentId2Supported && timing.presentTimingSupported &&
+		(timing.presentStageQueries & VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT);
+}
+
+void VKSwapChain::StartScanoutTiming()
+{
+	const VkDevice device = GSDeviceVK::GetInstance()->GetDevice();
+	VkTimeDomainKHR domain;
+	uint64_t id;
+	VkSwapchainTimeDomainPropertiesEXT domains{VK_STRUCTURE_TYPE_SWAPCHAIN_TIME_DOMAIN_PROPERTIES_EXT, nullptr, 1, &domain, &id};
+	const VkResult result = vkGetSwapchainTimeDomainPropertiesEXT(device, m_swap_chain, &domains, nullptr);
+	const bool has_domain = (result == VK_SUCCESS || result == VK_INCOMPLETE) && domains.timeDomainCount == 1;
+	if (!has_domain)
+	{
+		return;
+	}
+	if (vkSetSwapchainPresentTimingQueueSizeEXT(device, m_swap_chain, TIMING_QUEUE_SIZE) != VK_SUCCESS)
+	{
+		return;
+	}
+
+	m_timing_domain = id;
+	m_submit_ticks.fill(0);
+	VkSwapchainTimingPropertiesEXT props{VK_STRUCTURE_TYPE_SWAPCHAIN_TIMING_PROPERTIES_EXT};
+	uint64_t counter;
+	if (vkGetSwapchainTimingPropertiesEXT && vkGetSwapchainTimingPropertiesEXT(device, m_swap_chain, &props, &counter) == VK_SUCCESS)
+	{
+		Console.WriteLn("VK scanout refresh duration=%llu interval=%llu", static_cast<unsigned long long>(props.refreshDuration),
+			static_cast<unsigned long long>(props.refreshInterval));
+	}
+}
+
+void VKSwapChain::ReadScanoutTiming()
+{
+	// Only first-pixel-out was requested, so each report needs storage for one stage.
+	std::array<VkPastPresentationTimingEXT, 8> reports;
+	std::array<VkPresentStageTimeEXT, 8> stages{};
+	for (size_t i = 0; i < reports.size(); i++)
+	{
+		reports[i] = {VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_EXT};
+		reports[i].presentStageCount = 1;
+		reports[i].pPresentStages = &stages[i];
+	}
+	VkPastPresentationTimingPropertiesEXT results{VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_PROPERTIES_EXT};
+	results.presentationTimingCount = static_cast<u32>(reports.size());
+	results.pPresentationTimings = reports.data();
+	VkPastPresentationTimingInfoEXT request{VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_INFO_EXT, nullptr, 0, m_swap_chain};
+	const VkResult result = vkGetPastPresentationTimingEXT(GSDeviceVK::GetInstance()->GetDevice(), &request, &results);
+	const bool read_reports = (result == VK_SUCCESS || result == VK_INCOMPLETE);
+	if (!read_reports)
+	{
+		m_timing_domain.reset();
+		return;
+	}
+	for (u32 i = 0; i < results.presentationTimingCount; i++)
+	{
+		const VkPastPresentationTimingEXT& report = reports[i];
+		u64& tick = m_submit_ticks[report.presentId % TIMING_QUEUE_SIZE];
+		const u64 scanout = report.reportComplete && stages[i].stage == VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT ?
+			stages[i].time : 0;
+		Console.WriteLn("VK scanout id=%llu tick=%llu domain=%llu ns=%llu", static_cast<unsigned long long>(report.presentId),
+			static_cast<unsigned long long>(tick), static_cast<unsigned long long>(report.timeDomainId),
+			static_cast<unsigned long long>(scanout));
+		tick = 0;
+	}
+}
+
+VkResult VKSwapChain::Present(VkQueue queue, const VkPresentInfoKHR& info)
+{
+	if (!m_timing_domain)
+	{
+		return vkQueuePresentKHR(queue, &info);
+	}
+
+	ReadScanoutTiming();
+	const uint64_t id = ++m_present_id;
+	u64& tick = m_submit_ticks[id % TIMING_QUEUE_SIZE];
+	// If the driver falls behind, keep presenting without collecting another sample.
+	const bool can_sample = m_timing_domain.has_value() && tick == 0;
+	if (!can_sample)
+	{
+		return vkQueuePresentKHR(queue, &info);
+	}
+
+	VkPresentTimingInfoEXT timing{VK_STRUCTURE_TYPE_PRESENT_TIMING_INFO_EXT};
+	timing.timeDomainId = *m_timing_domain;
+	timing.presentStageQueries = VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT;
+	VkPresentTimingsInfoEXT timings{VK_STRUCTURE_TYPE_PRESENT_TIMINGS_INFO_EXT, info.pNext, 1, &timing};
+	VkPresentId2KHR ids{VK_STRUCTURE_TYPE_PRESENT_ID_2_KHR, &timings, 1, &id};
+	VkPresentInfoKHR sampled = info;
+	sampled.pNext = &ids;
+	tick = Common::Timer::GetCurrentValue();
+	const VkResult result = vkQueuePresentKHR(queue, &sampled);
+	if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
+	{
+		tick = 0;
+	}
+	return result;
+}
+
 bool VKSwapChain::CreateSwapChain()
 {
 	// Select swap chain format
@@ -429,11 +549,36 @@ bool VKSwapChain::CreateSwapChain()
 		Console.Error("Exclusive fullscreen control requested, but is not supported on this platform.");
 #endif
 
-	res = vkCreateSwapchainKHR(GSDeviceVK::GetInstance()->GetDevice(), &swap_chain_info, nullptr, &m_swap_chain);
+	m_timing_domain.reset();
+	bool collect_timing = SupportsScanoutTiming();
+	if (collect_timing)
+	{
+		swap_chain_info.flags |= VK_SWAPCHAIN_CREATE_PRESENT_TIMING_BIT_EXT | VK_SWAPCHAIN_CREATE_PRESENT_ID_2_BIT_KHR;
+	}
+	const VkDevice device = GSDeviceVK::GetInstance()->GetDevice();
+	res = vkCreateSwapchainKHR(device, &swap_chain_info, nullptr, &m_swap_chain);
+	if (collect_timing && res != VK_SUCCESS && res != VK_ERROR_DEVICE_LOST && res != VK_ERROR_SURFACE_LOST_KHR)
+	{
+		Console.Warning("VK scanout timing unavailable. Retrying ordinary swap chain creation.");
+		collect_timing = false;
+		swap_chain_info.flags &= ~(VK_SWAPCHAIN_CREATE_PRESENT_TIMING_BIT_EXT | VK_SWAPCHAIN_CREATE_PRESENT_ID_2_BIT_KHR);
+		// The first creation attempt retired the previous swap chain, even on failure.
+		swap_chain_info.oldSwapchain = VK_NULL_HANDLE;
+		res = vkCreateSwapchainKHR(device, &swap_chain_info, nullptr, &m_swap_chain);
+	}
 	if (res != VK_SUCCESS)
 	{
+		if (old_swap_chain != VK_NULL_HANDLE)
+		{
+			vkDestroySwapchainKHR(device, old_swap_chain, nullptr);
+		}
 		LOG_VULKAN_ERROR(res, "vkCreateSwapchainKHR failed: ");
 		return false;
+	}
+
+	if (collect_timing)
+	{
+		StartScanoutTiming();
 	}
 
 	// Now destroy the old swap chain, since it's been recreated.

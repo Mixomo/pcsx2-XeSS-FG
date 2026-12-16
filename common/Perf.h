@@ -3,29 +3,38 @@
 
 #pragma once
 
-#include <vector>
-#include <cstdio>
 #include "common/Pcsx2Types.h"
+
+#include <cstddef>
 
 namespace Perf
 {
-	class Group
+	struct CodeRegion
 	{
-		const char* m_prefix;
-
-	public:
-		constexpr Group(const char* prefix) : m_prefix(prefix) {}
-		bool HasPrefix() const { return (m_prefix && m_prefix[0]); }
-
-		void Register(const void* ptr, size_t size, const char* symbol);
-		void RegisterPC(const void* ptr, size_t size, u32 pc);
-		void RegisterKey(const void* ptr, size_t size, const char* prefix, u64 key);
+		const void* data;
+		size_t size;
 	};
 
-	extern Group any;
-	extern Group ee;
-	extern Group iop;
-	extern Group vu0;
-	extern Group vu1;
-	extern Group vif;
+	class Group
+	{
+		const char* const m_prefix;
+
+	public:
+		explicit constexpr Group(const char* const prefix)
+			: m_prefix(prefix)
+		{
+		}
+		[[nodiscard]] bool HasPrefix() const { return (m_prefix && m_prefix[0]); }
+
+		void Register(const CodeRegion code, const char* const symbol) const;
+		void RegisterPC(const CodeRegion code, const u32 pc) const;
+		void RegisterKey(const CodeRegion code, const char* const prefix, const u64 key) const;
+	};
+
+	extern const Group any;
+	extern const Group ee;
+	extern const Group iop;
+	extern const Group vu0;
+	extern const Group vu1;
+	extern const Group vif;
 } // namespace Perf

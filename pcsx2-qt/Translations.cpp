@@ -1,34 +1,33 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
-#include "MainWindow.h"
 #include "QtHost.h"
 
-#include "common/Assertions.h"
 #include "common/Console.h"
 #include "common/FileSystem.h"
 #include "common/Path.h"
 #include "common/SmallString.h"
-#include "common/StringUtil.h"
 
+#include "pcsx2/GameList.h"
 #include "pcsx2/ImGui/FullscreenUI.h"
 #include "pcsx2/ImGui/ImGuiManager.h"
 #include "pcsx2/MTGS.h"
 
-#include "fmt/format.h"
-#include "imgui.h"
 
 #include <QtCore/QCollator>
 #include <QtCore/QFile>
 #include <QtCore/QTranslator>
 #include <QtGui/QGuiApplication>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QMessageBox>
 
-#include <optional>
+#include <cstring>
+#include <mutex>
+#include <utility>
 #include <vector>
 
 #if defined(_WIN32)
-#include "common/RedtapeWindows.h"
+#include "common/RedtapeWindows.h" // IWYU pragma: keep
 #include <KnownFolders.h>
 #include <ShlObj.h>
 #elif defined(__APPLE__)
@@ -39,10 +38,14 @@
 #endif
 
 #ifdef USE_FONTCONFIG
-typedef FcConfig* FontSearchContext;
-static void FontSearchContextDestroy(FcConfig* config) { if (config) FcConfigDestroy(config); }
+using FontSearchContext = FcConfig*;
+static void FontSearchContextDestroy(FcConfig* config)
+{
+	if (config)
+		FcConfigDestroy(config);
+}
 #else
-typedef void* FontSearchContext;
+using FontSearchContext = void* const;
 static void FontSearchContextDestroy(void*) {}
 #endif
 
@@ -78,27 +81,27 @@ namespace QtHost
 
 static QString getSystemLanguage()
 {
-	std::vector<std::pair<QString, QString>> available = QtHost::GetAvailableLanguageList();
+	const std::vector<QtHost::AvailableLanguage> available = QtHost::GetAvailableLanguageList();
 	QString locale = QLocale::system().name();
 	locale.replace('_', '-');
 	// Can we find an exact match?
-	for (const std::pair<QString, QString>& entry : available)
+	for (const QtHost::AvailableLanguage& entry : available)
 	{
-		if (entry.second == locale)
+		if (entry.code == locale)
 			return locale;
 	}
 	// How about a partial match?
 	QStringView lang = QStringView(locale);
 	lang = lang.left(lang.indexOf('-'));
-	for (const std::pair<QString, QString>& entry : available)
+	for (const QtHost::AvailableLanguage& entry : available)
 	{
-		QStringView avail = QStringView(entry.second);
+		QStringView avail = QStringView(entry.code);
 		avail = avail.left(avail.indexOf('-'));
 		if (avail == lang)
 		{
 			Console.Warning("Couldn't find translation for system language %s, using %s instead",
-				locale.toStdString().c_str(), entry.second.toStdString().c_str());
-			return entry.second;
+				locale.toStdString().c_str(), entry.code.toStdString().c_str());
+			return entry.code;
 		}
 	}
 	// No matches :(
@@ -122,9 +125,10 @@ void QtHost::InstallTranslator(QWidget* dialog_parent)
 
 	QString qlanguage = language;
 	qlanguage.replace('-', '_');
-	s_current_locale = QLocale(qlanguage);
 	{
-		std::lock_guard<std::mutex> guard(s_collator_mtx);
+		const std::unique_lock<std::recursive_mutex> game_list_lock = GameList::GetLock();
+		const std::lock_guard<std::mutex> guard(s_collator_mtx);
+		s_current_locale = QLocale(qlanguage);
 		s_current_collator = QCollator(s_current_locale);
 	}
 
@@ -217,7 +221,7 @@ const char* QtHost::GetDefaultLanguage()
 }
 
 s32 Host::Internal::GetTranslatedStringImpl(
-	const std::string_view context, const std::string_view msg, char* tbuf, size_t tbuf_space)
+	const std::string_view context, const std::string_view msg, char* tbuf, size_t tbuf_space) // NOLINT(bugprone-easily-swappable-parameters): Shared Host translation callback signature.
 {
 	// This is really awful. Thankfully we're caching the results...
 	const std::string temp_context(context);
@@ -225,7 +229,7 @@ s32 Host::Internal::GetTranslatedStringImpl(
 	const QString translated_msg = qApp->translate(temp_context.c_str(), temp_msg.c_str());
 	const QByteArray translated_utf8 = translated_msg.toUtf8();
 	const size_t translated_size = translated_utf8.size();
-	if (translated_size > tbuf_space)
+	if (translated_size > tbuf_space || !std::in_range<s32>(translated_size))
 		return -1;
 	else if (translated_size > 0)
 		std::memcpy(tbuf, translated_utf8.constData(), translated_size);
@@ -240,52 +244,53 @@ std::string Host::TranslatePluralToString(const char* context, const char* msg, 
 
 bool Host::LocaleCircleConfirm()
 {
-	QLocale& loc = QtHost::s_current_locale;
+	const std::lock_guard<std::mutex> guard(QtHost::s_collator_mtx);
+	const QLocale& loc = QtHost::s_current_locale;
 	return (loc.language() == QLocale::Japanese) || (loc.language() == QLocale::Chinese) || (loc.language() == QLocale::Korean);
 }
 
-std::vector<std::pair<QString, QString>> QtHost::GetAvailableLanguageList()
+std::vector<QtHost::AvailableLanguage> QtHost::GetAvailableLanguageList()
 {
 	return {
-		{QCoreApplication::translate("InterfaceSettingsWidget", "System Language [Default]"), QStringLiteral("system")},
-		{QStringLiteral("Afrikaans (af-ZA)"), QStringLiteral("af-ZA")},
-		{QStringLiteral("عربي (ar-SA)"), QStringLiteral("ar-SA")},
-		{QStringLiteral("Azərbaycanca (az-AZ)"), QStringLiteral("az-AZ")},
-		{QStringLiteral("Català (ca-ES)"), QStringLiteral("ca-ES")},
-		{QStringLiteral("Čeština (cs-CZ)"), QStringLiteral("cs-CZ")},
-		{QStringLiteral("Dansk (da-DK)"), QStringLiteral("da-DK")},
-		{QStringLiteral("Deutsch (de-DE)"), QStringLiteral("de-DE")},
-		{QStringLiteral("Ελληνικά (el-GR)"), QStringLiteral("el-GR")},
-		{QStringLiteral("English (en)"), QStringLiteral("en-US")},
-		{QStringLiteral("Español (Hispanoamérica) (es-419)"), QStringLiteral("es-419")},
-		{QStringLiteral("Español (España) (es-ES)"), QStringLiteral("es-ES")},
-		{QStringLiteral("فارسی (fa-IR)"), QStringLiteral("fa-IR")},
-		{QStringLiteral("Suomi (fi-FI)"), QStringLiteral("fi-FI")},
-		{QStringLiteral("Français (fr-FR)"), QStringLiteral("fr-FR")},
-		{QStringLiteral("עִבְרִית (he-IL)"), QStringLiteral("he-IL")},
-		{QStringLiteral("मानक हिन्दी (hi-IN)"), QStringLiteral("hi-IN")},
-		{QStringLiteral("Magyar (hu-HU)"), QStringLiteral("hu-HU")},
-		{QStringLiteral("hrvatski (hr-HR)"), QStringLiteral("hr-HR")},
-		{QStringLiteral("Bahasa Indonesia (id-ID)"), QStringLiteral("id-ID")},
-		{QStringLiteral("Italiano (it-IT)"), QStringLiteral("it-IT")},
-		{QStringLiteral("日本語 (ja-JP)"), QStringLiteral("ja-JP")},
-		{QStringLiteral("한국어 (ko-KR)"), QStringLiteral("ko-KR")},
-		{QStringLiteral("Latvija (lv-LV)"), QStringLiteral("lv-LV")},
-		{QStringLiteral("Lietuvių (lt-LT)"), QStringLiteral("lt-LT")},
-		{QStringLiteral("Nederlands (nl-NL)"), QStringLiteral("nl-NL")},
-		{QStringLiteral("Norsk (no-NO)"), QStringLiteral("no-NO")},
-		{QStringLiteral("Polski (pl-PL)"), QStringLiteral("pl-PL")},
-		{QStringLiteral("Português (Brasil) (pt-BR)"), QStringLiteral("pt-BR")},
-		{QStringLiteral("Português (Portugal) (pt-PT)"), QStringLiteral("pt-PT")},
-		{QStringLiteral("Limba română (ro-RO)"), QStringLiteral("ro-RO")},
-		{QStringLiteral("Русский (ru-RU)"), QStringLiteral("ru-RU")},
-		{QStringLiteral("Српски језик (sr-SP)"), QStringLiteral("sr-SP")},
-		{QStringLiteral("Svenska (sv-SE)"), QStringLiteral("sv-SE")},
-		{QStringLiteral("Türkçe (tr-TR)"), QStringLiteral("tr-TR")},
-		{QStringLiteral("Українська мова (uk-UA)"), QStringLiteral("uk-UA")},
-		{QStringLiteral("Tiếng Việt (vi-VN)"), QStringLiteral("vi-VN")},
-		{QStringLiteral("简体中文 (zh-CN)"), QStringLiteral("zh-CN")},
-		{QStringLiteral("繁體中文 (zh-TW)"), QStringLiteral("zh-TW")},
+		{.display_name = QCoreApplication::translate("InterfaceSettingsWidget", "System Language [Default]"), .code = QStringLiteral("system")},
+		{.display_name = QStringLiteral("Afrikaans (af-ZA)"), .code = QStringLiteral("af-ZA")},
+		{.display_name = QStringLiteral("عربي (ar-SA)"), .code = QStringLiteral("ar-SA")},
+		{.display_name = QStringLiteral("Azərbaycanca (az-AZ)"), .code = QStringLiteral("az-AZ")},
+		{.display_name = QStringLiteral("Català (ca-ES)"), .code = QStringLiteral("ca-ES")},
+		{.display_name = QStringLiteral("Čeština (cs-CZ)"), .code = QStringLiteral("cs-CZ")},
+		{.display_name = QStringLiteral("Dansk (da-DK)"), .code = QStringLiteral("da-DK")},
+		{.display_name = QStringLiteral("Deutsch (de-DE)"), .code = QStringLiteral("de-DE")},
+		{.display_name = QStringLiteral("Ελληνικά (el-GR)"), .code = QStringLiteral("el-GR")},
+		{.display_name = QStringLiteral("English (en)"), .code = QStringLiteral("en-US")},
+		{.display_name = QStringLiteral("Español (Hispanoamérica) (es-419)"), .code = QStringLiteral("es-419")},
+		{.display_name = QStringLiteral("Español (España) (es-ES)"), .code = QStringLiteral("es-ES")},
+		{.display_name = QStringLiteral("فارسی (fa-IR)"), .code = QStringLiteral("fa-IR")},
+		{.display_name = QStringLiteral("Suomi (fi-FI)"), .code = QStringLiteral("fi-FI")},
+		{.display_name = QStringLiteral("Français (fr-FR)"), .code = QStringLiteral("fr-FR")},
+		{.display_name = QStringLiteral("עִבְרִית (he-IL)"), .code = QStringLiteral("he-IL")},
+		{.display_name = QStringLiteral("मानक हिन्दी (hi-IN)"), .code = QStringLiteral("hi-IN")},
+		{.display_name = QStringLiteral("Magyar (hu-HU)"), .code = QStringLiteral("hu-HU")},
+		{.display_name = QStringLiteral("hrvatski (hr-HR)"), .code = QStringLiteral("hr-HR")},
+		{.display_name = QStringLiteral("Bahasa Indonesia (id-ID)"), .code = QStringLiteral("id-ID")},
+		{.display_name = QStringLiteral("Italiano (it-IT)"), .code = QStringLiteral("it-IT")},
+		{.display_name = QStringLiteral("日本語 (ja-JP)"), .code = QStringLiteral("ja-JP")},
+		{.display_name = QStringLiteral("한국어 (ko-KR)"), .code = QStringLiteral("ko-KR")},
+		{.display_name = QStringLiteral("Latvija (lv-LV)"), .code = QStringLiteral("lv-LV")},
+		{.display_name = QStringLiteral("Lietuvių (lt-LT)"), .code = QStringLiteral("lt-LT")},
+		{.display_name = QStringLiteral("Nederlands (nl-NL)"), .code = QStringLiteral("nl-NL")},
+		{.display_name = QStringLiteral("Norsk (no-NO)"), .code = QStringLiteral("no-NO")},
+		{.display_name = QStringLiteral("Polski (pl-PL)"), .code = QStringLiteral("pl-PL")},
+		{.display_name = QStringLiteral("Português (Brasil) (pt-BR)"), .code = QStringLiteral("pt-BR")},
+		{.display_name = QStringLiteral("Português (Portugal) (pt-PT)"), .code = QStringLiteral("pt-PT")},
+		{.display_name = QStringLiteral("Limba română (ro-RO)"), .code = QStringLiteral("ro-RO")},
+		{.display_name = QStringLiteral("Русский (ru-RU)"), .code = QStringLiteral("ru-RU")},
+		{.display_name = QStringLiteral("Српски језик (sr-SP)"), .code = QStringLiteral("sr-SP")},
+		{.display_name = QStringLiteral("Svenska (sv-SE)"), .code = QStringLiteral("sv-SE")},
+		{.display_name = QStringLiteral("Türkçe (tr-TR)"), .code = QStringLiteral("tr-TR")},
+		{.display_name = QStringLiteral("Українська мова (uk-UA)"), .code = QStringLiteral("uk-UA")},
+		{.display_name = QStringLiteral("Tiếng Việt (vi-VN)"), .code = QStringLiteral("vi-VN")},
+		{.display_name = QStringLiteral("简体中文 (zh-CN)"), .code = QStringLiteral("zh-CN")},
+		{.display_name = QStringLiteral("繁體中文 (zh-TW)"), .code = QStringLiteral("zh-TW")},
 	};
 }
 
@@ -374,7 +379,9 @@ static constexpr std::span<const FontLoadInfo> GetFontNames(FontScript script)
 {
 	switch (script)
 	{
-#define CASE(x) case FontScript::x: return FontNames::x
+#define CASE(x) \
+	case FontScript::x: \
+		return FontNames::x
 		CASE(Arabic);
 		CASE(ChineseSimplified);
 		CASE(ChineseTraditional);
@@ -415,12 +422,12 @@ static std::span<const u8> TryLoadFont(FontSearchContext* ctx, const FontLoadInf
 {
 	if (info.file_name)
 	{
-		SmallString path = GetFontPath(info.file_name);
-		std::string downloaded = Path::Combine(EmuFolders::UserResources, path);
-		if (std::span<const u8> data = FileSystem::MapBinaryFileForRead(downloaded.c_str()); !data.empty())
+		const SmallString path = GetFontPath(info.file_name);
+		const std::string downloaded = Path::Combine(EmuFolders::UserResources, path);
+		if (const std::span<const u8> data = FileSystem::MapBinaryFileForRead(downloaded.c_str()); !data.empty())
 			return data;
-		std::string shipped = EmuFolders::GetOverridableResourcePath(path);
-		if (std::span<const u8> data = FileSystem::MapBinaryFileForRead(shipped.c_str()); !data.empty())
+		const std::string shipped = EmuFolders::GetOverridableResourcePath(path);
+		if (const std::span<const u8> data = FileSystem::MapBinaryFileForRead(shipped.c_str()); !data.empty())
 			return data;
 	}
 #if defined(_WIN32)
@@ -434,7 +441,7 @@ static std::span<const u8> TryLoadFont(FontSearchContext* ctx, const FontLoadInf
 	if (!name)
 		return {}; // Don't bother looking up file names
 	std::span<const u8> res = {};
-	CFStringRef cfname = CFStringCreateWithBytesNoCopy(nullptr, reinterpret_cast<const u8*>(name), strlen(name), kCFStringEncodingUTF8, false, kCFAllocatorNull);
+	CFStringRef cfname = CFStringCreateWithBytesNoCopy(nullptr, reinterpret_cast<const u8*>(name), std::strlen(name), kCFStringEncodingUTF8, false, kCFAllocatorNull);
 	CTFontDescriptorRef desc = CTFontDescriptorCreateWithNameAndSize(cfname, 0);
 	if (CFURLRef url = static_cast<CFURLRef>(CTFontDescriptorCopyAttribute(desc, kCTFontURLAttribute)))
 	{
@@ -460,9 +467,7 @@ static std::span<const u8> TryLoadFont(FontSearchContext* ctx, const FontLoadInf
 	{
 		FcChar8* family;
 		FcChar8* path;
-		if (FcPatternGetString(font, FC_FILE, 0, &path) == FcResultMatch
-		 && FcPatternGetString(font, FC_FAMILY, 0, &family) == FcResultMatch
-		 && 0 == strcmp(name, reinterpret_cast<char*>(family)))
+		if (FcPatternGetString(font, FC_FILE, 0, &path) == FcResultMatch && FcPatternGetString(font, FC_FAMILY, 0, &family) == FcResultMatch && 0 == std::strcmp(name, reinterpret_cast<char*>(family)))
 		{
 			res = FileSystem::MapBinaryFileForRead(reinterpret_cast<char*>(path));
 		}
@@ -488,7 +493,7 @@ static void TryLoadFonts(FontSearchContext* ctx)
 
 		for (const FontLoadInfo& info : g_font_load_info[i])
 		{
-			if (std::span<const u8> data = TryLoadFont(ctx, info); !data.empty())
+			if (const std::span<const u8> data = TryLoadFont(ctx, info); !data.empty())
 			{
 				if (!ValidateFont(info, data))
 				{
@@ -507,9 +512,12 @@ static FontScript GetSecondaryScript(FontScript primary)
 {
 	switch (primary)
 	{
-		case FontScript::ChineseSimplified: return FontScript::ChineseTraditional;
-		case FontScript::ChineseTraditional: return FontScript::ChineseSimplified;
-		default: return primary;
+		case FontScript::ChineseSimplified:
+			return FontScript::ChineseTraditional;
+		case FontScript::ChineseTraditional:
+			return FontScript::ChineseSimplified;
+		default:
+			return primary;
 	}
 }
 
@@ -543,15 +551,15 @@ static void DownloadFontIfMissing(FontSearchContext* ctx, QWidget* dialog_parent
 	if (s_font_data[static_cast<size_t>(script)])
 		return;
 	const char* name = g_font_load_info[static_cast<size_t>(script)][0].file_name; // Downloadable font is always first
-	std::string path = Path::Combine(EmuFolders::UserResources, GetFontPath(name));
+	const std::string path = Path::Combine(EmuFolders::UserResources, GetFontPath(name));
 	if (QtHost::DownloadMissingFont(dialog_parent, name, path))
 		TryLoadFonts(ctx);
 }
 
 void QtHost::UpdateGlyphRangesAndClearCache(QWidget* dialog_parent, const std::string_view language)
 {
-	FontScript scriptPrimary   = GetFontScript(language);
-	FontScript scriptSecondary = GetSecondaryScript(scriptPrimary);
+	const FontScript scriptPrimary = GetFontScript(language);
+	const FontScript scriptSecondary = GetSecondaryScript(scriptPrimary);
 	FontSearchContext ctx = nullptr;
 
 	TryLoadFonts(&ctx);
@@ -564,7 +572,7 @@ void QtHost::UpdateGlyphRangesAndClearCache(QWidget* dialog_parent, const std::s
 	std::vector<ImGuiManager::FontInfo> fonts;
 	fonts.reserve(std::size(g_fallback_list) + 1);
 
-	auto AddFont = [&fonts](FontScript script) -> ImGuiManager::FontInfo* {
+	const auto AddFont = [&fonts](FontScript script) -> ImGuiManager::FontInfo* {
 		const FontData& font = s_font_data[static_cast<size_t>(script)];
 		if (!font)
 			return nullptr;
@@ -589,7 +597,7 @@ void QtHost::UpdateGlyphRangesAndClearCache(QWidget* dialog_parent, const std::s
 		AddFont(scriptPrimary);
 	if (scriptSecondary != scriptPrimary)
 		AddFont(scriptSecondary);
-	for (FontScript script : g_fallback_list)
+	for (const FontScript script : g_fallback_list)
 	{
 		if (script != scriptPrimary && script != scriptSecondary)
 			AddFont(script);
@@ -649,11 +657,13 @@ bool QtHost::DownloadMissingFont(QWidget* dialog_parent, const char* font_name, 
 	return QtHost::DownloadFile(dialog_parent, progress_title, std::move(url), path);
 }
 
-static constexpr const struct
+struct LanguageScript
 {
-	const char* name;
-	FontScript script;
-} s_language_scripts[] = {
+	const char* const name;
+	const FontScript script;
+};
+
+static constexpr LanguageScript s_language_scripts[] = {
 	{"ar-SA", FontScript::Arabic},
 	{"fa-IR", FontScript::Arabic},
 	{"hi-IN", FontScript::Devanagari},
@@ -666,7 +676,7 @@ static constexpr const struct
 
 FontScript QtHost::GetFontScript(const std::string_view language)
 {
-	for (const auto& it : s_language_scripts)
+	for (const LanguageScript& it : s_language_scripts)
 	{
 		if (language == it.name)
 			return it.script;
@@ -677,13 +687,24 @@ FontScript QtHost::GetFontScript(const std::string_view language)
 
 int QtHost::LocaleSensitiveCompare(QStringView lhs, QStringView rhs)
 {
+	const std::lock_guard<std::mutex> guard(s_collator_mtx);
 	return s_current_collator.compare(lhs, rhs);
 }
 
 int Host::LocaleSensitiveCompare(std::string_view lhs, std::string_view rhs)
 {
-	QString qlhs = QString::fromUtf8(lhs.data(), lhs.size());
-	QString qrhs = QString::fromUtf8(rhs.data(), rhs.size());
-	std::lock_guard<std::mutex> guard(QtHost::s_collator_mtx);
+	const bool lhs_supported = std::in_range<qsizetype>(lhs.size());
+	const bool rhs_supported = std::in_range<qsizetype>(rhs.size());
+	if (!lhs_supported || !rhs_supported)
+	{
+		Console.Error("LocaleSensitiveCompare: String exceeds the supported Qt range.");
+		if (lhs_supported != rhs_supported)
+			return lhs_supported ? -1 : 1;
+		return lhs.compare(rhs);
+	}
+
+	const QString qlhs = QString::fromUtf8(lhs.data(), static_cast<qsizetype>(lhs.size()));
+	const QString qrhs = QString::fromUtf8(rhs.data(), static_cast<qsizetype>(rhs.size()));
+	const std::lock_guard<std::mutex> guard(QtHost::s_collator_mtx);
 	return QtHost::s_current_collator.compare(qlhs, qrhs);
 }

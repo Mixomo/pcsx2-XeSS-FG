@@ -6,6 +6,7 @@
 #include "ui_NoLayoutsWidget.h"
 
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QWidget>
 
 class NoLayoutsWidget : public QWidget
 {
@@ -14,7 +15,8 @@ class NoLayoutsWidget : public QWidget
 public:
 	NoLayoutsWidget(QWidget* parent = nullptr);
 
-	QPushButton* createDefaultLayoutsButton();
+	/// Borrows the button owned by this widget's Qt child hierarchy.
+	[[nodiscard]] QPushButton* createDefaultLayoutsButton();
 
 private:
 	Ui::NoLayoutsWidget m_ui;

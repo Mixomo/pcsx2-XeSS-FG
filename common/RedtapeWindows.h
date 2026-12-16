@@ -16,6 +16,8 @@
 #ifdef _WIN32_WINNT
 #undef _WIN32_WINNT
 #endif
+// The Windows SDK requires this spelling to select the supported API surface.
+// NOLINTNEXTLINE(bugprone-reserved-identifier)
 #define _WIN32_WINNT 0x0A00 // Windows 10
 
 #include <Windows.h>

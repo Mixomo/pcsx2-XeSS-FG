@@ -19,7 +19,7 @@ namespace D3D12MA
 {
 	class Allocation;
 	class Allocator;
-}
+} // namespace D3D12MA
 
 struct D3D12CommandList
 {
@@ -94,12 +94,13 @@ public:
 		}
 	}
 
-	__fi IDXGIAdapter1* GetAdapter() const { return m_adapter.get(); }
-	__fi ID3D12Device* GetDevice() const { return m_device.get(); }
-	__fi ID3D12CommandQueue* GetCommandQueue() const { return m_command_queue.get(); }
-	__fi D3D12MA::Allocator* GetAllocator() const { return m_allocator.get(); }
+	PCSX2_FORCE_INLINE IDXGIAdapter1* GetAdapter() const { return m_adapter.get(); }
+	PCSX2_FORCE_INLINE ID3D12Device* GetDevice() const { return m_device.get(); }
+	PCSX2_FORCE_INLINE ID3D12CommandQueue* GetCommandQueue() const { return m_command_queue.get(); }
+	PCSX2_FORCE_INLINE D3D12MA::Allocator* GetAllocator() const { return m_allocator.get(); }
 
 	/// Returns the PCI vendor ID of the device, if known.
+	std::optional<LocalMemoryBudget> GetLocalMemoryBudget() const override;
 	u32 GetAdapterVendorID() const;
 
 	bool UseEnhancedBarriers() const { return m_enhanced_barriers; }
@@ -283,10 +284,10 @@ public:
 		GSHWDrawConfig::DepthStencilSelector dss;
 		GSHWDrawConfig::ColorMaskSelector cms;
 
-		__fi bool operator==(const PipelineSelector& p) const { return BitEqual(*this, p); }
-		__fi bool operator!=(const PipelineSelector& p) const { return !BitEqual(*this, p); }
+		PCSX2_FORCE_INLINE bool operator==(const PipelineSelector& p) const { return BitEqual(*this, p); }
+		PCSX2_FORCE_INLINE bool operator!=(const PipelineSelector& p) const { return !BitEqual(*this, p); }
 
-		__fi PipelineSelector() { std::memset(this, 0, sizeof(*this)); }
+		PCSX2_FORCE_INLINE PipelineSelector() { std::memset(this, 0, sizeof(*this)); }
 	};
 	static_assert(sizeof(PipelineSelector) == 32, "Pipeline selector is 32 bytes");
 
@@ -584,11 +585,12 @@ protected:
 		ShaderConvertSelector shader, Filter filter) override;
 	virtual void DoStretchRect(GSTexture* sTex, const GSVector4& sRect, const GSVector4& dRect,
 		PresentShader shader, Filter filter) override;
+
 public:
 	GSDevice12();
 	~GSDevice12() override;
 
-	__fi static GSDevice12* GetInstance() { return static_cast<GSDevice12*>(g_gs_device.get()); }
+	PCSX2_FORCE_INLINE static GSDevice12* GetInstance() { return static_cast<GSDevice12*>(g_gs_device.get()); }
 
 	RenderAPI GetRenderAPI() const override;
 	bool HasSurface() const override;
@@ -758,16 +760,16 @@ private:
 		DIRTY_FLAG_STENCIL_REF = (1 << 21),
 
 		DIRTY_ROOT_PARAMS = DIRTY_FLAG_VS_CONSTANT_BUFFER_BINDING | DIRTY_FLAG_PS_CONSTANT_BUFFER_BINDING |
-		                    DIRTY_FLAG_VS_VERTEX_BUFFER_BINDING | DIRTY_FLAG_VS_INDEX_BUFFER_BINDING |
-		                    DIRTY_FLAG_TEXTURES_DESCRIPTOR_TABLE | DIRTY_FLAG_SAMPLERS_DESCRIPTOR_TABLE |
-		                    DIRTY_FLAG_TEXTURES_DESCRIPTOR_TABLE_2 | DIRTY_FLAG_VS_PUSH_CONSTANTS,
+			DIRTY_FLAG_VS_VERTEX_BUFFER_BINDING | DIRTY_FLAG_VS_INDEX_BUFFER_BINDING |
+			DIRTY_FLAG_TEXTURES_DESCRIPTOR_TABLE | DIRTY_FLAG_SAMPLERS_DESCRIPTOR_TABLE |
+			DIRTY_FLAG_TEXTURES_DESCRIPTOR_TABLE_2 | DIRTY_FLAG_VS_PUSH_CONSTANTS,
 
 		DIRTY_BASE_STATE = DIRTY_FLAG_VERTEX_BUFFER | DIRTY_FLAG_INDEX_BUFFER | DIRTY_FLAG_PRIMITIVE_TOPOLOGY |
-		                   DIRTY_FLAG_VIEWPORT | DIRTY_FLAG_SCISSOR | DIRTY_FLAG_RENDER_TARGET | DIRTY_FLAG_PIPELINE |
-		                   DIRTY_FLAG_BLEND_CONSTANTS | DIRTY_FLAG_STENCIL_REF,
+			DIRTY_FLAG_VIEWPORT | DIRTY_FLAG_SCISSOR | DIRTY_FLAG_RENDER_TARGET | DIRTY_FLAG_PIPELINE |
+			DIRTY_FLAG_BLEND_CONSTANTS | DIRTY_FLAG_STENCIL_REF,
 
 		DIRTY_TFX_STATE = DIRTY_BASE_STATE | DIRTY_ROOT_PARAMS | DIRTY_FLAG_TFX_TEXTURES | DIRTY_FLAG_TFX_SAMPLERS |
-		                  DIRTY_FLAG_TFX_RT_TEXTURES,
+			DIRTY_FLAG_TFX_RT_TEXTURES,
 
 		DIRTY_UTILITY_STATE = DIRTY_BASE_STATE,
 		DIRTY_CONSTANT_BUFFER_STATE = DIRTY_FLAG_VS_CONSTANT_BUFFER | DIRTY_FLAG_PS_CONSTANT_BUFFER,

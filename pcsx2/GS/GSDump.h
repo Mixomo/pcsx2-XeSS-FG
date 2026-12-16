@@ -61,7 +61,7 @@ public:
 	GSDumpBase(std::string fn);
 	virtual ~GSDumpBase();
 
-	__fi const std::string& GetPath() const { return m_filename; }
+	PCSX2_FORCE_INLINE const std::string& GetPath() const { return m_filename; }
 
 	void ReadFIFO(u32 size);
 	void Transfer(int index, const u8* mem, size_t size);

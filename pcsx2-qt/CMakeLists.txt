@@ -170,6 +170,8 @@ target_sources(pcsx2-qt PRIVATE
 	Settings/HddCreateQt.cpp
 	Settings/HddCreateQt.h
 	Settings/PatchDetailsWidget.ui
+	Settings/SettingsPageLayout.cpp
+	Settings/SettingsPageLayout.h
 	Settings/SettingsWidget.cpp
 	Settings/SettingsWidget.h
 	Settings/SettingsWindow.cpp

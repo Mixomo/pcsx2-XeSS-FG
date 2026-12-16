@@ -7,15 +7,15 @@
 #include "VUops.h"
 #include "R5900.h"
 
-static const uint VU0_MEMSIZE	= 0x1000;		// 4kb
-static const uint VU0_PROGSIZE	= 0x1000;		// 4kb
-static const uint VU1_MEMSIZE	= 0x4000;		// 16kb
-static const uint VU1_PROGSIZE	= 0x4000;		// 16kb
+static const uint VU0_MEMSIZE = 0x1000; // 4kb
+static const uint VU0_PROGSIZE = 0x1000; // 4kb
+static const uint VU1_MEMSIZE = 0x4000; // 16kb
+static const uint VU1_PROGSIZE = 0x4000; // 16kb
 
-static const uint VU0_MEMMASK	= VU0_MEMSIZE-1;
-static const uint VU0_PROGMASK	= VU0_PROGSIZE-1;
-static const uint VU1_MEMMASK	= VU1_MEMSIZE-1;
-static const uint VU1_PROGMASK	= VU1_PROGSIZE-1;
+static const uint VU0_MEMMASK = VU0_MEMSIZE - 1;
+static const uint VU0_PROGMASK = VU0_PROGSIZE - 1;
+static const uint VU1_MEMMASK = VU1_MEMSIZE - 1;
+static const uint VU1_PROGMASK = VU1_PROGSIZE - 1;
 
 #define vu1RunCycles (3000000) // mVU1 uses this for inf loop detection on dev builds
 
@@ -34,7 +34,7 @@ public:
 	// this boolean indicates to some generic logging facilities if the VU's registers
 	// are valid for logging or not. (see DisVU1Micro.cpp, etc)  [kinda hacky, might
 	// be removed in the future]
-	bool	IsInterpreter;
+	bool IsInterpreter;
 
 public:
 	BaseVUmicroCPU()
@@ -44,8 +44,8 @@ public:
 
 	virtual ~BaseVUmicroCPU() = default;
 
-	virtual const char* GetShortName() const=0;
-	virtual const char* GetLongName() const=0;
+	virtual const char* GetShortName() const = 0;
+	virtual const char* GetLongName() const = 0;
 
 	// returns the number of bytes committed to the working caches for this CPU
 	// provider (typically this refers to recompiled code caches, but could also refer
@@ -55,13 +55,13 @@ public:
 		return 0;
 	}
 
-	virtual void Shutdown()=0;
-	virtual void Reset()=0;
-	virtual void SetStartPC(u32 startPC)=0;
-	virtual void Execute(u32 cycles)=0;
+	virtual void Shutdown() = 0;
+	virtual void Reset() = 0;
+	virtual void SetStartPC(u32 startPC) = 0;
+	virtual void Execute(u32 cycles) = 0;
 
-	virtual void Step()=0;
-	virtual void Clear(u32 Addr, u32 Size)=0;
+	virtual void Step() = 0;
+	virtual void Clear(u32 Addr, u32 Size) = 0;
 
 	// Executes a Block based on EE delta time (see VUmicro.cpp)
 	void ExecuteBlock(bool startUp = 0);
@@ -95,7 +95,7 @@ public:
 	void Step() override;
 	void SetStartPC(u32 startPC) override;
 	void Execute(u32 cycles) override;
-	void Clear(u32 addr, u32 size) override {}
+	void Clear(u32, u32) override {}
 };
 
 class InterpVU1 final : public BaseVUmicroCPU
@@ -105,7 +105,7 @@ public:
 	~InterpVU1() override { Shutdown(); }
 
 	const char* GetShortName() const override { return "intVU1"; }
-	const char* GetLongName() const	override { return "VU1 Interpreter"; }
+	const char* GetLongName() const override { return "VU1 Interpreter"; }
 
 	void Shutdown() override {}
 	void Reset() override;
@@ -113,7 +113,7 @@ public:
 	void SetStartPC(u32 startPC) override;
 	void Step() override;
 	void Execute(u32 cycles) override;
-	void Clear(u32 addr, u32 size) override {}
+	void Clear(u32, u32) override {}
 	void ResumeXGkick() override {}
 };
 
@@ -169,10 +169,11 @@ extern BaseVUmicroCPU* CpuVU1;
 
 
 // VU0
+extern u64 vu0LegacyElapsedCycles(u64 cycles);
 extern void vu0ResetRegs();
 extern void vu0ExecMicro(u32 addr);
 extern void vu0Exec(VURegs* VU);
-extern void _vu0FinishMicro();
+extern void vu0FinishMicro();
 extern void vu0Finish();
 
 // VU1
@@ -185,11 +186,11 @@ extern void MTVUInterrupt();
 #ifdef VUM_LOG
 
 #define IdebugUPPER(VU) \
-	VUM_LOG("(VU%d) %s", VU.IsVU1(), dis##VU##MicroUF(VU.code, VU.VI[REG_TPC].UL));
+	VUM_LOG("(VU%d) %s", (VU).IsVU1(), dis##VU##MicroUF((VU).code, (VU).VI[REG_TPC].UL));
 #define IdebugLOWER(VU) \
-	VUM_LOG("(VU%d) %s", VU.IsVU1(), dis##VU##MicroLF(VU.code, VU.VI[REG_TPC].UL));
+	VUM_LOG("(VU%d) %s", (VU).IsVU1(), dis##VU##MicroLF((VU).code, (VU).VI[REG_TPC].UL));
 #define _vuExecMicroDebug(VU) \
-	VUM_LOG("(VU%d) _vuExecMicro: %8.8x", VU.IsVU1(), VU.VI[REG_TPC].UL);
+	VUM_LOG("(VU%d) _vuExecMicro: %8.8x", (VU).IsVU1(), (VU).VI[REG_TPC].UL);
 
 #else
 

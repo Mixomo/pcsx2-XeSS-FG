@@ -188,7 +188,7 @@ void GSDrawScanlineCodeGenerator::Generate()
 
 	armAsm->FinalizeCode();
 
-	Perf::any.RegisterKey(GetCode(), GetSize(), "GSDrawScanline_", m_sel.key);
+	Perf::any.RegisterKey(Perf::CodeRegion{.data = GetCode(), .size = GetSize()}, "GSDrawScanline_", m_sel.key);
 }
 
 void GSDrawScanlineCodeGenerator::Init()

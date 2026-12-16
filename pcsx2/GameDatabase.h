@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-enum GamefixId;
 
 namespace GameDatabaseSchema
 {

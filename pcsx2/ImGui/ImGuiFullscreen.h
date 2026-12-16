@@ -74,21 +74,21 @@ namespace ImGuiFullscreen
 	extern ImVec4 UISecondaryWeakColor;
 	extern ImVec4 UISecondaryTextColor;
 
-	static __fi float LayoutScale(float v) { return ImCeil(g_layout_scale * v); }
-	static __fi ImVec2 LayoutScale(const ImVec2& v) { return ImVec2(ImCeil(v.x * g_layout_scale), ImCeil(v.y * g_layout_scale)); }
-	static __fi ImVec2 LayoutScale(float x, float y) { return ImVec2(ImCeil(x * g_layout_scale), ImCeil(y * g_layout_scale)); }
+	static PCSX2_FORCE_INLINE float LayoutScale(float v) { return ImCeil(g_layout_scale * v); }
+	static PCSX2_FORCE_INLINE ImVec2 LayoutScale(const ImVec2& v) { return ImVec2(ImCeil(v.x * g_layout_scale), ImCeil(v.y * g_layout_scale)); }
+	static PCSX2_FORCE_INLINE ImVec2 LayoutScale(float x, float y) { return ImVec2(ImCeil(x * g_layout_scale), ImCeil(y * g_layout_scale)); }
 	/// Get the height of a line of text including the space to the next line.
 	/// Matches the result returned by CalcTextSizeA for one line of text.
-	static __fi float GetLineHeight(std::pair<ImFont*, float> font) { return ImCeil(font.second * font.first->LineHeight); }
+	static PCSX2_FORCE_INLINE float GetLineHeight(std::pair<ImFont*, float> font) { return ImCeil(font.second * font.first->LineHeight); }
 
-	static __fi float LayoutUnscale(float v) { return ImCeil(g_rcp_layout_scale * v); }
-	static __fi ImVec2 LayoutUnscale(const ImVec2& v) { return ImVec2(ImCeil(v.x * g_rcp_layout_scale), ImCeil(v.y * g_rcp_layout_scale)); }
-	static __fi ImVec2 LayoutUnscale(float x, float y) { return ImVec2(ImCeil(x * g_rcp_layout_scale), ImCeil(y * g_rcp_layout_scale)); }
+	static PCSX2_FORCE_INLINE float LayoutUnscale(float v) { return ImCeil(g_rcp_layout_scale * v); }
+	static PCSX2_FORCE_INLINE ImVec2 LayoutUnscale(const ImVec2& v) { return ImVec2(ImCeil(v.x * g_rcp_layout_scale), ImCeil(v.y * g_rcp_layout_scale)); }
+	static PCSX2_FORCE_INLINE ImVec2 LayoutUnscale(float x, float y) { return ImVec2(ImCeil(x * g_rcp_layout_scale), ImCeil(y * g_rcp_layout_scale)); }
 
-	static __fi ImVec4 ModAlpha(const ImVec4& v, float a) { return ImVec4(v.x, v.y, v.z, a); }
-	static __fi ImVec4 MulAlpha(const ImVec4& v, float a) { return ImVec4(v.x, v.y, v.z, v.w * a); }
+	static PCSX2_FORCE_INLINE ImVec4 ModAlpha(const ImVec4& v, float a) { return ImVec4(v.x, v.y, v.z, a); }
+	static PCSX2_FORCE_INLINE ImVec4 MulAlpha(const ImVec4& v, float a) { return ImVec4(v.x, v.y, v.z, v.w * a); }
 
-	static __fi std::string_view RemoveHash(const std::string_view s)
+	static PCSX2_FORCE_INLINE std::string_view RemoveHash(const std::string_view s)
 	{
 		const std::string_view::size_type pos = s.find('#');
 		return (pos != std::string_view::npos) ? s.substr(0, pos) : s;
@@ -248,7 +248,7 @@ namespace ImGuiFullscreen
 		std::pair<ImFont*, float> summary_font);
 
 	template <typename DataType, typename CountType>
-	static __fi bool EnumChoiceButton(const char* title, const char* summary, DataType* value_pointer,
+	static PCSX2_FORCE_INLINE bool EnumChoiceButton(const char* title, const char* summary, DataType* value_pointer,
 		const char* (*to_display_name_function)(DataType value), CountType count, bool enabled = true,
 		float height = LAYOUT_MENU_BUTTON_HEIGHT, std::pair<ImFont*, float> font = g_large_font, std::pair<ImFont*, float> summary_font = g_medium_font)
 	{

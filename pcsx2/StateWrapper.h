@@ -7,8 +7,11 @@
 #include <array>
 #include <cstring>
 #include <deque>
+#include <limits>
 #include <string>
+#include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 class String;
@@ -108,16 +111,18 @@ public:
 		requires std::is_integral_v<T> || std::is_floating_point_v<T>
 	void Do(T* value_ptr)
 	{
-		if (m_mode == Mode::Read)
+		static_assert(sizeof(T) <= std::numeric_limits<u32>::max());
+		if (!value_ptr)
 		{
-			if (m_error || (m_error |= (m_stream->Read(value_ptr, sizeof(T)) != sizeof(T))) == true)
-				*value_ptr = static_cast<T>(0);
+			SetError("Scalar value is null.");
+			return;
 		}
-		else
-		{
-			if (!m_error)
-				m_error |= (m_stream->Write(value_ptr, sizeof(T)) != sizeof(T));
-		}
+		DoBytes(value_ptr, sizeof(T));
+		if (m_mode != Mode::Read)
+			return;
+		if (!m_error)
+			return;
+		*value_ptr = static_cast<T>(0);
 	}
 
 	/// Overload for enum types. Uses the underlying type.
@@ -126,21 +131,20 @@ public:
 	void Do(T* value_ptr)
 	{
 		using TType = std::underlying_type_t<T>;
-		if (m_mode == Mode::Read)
+		if (!value_ptr)
 		{
-			TType temp;
-			if (m_error || (m_error |= (m_stream->Read(&temp, sizeof(TType)) != sizeof(T))) == true)
-				temp = static_cast<TType>(0);
-
-			*value_ptr = static_cast<T>(temp);
+			SetError("Enum value is null.");
+			return;
 		}
-		else
-		{
-			TType temp;
+		TType temp = static_cast<TType>(0);
+		if (m_mode != Mode::Read)
 			std::memcpy(&temp, value_ptr, sizeof(TType));
-			if (!m_error)
-				m_error |= (m_stream->Write(&temp, sizeof(TType)) != sizeof(TType));
-		}
+		DoBytes(&temp, sizeof(TType));
+		if (m_mode != Mode::Read)
+			return;
+		if (m_error)
+			temp = static_cast<TType>(0);
+		*value_ptr = static_cast<T>(temp);
 	}
 
 	/// Overload for POD types, such as structs.
@@ -148,21 +152,20 @@ public:
 		requires std::is_standard_layout_v<T> && std::is_trivial_v<T>
 	void DoPOD(T* value_ptr)
 	{
-		if (m_mode == Mode::Read)
-		{
-			if (m_error || (m_error |= (m_stream->Read(value_ptr, sizeof(T)) != sizeof(T))) == true)
-				std::memset(value_ptr, 0, sizeof(*value_ptr));
-		}
-		else
-		{
-			if (!m_error)
-				m_error |= (m_stream->Write(value_ptr, sizeof(T)) != sizeof(T));
-		}
+		static_assert(sizeof(T) <= std::numeric_limits<u32>::max());
+		DoBytes(value_ptr, sizeof(T));
 	}
 
 	template <typename T>
 	void DoArray(T* values, size_t count)
 	{
+		if (count == 0)
+			return;
+		if (!values)
+		{
+			SetError("Nonempty array is null.");
+			return;
+		}
 		for (size_t i = 0; i < count; i++)
 			Do(&values[i]);
 	}
@@ -170,6 +173,13 @@ public:
 	template <typename T>
 	void DoPODArray(T* values, size_t count)
 	{
+		if (count == 0)
+			return;
+		if (!values)
+		{
+			SetError("Nonempty POD array is null.");
+			return;
+		}
 		for (size_t i = 0; i < count; i++)
 			DoPOD(&values[i]);
 	}
@@ -201,33 +211,115 @@ public:
 	template <typename T>
 	void Do(std::vector<T>* data)
 	{
-		u32 length = static_cast<u32>(data->size());
+		if (m_error)
+			return;
+		if (!data)
+		{
+			SetError("Vector is null.");
+			return;
+		}
+		const size_t source_count = (m_mode != Mode::Read) ? data->size() : 0;
+		if (source_count > std::numeric_limits<u32>::max())
+		{
+			SetError("Vector count exceeds the length-prefix range.");
+			return;
+		}
+		u32 length = static_cast<u32>(source_count);
 		Do(&length);
-		if (m_mode == Mode::Read)
+		if (m_error)
+			return;
+		if (m_mode != Mode::Read)
+		{
+			DoArray(data->data(), data->size());
+			return;
+		}
+		if (length > data->max_size())
+		{
+			SetError("Vector count exceeds container capacity.");
+			return;
+		}
+		if constexpr (std::is_integral_v<T> || std::is_floating_point_v<T> || std::is_enum_v<T>)
+		{
+			constexpr size_t wire_size = std::is_same_v<T, bool> ? sizeof(u8) : sizeof(T);
+			if (length > std::numeric_limits<u32>::max() / wire_size)
+			{
+				SetError("Vector payload exceeds the stream byte-count range.");
+				return;
+			}
+			if (!CheckReadSize(static_cast<size_t>(length) * wire_size))
+				return;
+			std::vector<T> decoded(length);
+			DoArray(decoded.data(), decoded.size());
+			if (m_error)
+				return;
+			*data = std::move(decoded);
+			return;
+		}
+		else
+		{
+			for (u32 i = 0; i < length; i++)
+			{
+				if (i >= data->size())
+					data->emplace_back();
+				Do(&(*data)[i]);
+				if (m_error)
+					return;
+			}
 			data->resize(length);
-		DoArray(data->data(), data->size());
+		}
 	}
 
 	template <typename T>
 	void Do(std::deque<T>* data)
 	{
-		u32 length = static_cast<u32>(data->size());
-		Do(&length);
-		if (m_mode == Mode::Read)
+		if (m_error)
+			return;
+		if (!data)
 		{
-			data->clear();
-			for (u32 i = 0; i < length; i++)
-			{
-				T value;
-				Do(&value);
-				data->push_back(value);
-			}
+			SetError("Deque is null.");
+			return;
 		}
-		else
+		const size_t source_count = (m_mode != Mode::Read) ? data->size() : 0;
+		if (source_count > std::numeric_limits<u32>::max())
+		{
+			SetError("Deque count exceeds the length-prefix range.");
+			return;
+		}
+		u32 length = static_cast<u32>(source_count);
+		Do(&length);
+		if (m_error)
+			return;
+		if (m_mode != Mode::Read)
 		{
 			for (T& ch : *data)
 				Do(&ch);
+			return;
 		}
+		if (length > data->max_size())
+		{
+			SetError("Deque count exceeds container capacity.");
+			return;
+		}
+		if constexpr (std::is_integral_v<T> || std::is_floating_point_v<T> || std::is_enum_v<T>)
+		{
+			constexpr size_t wire_size = std::is_same_v<T, bool> ? sizeof(u8) : sizeof(T);
+			if (length > std::numeric_limits<u32>::max() / wire_size)
+			{
+				SetError("Deque payload exceeds the stream byte-count range.");
+				return;
+			}
+			if (!CheckReadSize(static_cast<size_t>(length) * wire_size))
+				return;
+		}
+		std::deque<T> decoded;
+		for (u32 i = 0; i < length; i++)
+		{
+			decoded.emplace_back();
+			Do(&decoded.back());
+			if (m_error)
+				return;
+		}
+		*data = std::move(decoded);
 	}
 
 	template <typename T>
@@ -242,6 +334,11 @@ public:
 	template <typename T>
 	void DoEx(T* data, u32 version_introduced, T default_value)
 	{
+		if (!data)
+		{
+			SetError("Versioned value is null.");
+			return;
+		}
 		if (m_version < version_introduced)
 		{
 			*data = std::move(default_value);
@@ -251,19 +348,12 @@ public:
 		Do(data);
 	}
 
-	void SkipBytes(u32 count)
-	{
-		if (m_mode != Mode::Read)
-		{
-			m_error = true;
-			return;
-		}
-
-		if (!m_error)
-			m_error = !m_stream->SeekRelative(static_cast<s32>(count));
-	}
+	void SkipBytes(u32 count);
 
 private:
+	void SetError(std::string_view message);
+	[[nodiscard]] bool CheckReadSize(size_t byte_count);
+
 	IStream* m_stream;
 	Mode m_mode;
 	u32 m_version;

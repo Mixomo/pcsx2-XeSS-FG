@@ -33,7 +33,7 @@ static u32 QWCinVIFMFIFO(u32 DrainADDR, u32 qwc)
 
 	return ret;
 }
-static __fi bool mfifoVIF1rbTransfer()
+static PCSX2_FORCE_INLINE bool mfifoVIF1rbTransfer()
 {
 	const u32 msize = dmacRegs.rbor.ADDR + dmacRegs.rbsr.RMSK + 16;
 	const u32 mfifoqwc = std::min(QWCinVIFMFIFO(vif1ch.madr, vif1ch.qwc), vif1ch.qwc);
@@ -97,7 +97,7 @@ static __fi bool mfifoVIF1rbTransfer()
 	return ret;
 }
 
-static __fi void mfifo_VIF1chain()
+static PCSX2_FORCE_INLINE void mfifo_VIF1chain()
 {
 	/* Is QWC = 0? if so there is nothing to transfer */
 	if (vif1ch.qwc == 0)
@@ -285,6 +285,8 @@ void vifMFIFOInterrupt()
 		const bool isDirectHL = (vif1.cmd & 0x7f) == 0x51;
 		if ((isDirect && !gifUnit.CanDoPath2()) || (isDirectHL && !gifUnit.CanDoPath2HL()))
 		{
+			if (DmaProfile::enabled)
+				DmaProfile::Blocked(DMAC_MFIFO_VIF, DmaProfile::Block::PathBusy);
 			GUNIT_WARN("vifMFIFOInterrupt() - Waiting for Path 2 to be ready");
 			CPU_INT(DMAC_MFIFO_VIF, 128);
 			CPU_SET_DMASTALL(DMAC_MFIFO_VIF, true);
@@ -293,7 +295,8 @@ void vifMFIFOInterrupt()
 	}
 	if (vif1.waitforvu)
 	{
-		//DevCon.Warning("Waiting on VU1 MFIFO");
+		if (DmaProfile::enabled)
+			DmaProfile::Blocked(DMAC_MFIFO_VIF, DmaProfile::Block::VuBusy);
 		CPU_INT(VIF_VU1_FINISH, std::max(16, cpuGetCycles(VU_MTVU_BUSY)));
 		CPU_SET_DMASTALL(DMAC_MFIFO_VIF, true);
 		return;

@@ -15,8 +15,14 @@ namespace Path
 	std::string ToNativePath(const std::string_view path);
 	void ToNativePath(std::string* path);
 
-	/// Builds a path relative to the specified file
-	std::string BuildRelativePath(const std::string_view filename, const std::string_view new_filename);
+	struct RelativePathReplacement
+	{
+		const std::string_view filename;
+		const std::string_view new_filename;
+	};
+
+	/// Builds a path relative to the specified file.
+	std::string BuildRelativePath(const RelativePathReplacement& replacement);
 
 	/// Joins path components together, producing a new path.
 	std::string Combine(const std::string_view base, const std::string_view next);
@@ -48,8 +54,14 @@ namespace Path
 	/// Removes the extension of a filename.
 	std::string_view StripExtension(const std::string_view path);
 
+	struct ExtensionReplacement
+	{
+		const std::string_view path;
+		const std::string_view new_extension;
+	};
+
 	/// Replaces the extension of a filename with another.
-	std::string ReplaceExtension(const std::string_view path, const std::string_view new_extension);
+	std::string ReplaceExtension(const ExtensionReplacement& replacement);
 
 	/// Returns the directory component of a filename.
 	std::string_view GetDirectory(const std::string_view path);

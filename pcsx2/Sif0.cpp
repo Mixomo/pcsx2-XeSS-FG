@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
-#define _PC_	// disables MIPS opcode macros.
+#define MIPS_PC // disables MIPS opcode macros.
 
 #include "R3000A.h"
 #include "Common.h"
@@ -12,7 +12,7 @@ _sif sif0;
 
 static bool done = false;
 
-static __fi void Sif0Init()
+static PCSX2_FORCE_INLINE void Sif0Init()
 {
 	SIF_LOG("SIF0 DMA start...");
 	done = false;
@@ -21,11 +21,11 @@ static __fi void Sif0Init()
 }
 
 // Write from Fifo to EE.
-static __fi bool WriteFifoToEE()
+static PCSX2_FORCE_INLINE bool WriteFifoToEE()
 {
 	const int readSize = std::min((s32)sif0ch.qwc, sif0.fifo.size >> 2);
 
-	tDMA_TAG *ptag;
+	tDMA_TAG* ptag;
 
 	//SIF_LOG(" EE SIF doing transfer %04Xqw to %08X", readSize, sif0ch.madr);
 	SIF_LOG("Write Fifo to EE: ----------- %lX of %lX", readSize << 2, sif0ch.qwc << 2);
@@ -38,34 +38,39 @@ static __fi bool WriteFifoToEE()
 	}
 
 	sif0.fifo.read((u32*)ptag, readSize << 2);
+	if (DmaProfile::enabled)
+	{
+		DmaProfile::Payload(DMAC_SIF0, readSize * 16);
+	}
 
 	// Clearing handled by vtlb memory protection and manual blocks.
 	//Cpu->Clear(sif0ch.madr, readSize*4);
 
 	sif0ch.madr += readSize << 4;
-	sif0.ee.cycles += readSize;	// fixme : BIAS is factored in above
+	sif0.ee.cycles += readSize; // fixme : BIAS is factored in above
 	sif0ch.qwc -= readSize;
 
 	if (sif0ch.qwc == 0 && dmacRegs.ctrl.STS == STS_SIF0)
 	{
 		//DevCon.Warning("SIF0 Stall Control");
-		if ((sif0ch.chcr.MOD == NORMAL_MODE) || ((sif0ch.chcr.TAG >> 28) & 0x7) == TAG_CNTS)
+		if ((sif0ch.chcr.MOD == NORMAL_MODE) || sif0ch.chcr.tag().ID == TAG_CNTS)
+		{
 			dmacRegs.stadr.ADDR = sif0ch.madr;
+		}
 	}
 
 	return true;
 }
 
 // Write IOP to Fifo.
-static __fi bool WriteIOPtoFifo()
+static PCSX2_FORCE_INLINE bool WriteIOPtoFifo()
 {
 	// There's some data ready to transfer into the fifo..
 	const int writeSize = std::min(sif0.iop.counter, sif0.fifo.sif_free());
 
 	SIF_LOG("Write IOP to Fifo: +++++++++++ %lX of %lX", writeSize, sif0.iop.counter);
 
-	sif0.fifo.write((u32*)iopPhysMem(hw_dma9.madr), writeSize);
-	hw_dma9.madr += writeSize << 2;
+	sif0.fifo.writeFromIop(hw_dma9.madr, writeSize);
 
 	// iop is 1/8th the clock rate of the EE and psxcycles is in words (not quadwords).
 	sif0.iop.cycles += writeSize; //1 word per cycle
@@ -76,7 +81,7 @@ static __fi bool WriteIOPtoFifo()
 }
 
 // Read Fifo into an ee tag, transfer it to sif0ch, and process it.
-static __fi bool ProcessEETag()
+static PCSX2_FORCE_INLINE bool ProcessEETag()
 {
 	alignas(16) static u32 tag[4];
 	tDMA_TAG& ptag(*(tDMA_TAG*)tag);
@@ -98,53 +103,59 @@ static __fi bool ProcessEETag()
 
 	switch (ptag.ID)
 	{
-		case TAG_CNT:	break;
+		case TAG_CNT:
+			break;
 
 		case TAG_CNTS:
-			if (dmacRegs.ctrl.STS == STS_SIF0) // STS == SIF0 - Initial Value
-					dmacRegs.stadr.ADDR = sif0ch.madr;
+			if (dmacRegs.ctrl.STS == STS_SIF0)
+			{ // STS == SIF0 - Initial Value
+				dmacRegs.stadr.ADDR = sif0ch.madr;
+			}
 			break;
 
 		case TAG_END:
 			sif0.ee.end = true;
+			break;
+		default:
 			break;
 	}
 	return true;
 }
 
 // Read Fifo into an iop tag, and transfer it to hw_dma9. And presumably process it.
-static __fi bool ProcessIOPTag()
+static PCSX2_FORCE_INLINE bool ProcessIOPTag()
 {
 	// Process DMA tag at hw_dma9.tadr
-	sif0.iop.data = *(sifData *)iopPhysMem(hw_dma9.tadr);
-	sif0.iop.data.words = sif0.iop.data.words;
-
-	// send the EE's side of the DMAtag.  The tag is only 64 bits, with the upper 64 bits being the next IOP tag
-	// ignored by the EE, however required for alignment and used as junk data in small packets.
-	sif0.fifo.write((u32*)iopPhysMem(hw_dma9.tadr + 8), 4);
+	sif0.fifo.queueIopTag(hw_dma9.tadr, sif0.iop.data);
 
 	// I know we just sent 1QW, because of the size of the EE read, but only 64bits was valid
 	// so we advance by 64bits after the EE tag to get the next IOP tag.
 	hw_dma9.tadr += 16;
 
 	// We're only copying the first 24 bits.  Bits 30 and 31 (checked below) are Stop/IRQ bits.
-	hw_dma9.madr = sif0data & 0xFFFFFF;
-	if (sif0words > 0xFFFFF) DevCon.Warning("SIF0 Overrun %x", sif0words);
+	hw_dma9.madr = sif0data & 0xFFFFFFu;
+	if (sif0words > 0xFFFFF)
+	{
+		DevCon.Warning("SIF0 Overrun %x", sif0words);
+	}
 	//Maximum transfer amount 1mb-16 also masking out top part which is a "Mode" cache stuff, we don't care :)
-	sif0.iop.counter = sif0words & 0xFFFFF;
+	sif0.iop.counter = sif0words & 0xFFFFFu;
 
 	// Save the number of words we need to write to make up 1QW from this packet. (See "Junk data writing" in Sif.h)
 	sif0.iop.writeJunk = (sif0.iop.counter & 0x3) ? (4 - sif0.iop.counter & 0x3) : 0;
 
 	// IOP tags have an IRQ bit and an End of Transfer bit:
-	if (sif0tag.IRQ  || (sif0tag.ID & 4)) sif0.iop.end = true;
+	if (sif0tag.IRQ || (sif0tag.ID & 4))
+	{
+		sif0.iop.end = true;
+	}
 	SIF_LOG("SIF0 IOP Tag: madr=%lx, tadr=%lx, counter=%lx (%08X_%08X) Junk %d", hw_dma9.madr, hw_dma9.tadr, sif0.iop.counter, sif0words, sif0data, sif0.iop.writeJunk);
 
 	return true;
 }
 
 // Stop transferring ee, and signal an interrupt.
-static __fi void EndEE()
+static PCSX2_FORCE_INLINE void EndEE()
 {
 	SIF_LOG("Sif0: End EE");
 	sif0.ee.end = false;
@@ -155,11 +166,11 @@ static __fi void EndEE()
 		sif0.ee.cycles = 1;
 	}
 	CPU_SET_DMASTALL(DMAC_SIF0, false);
-	CPU_INT(DMAC_SIF0, sif0.ee.cycles*BIAS);
+	CPU_INT(DMAC_SIF0, sif0.ee.cycles * BIAS);
 }
 
 // Stop transferring iop, and signal an interrupt.
-static __fi void EndIOP()
+static PCSX2_FORCE_INLINE void EndIOP()
 {
 	SIF_LOG("Sif0: End IOP");
 	sif0data = 0;
@@ -175,15 +186,17 @@ static __fi void EndIOP()
 	// Parappa the rapper hates SIF0 taking the length of time it should do on bigger packets
 	// I logged it and couldn't work out why, changing any other SIF timing (EE or IOP) seems to have no effect.
 	if (sif0.iop.cycles > 1000)
+	{
 		sif0.iop.cycles >>= 1; //2 word per cycle
+	}
 
 	PSX_INT(IopEvt_SIF0, sif0.iop.cycles);
 }
 
 // Handle the EE transfer.
-static __fi void HandleEETransfer()
+static PCSX2_FORCE_INLINE void HandleEETransfer()
 {
-	if(!sif0ch.chcr.STR)
+	if (!sif0ch.chcr.STR)
 	{
 		//DevCon.Warning("Replacement for irq prevention hack EE SIF0");
 		sif0.ee.end = false;
@@ -254,7 +267,7 @@ static __fi void HandleEETransfer()
 // SIF - 8 = 0 (pos=12)
 // SIF0 DMA end...
 
-static __fi void HandleIOPTransfer()
+static PCSX2_FORCE_INLINE void HandleIOPTransfer()
 {
 	if (sif0.iop.counter <= 0) // If there's no more to transfer
 	{
@@ -281,16 +294,16 @@ static __fi void HandleIOPTransfer()
 	}
 }
 
-static __fi void Sif0End()
+static PCSX2_FORCE_INLINE void Sif0End()
 {
-	psHu32(SBUS_F240) &= ~0x20;
-	psHu32(SBUS_F240) &= ~0x2000;
+	psHu32(SBUS_F240) &= ~0x20u;
+	psHu32(SBUS_F240) &= ~0x2000u;
 
 	DMA_LOG("SIF0 DMA End");
 }
 
 // Transfer IOP to EE, putting data in the fifo as an intermediate step.
-__fi void SIF0Dma()
+PCSX2_FORCE_INLINE void SIF0Dma()
 {
 	int BusyCheck = 0;
 	Sif0Init();
@@ -309,7 +322,7 @@ __fi void SIF0Dma()
 
 		if (sif0.iop.busy)
 		{
-			if(sif0.fifo.sif_free() > 0 || (sif0.iop.end && sif0.iop.counter == 0))
+			if (sif0.fifo.sif_free() > 0 || (sif0.iop.end && sif0.iop.counter == 0))
 			{
 				BusyCheck++;
 				HandleIOPTransfer();
@@ -317,30 +330,30 @@ __fi void SIF0Dma()
 		}
 		if (sif0.ee.busy)
 		{
-			if(sif0.fifo.size >= 4 || (sif0.ee.end && sif0ch.qwc == 0))
+			if (sif0.fifo.size >= 4 || (sif0.ee.end && sif0ch.qwc == 0))
 			{
 				BusyCheck++;
 				HandleEETransfer();
 			}
 		}
-	} while (/*!done && */BusyCheck > 0); // Substituting (sif0.ee.busy || sif0.iop.busy) breaks things.
+	} while (/*!done && */ BusyCheck > 0); // Substituting (sif0.ee.busy || sif0.iop.busy) breaks things.
 
 	Sif0End();
 }
 
-__fi void  sif0Interrupt()
+PCSX2_FORCE_INLINE void sif0Interrupt()
 {
-	HW_DMA9_CHCR &= ~0x01000000;
+	HW_DMA9_CHCR &= ~0x01000000u;
 	psxDmaInterrupt2(2);
 }
 
-__fi void  EEsif0Interrupt()
+PCSX2_FORCE_INLINE void EEsif0Interrupt()
 {
 	hwDmacIrq(DMAC_SIF0);
 	sif0ch.chcr.STR = false;
 }
 
-__fi void dmaSIF0()
+PCSX2_FORCE_INLINE void dmaSIF0()
 {
 	SIF_LOG("dmaSIF0 %s", sif0ch.cmqt_to_str().c_str());
 
@@ -350,7 +363,7 @@ __fi void dmaSIF0()
 	}
 
 	//if(sif0ch.chcr.MOD == CHAIN_MODE && sif0ch.qwc > 0) DevCon.Warning(L"SIF0 QWC on Chain CHCR " + sif0ch.chcr.desc());
-	psHu32(SBUS_F240) |= 0x2000;
+	psHu32(SBUS_F240) |= 0x2000u;
 	sif0.ee.busy = true;
 
 	// Okay, this here is needed currently (r3644).
@@ -366,5 +379,4 @@ __fi void dmaSIF0()
 	sif0.ee.end = false;
 	CPU_SET_DMASTALL(DMAC_SIF0, false);
 	SIF0Dma();
-
 }

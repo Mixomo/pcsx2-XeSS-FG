@@ -36,7 +36,7 @@ static DWORD ConvertToWinApi(const PageProtectionMode& mode)
 
 void HostSys::MemProtect(void* baseaddr, size_t size, const PageProtectionMode& mode)
 {
-	pxAssert((size & (__pagesize - 1)) == 0);
+	pxAssert((size & (HostPageSize - 1)) == 0);
 
 	DWORD OldProtect; // enjoy my uselessness, yo!
 	if (!VirtualProtect(baseaddr, size, ConvertToWinApi(mode), &OldProtect))
@@ -145,13 +145,13 @@ SharedMemoryMappingArea::PlaceholderMap::iterator SharedMemoryMappingArea::FindP
 
 std::unique_ptr<SharedMemoryMappingArea> SharedMemoryMappingArea::Create(size_t size, bool jit)
 {
-	pxAssertRel(Common::IsAlignedPow2(size, __pagesize), "Size is page aligned");
+	pxAssertRel(Common::IsAlignedPow2(size, HostPageSize), "Size is page aligned");
 
 	void* alloc = VirtualAlloc2(GetCurrentProcess(), nullptr, size, MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, nullptr, 0);
 	if (!alloc)
 		return nullptr;
 
-	return std::unique_ptr<SharedMemoryMappingArea>(new SharedMemoryMappingArea(static_cast<u8*>(alloc), size, size / __pagesize));
+	return std::unique_ptr<SharedMemoryMappingArea>(new SharedMemoryMappingArea(static_cast<u8*>(alloc), size, size / HostPageSize));
 }
 
 u8* SharedMemoryMappingArea::Map(void* file_handle, size_t file_offset, void* map_base, size_t map_size, const PageProtectionMode& mode)
@@ -159,8 +159,8 @@ u8* SharedMemoryMappingArea::Map(void* file_handle, size_t file_offset, void* ma
 	pxAssert(static_cast<u8*>(map_base) >= m_base_ptr && static_cast<u8*>(map_base) < (m_base_ptr + m_size));
 
 	const size_t map_offset = static_cast<u8*>(map_base) - m_base_ptr;
-	pxAssert(Common::IsAlignedPow2(map_offset, __pagesize));
-	pxAssert(Common::IsAlignedPow2(map_size, __pagesize));
+	pxAssert(Common::IsAlignedPow2(map_offset, HostPageSize));
+	pxAssert(Common::IsAlignedPow2(map_size, HostPageSize));
 
 	// should be a placeholder. unless there's some other mapping we didn't free.
 	PlaceholderMap::iterator phit = FindPlaceholder(map_offset);
@@ -236,8 +236,8 @@ bool SharedMemoryMappingArea::Unmap(void* map_base, size_t map_size, bool is_fil
 	pxAssert(static_cast<u8*>(map_base) >= m_base_ptr && static_cast<u8*>(map_base) < (m_base_ptr + m_size));
 
 	const size_t map_offset = static_cast<u8*>(map_base) - m_base_ptr;
-	pxAssert(Common::IsAlignedPow2(map_offset, __pagesize));
-	pxAssert(Common::IsAlignedPow2(map_size, __pagesize));
+	pxAssert(Common::IsAlignedPow2(map_offset, HostPageSize));
+	pxAssert(Common::IsAlignedPow2(map_size, HostPageSize));
 
 	// unmap the specified range
 	if (is_file)

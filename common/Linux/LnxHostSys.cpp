@@ -25,7 +25,7 @@
 #include "cpuinfo.h"
 #endif
 
-static __ri uint LinuxProt(const PageProtectionMode& mode)
+static PCSX2_RELEASE_INLINE uint LinuxProt(const PageProtectionMode& mode)
 {
 	u32 lnxmode = 0;
 
@@ -41,7 +41,7 @@ static __ri uint LinuxProt(const PageProtectionMode& mode)
 
 void HostSys::MemProtect(void* baseaddr, size_t size, const PageProtectionMode& mode)
 {
-	pxAssertMsg((size & (__pagesize - 1)) == 0, "Size is page aligned");
+	pxAssertMsg((size & (HostPageSize - 1)) == 0, "Size is page aligned");
 
 	const u32 lnxmode = LinuxProt(mode);
 
@@ -155,7 +155,7 @@ SharedMemoryMappingArea::~SharedMemoryMappingArea()
 
 std::unique_ptr<SharedMemoryMappingArea> SharedMemoryMappingArea::Create(size_t size, bool jit)
 {
-	pxAssertRel(Common::IsAlignedPow2(size, __pagesize), "Size is page aligned");
+	pxAssertRel(Common::IsAlignedPow2(size, HostPageSize), "Size is page aligned");
 
 	uint flags = MAP_ANONYMOUS | MAP_PRIVATE;
 #ifdef __APPLE__
@@ -166,7 +166,7 @@ std::unique_ptr<SharedMemoryMappingArea> SharedMemoryMappingArea::Create(size_t 
 	if (alloc == MAP_FAILED)
 		return nullptr;
 
-	return std::unique_ptr<SharedMemoryMappingArea>(new SharedMemoryMappingArea(static_cast<u8*>(alloc), size, size / __pagesize));
+	return std::unique_ptr<SharedMemoryMappingArea>(new SharedMemoryMappingArea(static_cast<u8*>(alloc), size, size / HostPageSize));
 }
 
 u8* SharedMemoryMappingArea::Map(void* file_handle, size_t file_offset, void* map_base, size_t map_size, const PageProtectionMode& mode)

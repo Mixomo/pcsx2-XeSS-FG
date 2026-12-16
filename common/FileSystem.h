@@ -25,22 +25,22 @@ class ProgressCallback;
 #define FS_OSPATH_SEPARATOR_STR "/"
 #endif
 
-enum FILESYSTEM_FILE_ATTRIBUTES
+enum FILESYSTEM_FILE_ATTRIBUTES : u8
 {
 	FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY = 1,
 	FILESYSTEM_FILE_ATTRIBUTE_READ_ONLY = 2,
 	FILESYSTEM_FILE_ATTRIBUTE_COMPRESSED = 4,
 };
 
-enum FILESYSTEM_FIND_FLAGS
+enum FILESYSTEM_FIND_FLAGS : u8
 {
-	FILESYSTEM_FIND_RECURSIVE = (1 << 0),
-	FILESYSTEM_FIND_RELATIVE_PATHS = (1 << 1),
-	FILESYSTEM_FIND_HIDDEN_FILES = (1 << 2),
-	FILESYSTEM_FIND_FOLDERS = (1 << 3),
-	FILESYSTEM_FIND_FILES = (1 << 4),
-	FILESYSTEM_FIND_KEEP_ARRAY = (1 << 5),
-	FILESYSTEM_FIND_SORT_BY_NAME = (1 << 6),
+	FILESYSTEM_FIND_RECURSIVE = (1u << 0u),
+	FILESYSTEM_FIND_RELATIVE_PATHS = (1u << 1u),
+	FILESYSTEM_FIND_HIDDEN_FILES = (1u << 2u),
+	FILESYSTEM_FIND_FOLDERS = (1u << 3u),
+	FILESYSTEM_FIND_FILES = (1u << 4u),
+	FILESYSTEM_FIND_KEEP_ARRAY = (1u << 5u),
+	FILESYSTEM_FIND_SORT_BY_NAME = (1u << 6u),
 };
 
 struct FILESYSTEM_STAT_DATA
@@ -124,7 +124,9 @@ namespace FileSystem
 	int OpenFDFile(const char* filename, int flags, int mode, Error* error = nullptr);
 
 	/// Sharing modes for OpenSharedCFile().
-	enum class FileShareMode
+	// Unrecognized int values retain the deny-read/write fallback.
+	// NOLINTNEXTLINE(performance-enum-size)
+	enum class FileShareMode : int
 	{
 		DenyReadWrite, /// Exclusive access.
 		DenyWrite, /// Other processes can read from this file.
@@ -132,10 +134,17 @@ namespace FileSystem
 		DenyNone, /// Other processes can read and write to this file.
 	};
 
+	struct SharedFileOpenRequest
+	{
+		const char* const filename;
+		const char* const mode;
+		const FileShareMode share_mode;
+	};
+
 	/// Opens a file in shareable mode (where other processes can access it concurrently).
 	/// Only has an effect on Windows systems.
-	ManagedCFilePtr OpenManagedSharedCFile(const char* filename, const char* mode, FileShareMode share_mode, Error* error = nullptr);
-	std::FILE* OpenSharedCFile(const char* filename, const char* mode, FileShareMode share_mode, Error* error = nullptr);
+	[[nodiscard]] ManagedCFilePtr OpenManagedSharedCFile(const SharedFileOpenRequest& request, Error* error = nullptr);
+	[[nodiscard]] std::FILE* OpenSharedCFile(const SharedFileOpenRequest& request, Error* error = nullptr);
 
 	std::optional<std::vector<u8>> ReadBinaryFile(const char* filename);
 	std::optional<std::vector<u8>> ReadBinaryFile(std::FILE* fp);
@@ -143,10 +152,12 @@ namespace FileSystem
 	std::optional<std::string> ReadFileToString(std::FILE* fp);
 	bool WriteBinaryFile(const char* filename, const void* data, size_t data_length);
 	bool WriteStringToFile(const char* filename, const std::string_view sv);
+	inline constexpr size_t DEFAULT_READ_CHUNK_SIZE = size_t{16} * 1024u * 1024u;
+
 	size_t ReadFileWithProgress(std::FILE* fp, void* dst, size_t length, ProgressCallback* progress,
-		Error* error = nullptr, size_t chunk_size = 16 * 1024 * 1024);
+		Error* error = nullptr, size_t chunk_size = DEFAULT_READ_CHUNK_SIZE);
 	size_t ReadFileWithPartialProgress(std::FILE* fp, void* dst, size_t length, ProgressCallback* progress,
-		int startPercent, int endPercent, Error* error = nullptr, size_t chunk_size = 16 * 1024 * 1024);
+		int startPercent, int endPercent, Error* error = nullptr, size_t chunk_size = DEFAULT_READ_CHUNK_SIZE);
 	std::span<const u8> MapBinaryFileForRead(const char* filename);
 	std::span<const u8> MapBinaryFileForRead(std::FILE* fp);
 	void UnmapFile(std::span<const u8> file);

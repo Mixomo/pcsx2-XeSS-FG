@@ -95,7 +95,9 @@ namespace GameList
 		{
 			// If there's a separate EN title, then title_sort is in the wrong language and we can't use it
 			if (force_en && !title_en.empty())
+			{
 				return title_en;
+			}
 			return title_sort.empty() ? title : title_sort;
 		}
 
@@ -103,7 +105,24 @@ namespace GameList
 
 		CompatibilityRating compatibility_rating = CompatibilityRating::Unknown;
 
-		__fi bool IsDisc() const { return (type == EntryType::PS1Disc || type == EntryType::PS2Disc); }
+		PCSX2_FORCE_INLINE bool IsDisc() const
+		{
+			switch (type)
+			{
+				case EntryType::PS1Disc:
+				case EntryType::PS2Disc:
+				{
+					return true;
+				}
+				case EntryType::ELF:
+				case EntryType::Invalid:
+				case EntryType::Count:
+				default:
+				{
+					return false;
+				}
+			}
+		}
 	};
 
 	const char* EntryTypeToString(EntryType type, bool translate);
@@ -126,6 +145,8 @@ namespace GameList
 	const Entry* GetEntryBySerialAndCRC(const std::string_view serial, u32 crc);
 	u32 GetEntryCount();
 
+	/// Refresh/rescan and metadata writers perform synchronous IO; call without holding GetLock().
+	/// Pass stable values independent of borrowed Entry fields, which may be replaced while waiting.
 	/// Populates the game list with files in the configured directories.
 	/// If invalidate_cache is set, all files will be re-scanned.
 	/// If only_cache is set, no new files will be scanned, only those present in the cache.
@@ -154,12 +175,19 @@ namespace GameList
 	std::string GetNewCoverImagePathForEntry(const Entry* entry, const char* new_filename, bool use_serial = false);
 
 	/// Downloads covers using the specified URL templates. By default, covers are saved by title, but this can be changed with
-	/// the use_serial parameter. save_callback optionall takes the entry and the path the new cover is saved to.
+	/// the use_serial parameter. The optional save_callback receives a read-only snapshot and saved path.
+	/// Call without holding GetLock(); the snapshot pointer is valid only until the callback returns.
 	bool DownloadCovers(const std::vector<std::string>& url_templates, bool use_serial = false, ProgressCallback* progress = nullptr,
 		std::function<void(const Entry*, std::string)> save_callback = {});
 
 	// Custom properties support
-	void CheckCustomAttributesForPath(const std::string& path, bool& has_custom_title, bool& has_custom_region);
+	struct CustomAttributes
+	{
+		bool has_custom_title = false;
+		bool has_custom_region = false;
+	};
+
+	void CheckCustomAttributesForPath(const std::string& path, CustomAttributes& attributes);
 	void SaveCustomTitleForPath(const std::string& path, const std::string& custom_title);
 	void SaveCustomRegionForPath(const std::string& path, int custom_region);
 	void SaveFavoriteForPath(const std::string& path, bool favorite);

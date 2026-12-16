@@ -7,7 +7,9 @@
 
 class BlockdumpFileReader final : public ThreadedFileReader
 {
-	DeclareNoncopyableObject(BlockdumpFileReader);
+public:
+	BlockdumpFileReader(const BlockdumpFileReader&) = delete;
+	BlockdumpFileReader& operator=(const BlockdumpFileReader&) = delete;
 
 	std::FILE* m_file = nullptr;
 
@@ -16,9 +18,20 @@ class BlockdumpFileReader final : public ThreadedFileReader
 	u32 m_blocks = 0;
 	s32 m_blockofs = 0;
 
-	// index table
-	std::unique_ptr<u32[]> m_dtable;
-	int m_dtablesize = 0;
+	// Sorted by sector, then physical record number for duplicate sectors.
+	struct Record
+	{
+		u32 sector;
+		u32 index;
+
+		bool operator<(const Record& other) const
+		{
+			return sector < other.sector || (sector == other.sector && index < other.index);
+		}
+	};
+	std::unique_ptr<Record[]> m_dtable;
+	u32 m_dtablesize = 0;
+	bool BuildIndex(std::FILE* file, Error* error);
 
 public:
 	BlockdumpFileReader();

@@ -3,7 +3,9 @@
 
 class alignas(32) GSVector8
 {
-	struct cxpr_init_tag {};
+	struct cxpr_init_tag
+	{
+	};
 	static constexpr cxpr_init_tag cxpr_init{};
 
 	constexpr GSVector8(cxpr_init_tag, float x0, float y0, float z0, float w0, float x1, float y1, float z1, float w1)
@@ -24,16 +26,22 @@ class alignas(32) GSVector8
 public:
 	union
 	{
-		struct { float x0, y0, z0, w0, x1, y1, z1, w1; };
-		struct { float r0, g0, b0, a0, r1, g1, b1, a1; };
+		struct
+		{
+			float x0, y0, z0, w0, x1, y1, z1, w1;
+		};
+		struct
+		{
+			float r0, g0, b0, a0, r1, g1, b1, a1;
+		};
 		float v[8];
 		float F32[8];
 		double F64[4];
-		s8  I8[32];
+		s8 I8[32];
 		s16 I16[16];
 		s32 I32[8];
 		s64 I64[4];
-		u8  U8[32];
+		u8 U8[32];
 		u16 U16[16];
 		u32 U32[8];
 		u64 U64[4];
@@ -92,17 +100,17 @@ public:
 
 #if _M_SSE >= 0x500
 
-	__forceinline GSVector8(float x0, float y0, float z0, float w0, float x1, float y1, float z1, float w1)
+	PCSX2_FORCE_INLINE GSVector8(float x0, float y0, float z0, float w0, float x1, float y1, float z1, float w1)
 	{
 		m = _mm256_set_ps(w1, z1, y1, x1, w0, z0, y0, x0);
 	}
 
-	__forceinline GSVector8(int x0, int y0, int z0, int w0, int x1, int y1, int z1, int w1)
+	PCSX2_FORCE_INLINE GSVector8(int x0, int y0, int z0, int w0, int x1, int y1, int z1, int w1)
 	{
 		m = _mm256_cvtepi32_ps(_mm256_set_epi32(w1, z1, y1, x1, w0, z0, y0, x0));
 	}
 
-	__forceinline GSVector8(__m128 m0, __m128 m1)
+	PCSX2_FORCE_INLINE GSVector8(__m128 m0, __m128 m1)
 	{
 #if 0 // _MSC_VER >= 1700
 
@@ -115,12 +123,12 @@ public:
 #endif
 	}
 
-	__forceinline explicit GSVector8(float f)
+	PCSX2_FORCE_INLINE explicit GSVector8(float f)
 	{
 		*this = f;
 	}
 
-	__forceinline explicit GSVector8(int i)
+	PCSX2_FORCE_INLINE explicit GSVector8(int i)
 	{
 #if _M_SSE >= 0x501
 
@@ -135,33 +143,33 @@ public:
 #endif
 	}
 
-	__forceinline explicit GSVector8(__m128 m)
+	PCSX2_FORCE_INLINE explicit GSVector8(__m128 m)
 	{
 		*this = m;
 	}
 
-	__forceinline constexpr explicit GSVector8(__m256 m)
+	PCSX2_FORCE_INLINE constexpr explicit GSVector8(__m256 m)
 		: m(m)
 	{
 	}
 
-	__forceinline explicit GSVector8(__m256d m)
+	PCSX2_FORCE_INLINE explicit GSVector8(__m256d m)
 		: m(_mm256_castpd_ps(m))
 	{
 	}
 
 #if _M_SSE >= 0x501
 
-	__forceinline explicit GSVector8(const GSVector8i& v);
+	PCSX2_FORCE_INLINE explicit GSVector8(const GSVector8i& v);
 
-	__forceinline static GSVector8 cast(const GSVector8i& v);
+	PCSX2_FORCE_INLINE static GSVector8 cast(const GSVector8i& v);
 
 #endif
 
-	__forceinline static GSVector8 cast(const GSVector4& v);
-	__forceinline static GSVector8 cast(const GSVector4i& v);
+	PCSX2_FORCE_INLINE static GSVector8 cast(const GSVector4& v);
+	PCSX2_FORCE_INLINE static GSVector8 cast(const GSVector4i& v);
 
-	__forceinline void operator=(float f)
+	PCSX2_FORCE_INLINE void operator=(float f)
 	{
 #if _M_SSE >= 0x501
 
@@ -174,22 +182,22 @@ public:
 #endif
 	}
 
-	__forceinline void operator=(__m128 m)
+	PCSX2_FORCE_INLINE void operator=(__m128 m)
 	{
 		this->m = _mm256_insertf128_ps(_mm256_castps128_ps256(m), m, 1);
 	}
 
-	__forceinline void operator=(__m256 m)
+	PCSX2_FORCE_INLINE void operator=(__m256 m)
 	{
 		this->m = m;
 	}
 
-	__forceinline operator __m256() const
+	PCSX2_FORCE_INLINE operator __m256() const
 	{
 		return m;
 	}
 
-	__forceinline GSVector8 abs() const
+	PCSX2_FORCE_INLINE GSVector8 abs() const
 	{
 #if _M_SSE >= 0x501
 
@@ -202,7 +210,7 @@ public:
 #endif
 	}
 
-	__forceinline GSVector8 neg() const
+	PCSX2_FORCE_INLINE GSVector8 neg() const
 	{
 #if _M_SSE >= 0x501
 
@@ -215,12 +223,12 @@ public:
 #endif
 	}
 
-	__forceinline GSVector8 rcp() const
+	PCSX2_FORCE_INLINE GSVector8 rcp() const
 	{
 		return GSVector8(_mm256_rcp_ps(m));
 	}
 
-	__forceinline GSVector8 rcpnr() const
+	PCSX2_FORCE_INLINE GSVector8 rcpnr() const
 	{
 		GSVector8 v = rcp();
 
@@ -228,17 +236,17 @@ public:
 	}
 
 	template <int mode>
-	__forceinline GSVector8 round() const
+	PCSX2_FORCE_INLINE GSVector8 round() const
 	{
 		return GSVector8(_mm256_round_ps(m, mode));
 	}
 
-	__forceinline GSVector8 floor() const
+	PCSX2_FORCE_INLINE GSVector8 floor() const
 	{
 		return round<Round_NegInf>();
 	}
 
-	__forceinline GSVector8 ceil() const
+	PCSX2_FORCE_INLINE GSVector8 ceil() const
 	{
 		return round<Round_PosInf>();
 	}
@@ -252,7 +260,7 @@ public:
 #define LOG8_POLY4(x, c0, c1, c2, c3, c4) (LOG8_POLY3(x, c1, c2, c3, c4).madd(x, GSVector8(c0)))
 #define LOG8_POLY5(x, c0, c1, c2, c3, c4, c5) (LOG8_POLY4(x, c1, c2, c3, c4, c5).madd(x, GSVector8(c0)))
 
-	__forceinline GSVector8 log2(int precision = 5) const
+	PCSX2_FORCE_INLINE GSVector8 log2(int precision = 5) const
 	{
 		// NOTE: see GSVector4::log2
 
@@ -291,7 +299,7 @@ public:
 
 #endif
 
-	__forceinline GSVector8 madd(const GSVector8& a, const GSVector8& b) const
+	PCSX2_FORCE_INLINE GSVector8 madd(const GSVector8& a, const GSVector8& b) const
 	{
 #if 0 //_M_SSE >= 0x501
 
@@ -304,7 +312,7 @@ public:
 #endif
 	}
 
-	__forceinline GSVector8 msub(const GSVector8& a, const GSVector8& b) const
+	PCSX2_FORCE_INLINE GSVector8 msub(const GSVector8& a, const GSVector8& b) const
 	{
 #if 0 //_M_SSE >= 0x501
 
@@ -317,7 +325,7 @@ public:
 #endif
 	}
 
-	__forceinline GSVector8 nmadd(const GSVector8& a, const GSVector8& b) const
+	PCSX2_FORCE_INLINE GSVector8 nmadd(const GSVector8& a, const GSVector8& b) const
 	{
 #if 0 //_M_SSE >= 0x501
 
@@ -330,7 +338,7 @@ public:
 #endif
 	}
 
-	__forceinline GSVector8 nmsub(const GSVector8& a, const GSVector8& b) const
+	PCSX2_FORCE_INLINE GSVector8 nmsub(const GSVector8& a, const GSVector8& b) const
 	{
 #if 0 //_M_SSE >= 0x501
 
@@ -343,140 +351,140 @@ public:
 #endif
 	}
 
-	__forceinline GSVector8 addm(const GSVector8& a, const GSVector8& b) const
+	PCSX2_FORCE_INLINE GSVector8 addm(const GSVector8& a, const GSVector8& b) const
 	{
 		return a.madd(b, *this); // *this + a * b
 	}
 
-	__forceinline GSVector8 subm(const GSVector8& a, const GSVector8& b) const
+	PCSX2_FORCE_INLINE GSVector8 subm(const GSVector8& a, const GSVector8& b) const
 	{
 		return a.nmadd(b, *this); // *this - a * b
 	}
 
-	__forceinline GSVector8 hadd() const
+	PCSX2_FORCE_INLINE GSVector8 hadd() const
 	{
 		return GSVector8(_mm256_hadd_ps(m, m));
 	}
 
-	__forceinline GSVector8 hadd(const GSVector8& v) const
+	PCSX2_FORCE_INLINE GSVector8 hadd(const GSVector8& v) const
 	{
 		return GSVector8(_mm256_hadd_ps(m, v.m));
 	}
 
-	__forceinline GSVector8 hsub() const
+	PCSX2_FORCE_INLINE GSVector8 hsub() const
 	{
 		return GSVector8(_mm256_hsub_ps(m, m));
 	}
 
-	__forceinline GSVector8 hsub(const GSVector8& v) const
+	PCSX2_FORCE_INLINE GSVector8 hsub(const GSVector8& v) const
 	{
 		return GSVector8(_mm256_hsub_ps(m, v.m));
 	}
 
 	template <int i>
-	__forceinline GSVector8 dp(const GSVector8& v) const
+	PCSX2_FORCE_INLINE GSVector8 dp(const GSVector8& v) const
 	{
 		return GSVector8(_mm256_dp_ps(m, v.m, i));
 	}
 
-	__forceinline GSVector8 sat(const GSVector8& a, const GSVector8& b) const
+	PCSX2_FORCE_INLINE GSVector8 sat(const GSVector8& a, const GSVector8& b) const
 	{
 		return GSVector8(_mm256_min_ps(_mm256_max_ps(m, a), b));
 	}
 
-	__forceinline GSVector8 sat(const GSVector8& a) const
+	PCSX2_FORCE_INLINE GSVector8 sat(const GSVector8& a) const
 	{
 		return GSVector8(_mm256_min_ps(_mm256_max_ps(m, a.xyxy()), a.zwzw()));
 	}
 
-	__forceinline GSVector8 sat(const float scale = 255) const
+	PCSX2_FORCE_INLINE GSVector8 sat(const float scale = 255) const
 	{
 		return sat(zero(), GSVector8(scale));
 	}
 
-	__forceinline GSVector8 clamp(const float scale = 255) const
+	PCSX2_FORCE_INLINE GSVector8 clamp(const float scale = 255) const
 	{
 		return min(GSVector8(scale));
 	}
 
-	__forceinline GSVector8 min(const GSVector8& a) const
+	PCSX2_FORCE_INLINE GSVector8 min(const GSVector8& a) const
 	{
 		return GSVector8(_mm256_min_ps(m, a));
 	}
 
-	__forceinline GSVector8 max(const GSVector8& a) const
+	PCSX2_FORCE_INLINE GSVector8 max(const GSVector8& a) const
 	{
 		return GSVector8(_mm256_max_ps(m, a));
 	}
 
 	template <int mask>
-	__forceinline GSVector8 blend32(const GSVector8& a) const
+	PCSX2_FORCE_INLINE GSVector8 blend32(const GSVector8& a) const
 	{
 		return GSVector8(_mm256_blend_ps(m, a, mask));
 	}
 
-	__forceinline GSVector8 blend32(const GSVector8& a, const GSVector8& mask) const
+	PCSX2_FORCE_INLINE GSVector8 blend32(const GSVector8& a, const GSVector8& mask) const
 	{
 		return GSVector8(_mm256_blendv_ps(m, a, mask));
 	}
 
-	__forceinline GSVector8 upl(const GSVector8& a) const
+	PCSX2_FORCE_INLINE GSVector8 upl(const GSVector8& a) const
 	{
 		return GSVector8(_mm256_unpacklo_ps(m, a));
 	}
 
-	__forceinline GSVector8 uph(const GSVector8& a) const
+	PCSX2_FORCE_INLINE GSVector8 uph(const GSVector8& a) const
 	{
 		return GSVector8(_mm256_unpackhi_ps(m, a));
 	}
 
-	__forceinline GSVector8 upl64(const GSVector8& a) const
+	PCSX2_FORCE_INLINE GSVector8 upl64(const GSVector8& a) const
 	{
 		return GSVector8(_mm256_castpd_ps(_mm256_unpacklo_pd(_mm256_castps_pd(m), _mm256_castps_pd(a))));
 	}
 
-	__forceinline GSVector8 uph64(const GSVector8& a) const
+	PCSX2_FORCE_INLINE GSVector8 uph64(const GSVector8& a) const
 	{
 		return GSVector8(_mm256_castpd_ps(_mm256_unpackhi_pd(_mm256_castps_pd(m), _mm256_castps_pd(a))));
 	}
 
-	__forceinline GSVector8 l2h() const
+	PCSX2_FORCE_INLINE GSVector8 l2h() const
 	{
 		return xyxy();
 	}
 
-	__forceinline GSVector8 h2l() const
+	PCSX2_FORCE_INLINE GSVector8 h2l() const
 	{
 		return zwzw();
 	}
 
-	__forceinline GSVector8 andnot(const GSVector8& v) const
+	PCSX2_FORCE_INLINE GSVector8 andnot(const GSVector8& v) const
 	{
 		return GSVector8(_mm256_andnot_ps(v.m, m));
 	}
 
-	__forceinline int mask() const
+	PCSX2_FORCE_INLINE int mask() const
 	{
 		return _mm256_movemask_ps(m);
 	}
 
-	__forceinline bool alltrue() const
+	PCSX2_FORCE_INLINE bool alltrue() const
 	{
 		return mask() == 0xff;
 	}
 
-	__forceinline bool allfalse() const
+	PCSX2_FORCE_INLINE bool allfalse() const
 	{
 		return _mm256_testz_ps(m, m) != 0;
 	}
 
-	__forceinline GSVector8 replace_nan(const GSVector8& v) const
+	PCSX2_FORCE_INLINE GSVector8 replace_nan(const GSVector8& v) const
 	{
 		return v.blend32(*this, *this == *this);
 	}
 
 	template <int src, int dst>
-	__forceinline GSVector8 insert32(const GSVector8& v) const
+	PCSX2_FORCE_INLINE GSVector8 insert32(const GSVector8& v) const
 	{
 		// TODO: use blendps when src == dst
 
@@ -487,41 +495,61 @@ public:
 			case 0:
 				switch (src)
 				{
-					case 0: return yyxx(v).zxzw(*this);
-					case 1: return yyyy(v).zxzw(*this);
-					case 2: return yyzz(v).zxzw(*this);
-					case 3: return yyww(v).zxzw(*this);
-					default: ASSUME(0);
+					case 0:
+						return yyxx(v).zxzw(*this);
+					case 1:
+						return yyyy(v).zxzw(*this);
+					case 2:
+						return yyzz(v).zxzw(*this);
+					case 3:
+						return yyww(v).zxzw(*this);
+					default:
+						ASSUME(0);
 				}
 				break;
 			case 1:
 				switch (src)
 				{
-					case 0: return xxxx(v).xzzw(*this);
-					case 1: return xxyy(v).xzzw(*this);
-					case 2: return xxzz(v).xzzw(*this);
-					case 3: return xxww(v).xzzw(*this);
-					default: ASSUME(0);
+					case 0:
+						return xxxx(v).xzzw(*this);
+					case 1:
+						return xxyy(v).xzzw(*this);
+					case 2:
+						return xxzz(v).xzzw(*this);
+					case 3:
+						return xxww(v).xzzw(*this);
+					default:
+						ASSUME(0);
 				}
 				break;
 			case 2:
 				switch (src)
 				{
-					case 0: return xyzx(wwxx(v));
-					case 1: return xyzx(wwyy(v));
-					case 2: return xyzx(wwzz(v));
-					case 3: return xyzx(wwww(v));
-					default: ASSUME(0);
+					case 0:
+						return xyzx(wwxx(v));
+					case 1:
+						return xyzx(wwyy(v));
+					case 2:
+						return xyzx(wwzz(v));
+					case 3:
+						return xyzx(wwww(v));
+					default:
+						ASSUME(0);
 				}
 				break;
 			case 3:
 				switch (src)
 				{
-					case 0: return xyxz(zzxx(v));
-					case 1: return xyxz(zzyy(v));
-					case 2: return xyxz(zzzz(v));
-					case 3: return xyxz(zzww(v));
-					default: ASSUME(0);
+					case 0:
+						return xyxz(zzxx(v));
+					case 1:
+						return xyxz(zzyy(v));
+					case 2:
+						return xyxz(zzzz(v));
+					case 3:
+						return xyxz(zzww(v));
+					default:
+						ASSUME(0);
 				}
 				break;
 			default:
@@ -532,7 +560,7 @@ public:
 	}
 
 	template <int i>
-	__forceinline int extract32() const
+	PCSX2_FORCE_INLINE int extract32() const
 	{
 		pxAssert(i < 8);
 
@@ -540,7 +568,7 @@ public:
 	}
 
 	template <int i>
-	__forceinline GSVector8 insert(__m128 m) const
+	PCSX2_FORCE_INLINE GSVector8 insert(__m128 m) const
 	{
 		pxAssert(i < 2);
 
@@ -548,7 +576,7 @@ public:
 	}
 
 	template <int i>
-	__forceinline GSVector4 extract() const
+	PCSX2_FORCE_INLINE GSVector4 extract() const
 	{
 		pxAssert(i < 2);
 
@@ -558,58 +586,58 @@ public:
 		return GSVector4(_mm256_extractf128_ps(m, i));
 	}
 
-	__forceinline static GSVector8 zero()
+	PCSX2_FORCE_INLINE static GSVector8 zero()
 	{
 		return GSVector8(_mm256_setzero_ps());
 	}
 
-	__forceinline static GSVector8 xffffffff()
+	PCSX2_FORCE_INLINE static GSVector8 xffffffff()
 	{
 		return zero() == zero();
 	}
 
 	// TODO
 
-	__forceinline static GSVector8 loadl(const void* p)
+	PCSX2_FORCE_INLINE static GSVector8 loadl(const void* p)
 	{
 		return GSVector8(_mm256_castps128_ps256(_mm_load_ps((float*)p)));
 	}
 
-	__forceinline static GSVector8 loadh(const void* p)
+	PCSX2_FORCE_INLINE static GSVector8 loadh(const void* p)
 	{
 		return zero().insert<1>(_mm_load_ps((float*)p));
 	}
 
-	__forceinline static GSVector8 loadh(const void* p, const GSVector8& v)
+	PCSX2_FORCE_INLINE static GSVector8 loadh(const void* p, const GSVector8& v)
 	{
 		return GSVector8(_mm256_insertf128_ps(v, _mm_load_ps((float*)p), 1));
 	}
 
-	__forceinline static GSVector8 load(const void* pl, const void* ph)
+	PCSX2_FORCE_INLINE static GSVector8 load(const void* pl, const void* ph)
 	{
 		return loadh(ph, loadl(pl));
 	}
 
 	template <bool aligned>
-	__forceinline static GSVector8 load(const void* p)
+	PCSX2_FORCE_INLINE static GSVector8 load(const void* p)
 	{
 		return GSVector8(aligned ? _mm256_load_ps((const float*)p) : _mm256_loadu_ps((const float*)p));
 	}
 
 	// TODO
 
-	__forceinline static void storel(void* p, const GSVector8& v)
+	PCSX2_FORCE_INLINE static void storel(void* p, const GSVector8& v)
 	{
 		_mm_store_ps((float*)p, _mm256_extractf128_ps(v.m, 0));
 	}
 
-	__forceinline static void storeh(void* p, const GSVector8& v)
+	PCSX2_FORCE_INLINE static void storeh(void* p, const GSVector8& v)
 	{
 		_mm_store_ps((float*)p, _mm256_extractf128_ps(v.m, 1));
 	}
 
 	template <bool aligned>
-	__forceinline static void store(void* p, const GSVector8& v)
+	PCSX2_FORCE_INLINE static void store(void* p, const GSVector8& v)
 	{
 		if (aligned)
 			_mm256_store_ps((float*)p, v.m);
@@ -619,189 +647,189 @@ public:
 
 	//
 
-	__forceinline static void zeroupper()
+	PCSX2_FORCE_INLINE static void zeroupper()
 	{
 		_mm256_zeroupper();
 	}
 
-	__forceinline static void zeroall()
+	PCSX2_FORCE_INLINE static void zeroall()
 	{
 		_mm256_zeroall();
 	}
 
 	//
 
-	__forceinline GSVector8 operator-() const
+	PCSX2_FORCE_INLINE GSVector8 operator-() const
 	{
 		return neg();
 	}
 
-	__forceinline void operator+=(const GSVector8& v)
+	PCSX2_FORCE_INLINE void operator+=(const GSVector8& v)
 	{
 		m = _mm256_add_ps(m, v);
 	}
 
-	__forceinline void operator-=(const GSVector8& v)
+	PCSX2_FORCE_INLINE void operator-=(const GSVector8& v)
 	{
 		m = _mm256_sub_ps(m, v);
 	}
 
-	__forceinline void operator*=(const GSVector8& v)
+	PCSX2_FORCE_INLINE void operator*=(const GSVector8& v)
 	{
 		m = _mm256_mul_ps(m, v);
 	}
 
-	__forceinline void operator/=(const GSVector8& v)
+	PCSX2_FORCE_INLINE void operator/=(const GSVector8& v)
 	{
 		m = _mm256_div_ps(m, v);
 	}
 
-	__forceinline void operator+=(float f)
+	PCSX2_FORCE_INLINE void operator+=(float f)
 	{
 		*this += GSVector8(f);
 	}
 
-	__forceinline void operator-=(float f)
+	PCSX2_FORCE_INLINE void operator-=(float f)
 	{
 		*this -= GSVector8(f);
 	}
 
-	__forceinline void operator*=(float f)
+	PCSX2_FORCE_INLINE void operator*=(float f)
 	{
 		*this *= GSVector8(f);
 	}
 
-	__forceinline void operator/=(float f)
+	PCSX2_FORCE_INLINE void operator/=(float f)
 	{
 		*this /= GSVector8(f);
 	}
 
-	__forceinline void operator&=(const GSVector8& v)
+	PCSX2_FORCE_INLINE void operator&=(const GSVector8& v)
 	{
 		m = _mm256_and_ps(m, v);
 	}
 
-	__forceinline void operator|=(const GSVector8& v)
+	PCSX2_FORCE_INLINE void operator|=(const GSVector8& v)
 	{
 		m = _mm256_or_ps(m, v);
 	}
 
-	__forceinline void operator^=(const GSVector8& v)
+	PCSX2_FORCE_INLINE void operator^=(const GSVector8& v)
 	{
 		m = _mm256_xor_ps(m, v);
 	}
 
-	__forceinline friend GSVector8 operator+(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator+(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_add_ps(v1, v2));
 	}
 
-	__forceinline friend GSVector8 operator-(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator-(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_sub_ps(v1, v2));
 	}
 
-	__forceinline friend GSVector8 operator*(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator*(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_mul_ps(v1, v2));
 	}
 
-	__forceinline friend GSVector8 operator/(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator/(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_div_ps(v1, v2));
 	}
 
-	__forceinline friend GSVector8 operator+(const GSVector8& v, float f)
+	PCSX2_FORCE_INLINE friend GSVector8 operator+(const GSVector8& v, float f)
 	{
 		return v + GSVector8(f);
 	}
 
-	__forceinline friend GSVector8 operator-(const GSVector8& v, float f)
+	PCSX2_FORCE_INLINE friend GSVector8 operator-(const GSVector8& v, float f)
 	{
 		return v - GSVector8(f);
 	}
 
-	__forceinline friend GSVector8 operator*(const GSVector8& v, float f)
+	PCSX2_FORCE_INLINE friend GSVector8 operator*(const GSVector8& v, float f)
 	{
 		return v * GSVector8(f);
 	}
 
-	__forceinline friend GSVector8 operator/(const GSVector8& v, float f)
+	PCSX2_FORCE_INLINE friend GSVector8 operator/(const GSVector8& v, float f)
 	{
 		return v / GSVector8(f);
 	}
 
-	__forceinline friend GSVector8 operator&(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator&(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_and_ps(v1, v2));
 	}
 
-	__forceinline friend GSVector8 operator|(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator|(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_or_ps(v1, v2));
 	}
 
-	__forceinline friend GSVector8 operator^(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator^(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_xor_ps(v1, v2));
 	}
 
-	__forceinline friend GSVector8 operator==(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator==(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_cmp_ps(v1, v2, _CMP_EQ_OQ));
 	}
 
-	__forceinline friend GSVector8 operator!=(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator!=(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_cmp_ps(v1, v2, _CMP_NEQ_OQ));
 	}
 
-	__forceinline friend GSVector8 operator>(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator>(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_cmp_ps(v1, v2, _CMP_GT_OQ));
 	}
 
-	__forceinline friend GSVector8 operator<(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator<(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_cmp_ps(v1, v2, _CMP_LT_OQ));
 	}
 
-	__forceinline friend GSVector8 operator>=(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator>=(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_cmp_ps(v1, v2, _CMP_GE_OQ));
 	}
 
-	__forceinline friend GSVector8 operator<=(const GSVector8& v1, const GSVector8& v2)
+	PCSX2_FORCE_INLINE friend GSVector8 operator<=(const GSVector8& v1, const GSVector8& v2)
 	{
 		return GSVector8(_mm256_cmp_ps(v1, v2, _CMP_LE_OQ));
 	}
 
-	__forceinline GSVector8 mul64(const GSVector8& v) const
+	PCSX2_FORCE_INLINE GSVector8 mul64(const GSVector8& v) const
 	{
 		return GSVector8(_mm256_mul_pd(_mm256_castps_pd(m), _mm256_castps_pd(v.m)));
 	}
 
-	__forceinline GSVector8 add64(const GSVector8& v) const
+	PCSX2_FORCE_INLINE GSVector8 add64(const GSVector8& v) const
 	{
 		return GSVector8(_mm256_add_pd(_mm256_castps_pd(m), _mm256_castps_pd(v.m)));
 	}
 
-	__forceinline GSVector8 sub64(const GSVector8& v) const
+	PCSX2_FORCE_INLINE GSVector8 sub64(const GSVector8& v) const
 	{
 		return GSVector8(_mm256_sub_pd(_mm256_castps_pd(m), _mm256_castps_pd(v.m)));
 	}
 
-	__forceinline static GSVector8 f32to64(const GSVector4& v)
+	PCSX2_FORCE_INLINE static GSVector8 f32to64(const GSVector4& v)
 	{
 		return GSVector8(_mm256_cvtps_pd(v.m));
 	}
 
-	__forceinline static GSVector8 f32to64(const void* p)
+	PCSX2_FORCE_INLINE static GSVector8 f32to64(const void* p)
 	{
 		return GSVector8(_mm256_cvtps_pd(_mm_load_ps(static_cast<const float*>(p))));
 	}
 
-	__forceinline GSVector4i f64toi32(bool truncate = true) const
+	PCSX2_FORCE_INLINE GSVector4i f64toi32(bool truncate = true) const
 	{
 		return GSVector4i(truncate ? _mm256_cvttpd_epi32(_mm256_castps_pd(m)) : _mm256_cvtpd_epi32(_mm256_castps_pd(m)));
 	}
@@ -814,11 +842,11 @@ public:
 	// w = v[127:96] / v[255:224]
 
 	#define VECTOR8_SHUFFLE_4(xs, xn, ys, yn, zs, zn, ws, wn) \
-		__forceinline GSVector8 xs##ys##zs##ws() const { return GSVector8(_mm256_shuffle_ps(m, m, _MM_SHUFFLE(wn, zn, yn, xn))); } \
-		__forceinline GSVector8 xs##ys##zs##ws(const GSVector8& v) const { return GSVector8(_mm256_shuffle_ps(m, v.m, _MM_SHUFFLE(wn, zn, yn, xn))); }
+		PCSX2_FORCE_INLINE GSVector8 xs##ys##zs##ws() const { return GSVector8(_mm256_shuffle_ps(m, m, _MM_SHUFFLE(wn, zn, yn, xn))); } \
+		PCSX2_FORCE_INLINE GSVector8 xs##ys##zs##ws(const GSVector8& v) const { return GSVector8(_mm256_shuffle_ps(m, v.m, _MM_SHUFFLE(wn, zn, yn, xn))); }
 
 		// vs2012u3 cannot reuse the result of equivalent shuffles when it is done with _mm256_permute_ps (write v.xxxx() twice, and it will do it twice), but with _mm256_shuffle_ps it can.
-		//__forceinline GSVector8 xs##ys##zs##ws() const { return GSVector8(_mm256_permute_ps(m, _MM_SHUFFLE(wn, zn, yn, xn))); }
+		//PCSX2_FORCE_INLINE GSVector8 xs##ys##zs##ws() const { return GSVector8(_mm256_permute_ps(m, _MM_SHUFFLE(wn, zn, yn, xn))); }
 
 	#define VECTOR8_SHUFFLE_3(xs, xn, ys, yn, zs, zn) \
 		VECTOR8_SHUFFLE_4(xs, xn, ys, yn, zs, zn, x, 0) \
@@ -850,8 +878,8 @@ public:
 	// _ = 0
 
 	#define VECTOR8_PERMUTE128_2(as, an, bs, bn) \
-		__forceinline GSVector8 as##bs() const { return GSVector8(_mm256_permute2f128_ps(m, m, an | (bn << 4))); } \
-		__forceinline GSVector8 as##bs(const GSVector8& v) const { return GSVector8(_mm256_permute2f128_ps(m, v.m, an | (bn << 4))); } \
+		PCSX2_FORCE_INLINE GSVector8 as##bs() const { return GSVector8(_mm256_permute2f128_ps(m, m, an | (bn << 4))); } \
+		PCSX2_FORCE_INLINE GSVector8 as##bs(const GSVector8& v) const { return GSVector8(_mm256_permute2f128_ps(m, v.m, an | (bn << 4))); } \
 
 	#define VECTOR8_PERMUTE128_1(as, an) \
 		VECTOR8_PERMUTE128_2(as, an, a, 0) \
@@ -874,7 +902,7 @@ public:
 	// d = v[255:192]
 
 	#define VECTOR8_PERMUTE64_4(as, an, bs, bn, cs, cn, ds, dn) \
-		__forceinline GSVector8 as##bs##cs##ds() const { return GSVector8(_mm256_castpd_ps(_mm256_permute4x64_pd(_mm256_castps_pd(m), _MM_SHUFFLE(dn, cn, bn, an)))); } \
+		PCSX2_FORCE_INLINE GSVector8 as##bs##cs##ds() const { return GSVector8(_mm256_castpd_ps(_mm256_permute4x64_pd(_mm256_castps_pd(m), _MM_SHUFFLE(dn, cn, bn, an)))); } \
 
 	#define VECTOR8_PERMUTE64_3(as, an, bs, bn, cs, cn) \
 		VECTOR8_PERMUTE64_4(as, an, bs, bn, cs, cn, a, 0) \
@@ -901,27 +929,27 @@ public:
 
 	// clang-format on
 
-	__forceinline GSVector8 permute32(const GSVector8i& mask) const
+	PCSX2_FORCE_INLINE GSVector8 permute32(const GSVector8i& mask) const
 	{
 		return GSVector8(_mm256_permutevar8x32_ps(m, mask));
 	}
 
-	__forceinline GSVector8 broadcast32() const
+	PCSX2_FORCE_INLINE GSVector8 broadcast32() const
 	{
 		return GSVector8(_mm256_broadcastss_ps(_mm256_castps256_ps128(m)));
 	}
 
-	__forceinline static GSVector8 broadcast32(const GSVector4& v)
+	PCSX2_FORCE_INLINE static GSVector8 broadcast32(const GSVector4& v)
 	{
 		return GSVector8(_mm256_broadcastss_ps(v.m));
 	}
 
-	__forceinline static GSVector8 broadcast32(const void* f)
+	PCSX2_FORCE_INLINE static GSVector8 broadcast32(const void* f)
 	{
 		return GSVector8(_mm256_broadcastss_ps(_mm_load_ss((const float*)f)));
 	}
 
-	__forceinline static GSVector8 broadcast64(const void* d)
+	PCSX2_FORCE_INLINE static GSVector8 broadcast64(const void* d)
 	{
 		return GSVector8(_mm256_broadcast_sd(static_cast<const double*>(d)));
 	}

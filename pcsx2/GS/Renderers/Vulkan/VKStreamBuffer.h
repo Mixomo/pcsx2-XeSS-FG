@@ -21,14 +21,14 @@ public:
 	VKStreamBuffer& operator=(VKStreamBuffer&& move);
 	VKStreamBuffer& operator=(const VKStreamBuffer&) = delete;
 
-	__fi bool IsValid() const { return (m_buffer != VK_NULL_HANDLE); }
-	__fi VkBuffer GetBuffer() const { return m_buffer; }
-	__fi const VkBuffer* GetBufferPtr() const { return &m_buffer; }
-	__fi u8* GetHostPointer() const { return m_host_pointer; }
-	__fi u8* GetCurrentHostPointer() const { return m_host_pointer + m_current_offset; }
-	__fi u32 GetCurrentSize() const { return m_size; }
-	__fi u32 GetCurrentSpace() const { return m_current_space; }
-	__fi u32 GetCurrentOffset() const { return m_current_offset; }
+	PCSX2_FORCE_INLINE bool IsValid() const { return (m_buffer != VK_NULL_HANDLE); }
+	PCSX2_FORCE_INLINE VkBuffer GetBuffer() const { return m_buffer; }
+	PCSX2_FORCE_INLINE const VkBuffer* GetBufferPtr() const { return &m_buffer; }
+	PCSX2_FORCE_INLINE u8* GetHostPointer() const { return m_host_pointer; }
+	PCSX2_FORCE_INLINE u8* GetCurrentHostPointer() const { return m_host_pointer + m_current_offset; }
+	PCSX2_FORCE_INLINE u32 GetCurrentSize() const { return m_size; }
+	PCSX2_FORCE_INLINE u32 GetCurrentSpace() const { return m_current_space; }
+	PCSX2_FORCE_INLINE u32 GetCurrentOffset() const { return m_current_offset; }
 
 	bool Create(VkBufferUsageFlags usage, u32 size);
 	void Destroy(bool defer);

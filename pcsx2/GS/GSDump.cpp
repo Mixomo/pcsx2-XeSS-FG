@@ -48,7 +48,7 @@ void GSDumpBase::AddHeader(const std::string& serial, u32 crc,
 
 	// Write hader.
 	GSDumpHeader header = {};
-	header.state_version = GSState::STATE_VERSION;
+	std::memcpy(&header.state_version, fd.data, sizeof(header.state_version));
 	header.state_size = fd.size;
 	header.crc = crc;
 	header.serial_offset = sizeof(header);
@@ -184,7 +184,7 @@ namespace
 	GsDumpBuffered::GsDumpBuffered(std::string fn)
 		: GSDumpBase(std::move(fn))
 	{
-		m_buffer.resize(_1mb);
+		m_buffer.resize(Size1MiB);
 	}
 
 	void GsDumpBuffered::AppendRawData(const void* data, size_t size)
@@ -340,8 +340,8 @@ namespace
 		// Compression level 6 provides a good balance between speed and ratio.
 		ZSTD_CCtx_setParameter(m_strm, ZSTD_c_compressionLevel, 6);
 
-		m_in_buff.reserve(_1mb);
-		m_out_buff.resize(_1mb);
+		m_in_buff.reserve(Size1MiB);
+		m_out_buff.resize(Size1MiB);
 
 		AddHeader(serial, crc, screenshot_width, screenshot_height, screenshot_pixels, fd, regs);
 	}
@@ -370,7 +370,7 @@ namespace
 
 	void GSDumpZst::MayFlush()
 	{
-		if (m_in_buff.size() >= _1mb)
+		if (m_in_buff.size() >= Size1MiB)
 			Compress(ZSTD_e_continue);
 	}
 

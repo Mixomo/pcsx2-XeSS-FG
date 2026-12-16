@@ -79,8 +79,8 @@ public:
 	GLProgram& operator=(const GLProgram&) = delete;
 	GLProgram& operator=(GLProgram&& prog);
 
-	__fi bool operator==(const GLProgram& rhs) const { return m_program_id == rhs.m_program_id; }
-	__fi bool operator!=(const GLProgram& rhs) const { return m_program_id != rhs.m_program_id; }
+	PCSX2_FORCE_INLINE bool operator==(const GLProgram& rhs) const { return m_program_id == rhs.m_program_id; }
+	PCSX2_FORCE_INLINE bool operator!=(const GLProgram& rhs) const { return m_program_id != rhs.m_program_id; }
 
 private:
 	GLuint m_program_id = 0;

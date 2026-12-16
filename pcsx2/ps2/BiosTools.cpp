@@ -13,8 +13,8 @@
 #include "BiosTools.h"
 #include "Config.h"
 
-static constexpr u32 MIN_BIOS_SIZE = 4 * _1mb;
-static constexpr u32 MAX_BIOS_SIZE = 8 * _1mb;
+static constexpr u32 MIN_BIOS_SIZE = 4 * Size1MiB;
+static constexpr u32 MAX_BIOS_SIZE = 8 * Size1MiB;
 static constexpr u32 DIRENTRY_SIZE = 16;
 
 // --------------------------------------------------------------------------------------
@@ -53,7 +53,9 @@ std::vector<u8> BiosRom;
 void ReadOSDConfigParames()
 {
 	if (ParamsRead)
+	{
 		return;
+	}
 
 	ParamsRead = true;
 
@@ -64,9 +66,9 @@ void ReadOSDConfigParames()
 	configParams1.ps1drvConfig = params[0]; // PS1 Mode Settings.
 	configParams1.version = (params[2] & 0xE0) >> 5; // OSD Ver (Not sure but best guess).
 	configParams1.language = params[2] & 0x1F; // Language.
-	configParams1.timezoneOffset = params[4] | ((u32)(params[3] & 0x7) << 8);  // Timezone offset in minutes.
+	configParams1.timezoneOffset = params[4] | ((u32)(params[3] & 0x7) << 8); // Timezone offset in minutes.
 	configParams1.timeZoneID = params[6]; // ID for time zone selection
-	
+
 	// Region settings for time/date and extended language
 	configParams2.UC[1] = ((u32)params[3] & 0x78) << 1; // Daylight Savings, 24hr clock, Date format
 	configParams2.daylightSavings = configParams2.UC[1] & 0x10 ? 1 : 0;
@@ -83,10 +85,14 @@ static bool LoadBiosVersion(std::FILE* fp, u32& version, std::string& descriptio
 	for (u32 i = 0; i < 512 * 1024; i++)
 	{
 		if (std::fread(&rd, sizeof(rd), 1, fp) != 1)
+		{
 			return false;
+		}
 
 		if (std::strncmp(rd.fileName, "RESET", sizeof(rd.fileName)) == 0)
+		{
 			break; /* found romdir */
+		}
 	}
 
 	s64 fileOffset = 0;
@@ -123,12 +129,18 @@ static bool LoadBiosVersion(std::FILE* fp, u32& version, std::string& descriptio
 		}
 
 		if ((rd.fileSize % 0x10) == 0)
+		{
 			fileOffset += rd.fileSize;
+		}
 		else
+		{
 			fileOffset += (rd.fileSize + 0x10) & 0xfffffff0;
+		}
 
 		if (std::fread(&rd, sizeof(rd), 1, fp) != 1)
+		{
 			break;
+		}
 	}
 
 	fileOffset -= ((rd.fileSize + 0x10) & 0xfffffff0) - rd.fileSize;
@@ -137,7 +149,7 @@ static bool LoadBiosVersion(std::FILE* fp, u32& version, std::string& descriptio
 	{
 		switch (romver[4])
 		{
-			// clang-format off
+				// clang-format off
 			case 'J': zone = "Japan";  region = 0;  break;
 			case 'A': zone = "USA";    region = 1;  break;
 			case 'E': zone = "Europe"; region = 2;  break;
@@ -184,7 +196,9 @@ static bool LoadBiosVersion(std::FILE* fp, u32& version, std::string& descriptio
 		Console.WriteLn("BIOS Found: %s", description.c_str());
 	}
 	else
+	{
 		return false;
+	}
 
 	if (fileSize < (int)fileOffset)
 	{
@@ -201,7 +215,9 @@ static void ChecksumIt(u32& result, u32 offset, u32 size)
 	const u8* srcdata = &BiosRom[offset];
 	pxAssume((size & 3) == 0);
 	for (size_t i = 0; i < size / 4; ++i)
+	{
 		result ^= reinterpret_cast<const u32*>(srcdata)[i];
+	}
 }
 
 // Attempts to load a BIOS rom sub-component, by trying multiple combinations of base
@@ -220,7 +236,7 @@ static void LoadExtraRom(const char* ext, u32 offset, u32 size)
 	if ((filesize = FileSystem::GetPathFileSize(Bios1.c_str())) <= 0)
 	{
 		// Try the name properly extensioned next (name.rom1)
-		Bios1 = Path::ReplaceExtension(BiosPath, ext);
+		Bios1 = Path::ReplaceExtension(Path::ExtensionReplacement{.path = BiosPath, .new_extension = ext});
 		if ((filesize = FileSystem::GetPathFileSize(Bios1.c_str())) <= 0)
 		{
 			Console.WriteLn(Color_Gray, "BIOS %s module not found, skipping...", ext);
@@ -248,7 +264,9 @@ static void LoadIrx(const std::string& filename, u8* dest, size_t maxSize)
 		const s64 filesize = FileSystem::FSize64(fp.get());
 		const s64 readSize = std::min(filesize, static_cast<s64>(maxSize));
 		if (std::fread(dest, readSize, 1, fp.get()) == 1)
+		{
 			return;
+		}
 	}
 
 	Console.Warning("IRX Warning: %s could not be read", filename.c_str());
@@ -261,14 +279,18 @@ static std::string FindBiosImage()
 
 	FileSystem::FindResultsArray results;
 	if (!FileSystem::FindFiles(EmuFolders::Bios.c_str(), "*", FILESYSTEM_FIND_FILES, &results))
+	{
 		return std::string();
+	}
 
 	u32 version, region;
 	std::string description, zone;
 	for (const FILESYSTEM_FIND_DATA& fd : results)
 	{
 		if (fd.Size < MIN_BIOS_SIZE || fd.Size > MAX_BIOS_SIZE)
+		{
 			continue;
+		}
 
 		if (IsBIOS(fd.FileName.c_str(), version, description, region, zone))
 		{
@@ -286,7 +308,9 @@ bool IsBIOS(const char* filename, u32& version, std::string& description, u32& r
 	std::string serial;
 	const auto fp = FileSystem::OpenManagedCFile(filename, "rb");
 	if (!fp)
+	{
 		return false;
+	}
 
 	// FPS2BIOS is smaller and of variable size
 	//if (inway.Length() < 512*1024) return false;
@@ -297,7 +321,9 @@ bool IsBIOSAvailable(const std::string& full_path)
 {
 	// We can't use EmuConfig here since it may not be loaded yet.
 	if (!full_path.empty() && FileSystem::FileExists(full_path.c_str()))
+	{
 		return true;
+	}
 
 	// No bios configured or the configured name is missing, check for one in the BIOS directory.
 	const std::string auto_path(FindBiosImage());
@@ -329,16 +355,22 @@ bool LoadBIOS()
 
 		path = FindBiosImage();
 		if (path.empty())
+		{
 			return false;
+		}
 	}
 
 	auto fp = FileSystem::OpenManagedCFile(path.c_str(), "rb");
 	if (!fp)
+	{
 		return false;
+	}
 
 	const s64 filesize = FileSystem::FSize64(fp.get());
 	if (filesize <= 0)
+	{
 		return false;
+	}
 
 	LoadBiosVersion(fp.get(), BiosVersion, BiosDescription, BiosRegion, BiosZone, BiosSerial);
 
@@ -353,9 +385,13 @@ bool LoadBIOS()
 	// If file is less than 2mb it doesn't have an OSD (Devel consoles)
 	// So skip HLEing OSDSys Param stuff
 	if (filesize < 2465792)
+	{
 		NoOSD = true;
+	}
 	else
+	{
 		NoOSD = false;
+	}
 
 	BiosChecksum = 0;
 	ChecksumIt(BiosChecksum, 0, Ps2MemSize::Rom);
@@ -377,12 +413,16 @@ void CopyBIOSToMemory()
 		{
 			std::memcpy(eeMem->ROM1, BiosRom.data() + Ps2MemSize::Rom, sizeof(eeMem->ROM1));
 			if (BiosRom.size() >= (Ps2MemSize::Rom + Ps2MemSize::Rom1 + Ps2MemSize::Rom2))
+			{
 				std::memcpy(eeMem->ROM2, BiosRom.data() + Ps2MemSize::Rom + Ps2MemSize::Rom1, sizeof(eeMem->ROM2));
+			}
 		}
 	}
 
 	if (EmuConfig.CurrentIRX.length() > 3)
+	{
 		LoadIrx(EmuConfig.CurrentIRX, &eeMem->ROM[0x3C0000], sizeof(eeMem->ROM) - 0x3C0000);
+	}
 
 	CurrentBiosInformation.eeThreadListAddr = 0;
 }

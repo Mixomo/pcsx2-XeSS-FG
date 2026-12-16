@@ -14,11 +14,18 @@ struct alignas(32) GSVertex
 	{
 		struct
 		{
-			GIFRegST ST;       // S:0, T:4
+			GIFRegST ST; // S:0, T:4
 			GIFRegRGBAQ RGBAQ; // RGBA:8, Q:12
-			GIFRegXYZ XYZ;     // XY:16, Z:20
-			union { u32 UV; struct { u16 U, V; }; }; // UV:24
-			u32 FOG;        // FOG:28
+			GIFRegXYZ XYZ; // XY:16, Z:20
+			union
+			{
+				u32 UV;
+				struct
+				{
+					u16 U, V;
+				};
+			}; // UV:24
+			u32 FOG; // FOG:28
 		};
 
 #if defined(ARCH_X86)
@@ -39,42 +46,49 @@ struct alignas(32) GSVertexPT1
 	GSVector4 p;
 	GSVector2 t;
 	char pad[4];
-	union { u32 c; struct { u8 r, g, b, a; }; };
+	union
+	{
+		u32 c;
+		struct
+		{
+			u8 r, g, b, a;
+		};
+	};
 };
 
 static_assert(sizeof(GSVertexPT1) == sizeof(GSVertex));
 
-__forceinline_odr GSVector4i GetVertexXY(const GSVertex& v)
+PCSX2_FORCE_INLINE_ODR GSVector4i GetVertexXY(const GSVertex& v)
 {
 	return GSVector4i(v.m[1]).upl16().xyxy();
 }
 
-__forceinline_odr GSVector4i GetVertexZ(const GSVertex& v)
+PCSX2_FORCE_INLINE_ODR GSVector4i GetVertexZ(const GSVertex& v)
 {
 	return GSVector4i(v.m[1]).yyyy();
 }
 
-__forceinline_odr GSVector4i GetVertexUV(const GSVertex& v)
+PCSX2_FORCE_INLINE_ODR GSVector4i GetVertexUV(const GSVertex& v)
 {
 	return GSVector4i(v.m[1]).uph16().xyxy();
 }
 
-__forceinline_odr GSVector4 GetVertexST(const GSVertex& v)
+PCSX2_FORCE_INLINE_ODR GSVector4 GetVertexST(const GSVertex& v)
 {
 	return GSVector4::cast(GSVector4i(v.m[0])).xyxy();
 }
 
-__forceinline_odr GSVector4i GetVertexRGBA(const GSVertex& v)
+PCSX2_FORCE_INLINE_ODR GSVector4i GetVertexRGBA(const GSVertex& v)
 {
 	return GSVector4i(v.m[0]).uph8().upl16();
 }
 
-__forceinline_odr GSVector4 GetVertexQ(const GSVertex& v)
+PCSX2_FORCE_INLINE_ODR GSVector4 GetVertexQ(const GSVertex& v)
 {
 	return GSVector4::cast(GSVector4i(v.m[0])).wwww();
 }
 
-__forceinline_odr GSVector4i GetVertexFOG(const GSVertex& v)
+PCSX2_FORCE_INLINE_ODR GSVector4i GetVertexFOG(const GSVertex& v)
 {
 	return GSVector4i(v.m[1]).wwww();
 }

@@ -749,19 +749,14 @@ uint32_t Achievements::ClientReadMemory(uint32_t address, uint8_t* buffer, uint3
 void Achievements::ClientServerCall(
 	const rc_api_request_t* request, rc_client_server_callback_t callback, void* callback_data, rc_client_t* client)
 {
-	HTTPDownloader::Request::Callback hd_callback = [callback, callback_data](s32 status_code, const std::string& content_type, HTTPDownloader::Request::Data data)
-	{
+	HTTPDownloader::Request::Callback hd_callback = [callback, callback_data](s32 status_code, const std::string& content_type, HTTPDownloader::Request::Data data) {
 		const bool is_error = (status_code <= 0);
 		const bool is_retryable =
 			is_error && (status_code != HTTPDownloader::HTTP_STATUS_CANCELLED);
 
 		rc_api_server_response_t rr;
 		rr.http_status_code =
-			is_error
-			? (is_retryable
-				? RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR
-				: RC_API_SERVER_RESPONSE_CLIENT_ERROR)
-			: status_code;
+			is_error ? (is_retryable ? RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR : RC_API_SERVER_RESPONSE_CLIENT_ERROR) : status_code;
 
 		rr.body_length = data.size();
 		rr.body = reinterpret_cast<const char*>(data.data());
@@ -1702,13 +1697,14 @@ void Achievements::SaveState(SaveStateBase& writer)
 		const u32 data_size = (size >= 0) ? static_cast<u32>(size) : 0;
 		if (data_size > 0)
 		{
-			writer.PrepBlock(static_cast<int>(data_size));
+			if (!writer.PrepBlock(data_size))
+				return;
 
 			const int result = RA_CaptureState(reinterpret_cast<char*>(writer.GetBlockPtr()), static_cast<int>(data_size));
 			if (result != static_cast<int>(data_size))
 				Console.Warning("Failed to serialize cheevos state from RAIntegration.");
 			else
-				writer.CommitBlock(static_cast<int>(data_size));
+				writer.CommitBlock(data_size);
 		}
 
 		return;
@@ -1721,13 +1717,14 @@ void Achievements::SaveState(SaveStateBase& writer)
 		const size_t data_size = rc_client_progress_size(s_client);
 		if (data_size > 0)
 		{
-			writer.PrepBlock(static_cast<int>(data_size));
+			if (!writer.PrepBlock(data_size))
+				return;
 
 			const int result = rc_client_serialize_progress_sized(s_client, writer.GetBlockPtr(), data_size);
 			if (result != RC_OK)
 				Console.Warning("Failed to serialize cheevos state (%d)", result);
 			else
-				writer.CommitBlock(static_cast<int>(data_size));
+				writer.CommitBlock(data_size);
 		}
 	}
 }
@@ -3137,7 +3134,7 @@ void Achievements::DrawLeaderboardsWindow()
 			{
 				const bool wants_to_go_back = ImGuiFullscreen::FloatingButton(
 												  ICON_FA_SQUARE_CARET_LEFT, 10.0f, 10.0f, -1.0f, -1.0f, 1.0f, 0.0f, true, g_large_font) ||
-												ImGuiFullscreen::WantsToCloseMenu();
+				                              ImGuiFullscreen::WantsToCloseMenu();
 				if (wants_to_go_back)
 				{
 					close_leaderboard_on_exit = true;

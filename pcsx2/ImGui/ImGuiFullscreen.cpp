@@ -721,7 +721,7 @@ void ImGuiFullscreen::EndLayout()
 		horizontal_pos = ImGui::GetIO().DisplaySize.x * s_notification_horizontal_position; // Center
 
 	ImVec2 position(horizontal_pos, notification_vertical_pos * ImGui::GetIO().DisplaySize.y +
-											 ((notification_vertical_pos >= 0.5f) ? -notification_margin : notification_margin));
+										((notification_vertical_pos >= 0.5f) ? -notification_margin : notification_margin));
 	DrawProgressDialogs(position, spacing);
 	DrawNotifications(position, spacing);
 	DrawToast();
@@ -2477,7 +2477,7 @@ void ImGuiFullscreen::PopulateFileSelectorItems()
 			{
 				if (s_file_selector_filters.empty() ||
 					std::none_of(s_file_selector_filters.begin(), s_file_selector_filters.end(),
-						[&fd](const std::string& filter) { return StringUtil::WildcardMatch(fd.FileName.c_str(), filter.c_str(), false); }))
+						[&fd](const std::string& filter) { return StringUtil::WildcardMatch(StringUtil::WildcardMatchInput{.subject = fd.FileName.c_str(), .mask = filter.c_str(), .case_sensitivity = StringUtil::CaseSensitivity::Insensitive}); }))
 				{
 					continue;
 				}
@@ -2852,16 +2852,21 @@ void ImGuiFullscreen::DrawInputDialog()
 		static const ImGuiInputTextCallback input_callback = [](ImGuiInputTextCallbackData* data) -> int {
 			InputFilterType* filter_type = static_cast<InputFilterType*>(data->UserData);
 
-			if (data->EventFlag == ImGuiInputTextFlags_CallbackCharFilter) {
+			if (data->EventFlag == ImGuiInputTextFlags_CallbackCharFilter)
+			{
 				char c = static_cast<char>(data->EventChar);
 
-				if (*filter_type == InputFilterType::Numeric) {
-					if (!std::isdigit(c)) {
+				if (*filter_type == InputFilterType::Numeric)
+				{
+					if (!std::isdigit(c))
+					{
 						return 1;
 					}
 				}
-				else if (*filter_type == InputFilterType::IPAddress) {
-					if (!std::isdigit(c) && c != '.') {
+				else if (*filter_type == InputFilterType::IPAddress)
+				{
+					if (!std::isdigit(c) && c != '.')
+					{
 						return 1;
 					}
 				}
@@ -3033,7 +3038,7 @@ void ImGuiFullscreen::DrawMessageDialog()
 
 	bool is_open = true;
 	const u32 flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
-					  (s_message_dialog_title.empty() ? ImGuiWindowFlags_NoTitleBar : 0);
+	                  (s_message_dialog_title.empty() ? ImGuiWindowFlags_NoTitleBar : 0);
 	std::optional<s32> result;
 
 	if (ImGui::BeginPopupModal(win_id, &is_open, flags))

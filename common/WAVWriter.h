@@ -13,10 +13,10 @@ namespace Common
 		WAVWriter();
 		~WAVWriter();
 
-		__fi u32 GetSampleRate() const { return m_sample_rate; }
-		__fi u32 GetNumChannels() const { return m_num_channels; }
-		__fi u32 GetNumFrames() const { return m_num_frames; }
-		__fi bool IsOpen() const { return (m_file != nullptr); }
+		PCSX2_FORCE_INLINE u32 GetSampleRate() const { return m_sample_rate; }
+		PCSX2_FORCE_INLINE u32 GetNumChannels() const { return m_num_channels; }
+		PCSX2_FORCE_INLINE u32 GetNumFrames() const { return m_num_frames; }
+		PCSX2_FORCE_INLINE bool IsOpen() const { return (m_file != nullptr); }
 
 		bool Open(const char* filename, u32 sample_rate, u32 num_channels);
 		void Close();

@@ -422,6 +422,6 @@ void VifUnpackSSE_Init()
 		}
 	}
 
-	Perf::any.Register(SysMemory::GetVIFUnpackRec(), armGetAsmPtr() - SysMemory::GetVIFUnpackRec(), "VIF Unpack");
+	Perf::any.Register(Perf::CodeRegion{.data = SysMemory::GetVIFUnpackRec(), .size = static_cast<size_t>(armGetAsmPtr() - SysMemory::GetVIFUnpackRec())}, "VIF Unpack");
 	HostSys::EndCodeWrite();
 }

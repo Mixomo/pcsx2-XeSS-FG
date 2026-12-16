@@ -14,16 +14,16 @@ enum vif0_stat_flags
 	VIF0_STAT_VPS_D 	= (2),
 	VIF0_STAT_VPS_T		= (3),
 	VIF0_STAT_VPS 		= (3),
-	VIF0_STAT_VEW		= (1<<2),
-	VIF0_STAT_MRK		= (1<<6),
-	VIF0_STAT_DBF		= (1<<7),
-	VIF0_STAT_VSS		= (1<<8),
-	VIF0_STAT_VFS		= (1<<9),
-	VIF0_STAT_VIS		= (1<<10),
-	VIF0_STAT_INT		= (1<<11),
-	VIF0_STAT_ER0		= (1<<12),
-	VIF0_STAT_ER1		= (1<<13),
-	VIF0_STAT_FQC		= (15<<24)
+	VIF0_STAT_VEW		= (1u<<2u),
+	VIF0_STAT_MRK		= (1u<<6u),
+	VIF0_STAT_DBF		= (1u<<7u),
+	VIF0_STAT_VSS		= (1u<<8u),
+	VIF0_STAT_VFS		= (1u<<9u),
+	VIF0_STAT_VIS		= (1u<<10u),
+	VIF0_STAT_INT		= (1u<<11u),
+	VIF0_STAT_ER0		= (1u<<12u),
+	VIF0_STAT_ER1		= (1u<<13u),
+	VIF0_STAT_FQC		= (15u<<24u)
 };
 
 enum vif1_stat_flags
@@ -32,40 +32,40 @@ enum vif1_stat_flags
 	VIF1_STAT_VPS_D 	= (2),
 	VIF1_STAT_VPS_T		= (3),
 	VIF1_STAT_VPS 		= (3),
-	VIF1_STAT_VEW		= (1<<2),
-	VIF1_STAT_VGW		= (1<<3),
-	VIF1_STAT_MRK		= (1<<6),
-	VIF1_STAT_DBF		= (1<<7),
-	VIF1_STAT_VSS		= (1<<8),
-	VIF1_STAT_VFS		= (1<<9),
-	VIF1_STAT_VIS		= (1<<10),
-	VIF1_STAT_INT		= (1<<11),
-	VIF1_STAT_ER0		= (1<<12),
-	VIF1_STAT_ER1		= (1<<13),
-	VIF1_STAT_FDR 		= (1<<23),
-	VIF1_STAT_FQC		= (31<<24)
+	VIF1_STAT_VEW		= (1u<<2u),
+	VIF1_STAT_VGW		= (1u<<3u),
+	VIF1_STAT_MRK		= (1u<<6u),
+	VIF1_STAT_DBF		= (1u<<7u),
+	VIF1_STAT_VSS		= (1u<<8u),
+	VIF1_STAT_VFS		= (1u<<9u),
+	VIF1_STAT_VIS		= (1u<<10u),
+	VIF1_STAT_INT		= (1u<<11u),
+	VIF1_STAT_ER0		= (1u<<12u),
+	VIF1_STAT_ER1		= (1u<<13u),
+	VIF1_STAT_FDR 		= (1u<<23u),
+	VIF1_STAT_FQC		= (31u<<24u)
 };
 
 // These are the stat flags that are the same for vif0 & vif1,
 // for occassions where we don't neccessarily know which we are using.
-enum vif_stat_flags
+enum vif_stat_flags : u16
 {
 	VIF_STAT_VPS_W		= (1),
 	VIF_STAT_VPS_D		= (2),
 	VIF_STAT_VPS_T		= (3),
 	VIF_STAT_VPS 		= (3),
-	VIF_STAT_VEW		= (1<<2),
-	VIF_STAT_MRK		= (1<<6),
-	VIF_STAT_DBF		= (1<<7),
-	VIF_STAT_VSS		= (1<<8),
-	VIF_STAT_VFS		= (1<<9),
-	VIF_STAT_VIS		= (1<<10),
-	VIF_STAT_INT		= (1<<11),
-	VIF_STAT_ER0		= (1<<12),
-	VIF_STAT_ER1		= (1<<13)
+	VIF_STAT_VEW		= (1u<<2u),
+	VIF_STAT_MRK		= (1u<<6u),
+	VIF_STAT_DBF		= (1u<<7u),
+	VIF_STAT_VSS		= (1u<<8u),
+	VIF_STAT_VFS		= (1u<<9u),
+	VIF_STAT_VIS		= (1u<<10u),
+	VIF_STAT_INT		= (1u<<11u),
+	VIF_STAT_ER0		= (1u<<12u),
+	VIF_STAT_ER1		= (1u<<13u)
 };
 
-enum vif_status
+enum vif_status : u8
 {
     VPS_IDLE		 = 0,
     VPS_WAITING		 = 1,
@@ -73,7 +73,7 @@ enum vif_status
     VPS_TRANSFERRING = 3 // And decompressing.
 };
 
-enum vif_stallreasons
+enum vif_stallreasons : u8
 {
     VIF_TIMING_BREAK  = 1,
     VIF_IRQ_STALL	 = 2
@@ -232,11 +232,12 @@ static VIFregisters& vif1Regs = (VIFregisters&)eeHw[0x3C00];
 #define  MTVU_VifX     (idx ? ((THREAD_VU1) ? vu1Thread.vif     : vif1)     : (vif0))
 #define  MTVU_VifXRegs (idx ? ((THREAD_VU1) ? vu1Thread.vifRegs : vif1Regs) : (vif0Regs))
 
-#define VifStallEnable(vif) (vif.chcr.STR);
+#define VifStallEnable(vif) ((vif).chcr.STR);
 
 extern void dmaVIF0();
 extern void dmaVIF1();
 extern void mfifoVIF1transfer();
 extern bool VIF0transfer(u32 *data, int size, bool TTE=0);
 extern bool VIF1transfer(u32 *data, int size, bool TTE=0);
+extern void VIF1writeFifo(u32* data);
 extern void vifMFIFOInterrupt();

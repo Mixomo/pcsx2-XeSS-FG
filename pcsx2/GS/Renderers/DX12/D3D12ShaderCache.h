@@ -33,22 +33,22 @@ public:
 	D3D12ShaderCache();
 	~D3D12ShaderCache();
 
-	__fi bool UsingDebugShaders() const { return m_debug; }
+	PCSX2_FORCE_INLINE bool UsingDebugShaders() const { return m_debug; }
 
 	bool Open(D3D::ShaderModel shader_model, bool debug);
 	void Close();
 
-	__fi ComPtr<ID3DBlob> GetVertexShader(
+	PCSX2_FORCE_INLINE ComPtr<ID3DBlob> GetVertexShader(
 		std::string_view shader_code, const D3D_SHADER_MACRO* macros = nullptr, const char* entry_point = "main")
 	{
 		return GetShaderBlob(EntryType::VertexShader, shader_code, macros, entry_point);
 	}
-	__fi ComPtr<ID3DBlob> GetPixelShader(
+	PCSX2_FORCE_INLINE ComPtr<ID3DBlob> GetPixelShader(
 		std::string_view shader_code, const D3D_SHADER_MACRO* macros = nullptr, const char* entry_point = "main")
 	{
 		return GetShaderBlob(EntryType::PixelShader, shader_code, macros, entry_point);
 	}
-	__fi ComPtr<ID3DBlob> GetComputeShader(
+	PCSX2_FORCE_INLINE ComPtr<ID3DBlob> GetComputeShader(
 		std::string_view shader_code, const D3D_SHADER_MACRO* macros = nullptr, const char* entry_point = "main")
 	{
 		return GetShaderBlob(EntryType::ComputeShader, shader_code, macros, entry_point);

@@ -4,10 +4,12 @@
 #pragma once
 
 #include "Pcsx2Defs.h"
+#include "Pcsx2Types.h"
 
 #include "fmt/format.h"
 
 #include <string>
+#include <string_view>
 
 class Error
 {
@@ -17,7 +19,7 @@ public:
 	Error(Error&& e);
 	~Error();
 
-	enum class Type
+	enum class Type : u8
 	{
 		None = 0,
 		Errno = 1,
@@ -27,9 +29,27 @@ public:
 		HResult = 5,
 	};
 
-	__fi Type GetType() const { return m_type; }
-	__fi bool IsValid() const { return (m_type != Type::None); }
-	__fi const std::string& GetDescription() const { return m_description; }
+	PCSX2_FORCE_INLINE Type GetType() const { return m_type; }
+	PCSX2_FORCE_INLINE bool IsValid() const
+	{
+		switch (m_type)
+		{
+			case Type::None:
+			{
+				return false;
+			}
+			case Type::Errno:
+			case Type::Socket:
+			case Type::User:
+			case Type::Win32:
+			case Type::HResult:
+			default:
+			{
+				return true;
+			}
+		}
+	}
+	PCSX2_FORCE_INLINE const std::string& GetDescription() const { return m_description; }
 
 	void Clear();
 
@@ -85,8 +105,11 @@ public:
 	template <typename... T>
 	static void SetStringFmt(Error* errptr, fmt::format_string<T...> fmt, T&&... args)
 	{
-		if (errptr)
-			Error::SetString(errptr, fmt::vformat(fmt.get(), fmt::make_format_args(args...)));
+		if (!errptr)
+		{
+			return;
+		}
+		Error::SetString(errptr, fmt::vformat(fmt.get(), fmt::make_format_args(args...)));
 	}
 
 	void AddPrefix(std::string_view prefix);

@@ -8,6 +8,7 @@
 #include "common/FileSystem.h"
 #include "common/Error.h"
 #include "common/StringUtil.h"
+#include "common/Timer.h"
 
 #include "fmt/format.h"
 #include "lz4.h"
@@ -178,6 +179,15 @@ bool CsoFileReader::InitializeBuffers(Error* error)
 
 void CsoFileReader::Close2()
 {
+	if (m_profiled_frames)
+	{
+		Console.WriteLnFmt("CSO compressed frames: {} decoded, {:.3f} ms in codec, {:.3f} ms in file seeks and reads.",
+			m_profiled_frames, Common::Timer::ConvertValueToMilliseconds(m_decode_ticks),
+			Common::Timer::ConvertValueToMilliseconds(m_payload_read_ticks));
+	}
+	m_profiled_frames = 0;
+	m_decode_ticks = 0;
+	m_payload_read_ticks = 0;
 	m_filename.clear();
 
 	if (m_src)
@@ -255,6 +265,7 @@ int CsoFileReader::ReadChunk(void* dst, s64 chunkID)
 	{
 		// This might be less bytes than frameRawSize in case of padding on the last frame.
 		// This is because the index positions must be aligned.
+		const bool profile_reads = m_profile_reads.load(std::memory_order_relaxed);
 		u32 readRawBytes;
 		u8* readBuffer;
 		if (m_file_cache)
@@ -267,6 +278,7 @@ int CsoFileReader::ReadChunk(void* dst, s64 chunkID)
 		}
 		else
 		{
+			const Common::Timer::Value start = profile_reads ? Common::Timer::GetCurrentValue() : 0;
 			if (FileSystem::FSeek64(m_src, frameRawPos, SEEK_SET) != 0)
 			{
 				Console.Error("Unable to seek to compressed CSO data.");
@@ -274,9 +286,14 @@ int CsoFileReader::ReadChunk(void* dst, s64 chunkID)
 			}
 			readBuffer = m_readBuffer.get();
 			readRawBytes = fread(m_readBuffer.get(), 1, frameRawSize, m_src);
+			if (profile_reads)
+			{
+				m_payload_read_ticks += Common::Timer::GetCurrentValue() - start;
+			}
 		}
 
-		bool success = false;
+		const Common::Timer::Value decode_start = profile_reads ? Common::Timer::GetCurrentValue() : 0;
+		int decoded_bytes = 0;
 
 		if (m_uselz4)
 		{
@@ -285,8 +302,7 @@ int CsoFileReader::ReadChunk(void* dst, s64 chunkID)
 			const char* src_buf = reinterpret_cast<const char*>(readBuffer);
 			char* dst_buf = static_cast<char*>(dst);
 			
-			const int res = LZ4_decompress_safe_partial(src_buf, dst_buf, src_size, dst_size, dst_size);
-			success = (res > 0);
+			decoded_bytes = LZ4_decompress_safe_partial(src_buf, dst_buf, src_size, dst_size, dst_size);
 		}
 		else
 		{
@@ -296,15 +312,22 @@ int CsoFileReader::ReadChunk(void* dst, s64 chunkID)
 			m_z_stream.avail_out = m_frameSize;
 
 			const int status = inflate(&m_z_stream, Z_FINISH);
-			success = (status == Z_STREAM_END && m_z_stream.total_out == m_frameSize);
+			if (status == Z_STREAM_END && m_z_stream.total_out == m_frameSize)
+				decoded_bytes = static_cast<int>(m_frameSize);
 		}
 
-		if (!success)
+		if (profile_reads)
+		{
+			m_decode_ticks += Common::Timer::GetCurrentValue() - decode_start;
+			m_profiled_frames += decoded_bytes > 0;
+		}
+
+		if (decoded_bytes <= 0)
 			Console.Error(fmt::format("Unable to decompress CSO frame using {}", (m_uselz4)? "lz4":"zlib"));
 		
 		if (!m_uselz4)
 			inflateReset(&m_z_stream);
 
-		return success ? m_frameSize : 0;
+		return std::max(decoded_bytes, 0);
 	}
 }

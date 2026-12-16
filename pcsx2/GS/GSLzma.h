@@ -288,12 +288,12 @@ public:
 	static std::unique_ptr<GSDumpFile> OpenGSDump(const char* filename, Error* error = nullptr);
 	static bool GetPreviewImageFromDump(const char* filename, u32* width, u32* height, std::vector<u32>* pixels);
 
-	__fi const std::string& GetSerial() const { return m_serial; }
-	__fi u32 GetCRC() const { return m_crc; }
+	PCSX2_FORCE_INLINE const std::string& GetSerial() const { return m_serial; }
+	PCSX2_FORCE_INLINE u32 GetCRC() const { return m_crc; }
 
-	__fi const ByteArray& GetRegsData() const { return m_regs_data; }
-	__fi const ByteArray& GetStateData() const { return m_state_data; }
-	__fi const GSDataArray& GetPackets() const { return m_dump_packets; }
+	PCSX2_FORCE_INLINE const ByteArray& GetRegsData() const { return m_regs_data; }
+	PCSX2_FORCE_INLINE const ByteArray& GetStateData() const { return m_state_data; }
+	PCSX2_FORCE_INLINE const GSDataArray& GetPackets() const { return m_dump_packets; }
 
 	bool ReadFile(Error* error);
 

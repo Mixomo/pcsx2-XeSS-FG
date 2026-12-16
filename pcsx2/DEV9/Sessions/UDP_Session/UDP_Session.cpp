@@ -6,6 +6,7 @@
 
 #ifdef __POSIX__
 #define SOCKET_ERROR -1
+#include <bit>
 #include <errno.h>
 #include <sys/ioctl.h>
 #include <sys/select.h>

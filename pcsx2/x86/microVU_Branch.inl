@@ -5,7 +5,7 @@
 
 extern void mVUincCycles(microVU& mVU, int x);
 extern void* mVUcompile(microVU& mVU, u32 startPC, uptr pState);
-__fi int getLastFlagInst(microRegInfo& pState, int* xFlag, int flagType, int isEbit)
+PCSX2_FORCE_INLINE int getLastFlagInst(microRegInfo& pState, int* xFlag, int flagType, int isEbit)
 {
 	if (isEbit)
 		return findFlagInst(xFlag, 0x7fffffff);
@@ -14,17 +14,25 @@ __fi int getLastFlagInst(microRegInfo& pState, int* xFlag, int flagType, int isE
 	return (((pState.flagInfo >> (2 * flagType + 2)) & 3) - 1) & 3;
 }
 
-void mVU0clearlpStateJIT() { if (!microVU0.prog.cleared) std::memset(&microVU0.prog.lpState, 0, sizeof(microVU1.prog.lpState)); }
-void mVU1clearlpStateJIT() { if (!microVU1.prog.cleared) std::memset(&microVU1.prog.lpState, 0, sizeof(microVU1.prog.lpState)); }
+void mVU0clearlpStateJIT()
+{
+	if (!microVU0.prog.cleared)
+		std::memset(&microVU0.prog.lpState, 0, sizeof(microVU1.prog.lpState));
+}
+void mVU1clearlpStateJIT()
+{
+	if (!microVU1.prog.cleared)
+		std::memset(&microVU1.prog.lpState, 0, sizeof(microVU1.prog.lpState));
+}
 
 void mVUDTendProgram(mV, microFlagCycles* mFC, int isEbit)
 {
 
 	int fStatus = getLastFlagInst(mVUpBlock->pState, mFC->xStatus, 0, isEbit);
-	int fMac    = getLastFlagInst(mVUpBlock->pState, mFC->xMac, 1, isEbit);
-	int fClip   = getLastFlagInst(mVUpBlock->pState, mFC->xClip, 2, isEbit);
-	int qInst   = 0;
-	int pInst   = 0;
+	int fMac = getLastFlagInst(mVUpBlock->pState, mFC->xMac, 1, isEbit);
+	int fClip = getLastFlagInst(mVUpBlock->pState, mFC->xClip, 2, isEbit);
+	int qInst = 0;
+	int pInst = 0;
 	microBlock stateBackup;
 	memcpy(&stateBackup, &mVUregs, sizeof(mVUregs)); //backup the state, it's about to get screwed with.
 
@@ -141,10 +149,10 @@ void mVUendProgram(mV, microFlagCycles* mFC, int isEbit)
 {
 
 	int fStatus = getLastFlagInst(mVUpBlock->pState, mFC->xStatus, 0, isEbit && isEbit != 3);
-	int fMac    = getLastFlagInst(mVUpBlock->pState, mFC->xMac, 1, isEbit && isEbit != 3);
-	int fClip   = getLastFlagInst(mVUpBlock->pState, mFC->xClip, 2, isEbit && isEbit != 3);
-	int qInst   = 0;
-	int pInst   = 0;
+	int fMac = getLastFlagInst(mVUpBlock->pState, mFC->xMac, 1, isEbit && isEbit != 3);
+	int fClip = getLastFlagInst(mVUpBlock->pState, mFC->xClip, 2, isEbit && isEbit != 3);
+	int qInst = 0;
+	int pInst = 0;
 	microBlock stateBackup;
 	memcpy(&stateBackup, &mVUregs, sizeof(mVUregs)); //backup the state, it's about to get screwed with.
 	if (!isEbit || isEbit == 3)
@@ -266,7 +274,7 @@ void mVUendProgram(mV, microFlagCycles* mFC, int isEbit)
 void mVUsetupBranch(mV, microFlagCycles& mFC)
 {
 	mVU.regAlloc->flushAll(); // Flush Allocated Regs
-	mVUsetupFlags(mVU, mFC);  // Shuffle Flag Instances
+	mVUsetupFlags(mVU, mFC); // Shuffle Flag Instances
 
 	// Shuffle P/Q regs since every block starts at instance #0
 	if (mVU.p || mVU.q)
@@ -428,11 +436,11 @@ void condBranch(mV, microFlagCycles& mFC, int JMPcc)
 		mVUDTendProgram(mVU, &mFC, 2);
 		xCMP(ptr16[&mVU.branch], 0);
 		xForwardJump32 tJMP(xInvertCond((JccComparisonType)JMPcc));
-			incPC(4); // Set PC to First instruction of Non-Taken Side
-			xMOV(ptr32[&mVU.regs().VI[REG_TPC].UL], xPC);
-			if (mVU.index && THREAD_VU1)
-				xFastCall((void*)mVUTBit);
-			xJMP(mVU.exitFunct);
+		incPC(4); // Set PC to First instruction of Non-Taken Side
+		xMOV(ptr32[&mVU.regs().VI[REG_TPC].UL], xPC);
+		if (mVU.index && THREAD_VU1)
+			xFastCall((void*)mVUTBit);
+		xJMP(mVU.exitFunct);
 		tJMP.SetTarget();
 		incPC(-4); // Go Back to Branch Opcode to get branchAddr
 		iPC = branchAddr(mVU) / 4;
@@ -446,7 +454,7 @@ void condBranch(mV, microFlagCycles& mFC, int JMPcc)
 	if (mVUup.dBit && doDBitHandling)
 	{
 		u32 tempPC = iPC;
-		if (mVU.index  && THREAD_VU1)
+		if (mVU.index && THREAD_VU1)
 			xTEST(ptr32[&vu1Thread.vuFBRST], (isVU1 ? 0x400 : 0x4));
 		else
 			xTEST(ptr32[&VU0.VI[REG_FBRST].UL], (isVU1 ? 0x400 : 0x4));
@@ -459,9 +467,9 @@ void condBranch(mV, microFlagCycles& mFC, int JMPcc)
 		mVUDTendProgram(mVU, &mFC, 2);
 		xCMP(ptr16[&mVU.branch], 0);
 		xForwardJump32 dJMP(xInvertCond((JccComparisonType)JMPcc));
-			incPC(4); // Set PC to First instruction of Non-Taken Side
-			xMOV(ptr32[&mVU.regs().VI[REG_TPC].UL], xPC);
-			xJMP(mVU.exitFunct);
+		incPC(4); // Set PC to First instruction of Non-Taken Side
+		xMOV(ptr32[&mVU.regs().VI[REG_TPC].UL], xPC);
+		xJMP(mVU.exitFunct);
 		dJMP.SetTarget();
 		incPC(-4); // Go Back to Branch Opcode to get branchAddr
 		iPC = branchAddr(mVU) / 4;
@@ -505,11 +513,11 @@ void condBranch(mV, microFlagCycles& mFC, int JMPcc)
 
 		incPC(3);
 		xForwardJump32 eJMP(((JccComparisonType)JMPcc));
-			incPC(1); // Set PC to First instruction of Non-Taken Side
-			xMOV(ptr32[&mVU.regs().VI[REG_TPC].UL], xPC);
-			if (mVU.index && THREAD_VU1)
-				xFastCall((void*)mVUEBit);
-			xJMP(mVU.exitFunct);
+		incPC(1); // Set PC to First instruction of Non-Taken Side
+		xMOV(ptr32[&mVU.regs().VI[REG_TPC].UL], xPC);
+		if (mVU.index && THREAD_VU1)
+			xFastCall((void*)mVUEBit);
+		xJMP(mVU.exitFunct);
 		eJMP.SetTarget();
 		incPC(-4); // Go Back to Branch Opcode to get branchAddr
 

@@ -23,7 +23,9 @@
 
 #include "cpuinfo.h"
 
+#include <cstdarg>
 #include <functional>
+#include <utility>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -35,12 +37,15 @@
 #include <QtCore/QProcess>
 #include <QtCore/QString>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTemporaryFile>
 #include <QtWidgets/QDialog>
+#include <QtWidgets/QGridLayout>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QProgressDialog>
+#include <QtWidgets/QSpacerItem>
 
 #ifdef _WIN32
-#include "common/RedtapeWindows.h"
+#include "common/RedtapeWindows.h" // IWYU pragma: keep
 #include <shellapi.h>
 #endif
 
@@ -67,7 +72,7 @@ static constexpr u32 HTTP_POLL_INTERVAL = 10;
 #define CHANGES_URL "https://api.github.com/repos/PCSX2/pcsx2/compare/%1...%2"
 
 // Available release channels.
-static const char* UPDATE_TAGS[] = {"stable", "nightly"};
+static const char* const UPDATE_TAGS[] = {"stable", "nightly"};
 
 // TODO: Make manual releases create this file, and make it contain `#define DEFAULT_UPDATER_CHANNEL "stable"`.
 #if __has_include("DefaultUpdaterChannel.h")
@@ -82,7 +87,8 @@ AutoUpdaterDialog::AutoUpdaterDialog(QWidget* parent /* = nullptr */)
 {
 	m_ui.setupUi(this);
 
-	setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
+	const Qt::WindowFlags context_help_hint(Qt::WindowContextHelpButtonHint);
+	setWindowFlags(windowFlags() & ~context_help_hint);
 
 	connect(m_ui.downloadAndInstall, &QPushButton::clicked, this, &AutoUpdaterDialog::downloadUpdateClicked);
 	connect(m_ui.skipThisUpdate, &QPushButton::clicked, this, &AutoUpdaterDialog::skipThisUpdateClicked);
@@ -147,7 +153,7 @@ QString AutoUpdaterDialog::getCurrentVersionDate()
 
 QString AutoUpdaterDialog::getCurrentVersionLocalDate()
 {
-	QDateTime t = QDateTime::fromString(getCurrentVersionDate() + " +0000", QStringLiteral("ddd MMM d HH:mm:ss yyyy tt"));
+	const QDateTime t = QDateTime::fromString(getCurrentVersionDate() + " +0000", QStringLiteral("ddd MMM d HH:mm:ss yyyy tt"));
 	return QLocale::system().toString(t.toLocalTime(), QLocale::LongFormat);
 }
 
@@ -163,7 +169,7 @@ void AutoUpdaterDialog::reportError(const char* msg, ...)
 {
 	std::va_list ap;
 	va_start(ap, msg);
-	std::string full_msg = StringUtil::StdStringFromFormatV(msg, ap);
+	const std::string full_msg = StringUtil::StdStringFromFormatV(msg, ap);
 	va_end(ap);
 
 	// don't display errors when we're doing an automatic background check, it's just annoying
@@ -209,24 +215,23 @@ void AutoUpdaterDialog::queueUpdateCheck(bool display_message)
 {
 	m_display_messages = display_message;
 
-	if (isSupported())
-	{
-		if (!ensureHttpReady())
-		{
-			emit updateCheckCompleted();
-			return;
-		}
-
-		m_http->CreateRequest(QStringLiteral(LATEST_RELEASE_URL).arg(getCurrentUpdateTag()).toStdString(),
-			std::bind(&AutoUpdaterDialog::getLatestReleaseComplete, this, std::placeholders::_1, std::placeholders::_3));
-	}
-	else
+	if (!isSupported())
 	{
 		emit updateCheckCompleted();
+		return;
 	}
+
+	if (!ensureHttpReady())
+	{
+		emit updateCheckCompleted();
+		return;
+	}
+
+	m_http->CreateRequest(QStringLiteral(LATEST_RELEASE_URL).arg(getCurrentUpdateTag()).toStdString(),
+		std::bind(&AutoUpdaterDialog::getLatestReleaseComplete, this, std::placeholders::_1, std::placeholders::_3));
 }
 
-void AutoUpdaterDialog::getLatestReleaseComplete(s32 status_code, std::vector<u8> data)
+void AutoUpdaterDialog::getLatestReleaseComplete(s32 status_code, const std::vector<u8>& data)
 {
 #ifdef _M_X86
 	// should already be initialized, but just in case this somehow runs before the CPU thread starts setting up...
@@ -236,141 +241,147 @@ void AutoUpdaterDialog::getLatestReleaseComplete(s32 status_code, std::vector<u8
 	if (!isSupported())
 		return;
 
-	bool found_update_info = false;
-
-	if (status_code == HTTPDownloader::HTTP_STATUS_OK)
-	{
-		QJsonParseError parse_error;
-		QJsonDocument doc(QJsonDocument::fromJson(QByteArray(reinterpret_cast<const char*>(data.data()), data.size()), &parse_error));
-		if (doc.isObject())
-		{
-			const QJsonObject doc_object(doc.object());
-			const QJsonArray data_array(doc_object["data"].toArray());
-			if (!data_array.isEmpty())
-			{
-				// just take the first one, that's all we requested anyway
-				const QJsonObject data_object(data_array.first().toObject());
-				const QJsonObject assets_object(data_object["assets"].toObject());
-				const QJsonArray platform_array(assets_object[UPDATE_PLATFORM_STR].toArray());
-				if (!platform_array.isEmpty())
-				{
-					QJsonObject best_asset;
-					int best_asset_score = 0;
-
-					// search for usable files
-					for (const QJsonValue& asset_value : platform_array)
-					{
-						const QJsonObject asset_object(asset_value.toObject());
-						const QJsonArray additional_tags_array(asset_object["additionalTags"].toArray());
-						bool is_symbols = false;
-						bool is_installer = false;
-						bool is_avx2 = false;
-						bool is_sse4 = false;
-						bool is_perfect_match = false;
-						for (const QJsonValue& additional_tag : additional_tags_array)
-						{
-							const QString additional_tag_str(additional_tag.toString());
-							if (additional_tag_str == QStringLiteral("symbols"))
-							{
-								// we're not interested in symbols downloads
-								is_symbols = true;
-								break;
-							}
-							if (additional_tag_str == QStringLiteral("installer"))
-							{
-								// we're not interested in installer download
-								is_installer = true;
-								break;
-							}
-							else if (additional_tag_str == QStringLiteral("SSE4"))
-							{
-								is_sse4 = true;
-							}
-							else if (additional_tag_str == QStringLiteral("AVX2"))
-							{
-								is_avx2 = true;
-							}
-#ifdef UPDATE_ADDITIONAL_TAGS
-							if (additional_tag_str == QStringLiteral(UPDATE_ADDITIONAL_TAGS))
-							{
-								// Found the same variant as what's currently running!  But keep checking in case it's symbols.
-								is_perfect_match = true;
-							}
-#endif
-						}
-
-						if (is_symbols)
-						{
-							// skip this asset
-							continue;
-						}
-
-						if (is_installer)
-						{
-							// skip this asset
-							continue;
-						}
-#ifdef _M_X86
-						if (is_avx2 && cpuinfo_has_x86_avx2())
-						{
-							// skip this asset
-							continue;
-						}
-#endif
-
-						int score;
-						if (is_perfect_match)
-							score = 4; // #1 choice is the one matching this binary
-						else if (is_avx2)
-							score = 3; // Prefer AVX2 over SSE4 (support test was done above)
-						else if (is_sse4)
-							score = 2; // Prefer SSE4 over one with no tags at all
-						else
-							score = 1; // Multi-ISA builds will have no tags, they'll only get picked because they're the only available build
-
-						if (score > best_asset_score)
-						{
-							best_asset = std::move(asset_object);
-							best_asset_score = score;
-						}
-					}
-
-					if (best_asset_score == 0)
-					{
-						reportError("no matching assets found");
-					}
-					else
-					{
-						m_latest_version = data_object["version"].toString();
-						m_latest_version_timestamp = QDateTime::fromString(data_object["publishedAt"].toString(), QStringLiteral("yyyy-MM-ddThh:mm:ss.zzzt"));
-						m_download_url = best_asset["url"].toString();
-						m_download_size = best_asset["size"].toInt();
-						found_update_info = true;
-					}
-				}
-				else
-				{
-					reportError("platform not found in assets array");
-				}
-			}
-			else
-			{
-				reportError("data is not an array");
-			}
-		}
-		else
-		{
-			reportError("JSON is not an object");
-		}
-	}
-	else
+	if (status_code != HTTPDownloader::HTTP_STATUS_OK)
 	{
 		reportError("Failed to download latest release info: %d", status_code);
+		emit updateCheckCompleted();
+		return;
 	}
 
-	if (found_update_info)
-		checkIfUpdateNeeded();
+	if (!std::in_range<qsizetype>(data.size()))
+	{
+		reportError("Release metadata is too large");
+		emit updateCheckCompleted();
+		return;
+	}
 
+	QJsonParseError parse_error;
+	const QJsonDocument doc(QJsonDocument::fromJson(
+		QByteArray(reinterpret_cast<const char*>(data.data()), static_cast<qsizetype>(data.size())), &parse_error));
+	if (!doc.isObject())
+	{
+		reportError("JSON is not an object");
+		emit updateCheckCompleted();
+		return;
+	}
+
+	const QJsonObject doc_object(doc.object());
+	const QJsonArray data_array(doc_object["data"].toArray());
+	if (data_array.isEmpty())
+	{
+		reportError("data is not an array");
+		emit updateCheckCompleted();
+		return;
+	}
+
+	// just take the first one, that's all we requested anyway
+	const QJsonObject data_object(data_array.first().toObject());
+	const QJsonObject assets_object(data_object["assets"].toObject());
+	const QJsonArray platform_array(assets_object[UPDATE_PLATFORM_STR].toArray());
+	if (platform_array.isEmpty())
+	{
+		reportError("platform not found in assets array");
+		emit updateCheckCompleted();
+		return;
+	}
+
+	QJsonObject best_asset;
+	int best_asset_score = 0;
+
+	// search for usable files
+	for (const QJsonValueConstRef& asset_value : platform_array)
+	{
+		const QJsonObject asset_object(asset_value.toObject());
+		const QJsonArray additional_tags_array(asset_object["additionalTags"].toArray());
+		bool is_symbols = false;
+		bool is_installer = false;
+		bool is_avx2 = false;
+		bool is_sse4 = false;
+#ifdef UPDATE_ADDITIONAL_TAGS
+		bool is_perfect_match = false;
+#else
+		constexpr bool is_perfect_match = false;
+#endif
+		for (const QJsonValueConstRef& additional_tag : additional_tags_array)
+		{
+			const QString additional_tag_str(additional_tag.toString());
+			if (additional_tag_str == QStringLiteral("symbols"))
+			{
+				// we're not interested in symbols downloads
+				is_symbols = true;
+				break;
+			}
+			if (additional_tag_str == QStringLiteral("installer"))
+			{
+				// we're not interested in installer download
+				is_installer = true;
+				break;
+			}
+			else if (additional_tag_str == QStringLiteral("SSE4"))
+			{
+				is_sse4 = true;
+			}
+			else if (additional_tag_str == QStringLiteral("AVX2"))
+			{
+				is_avx2 = true;
+			}
+#ifdef UPDATE_ADDITIONAL_TAGS
+			if (additional_tag_str == QStringLiteral(UPDATE_ADDITIONAL_TAGS))
+			{
+				// Found the same variant as what's currently running!  But keep checking in case it's symbols.
+				is_perfect_match = true;
+			}
+#endif
+		}
+
+		if (is_symbols)
+		{
+			// skip this asset
+			continue;
+		}
+
+		if (is_installer)
+		{
+			// skip this asset
+			continue;
+		}
+#ifdef _M_X86
+		if (is_avx2 && !cpuinfo_has_x86_avx2())
+		{
+			// skip this asset
+			continue;
+		}
+#endif
+
+		int score;
+		if (is_perfect_match)
+			score = 4; // #1 choice is the one matching this binary
+		else if (is_avx2)
+			score = 3; // Prefer AVX2 over SSE4 (support test was done above)
+		else if (is_sse4)
+			score = 2; // Prefer SSE4 over one with no tags at all
+		else
+			score = 1; // Multi-ISA builds will have no tags, they'll only get picked because they're the only available build
+
+		if (score > best_asset_score)
+		{
+			best_asset = asset_object;
+			best_asset_score = score;
+		}
+	}
+
+	if (best_asset_score == 0)
+	{
+		reportError("no matching assets found");
+		emit updateCheckCompleted();
+		return;
+	}
+
+	m_latest_version = data_object["version"].toString();
+	m_latest_version_timestamp = QDateTime::fromString(data_object["publishedAt"].toString(), QStringLiteral("yyyy-MM-ddThh:mm:ss.zzzt"));
+	m_download_url = best_asset["url"].toString();
+	m_download_size = best_asset["size"].toInt();
+	checkIfUpdateNeeded();
 	emit updateCheckCompleted();
 }
 
@@ -383,7 +394,7 @@ void AutoUpdaterDialog::queueGetChanges()
 		std::bind(&AutoUpdaterDialog::getChangesComplete, this, std::placeholders::_1, std::placeholders::_3));
 }
 
-void AutoUpdaterDialog::getChangesComplete(s32 status_code, std::vector<u8> data)
+void AutoUpdaterDialog::getChangesComplete(s32 status_code, const std::vector<u8>& data)
 {
 	if (!isSupported())
 	{
@@ -391,73 +402,80 @@ void AutoUpdaterDialog::getChangesComplete(s32 status_code, std::vector<u8> data
 		return;
 	}
 
-	if (status_code == HTTPDownloader::HTTP_STATUS_OK)
-	{
-		QJsonParseError parse_error;
-		QJsonDocument doc(QJsonDocument::fromJson(QByteArray(reinterpret_cast<const char*>(data.data()), data.size()), &parse_error));
-		if (doc.isObject())
-		{
-			const QJsonObject doc_object(doc.object());
-
-			QString changes_html = tr("<h2>Changes:</h2>");
-			changes_html += QStringLiteral("<ul>");
-
-			const QJsonArray commits(doc_object["commits"].toArray());
-			bool update_will_break_save_states = false;
-			bool update_increases_settings_version = false;
-
-			for (const QJsonValue& commit : commits)
-			{
-				const QJsonObject commit_obj(commit["commit"].toObject());
-
-				QString message = commit_obj["message"].toString();
-				QString author = commit_obj["author"].toObject()["name"].toString();
-
-				if (message.contains(QStringLiteral("[SAVEVERSION+]")))
-					update_will_break_save_states = true;
-
-				if (message.contains(QStringLiteral("[SETTINGSVERSION+]")))
-					update_increases_settings_version = true;
-
-				const int first_line_terminator = message.indexOf('\n');
-				if (first_line_terminator >= 0)
-					message.remove(first_line_terminator, message.size() - first_line_terminator);
-				if (!message.isEmpty())
-				{
-					changes_html +=
-						QStringLiteral("<li>%1 <i>(%2)</i></li>").arg(message.toHtmlEscaped()).arg(author.toHtmlEscaped());
-				}
-			}
-
-			changes_html += "</ul>";
-
-			if (update_will_break_save_states)
-			{
-				changes_html.prepend(tr("<h2>Save State Warning</h2><p>Installing this update will make your save states "
-										"<b>incompatible</b>. Please ensure you have saved your games to a Memory Card "
-										"before installing this update or you will lose progress.</p>"));
-
-				m_update_will_break_save_states = true;
-			}
-
-			if (update_increases_settings_version)
-			{
-				changes_html.prepend(
-					tr("<h2>Settings Warning</h2><p>Installing this update will reset your program configuration. Please note "
-					   "that you will have to reconfigure your settings after this update.</p>"));
-			}
-			m_ui.updateNotes->setText(changes_html);
-		}
-		else
-		{
-			reportError("Change list JSON is not an object");
-		}
-	}
-	else
+	if (status_code != HTTPDownloader::HTTP_STATUS_OK)
 	{
 		reportError("Failed to download change list: %d", status_code);
+		m_ui.downloadAndInstall->setEnabled(true);
+		return;
 	}
 
+	if (!std::in_range<qsizetype>(data.size()))
+	{
+		reportError("Update change list is too large");
+		m_ui.downloadAndInstall->setEnabled(true);
+		return;
+	}
+
+	QJsonParseError parse_error;
+	const QJsonDocument doc(QJsonDocument::fromJson(
+		QByteArray(reinterpret_cast<const char*>(data.data()), static_cast<qsizetype>(data.size())), &parse_error));
+	if (!doc.isObject())
+	{
+		reportError("Change list JSON is not an object");
+		m_ui.downloadAndInstall->setEnabled(true);
+		return;
+	}
+
+	const QJsonObject doc_object(doc.object());
+
+	QString changes_html = tr("<h2>Changes:</h2>");
+	changes_html += QStringLiteral("<ul>");
+
+	const QJsonArray commits(doc_object["commits"].toArray());
+	bool update_will_break_save_states = false;
+	bool update_increases_settings_version = false;
+
+	for (const QJsonValueConstRef& commit : commits)
+	{
+		const QJsonObject commit_obj(commit[QStringLiteral("commit")].toObject());
+
+		QString message = commit_obj["message"].toString();
+		const QString author = commit_obj["author"].toObject()["name"].toString();
+
+		if (message.contains(QStringLiteral("[SAVEVERSION+]")))
+			update_will_break_save_states = true;
+
+		if (message.contains(QStringLiteral("[SETTINGSVERSION+]")))
+			update_increases_settings_version = true;
+
+		const qsizetype first_line_terminator = message.indexOf('\n');
+		if (first_line_terminator >= 0)
+			message.remove(first_line_terminator, message.size() - first_line_terminator);
+		if (!message.isEmpty())
+		{
+			changes_html +=
+				QStringLiteral("<li>%1 <i>(%2)</i></li>").arg(message.toHtmlEscaped()).arg(author.toHtmlEscaped());
+		}
+	}
+
+	changes_html += "</ul>";
+
+	if (update_will_break_save_states)
+	{
+		changes_html.prepend(tr("<h2>Save State Warning</h2><p>Installing this update will make your save states "
+								"<b>incompatible</b>. Please ensure you have saved your games to a Memory Card "
+								"before installing this update or you will lose progress.</p>"));
+
+		m_update_will_break_save_states = true;
+	}
+
+	if (update_increases_settings_version)
+	{
+		changes_html.prepend(
+			tr("<h2>Settings Warning</h2><p>Installing this update will reset your program configuration. Please note "
+			   "that you will have to reconfigure your settings after this update.</p>"));
+	}
+	m_ui.updateNotes->setText(changes_html);
 	m_ui.downloadAndInstall->setEnabled(true);
 }
 
@@ -475,8 +493,14 @@ void AutoUpdaterDialog::downloadUpdateClicked()
 		msgbox.addButton(QMessageBox::No);
 		msgbox.setDefaultButton(QMessageBox::No);
 		// This makes the box wider, for some reason sizing boxes in Qt is hard - Source: The internet.
-		QSpacerItem* horizontalSpacer = new QSpacerItem(500, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
-		QGridLayout* layout = (QGridLayout*)msgbox.layout();
+		QGridLayout* const layout = qobject_cast<QGridLayout*>(msgbox.layout());
+		if (!layout)
+		{
+			reportError("Unexpected save-state warning layout");
+			return;
+		}
+
+		QSpacerItem* const horizontalSpacer = new QSpacerItem(500, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
 		layout->addItem(horizontalSpacer, layout->rowCount(), 0, 1, layout->columnCount());
 		if (msgbox.exec() != QMessageBox::Yes)
 			return;
@@ -493,7 +517,7 @@ void AutoUpdaterDialog::downloadUpdateClicked()
 
 	m_http->CreateRequest(
 		m_download_url.toStdString(),
-		[this, &download_result, &progress](s32 status_code, const std::string&, std::vector<u8> data) {
+		[this, &download_result, &progress](s32 status_code, const std::string&, const std::vector<u8>& data) {
 			if (status_code == HTTPDownloader::HTTP_STATUS_CANCELLED)
 				return;
 
@@ -594,17 +618,18 @@ void AutoUpdaterDialog::remindMeLaterClicked()
 
 #if defined(_WIN32)
 
+struct AutoUpdaterDialog::UpdatePaths
+{
+	const std::string& application_dir;
+	const std::string& zip_path;
+	const std::string& updater_path;
+};
+
 bool AutoUpdaterDialog::doesUpdaterNeedElevation(const std::string& application_dir) const
 {
-	// Try to create a dummy text file in the PCSX2 updater directory. If it fails, we probably won't have write permission.
-	const std::string dummy_path = Path::Combine(application_dir, "update.txt");
-	auto fp = FileSystem::OpenManagedCFile(dummy_path.c_str(), "wb");
-	if (!fp)
-		return true;
-
-	fp.reset();
-	FileSystem::DeleteFilePath(dummy_path.c_str());
-	return false;
+	const QString probe_template = QString::fromStdString(Path::Combine(application_dir, "PCSX2-UpdateProbe-XXXXXX"));
+	QTemporaryFile probe(probe_template);
+	return !probe.open();
 }
 
 bool AutoUpdaterDialog::processUpdate(const std::vector<u8>& data, QProgressDialog&)
@@ -632,10 +657,15 @@ bool AutoUpdaterDialog::processUpdate(const std::vector<u8>& data, QProgressDial
 		return false;
 	}
 
-	return doUpdate(application_dir, update_zip_path, updater_path);
+	const UpdatePaths paths{
+		.application_dir = application_dir,
+		.zip_path = update_zip_path,
+		.updater_path = updater_path,
+	};
+	return doUpdate(paths);
 }
 
-bool AutoUpdaterDialog::doUpdate(const std::string& application_dir, const std::string& zip_path, const std::string& updater_path)
+bool AutoUpdaterDialog::doUpdate(const UpdatePaths& paths)
 {
 	const std::string program_path = QDir::toNativeSeparators(QCoreApplication::applicationFilePath()).toStdString();
 	if (program_path.empty())
@@ -644,12 +674,12 @@ bool AutoUpdaterDialog::doUpdate(const std::string& application_dir, const std::
 		return false;
 	}
 
-	const std::wstring wupdater_path = StringUtil::UTF8StringToWideString(updater_path);
-	const std::wstring wapplication_dir = StringUtil::UTF8StringToWideString(application_dir);
+	const std::wstring wupdater_path = StringUtil::UTF8StringToWideString(paths.updater_path);
+	const std::wstring wapplication_dir = StringUtil::UTF8StringToWideString(paths.application_dir);
 	const std::wstring arguments = StringUtil::UTF8StringToWideString(fmt::format("{} \"{}\" \"{}\" \"{}\"",
-		QCoreApplication::applicationPid(), application_dir, zip_path, program_path));
+		QCoreApplication::applicationPid(), paths.application_dir, paths.zip_path, program_path));
 
-	const bool needs_elevation = doesUpdaterNeedElevation(application_dir);
+	const bool needs_elevation = doesUpdaterNeedElevation(paths.application_dir);
 
 	SHELLEXECUTEINFOW sei = {};
 	sei.cbSize = sizeof(sei);
@@ -724,7 +754,7 @@ bool AutoUpdaterDialog::processUpdate(const std::vector<u8>& data, QProgressDial
 	// Write "new" appimage.
 	{
 		// We want to copy the permissions from the old appimage to the new one.
-		QFile old_file(qappimage_path);
+		const QFile old_file(qappimage_path);
 		const QFileDevice::Permissions old_permissions = old_file.permissions();
 		QFile new_file(new_appimage_path);
 		if (!new_file.open(QIODevice::WriteOnly) ||
@@ -753,10 +783,10 @@ bool AutoUpdaterDialog::processUpdate(const std::vector<u8>& data, QProgressDial
 	}
 
 	// Execute new appimage.
-	QProcess* new_process = new QProcess();
-	new_process->setProgram(qappimage_path);
-	new_process->setArguments(QStringList{QStringLiteral("-updatecleanup")});
-	if (!new_process->startDetached())
+	QProcess new_process;
+	new_process.setProgram(qappimage_path);
+	new_process.setArguments(QStringList{QStringLiteral("-updatecleanup")});
+	if (!new_process.startDetached())
 	{
 		reportError("Failed to execute new AppImage.");
 		return false;
@@ -787,7 +817,7 @@ void AutoUpdaterDialog::cleanupAfterUpdate()
 
 static QString UpdateVersionNumberInName(QString name, QStringView new_version)
 {
-	QString current_version_string(BuildVersion::GitTag);
+	const QString current_version_string(BuildVersion::GitTag);
 	QStringView current_version = current_version_string;
 	if (!current_version.empty() && !new_version.empty() && current_version[0] == 'v' && new_version[0] == 'v')
 	{
@@ -801,14 +831,14 @@ static QString UpdateVersionNumberInName(QString name, QStringView new_version)
 
 bool AutoUpdaterDialog::processUpdate(const std::vector<u8>& data, QProgressDialog& progress)
 {
-	std::optional<std::string> path = CocoaTools::GetNonTranslocatedBundlePath();
+	const std::optional<std::string> path = CocoaTools::GetNonTranslocatedBundlePath();
 	if (!path.has_value())
 	{
 		reportError("Couldn't get bundle path");
 		return false;
 	}
 
-	QFileInfo info(QString::fromStdString(*path));
+	const QFileInfo info(QString::fromStdString(*path));
 	if (!info.isBundle())
 	{
 		reportError("Application %s isn't a bundle", path->c_str());
@@ -864,21 +894,21 @@ bool AutoUpdaterDialog::processUpdate(const std::vector<u8>& data, QProgressDial
 		progress.setValue(progress.maximum());
 		if (untar.exitCode() != EXIT_SUCCESS)
 		{
-			QByteArray msg = untar.readAllStandardError();
-			const char* join = msg.isEmpty() ? "" : ": ";
-			reportError("Failed to unpack update (tar exited with %u%s%s)", untar.exitCode(), join, msg.toStdString().c_str());
+			const QByteArray msg = untar.readAllStandardError();
+			const char* const join = msg.isEmpty() ? "" : ": ";
+			reportError("Failed to unpack update (tar exited with %d%s%s)", untar.exitCode(), join, msg.toStdString().c_str());
 			return false;
 		}
 
-		QFileInfoList temp_dir_contents = QDir(temp_dir.path()).entryInfoList(QDir::Filter::Dirs | QDir::Filter::NoDotAndDotDot);
-		auto new_app = std::find_if(temp_dir_contents.begin(), temp_dir_contents.end(), [](const QFileInfo& file) { return file.suffix() == QStringLiteral("app"); });
-		if (new_app == temp_dir_contents.end())
+		const QFileInfoList temp_dir_contents = QDir(temp_dir.path()).entryInfoList(QDir::Filter::Dirs | QDir::Filter::NoDotAndDotDot);
+		const QFileInfoList::const_iterator new_app = std::find_if(temp_dir_contents.cbegin(), temp_dir_contents.cend(), [](const QFileInfo& file) { return file.suffix() == QStringLiteral("app"); });
+		if (new_app == temp_dir_contents.cend())
 		{
 			reportError("Couldn't find application in update package");
 			return false;
 		}
-		QString new_name = UpdateVersionNumberInName(info.completeBaseName(), m_latest_version);
-		std::optional<std::string> trashed_path = CocoaTools::MoveToTrash(*path);
+		const QString new_name = UpdateVersionNumberInName(info.completeBaseName(), m_latest_version);
+		const std::optional<std::string> trashed_path = CocoaTools::MoveToTrash(*path);
 		if (!trashed_path.has_value())
 		{
 			reportError("Failed to trash old application");
@@ -920,4 +950,4 @@ void AutoUpdaterDialog::cleanupAfterUpdate()
 
 #endif
 
-#include "moc_AutoUpdaterDialog.cpp"
+#include "moc_AutoUpdaterDialog.cpp" // NOLINT(bugprone-suspicious-include): Qt requires the generated meta-object definitions.

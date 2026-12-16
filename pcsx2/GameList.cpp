@@ -22,14 +22,22 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cerrno>
+#include <condition_variable>
+#include <deque>
 #include <cstdio>
 #include <ctime>
 #include <fstream>
+#include <optional>
+#include <map>
+#include <thread>
 #include <string_view>
 #include <utility>
 
 #ifdef _WIN32
 #include "common/RedtapeWindows.h"
+#else
+#include <unistd.h>
 #endif
 
 namespace GameList
@@ -55,6 +63,172 @@ namespace GameList
 	using CacheMap = UnorderedStringMap<Entry>;
 	using PlayedTimeMap = UnorderedStringMap<PlayedTimeEntry>;
 
+	struct EntryDefaults
+	{
+		std::string title;
+		std::string title_sort;
+		std::string title_en;
+		Region region = Region::Other;
+	};
+
+	struct EntryRecord
+	{
+		Entry entry;
+		EntryDefaults defaults;
+		std::string custom_key;
+	};
+
+	struct CoverDownloadRequest
+	{
+		std::string entry_path;
+		std::string url;
+	};
+
+	struct CustomTitleChange
+	{
+		const std::string& path;
+		const std::string& title;
+	};
+
+	struct CompletedCustomAttributes
+	{
+		std::optional<std::string> title;
+		std::optional<int> region;
+		std::optional<bool> favorite;
+	};
+
+	struct CustomKeyLess
+	{
+		bool operator()(const std::string& lhs, const std::string& rhs) const
+		{
+			return CSimpleIniA::Entry::KeyOrder{}(CSimpleIniA::Entry(lhs.c_str()), CSimpleIniA::Entry(rhs.c_str()));
+		}
+	};
+
+	struct MetadataSnapshot
+	{
+		explicit MetadataSnapshot(std::string properties_path)
+			: custom_attributes(std::move(properties_path), INISettingsInterface::SavePolicy::Explicit)
+		{
+		}
+
+		PlayedTimeMap played_time;
+		INISettingsInterface custom_attributes;
+	};
+
+	enum class MetadataSnapshotStatus : u8
+	{
+		Ready,
+		Failed,
+		Cancelled,
+	};
+
+	enum class StorageDomain : u8
+	{
+		Metadata,
+		Covers,
+	};
+
+	template <StorageDomain Domain>
+	class StorageTransaction final
+	{
+	public:
+		enum class Status : u8
+		{
+			Acquired,
+			Reentrant,
+		};
+
+		StorageTransaction()
+			: m_owner(std::this_thread::get_id())
+		{
+			State& state = GetState();
+			std::unique_lock<std::mutex> lock(state.mutex);
+			for (const Request& pending : state.pending)
+			{
+				if (pending.owner != m_owner)
+				{
+					continue;
+				}
+				return;
+			}
+
+			state.changed.wait(lock, [&state]() { return state.pending.size() < MAX_PENDING_REQUESTS; });
+			state.pending.push_back(Request{m_owner});
+			ScopedGuard rollback([&state, this]() noexcept {
+				const size_t erased = std::erase_if(state.pending, [this](const Request& pending) { return pending.owner == m_owner; });
+				pxAssert(erased == 1);
+				state.changed.notify_all();
+			});
+			state.changed.wait(lock, [&state, this]() { return state.pending.front().owner == m_owner; });
+			m_status = Status::Acquired;
+			rollback.Cancel();
+		}
+
+		~StorageTransaction()
+		{
+			switch (m_status)
+			{
+				case Status::Acquired:
+				{
+					break;
+				}
+				case Status::Reentrant:
+				{
+					return;
+				}
+				default:
+				{
+					Console.Error("Invalid game-list metadata transaction state.");
+					return;
+				}
+			}
+
+			State& state = GetState();
+			{
+				const std::lock_guard<std::mutex> lock(state.mutex);
+				pxAssert(!state.pending.empty() && state.pending.front().owner == m_owner);
+				state.pending.pop_front();
+			}
+			state.changed.notify_all();
+		}
+
+		StorageTransaction(const StorageTransaction&) = delete;
+		StorageTransaction& operator=(const StorageTransaction&) = delete;
+		StorageTransaction(StorageTransaction&&) = delete;
+		StorageTransaction& operator=(StorageTransaction&&) = delete;
+
+		[[nodiscard]] Status GetStatus() const { return m_status; }
+
+	private:
+		struct Request
+		{
+			std::thread::id owner;
+		};
+
+		struct State
+		{
+			std::mutex mutex;
+			std::condition_variable changed;
+			std::deque<Request> pending;
+		};
+
+		static State& GetState()
+		{
+			static State state;
+			return state;
+		}
+
+		static constexpr size_t MAX_PENDING_REQUESTS = 4;
+		const std::thread::id m_owner;
+		Status m_status = Status::Reentrant;
+	};
+
+
+
+	using MetadataTransaction = StorageTransaction<StorageDomain::Metadata>;
+	using CoverTransaction = StorageTransaction<StorageDomain::Covers>;
+
 	static bool IsScannableFilename(const std::string_view path);
 
 	static bool GetIsoSerialAndCRC(const std::string& path, s32* disc_type, std::string* serial, u32* crc);
@@ -64,11 +238,11 @@ namespace GameList
 
 	static bool GetGameListEntryFromCache(const std::string& path, GameList::Entry* entry);
 	static void ScanDirectory(const char* path, bool recursive, bool only_cache, const std::vector<std::string>& excluded_paths,
-		const PlayedTimeMap& played_time_map, const INISettingsInterface& custom_attributes_ini, ProgressCallback* progress);
-	static bool AddFileFromCache(const std::string& path, std::time_t timestamp, const PlayedTimeMap& played_time_map,
-		const INISettingsInterface& custom_attributes_ini);
+		const MetadataSnapshot& metadata, ProgressCallback* progress);
+	static bool AddFileFromCache(const std::string& path, std::time_t timestamp, std::unique_lock<std::recursive_mutex>& lock,
+		const MetadataSnapshot& metadata);
 	static bool ScanFile(std::string path, std::time_t timestamp, std::unique_lock<std::recursive_mutex>& lock,
-		const PlayedTimeMap& played_time_map, const INISettingsInterface& custom_attributes_ini);
+		const MetadataSnapshot& metadata);
 
 	static void LoadCache();
 	static bool LoadEntriesFromCache(std::FILE* stream);
@@ -79,21 +253,251 @@ namespace GameList
 	static void RewriteCacheFile();
 
 	static std::string GetPlayedTimeFile();
-	static bool ParsePlayedTimeLine(char* line, std::string& serial, PlayedTimeEntry& entry);
+	static bool ParsePlayedTimeLine(const char* line, std::string& serial, PlayedTimeEntry& entry);
 	static std::string MakePlayedTimeLine(const std::string& serial, const PlayedTimeEntry& entry);
-	static PlayedTimeMap LoadPlayedTimeMap(const std::string& path);
-	static PlayedTimeEntry UpdatePlayedTimeFile(
-		const std::string& path, const std::string& serial, std::time_t last_time, std::time_t add_time);
+	[[nodiscard]] static std::optional<PlayedTimeMap> LoadPlayedTimeMap(const std::string& path);
+	struct PlayedTimeUpdate
+	{
+		const std::string& path;
+		const std::string& serial;
+		const std::time_t last_time;
+		const std::time_t add_time;
+	};
+
+	struct PlayedTimeRecord
+	{
+		const PlayedTimeEntry entry;
+		const s64 position;
+	};
+
+	[[nodiscard]] static FileSystem::ManagedCFilePtr OpenExistingPlayedTimeFile(const std::string& path);
+	[[nodiscard]] static FileSystem::ManagedCFilePtr OpenPlayedTimeFileForUpdate(const std::string& path);
+	[[nodiscard]] static std::optional<PlayedTimeEntry> UpdatePlayedTimeStream(std::FILE& stream, const PlayedTimeUpdate& update);
+	[[nodiscard]] static std::optional<PlayedTimeEntry> UpdatePlayedTimeFile(const PlayedTimeUpdate& update);
+	[[nodiscard]] static std::optional<PlayedTimeEntry> ApplyPlayedTimeUpdate(const PlayedTimeUpdate& update);
 
 	static std::string GetCustomPropertiesFile();
+	[[nodiscard]] static INISettingsInterface::LoadStatus LoadCustomPropertiesForUpdate(INISettingsInterface& properties);
+
+
+	[[nodiscard]] static MetadataSnapshotStatus LoadMetadataSnapshot(MetadataSnapshot& metadata, const ProgressCallback* progress = nullptr);
+	static EntryDefaults LoadEntryDefaults(const Entry& entry);
+	static void SetEntryDefaults(Entry& entry, const EntryDefaults& defaults);
+	static void ApplySnapshotMetadata(EntryRecord& record, const MetadataSnapshot& metadata);
+	static void ApplyCompletedMetadata(EntryRecord& record);
+	static void PublishEntry(EntryRecord record);
+	static void CommitCustomAttributes(const std::string& key, CompletedCustomAttributes changes);
+	static void SaveCustomTitle(const CustomTitleChange& change);
+	static std::vector<Entry> CopyCoverEntries();
+	static std::optional<Entry> CopyCoverEntry(const std::string& path);
+	static void CommitPlayedTime(const std::string& serial, const PlayedTimeEntry& value);
 
 	static std::string EncodeIniKey(const std::string_view& input);
 } // namespace GameList
 
-static std::vector<GameList::Entry> s_entries;
+static std::vector<GameList::EntryRecord> s_entries;
+static std::map<std::string, GameList::CompletedCustomAttributes, GameList::CustomKeyLess> s_completed_custom_attributes;
+static GameList::PlayedTimeMap s_completed_played_time;
 static std::recursive_mutex s_mutex;
 static GameList::CacheMap s_cache_map;
 static std::FILE* s_cache_write_stream = nullptr;
+
+GameList::EntryDefaults GameList::LoadEntryDefaults(const Entry& entry)
+{
+	EntryDefaults defaults{std::string(Path::GetFileTitle(entry.path)), {}, {}, Region::Other};
+	switch (entry.type)
+	{
+		case EntryType::ELF:
+		{
+			if (entry.serial.empty())
+			{
+				return defaults;
+			}
+			const GameDatabaseSchema::GameEntry* const db_entry = GameDatabase::findGame(entry.serial);
+			if (!db_entry)
+			{
+				return defaults;
+			}
+			defaults.region = ParseDatabaseRegion(db_entry->region);
+			return defaults;
+		}
+		case EntryType::PS1Disc:
+		case EntryType::PS2Disc:
+		{
+			const GameDatabaseSchema::GameEntry* const db_entry = GameDatabase::findGame(entry.serial);
+			if (!db_entry)
+			{
+				return defaults;
+			}
+			defaults.title = db_entry->name;
+			defaults.title_sort = db_entry->name_sort;
+			defaults.title_en = db_entry->name_en;
+			defaults.region = ParseDatabaseRegion(db_entry->region);
+			return defaults;
+		}
+		case EntryType::Invalid:
+		case EntryType::Count:
+		default:
+		{
+			return defaults;
+		}
+	}
+}
+
+void GameList::SetEntryDefaults(Entry& entry, const EntryDefaults& defaults)
+{
+	entry.title = defaults.title;
+	entry.title_sort = defaults.title_sort;
+	entry.title_en = defaults.title_en;
+	entry.region = defaults.region;
+}
+
+void GameList::ApplySnapshotMetadata(EntryRecord& record, const MetadataSnapshot& metadata)
+{
+	Entry& entry = record.entry;
+	const PlayedTimeMap::const_iterator played = metadata.played_time.find(entry.serial);
+	entry.last_played_time = (played != metadata.played_time.end()) ? played->second.last_played_time : 0;
+	entry.total_played_time = (played != metadata.played_time.end()) ? played->second.total_played_time : 0;
+	std::optional<std::string> title = metadata.custom_attributes.GetOptionalStringValue(record.custom_key.c_str(), "Title");
+	if (title)
+	{
+		entry.title = std::move(*title);
+	}
+	const std::optional<int> region = metadata.custom_attributes.GetOptionalIntValue(record.custom_key.c_str(), "Region");
+	if (region && *region >= 0 && *region < static_cast<int>(Region::Count))
+	{
+		entry.region = static_cast<Region>(*region);
+	}
+	entry.is_favorite = metadata.custom_attributes.GetBoolValue(record.custom_key.c_str(), "Favorite", false);
+	entry.has_custom_settings = VMManager::AreGameSettingsPresent(entry.serial, entry.crc);
+}
+
+void GameList::ApplyCompletedMetadata(EntryRecord& record)
+{
+	Entry& entry = record.entry;
+	const std::map<std::string, CompletedCustomAttributes, CustomKeyLess>::const_iterator custom = s_completed_custom_attributes.find(record.custom_key);
+	if (custom != s_completed_custom_attributes.end())
+	{
+		const CompletedCustomAttributes& values = custom->second;
+		if (values.title)
+		{
+			entry.title = values.title->empty() ? record.defaults.title : *values.title;
+		}
+		if (values.region)
+		{
+			entry.region = (*values.region >= 0 && *values.region < static_cast<int>(Region::Count)) ?
+			                   static_cast<Region>(*values.region) :
+			                   record.defaults.region;
+		}
+		if (values.favorite)
+		{
+			entry.is_favorite = *values.favorite;
+		}
+	}
+	const PlayedTimeMap::const_iterator played = s_completed_played_time.find(entry.serial);
+	if (played != s_completed_played_time.end())
+	{
+		entry.last_played_time = played->second.last_played_time;
+		entry.total_played_time = played->second.total_played_time;
+	}
+}
+
+void GameList::PublishEntry(EntryRecord record)
+{
+	ApplyCompletedMetadata(record);
+	const std::vector<EntryRecord>::iterator existing = std::find_if(s_entries.begin(), s_entries.end(),
+		[&record](const EntryRecord& current) { return current.entry.path == record.entry.path; });
+	if (existing != s_entries.end())
+	{
+		s_entries.erase(existing);
+	}
+	s_entries.push_back(std::move(record));
+}
+
+void GameList::CommitCustomAttributes(const std::string& key, CompletedCustomAttributes changes)
+{
+	const std::unique_lock<std::recursive_mutex> lock(s_mutex);
+	CompletedCustomAttributes& current = s_completed_custom_attributes[key];
+	if (changes.title)
+	{
+		current.title = std::move(changes.title);
+	}
+	if (changes.region)
+	{
+		current.region = changes.region;
+	}
+	if (changes.favorite)
+	{
+		current.favorite = changes.favorite;
+	}
+	const CustomKeyLess less;
+	for (EntryRecord& record : s_entries)
+	{
+		if (less(record.custom_key, key) || less(key, record.custom_key))
+		{
+			continue;
+		}
+		ApplyCompletedMetadata(record);
+	}
+}
+
+void GameList::CommitPlayedTime(const std::string& serial, const PlayedTimeEntry& value)
+{
+	const std::unique_lock<std::recursive_mutex> lock(s_mutex);
+	s_completed_played_time.insert_or_assign(serial, value);
+	for (EntryRecord& record : s_entries)
+	{
+		if (record.entry.serial != serial)
+		{
+			continue;
+		}
+		record.entry.last_played_time = value.last_played_time;
+		record.entry.total_played_time = value.total_played_time;
+	}
+}
+
+GameList::MetadataSnapshotStatus GameList::LoadMetadataSnapshot(MetadataSnapshot& metadata, const ProgressCallback* const progress)
+{
+	const MetadataTransaction transaction;
+	switch (transaction.GetStatus())
+	{
+		case MetadataTransaction::Status::Acquired:
+		{
+			break;
+		}
+		case MetadataTransaction::Status::Reentrant:
+		default:
+		{
+			Console.Error("Nested game-list metadata snapshot rejected.");
+			return MetadataSnapshotStatus::Failed;
+		}
+	}
+	if (progress && progress->IsCancelled())
+	{
+		return MetadataSnapshotStatus::Cancelled;
+	}
+
+	std::optional<PlayedTimeMap> played = LoadPlayedTimeMap(GetPlayedTimeFile());
+	if (!played)
+	{
+		return MetadataSnapshotStatus::Failed;
+	}
+	switch (LoadCustomPropertiesForUpdate(metadata.custom_attributes))
+	{
+		case INISettingsInterface::LoadStatus::Loaded:
+		case INISettingsInterface::LoadStatus::Missing:
+		{
+			break;
+		}
+		case INISettingsInterface::LoadStatus::Failed:
+		default:
+		{
+			return MetadataSnapshotStatus::Failed;
+		}
+	}
+	metadata.played_time = std::move(*played);
+	return MetadataSnapshotStatus::Ready;
+}
 
 const char* GameList::EntryTypeToString(EntryType type, bool translate)
 {
@@ -106,7 +510,9 @@ const char* GameList::EntryTypeToString(EntryType type, bool translate)
 
 	const char* name = names.at(static_cast<int>(type));
 	if (translate)
+	{
 		name = TRANSLATE("GameList", name);
+	}
 
 	return name;
 }
@@ -148,7 +554,9 @@ const char* GameList::RegionToString(Region region, bool translate)
 
 	const char* name = names.at(static_cast<int>(region));
 	if (translate)
+	{
 		name = TRANSLATE("GameList", name);
+	}
 
 	return name;
 }
@@ -156,36 +564,36 @@ const char* GameList::RegionToString(Region region, bool translate)
 const char* GameList::RegionToFlagFilename(Region region)
 {
 	static constexpr std::array<const char*, static_cast<int>(Region::Count)> flag_names = {
-		"br",  // NTSC-B
-		"cn",  // NTSC-C
-		"hk",  // NTSC-HK
-		"jp",  // NTSC-J
-		"kr",  // NTSC-K
-		"tw",  // NTSC-T
-		"us",  // NTSC-U
-		"Other",  // Other
-		"au",  // PAL-A
-		"za",  // PAL-AF
-		"at",  // PAL-AU
-		"be",  // PAL-BE
-		"eu",  // PAL-E
-		"fr",  // PAL-F
-		"fi",  // PAL-FI
-		"de",  // PAL-G
-		"gr",  // PAL-GR
-		"it",  // PAL-I
-		"in",  // PAL-IN
-		"eu",  // PAL-M
-		"nl",  // PAL-NL
-		"no",  // PAL-NO
-		"pt",  // PAL-P
-		"pl",  // PAL-PL
-		"ru",  // PAL-R
-		"es",  // PAL-S
-		"scn",  // PAL-SC
-		"se",  // PAL-SW
-		"ch",  // PAL-SWI
-		"gb",  // PAL-UK
+		"br", // NTSC-B
+		"cn", // NTSC-C
+		"hk", // NTSC-HK
+		"jp", // NTSC-J
+		"kr", // NTSC-K
+		"tw", // NTSC-T
+		"us", // NTSC-U
+		"Other", // Other
+		"au", // PAL-A
+		"za", // PAL-AF
+		"at", // PAL-AU
+		"be", // PAL-BE
+		"eu", // PAL-E
+		"fr", // PAL-F
+		"fi", // PAL-FI
+		"de", // PAL-G
+		"gr", // PAL-GR
+		"it", // PAL-I
+		"in", // PAL-IN
+		"eu", // PAL-M
+		"nl", // PAL-NL
+		"no", // PAL-NO
+		"pt", // PAL-P
+		"pl", // PAL-PL
+		"ru", // PAL-R
+		"es", // PAL-S
+		"scn", // PAL-SC
+		"se", // PAL-SW
+		"ch", // PAL-SWI
+		"gb", // PAL-UK
 	};
 
 	return flag_names.at(static_cast<int>(region));
@@ -193,36 +601,53 @@ const char* GameList::RegionToFlagFilename(Region region)
 
 const char* GameList::EntryCompatibilityRatingToString(CompatibilityRating rating, bool translate)
 {
-	const char* name = "";
+	const char* name = TRANSLATE_NOOP("GameList", "Unknown");
 	switch (rating)
 	{
 		case CompatibilityRating::Unknown:
-			name = TRANSLATE_NOOP("GameList", "Unknown");
+		{
 			break;
+		}
 		case CompatibilityRating::Nothing:
+		{
 			name = TRANSLATE_NOOP("GameList", "Nothing");
 			break;
+		}
 		case CompatibilityRating::Intro:
+		{
 			name = TRANSLATE_NOOP("GameList", "Intro");
 			break;
+		}
 		case CompatibilityRating::Menu:
+		{
 			name = TRANSLATE_NOOP("GameList", "Menu");
 			break;
+		}
 		case CompatibilityRating::InGame:
+		{
 			name = TRANSLATE_NOOP("GameList", "In-Game");
 			break;
+		}
 		case CompatibilityRating::Playable:
+		{
 			name = TRANSLATE_NOOP("GameList", "Playable");
 			break;
+		}
 		case CompatibilityRating::Perfect:
+		{
 			name = TRANSLATE_NOOP("GameList", "Perfect");
 			break;
+		}
 		default:
+		{
 			return "";
+		}
 	}
 
 	if (translate)
+	{
 		name = TRANSLATE("GameList", name);
+	}
 
 	return name;
 }
@@ -234,23 +659,30 @@ bool GameList::IsScannableFilename(const std::string_view path)
 
 void GameList::FillBootParametersForEntry(VMBootParameters* params, const Entry* entry)
 {
-	if (entry->type == GameList::EntryType::PS1Disc || entry->type == GameList::EntryType::PS2Disc)
+	switch (entry->type)
 	{
-		params->filename = entry->path;
-		params->source_type = CDVD_SourceType::Iso;
-		params->elf_override.clear();
-	}
-	else if (entry->type == GameList::EntryType::ELF)
-	{
-		params->filename = VMManager::GetDiscOverrideFromGameSettings(entry->path);
-		params->source_type = params->filename.empty() ? CDVD_SourceType::NoDisc : CDVD_SourceType::Iso;
-		params->elf_override = entry->path;
-	}
-	else
-	{
-		params->filename.clear();
-		params->source_type = CDVD_SourceType::NoDisc;
-		params->elf_override.clear();
+		case GameList::EntryType::PS1Disc:
+		case GameList::EntryType::PS2Disc:
+		{
+			params->filename = entry->path;
+			params->source_type = CDVD_SourceType::Iso;
+			params->elf_override.clear();
+			break;
+		}
+		case GameList::EntryType::ELF:
+		{
+			params->filename = VMManager::GetDiscOverrideFromGameSettings(entry->path);
+			params->source_type = params->filename.empty() ? CDVD_SourceType::NoDisc : CDVD_SourceType::Iso;
+			params->elf_override = entry->path;
+			break;
+		}
+		default:
+		{
+			params->filename.clear();
+			params->source_type = CDVD_SourceType::NoDisc;
+			params->elf_override.clear();
+			break;
+		}
 	}
 }
 
@@ -291,7 +723,7 @@ bool GameList::GetElfListEntry(const std::string& path, GameList::Entry* entry)
 	entry->crc = eo.GetCRC();
 	entry->total_size = eo.GetSize();
 
-	std::string disc_path(VMManager::GetDiscOverrideFromGameSettings(path));
+	const std::string disc_path(VMManager::GetDiscOverrideFromGameSettings(path));
 	if (!disc_path.empty())
 	{
 		s32 disc_type;
@@ -316,67 +748,127 @@ GameList::Region GameList::ParseDatabaseRegion(const std::string_view db_region)
 						////// NTSC //////
 						//////////////////
 	if (db_region.starts_with("NTSC-B"))
+	{
 		return Region::NTSC_B;
+	}
 	else if (db_region.starts_with("NTSC-C"))
+	{
 		return Region::NTSC_C;
+	}
 	else if (db_region.starts_with("NTSC-HK"))
+	{
 		return Region::NTSC_HK;
+	}
 	else if (db_region.starts_with("NTSC-J"))
+	{
 		return Region::NTSC_J;
+	}
 	else if (db_region.starts_with("NTSC-K"))
+	{
 		return Region::NTSC_K;
+	}
 	else if (db_region.starts_with("NTSC-T"))
+	{
 		return Region::NTSC_T;
+	}
 	else if (db_region.starts_with("NTSC-U"))
+	{
 		return Region::NTSC_U;
+	}
 						////// PAL //////
 						//////////////////
 	else if (db_region.starts_with("PAL-AF"))
+	{
 		return Region::PAL_AF;
+	}
 	else if (db_region.starts_with("PAL-AU"))
+	{
 		return Region::PAL_AU;
+	}
 	else if (db_region.starts_with("PAL-A"))
+	{
 		return Region::PAL_A;
+	}
 	else if (db_region.starts_with("PAL-BE"))
+	{
 		return Region::PAL_BE;
+	}
 	else if (db_region.starts_with("PAL-E"))
+	{
 		return Region::PAL_E;
+	}
 	else if (db_region.starts_with("PAL-FI"))
+	{
 		return Region::PAL_FI;
+	}
 	else if (db_region.starts_with("PAL-F"))
+	{
 		return Region::PAL_F;
+	}
 	else if (db_region.starts_with("PAL-GR"))
+	{
 		return Region::PAL_GR;
+	}
 	else if (db_region.starts_with("PAL-G"))
+	{
 		return Region::PAL_G;
+	}
 	else if (db_region.starts_with("PAL-IN"))
+	{
 		return Region::PAL_IN;
+	}
 	else if (db_region.starts_with("PAL-I"))
+	{
 		return Region::PAL_I;
+	}
 	else if (db_region.starts_with("PAL-M"))
+	{
 		return Region::PAL_M;
+	}
 	else if (db_region.starts_with("PAL-NL"))
+	{
 		return Region::PAL_NL;
+	}
 	else if (db_region.starts_with("PAL-NO"))
+	{
 		return Region::PAL_NO;
+	}
 	else if (db_region.starts_with("PAL-PL"))
+	{
 		return Region::PAL_PL;
+	}
 	else if (db_region.starts_with("PAL-P"))
+	{
 		return Region::PAL_P;
+	}
 	else if (db_region.starts_with("PAL-R"))
+	{
 		return Region::PAL_R;
+	}
 	else if (db_region.starts_with("PAL-SC"))
+	{
 		return Region::PAL_SC;
+	}
 	else if (db_region.starts_with("PAL-SWI"))
+	{
 		return Region::PAL_SWI;
+	}
 	else if (db_region.starts_with("PAL-SW"))
+	{
 		return Region::PAL_SW;
+	}
 	else if (db_region.starts_with("PAL-S"))
+	{
 		return Region::PAL_S;
+	}
 	else if (db_region.starts_with("PAL-UK"))
+	{
 		return Region::PAL_UK;
+	}
 	else
+	{
 		return Region::Other;
+	}
 	// clang-format on
 }
 
@@ -384,24 +876,32 @@ bool GameList::GetIsoListEntry(const std::string& path, GameList::Entry* entry)
 {
 	FILESYSTEM_STAT_DATA sd;
 	if (!FileSystem::StatFile(path.c_str(), &sd))
+	{
 		return false;
+	}
 
 	s32 disc_type;
 	if (!GetIsoSerialAndCRC(path, &disc_type, &entry->serial, &entry->crc))
+	{
 		return false;
+	}
 
 	switch (disc_type)
 	{
 		case CDVD_TYPE_PSCD:
 		case CDVD_TYPE_PSCDDA:
+		{
 			entry->type = EntryType::PS1Disc;
 			break;
+		}
 
 		case CDVD_TYPE_PS2CD:
 		case CDVD_TYPE_PS2CDDA:
 		case CDVD_TYPE_PS2DVD:
+		{
 			entry->type = EntryType::PS2Disc;
 			break;
+		}
 
 		case CDVD_TYPE_ILLEGAL:
 		default:
@@ -423,9 +923,9 @@ bool GameList::GetIsoListEntry(const std::string& path, GameList::Entry* entry)
 
 	if (const GameDatabaseSchema::GameEntry* db_entry = GameDatabase::findGame(entry->serial))
 	{
-		entry->title = std::move(db_entry->name);
-		entry->title_sort = std::move(db_entry->name_sort);
-		entry->title_en = std::move(db_entry->name_en);
+		entry->title = db_entry->name;
+		entry->title_sort = db_entry->name_sort;
+		entry->title_en = db_entry->name_en;
 		entry->compatibility_rating = db_entry->compat;
 		entry->region = ParseDatabaseRegion(db_entry->region);
 	}
@@ -441,16 +941,22 @@ bool GameList::GetIsoListEntry(const std::string& path, GameList::Entry* entry)
 bool GameList::PopulateEntryFromPath(const std::string& path, GameList::Entry* entry)
 {
 	if (VMManager::IsElfFileName(path.c_str()))
+	{
 		return GetElfListEntry(path, entry);
+	}
 	else
+	{
 		return GetIsoListEntry(path, entry);
+	}
 }
 
 bool GameList::GetGameListEntryFromCache(const std::string& path, GameList::Entry* entry)
 {
-	auto iter = s_cache_map.find(path);
+	const CacheMap::iterator iter = s_cache_map.find(path);
 	if (iter == s_cache_map.end())
+	{
 		return false;
+	}
 
 	*entry = std::move(iter->second);
 	s_cache_map.erase(iter);
@@ -461,11 +967,15 @@ static bool ReadString(std::FILE* stream, std::string* dest)
 {
 	u32 size;
 	if (std::fread(&size, sizeof(size), 1, stream) != 1)
+	{
 		return false;
+	}
 
 	dest->resize(size);
 	if (size > 0 && std::fread(dest->data(), size, 1, stream) != 1)
+	{
 		return false;
+	}
 
 	return true;
 }
@@ -508,12 +1018,48 @@ static bool WriteU64(std::FILE* stream, u64 dest)
 
 bool GameList::LoadEntriesFromCache(std::FILE* stream)
 {
-	u32 file_signature, file_version;
-	s64 start_pos, file_size;
-	if (!ReadU32(stream, &file_signature) || !ReadU32(stream, &file_version) || file_signature != GAME_LIST_CACHE_SIGNATURE ||
-		file_version != GAME_LIST_CACHE_VERSION || (start_pos = FileSystem::FTell64(stream)) < 0 ||
-		FileSystem::FSeek64(stream, 0, SEEK_END) != 0 || (file_size = FileSystem::FTell64(stream)) < 0 ||
-		FileSystem::FSeek64(stream, start_pos, SEEK_SET) != 0)
+	u32 file_signature = 0;
+	if (!ReadU32(stream, &file_signature))
+	{
+		Console.Warning("Game list cache is corrupted");
+		return false;
+	}
+
+	u32 file_version = 0;
+	if (!ReadU32(stream, &file_version))
+	{
+		Console.Warning("Game list cache is corrupted");
+		return false;
+	}
+	if (file_signature != GAME_LIST_CACHE_SIGNATURE)
+	{
+		Console.Warning("Game list cache is corrupted");
+		return false;
+	}
+	if (file_version != GAME_LIST_CACHE_VERSION)
+	{
+		Console.Warning("Game list cache is corrupted");
+		return false;
+	}
+
+	const s64 start_pos = FileSystem::FTell64(stream);
+	if (start_pos < 0)
+	{
+		Console.Warning("Game list cache is corrupted");
+		return false;
+	}
+	if (FileSystem::FSeek64(stream, 0, SEEK_END) != 0)
+	{
+		Console.Warning("Game list cache is corrupted");
+		return false;
+	}
+	const s64 file_size = FileSystem::FTell64(stream);
+	if (file_size < 0)
+	{
+		Console.Warning("Game list cache is corrupted");
+		return false;
+	}
+	if (FileSystem::FSeek64(stream, start_pos, SEEK_SET) != 0)
 	{
 		Console.Warning("Game list cache is corrupted");
 		return false;
@@ -545,11 +1091,15 @@ bool GameList::LoadEntriesFromCache(std::FILE* stream)
 		ge.compatibility_rating = static_cast<CompatibilityRating>(compatibility_rating);
 		ge.last_modified_time = static_cast<std::time_t>(last_modified_time);
 
-		auto iter = s_cache_map.find(ge.path);
+		const CacheMap::iterator iter = s_cache_map.find(ge.path);
 		if (iter != s_cache_map.end())
+		{
 			iter->second = std::move(ge);
+		}
 		else
+		{
 			s_cache_map.emplace(std::move(path), std::move(ge));
+		}
 	}
 
 	return true;
@@ -563,9 +1113,11 @@ static std::string GetCacheFilename()
 void GameList::LoadCache()
 {
 	const std::string cache_filename(GetCacheFilename());
-	auto stream = FileSystem::OpenManagedCFile(cache_filename.c_str(), "rb");
+	FileSystem::ManagedCFilePtr stream = FileSystem::OpenManagedCFile(cache_filename.c_str(), "rb");
 	if (!stream)
+	{
 		return;
+	}
 
 	if (!LoadEntriesFromCache(stream.get()))
 	{
@@ -581,7 +1133,9 @@ bool GameList::OpenCacheForWriting()
 {
 	const std::string cache_filename(GetCacheFilename());
 	if (cache_filename.empty())
+	{
 		return false;
+	}
 
 	pxAssert(!s_cache_write_stream);
 	s_cache_write_stream = FileSystem::OpenCFile(cache_filename.c_str(), "r+b");
@@ -603,7 +1157,9 @@ bool GameList::OpenCacheForWriting()
 
 	s_cache_write_stream = FileSystem::OpenCFile(cache_filename.c_str(), "w+b");
 	if (!s_cache_write_stream)
+	{
 		return false;
+	}
 
 
 	// new cache file, write header
@@ -636,7 +1192,9 @@ bool GameList::WriteEntryToCache(const Entry* entry)
 
 	// flush after each entry, that way we don't end up with a corrupted file if we crash scanning.
 	if (result)
+	{
 		result = (std::fflush(s_cache_write_stream) == 0);
+	}
 
 	return result;
 }
@@ -644,10 +1202,15 @@ bool GameList::WriteEntryToCache(const Entry* entry)
 void GameList::CloseCacheFileStream()
 {
 	if (!s_cache_write_stream)
+	{
 		return;
+	}
 
-	std::fclose(s_cache_write_stream);
-	s_cache_write_stream = nullptr;
+	std::FILE* const stream = std::exchange(s_cache_write_stream, nullptr);
+	if (std::fclose(stream) != 0)
+	{
+		Console.Warning("Failed to close game list cache stream.");
+	}
 }
 
 void GameList::DeleteCacheFile()
@@ -656,25 +1219,48 @@ void GameList::DeleteCacheFile()
 
 	const std::string cache_filename(GetCacheFilename());
 	if (cache_filename.empty() || !FileSystem::FileExists(cache_filename.c_str()))
+	{
 		return;
+	}
 
 	if (FileSystem::DeleteFilePath(cache_filename.c_str()))
+	{
 		Console.WriteLn("Deleted game list cache '%s'", cache_filename.c_str());
+	}
 	else
+	{
 		Console.Warning("Failed to delete game list cache '%s'", cache_filename.c_str());
+	}
 }
 
 void GameList::RewriteCacheFile()
 {
+	std::vector<Entry> snapshot;
+	{
+		const std::unique_lock<std::recursive_mutex> lock(s_mutex);
+		snapshot.reserve(s_entries.size());
+		for (const EntryRecord& record : s_entries)
+		{
+			snapshot.push_back(record.entry);
+			SetEntryDefaults(snapshot.back(), record.defaults);
+		}
+	}
+
 	CloseCacheFileStream();
 	DeleteCacheFile();
-
-	if (OpenCacheForWriting())
+	if (!OpenCacheForWriting())
 	{
-		for (const GameList::Entry& entry : s_entries)
-			WriteEntryToCache(&entry);
-
-		CloseCacheFileStream();
+		Console.Warning("Failed to open game list cache for rewriting.");
+		return;
+	}
+	const ScopedGuard<void (*)()> close_cache = &CloseCacheFileStream;
+	for (const Entry& entry : snapshot)
+	{
+		if (!WriteEntryToCache(&entry))
+		{
+			Console.Warning("Failed to rewrite game list cache entry '%s'.", entry.path.c_str());
+			return;
+		}
 	}
 }
 
@@ -684,23 +1270,27 @@ static bool IsPathExcluded(const std::vector<std::string>& excluded_paths, const
 }
 
 void GameList::ScanDirectory(const char* path, bool recursive, bool only_cache, const std::vector<std::string>& excluded_paths,
-	const PlayedTimeMap& played_time_map, const INISettingsInterface& custom_attributes_ini, ProgressCallback* progress)
+	const MetadataSnapshot& metadata, ProgressCallback* progress)
 {
 	Console.WriteLn("Scanning %s%s", path, recursive ? " (recursively)" : "");
 
 	progress->PushState();
 
 	if (recursive)
+	{
 		progress->SetStatusText(
 			fmt::format(TRANSLATE_FS("GameList", "Scanning directory {} (recursively)..."), path).c_str());
+	}
 	else
+	{
 		progress->SetStatusText(
 			fmt::format(TRANSLATE_FS("GameList", "Scanning directory {}..."), path).c_str());
+	}
 
 	FileSystem::FindResultsArray files;
 	FileSystem::FindFiles(path, "*",
-		recursive ? (FILESYSTEM_FIND_FILES | FILESYSTEM_FIND_HIDDEN_FILES | FILESYSTEM_FIND_RECURSIVE) :
-					(FILESYSTEM_FIND_FILES | FILESYSTEM_FIND_HIDDEN_FILES),
+		recursive ? (static_cast<u32>(FILESYSTEM_FIND_FILES) | static_cast<u32>(FILESYSTEM_FIND_HIDDEN_FILES) | static_cast<u32>(FILESYSTEM_FIND_RECURSIVE)) :
+					(static_cast<u32>(FILESYSTEM_FIND_FILES) | static_cast<u32>(FILESYSTEM_FIND_HIDDEN_FILES)),
 		&files, progress);
 
 	u32 files_scanned = 0;
@@ -716,16 +1306,16 @@ void GameList::ScanDirectory(const char* path, bool recursive, bool only_cache, 
 			continue;
 		}
 
-		std::unique_lock lock(s_mutex);
+		std::unique_lock<std::recursive_mutex> lock(s_mutex);
 		if (GetEntryForPath(ffd.FileName.c_str()) ||
-			AddFileFromCache(ffd.FileName, ffd.ModificationTime, played_time_map, custom_attributes_ini) || only_cache)
+			AddFileFromCache(ffd.FileName, ffd.ModificationTime, lock, metadata) || only_cache)
 		{
 			continue;
 		}
 
 		const std::string_view filename = Path::GetFileName(ffd.FileName);
 		progress->SetStatusText(fmt::format(TRANSLATE_FS("GameList", "Scanning {}..."), filename.data()).c_str());
-		ScanFile(std::move(ffd.FileName), ffd.ModificationTime, lock, played_time_map, custom_attributes_ini);
+		ScanFile(std::move(ffd.FileName), ffd.ModificationTime, lock, metadata);
 		progress->SetProgressValue(files_scanned);
 	}
 
@@ -733,90 +1323,77 @@ void GameList::ScanDirectory(const char* path, bool recursive, bool only_cache, 
 	progress->PopState();
 }
 
-bool GameList::AddFileFromCache(const std::string& path, std::time_t timestamp, const PlayedTimeMap& played_time_map,
-	const INISettingsInterface& custom_attributes_ini)
+bool GameList::AddFileFromCache(const std::string& path, std::time_t timestamp, std::unique_lock<std::recursive_mutex>& lock,
+	const MetadataSnapshot& metadata)
 {
 	Entry entry;
 	if (!GetGameListEntryFromCache(path, &entry) || entry.last_modified_time != timestamp)
-		return false;
-
-	// Skip over invalid entries.
-	if (entry.type == EntryType::Invalid)
-		return true;
-
-	auto iter = played_time_map.find(entry.serial);
-	if (iter != played_time_map.end())
 	{
-		entry.last_played_time = iter->second.last_played_time;
-		entry.total_played_time = iter->second.total_played_time;
+		return false;
 	}
-	entry.is_favorite = custom_attributes_ini.GetBoolValue(EncodeIniKey(entry.path).c_str(), "Favorite", false);
-	entry.has_custom_settings = VMManager::AreGameSettingsPresent(entry.serial, entry.crc);
+	switch (entry.type)
+	{
+		case EntryType::Invalid:
+		{
+			return true;
+		}
+		default:
+		{
+			break;
+		}
+	}
 
-	s_entries.push_back(std::move(entry));
+	lock.unlock();
+	EntryDefaults defaults = LoadEntryDefaults(entry);
+	SetEntryDefaults(entry, defaults);
+	std::string key = EncodeIniKey(entry.path);
+	EntryRecord record{std::move(entry), std::move(defaults), std::move(key)};
+	ApplySnapshotMetadata(record, metadata);
+	lock.lock();
+	PublishEntry(std::move(record));
 	return true;
 }
 
 bool GameList::ScanFile(std::string path, std::time_t timestamp, std::unique_lock<std::recursive_mutex>& lock,
-	const PlayedTimeMap& played_time_map, const INISettingsInterface& custom_attributes_ini)
+	const MetadataSnapshot& metadata)
 {
-	// don't block UI while scanning
+	const std::string scan_path(std::move(path));
 	lock.unlock();
-
-	DevCon.WriteLn("Scanning '%s'...", path.c_str());
+	DevCon.WriteLn("Scanning '%s'...", scan_path.c_str());
 
 	Entry entry;
-	if (!PopulateEntryFromPath(path, &entry))
+	if (!PopulateEntryFromPath(scan_path, &entry))
+	{
 		return false;
-
+	}
 	entry.last_modified_time = timestamp;
-
 	if (s_cache_write_stream || OpenCacheForWriting())
 	{
 		if (!WriteEntryToCache(&entry))
-			Console.Warning("Failed to write entry '%s' to cache", entry.path.c_str());
-	}
-
-	if (entry.type == EntryType::Invalid)
-	{
-		// don't add invalid entries to list
-		lock.lock();
-		return true;
-	}
-
-	const auto iter = played_time_map.find(entry.serial);
-	if (iter != played_time_map.end())
-	{
-		entry.last_played_time = iter->second.last_played_time;
-		entry.total_played_time = iter->second.total_played_time;
-	}
-
-	auto custom_title = custom_attributes_ini.GetOptionalStringValue(EncodeIniKey(entry.path).c_str(), "Title");
-	if (custom_title)
-	{
-		entry.title = std::move(custom_title.value());
-	}
-	const auto custom_region = custom_attributes_ini.GetOptionalIntValue(EncodeIniKey(entry.path).c_str(), "Region");
-	if (custom_region)
-	{
-		const int custom_region_value = custom_region.value();
-		if (custom_region_value >= 0 && custom_region_value < static_cast<int>(Region::Count))
 		{
-			entry.region = static_cast<Region>(custom_region_value);
+			Console.Warning("Failed to write entry '%s' to cache", entry.path.c_str());
 		}
 	}
-	entry.is_favorite = custom_attributes_ini.GetBoolValue(EncodeIniKey(entry.path).c_str(), "Favorite", false);
-	entry.has_custom_settings = VMManager::AreGameSettingsPresent(entry.serial, entry.crc);
 
+	switch (entry.type)
+	{
+		case EntryType::Invalid:
+		{
+			lock.lock();
+			return true;
+		}
+		default:
+		{
+			break;
+		}
+	}
+
+	EntryDefaults defaults{entry.title, entry.title_sort, entry.title_en, entry.region};
+	std::string key = EncodeIniKey(entry.path);
+	EntryRecord record{std::move(entry), std::move(defaults), std::move(key)};
+	ApplySnapshotMetadata(record, metadata);
 	lock.lock();
-
-	// remove if present
-	auto it = std::find_if(
-		s_entries.begin(), s_entries.end(), [&entry](const Entry& existing_entry) { return (existing_entry.path == entry.path); });
-	if (it != s_entries.end())
-		s_entries.erase(it);
-
-	s_entries.push_back(std::move(entry));
+	PublishEntry(std::move(record));
 	return true;
 }
 
@@ -827,16 +1404,19 @@ std::unique_lock<std::recursive_mutex> GameList::GetLock()
 
 const GameList::Entry* GameList::GetEntryByIndex(u32 index)
 {
-	return (index < s_entries.size()) ? &s_entries[index] : nullptr;
+	return (index < s_entries.size()) ? &s_entries[index].entry : nullptr;
 }
 
 const GameList::Entry* GameList::GetEntryForPath(const char* path)
 {
 	const size_t path_length = std::strlen(path);
-	for (const Entry& entry : s_entries)
+	for (const EntryRecord& record : s_entries)
 	{
+		const Entry& entry = record.entry;
 		if (entry.path.size() == path_length && StringUtil::Strcasecmp(entry.path.c_str(), path) == 0)
+		{
 			return &entry;
+		}
 	}
 
 	return nullptr;
@@ -844,10 +1424,13 @@ const GameList::Entry* GameList::GetEntryForPath(const char* path)
 
 const GameList::Entry* GameList::GetEntryByCRC(u32 crc)
 {
-	for (const Entry& entry : s_entries)
+	for (const EntryRecord& record : s_entries)
 	{
+		const Entry& entry = record.entry;
 		if (entry.crc == crc)
+		{
 			return &entry;
+		}
 	}
 
 	return nullptr;
@@ -855,10 +1438,13 @@ const GameList::Entry* GameList::GetEntryByCRC(u32 crc)
 
 const GameList::Entry* GameList::GetEntryBySerialAndCRC(const std::string_view serial, u32 crc)
 {
-	for (const Entry& entry : s_entries)
+	for (const EntryRecord& record : s_entries)
 	{
+		const Entry& entry = record.entry;
 		if (entry.crc == crc && StringUtil::compareNoCase(entry.serial, serial))
+		{
 			return &entry;
+		}
 	}
 
 	return nullptr;
@@ -872,7 +1458,9 @@ u32 GameList::GetEntryCount()
 void GameList::Refresh(bool invalidate_cache, bool only_cache, ProgressCallback* progress /* = nullptr */)
 {
 	if (!progress)
+	{
 		progress = ProgressCallback::NullProgressCallback;
+	}
 
 	Error cdvd_lock_error;
 	if (!cdvdLock(&cdvd_lock_error))
@@ -881,26 +1469,47 @@ void GameList::Refresh(bool invalidate_cache, bool only_cache, ProgressCallback*
 		return;
 	}
 
-	ScopedGuard unlock_cdvd = &cdvdUnlock;
+	const ScopedGuard<void (*)()> unlock_cdvd = &cdvdUnlock;
+
+	const ScopedGuard cleanup_cache([]() {
+		CloseCacheFileStream();
+		s_cache_map.clear();
+	});
+	MetadataSnapshot metadata(GetCustomPropertiesFile());
+	switch (LoadMetadataSnapshot(metadata, progress))
+	{
+		case MetadataSnapshotStatus::Ready:
+		{
+			break;
+		}
+		case MetadataSnapshotStatus::Failed:
+		case MetadataSnapshotStatus::Cancelled:
+		default:
+		{
+			return;
+		}
+	}
+
 
 	if (invalidate_cache)
+	{
 		DeleteCacheFile();
+	}
 	else
+	{
 		LoadCache();
+	}
 
 	// don't delete the old entries, since the frontend might still access them
-	std::vector<Entry> old_entries;
+	std::vector<EntryRecord> old_entries;
 	{
-		std::unique_lock lock(s_mutex);
+		const std::unique_lock<std::recursive_mutex> lock(s_mutex);
 		old_entries.swap(s_entries);
 	}
 
 	const std::vector<std::string> excluded_paths(Host::GetBaseStringListSetting("GameList", "ExcludedPaths"));
 	const std::vector<std::string> dirs(Host::GetBaseStringListSetting("GameList", "Paths"));
 	const std::vector<std::string> recursive_dirs(Host::GetBaseStringListSetting("GameList", "RecursivePaths"));
-	const PlayedTimeMap played_time(LoadPlayedTimeMap(GetPlayedTimeFile()));
-	INISettingsInterface custom_attributes_ini(GetCustomPropertiesFile());
-	custom_attributes_ini.Load();
 
 	if (!dirs.empty() || !recursive_dirs.empty())
 	{
@@ -912,50 +1521,67 @@ void GameList::Refresh(bool invalidate_cache, bool only_cache, ProgressCallback*
 		for (const std::string& dir : dirs)
 		{
 			if (progress->IsCancelled())
+			{
 				break;
+			}
 
-			ScanDirectory(dir.c_str(), false, only_cache, excluded_paths, played_time, custom_attributes_ini, progress);
+			ScanDirectory(dir.c_str(), false, only_cache, excluded_paths, metadata, progress);
 			progress->SetProgressValue(++directory_counter);
 		}
 		for (const std::string& dir : recursive_dirs)
 		{
 			if (progress->IsCancelled())
+			{
 				break;
+			}
 
-			ScanDirectory(dir.c_str(), true, only_cache, excluded_paths, played_time, custom_attributes_ini, progress);
+			ScanDirectory(dir.c_str(), true, only_cache, excluded_paths, metadata, progress);
 			progress->SetProgressValue(++directory_counter);
 		}
 	}
-
-	// don't need unused cache entries
-	CloseCacheFileStream();
-	s_cache_map.clear();
 }
 
 bool GameList::RescanPath(const std::string& path)
 {
+	const std::string& scan_path = path;
 	FILESYSTEM_STAT_DATA sd;
-	if (!FileSystem::StatFile(path.c_str(), &sd))
-		return false;
-
-	std::unique_lock lock(s_mutex);
-
-	const PlayedTimeMap played_time(LoadPlayedTimeMap(GetPlayedTimeFile()));
-	INISettingsInterface custom_attributes_ini(GetCustomPropertiesFile());
-	custom_attributes_ini.Load();
-
+	if (!FileSystem::StatFile(scan_path.c_str(), &sd))
 	{
-		// cancel if excluded
-		const std::vector<std::string> excluded_paths(Host::GetBaseStringListSetting("GameList", "ExcludedPaths"));
-		if (IsPathExcluded(excluded_paths, path))
-			return false;
+		return false;
+	}
+	const std::vector<std::string> excluded_paths(Host::GetBaseStringListSetting("GameList", "ExcludedPaths"));
+	if (IsPathExcluded(excluded_paths, scan_path))
+	{
+		return false;
 	}
 
-	// re-scan!
-	if (!ScanFile(path, sd.ModificationTime, lock, played_time, custom_attributes_ini))
-		return true;
+	Error cdvd_lock_error;
+	if (!cdvdLock(&cdvd_lock_error))
+	{
+		return false;
+	}
+	const ScopedGuard<void (*)()> unlock_cdvd = &cdvdUnlock;
+	MetadataSnapshot metadata(GetCustomPropertiesFile());
+	switch (LoadMetadataSnapshot(metadata))
+	{
+		case MetadataSnapshotStatus::Ready:
+		{
+			break;
+		}
+		case MetadataSnapshotStatus::Failed:
+		case MetadataSnapshotStatus::Cancelled:
+		default:
+		{
+			return false;
+		}
+	}
 
-	// update cache.. this is far from ideal, but since everything's variable length, all we can do.
+	std::unique_lock<std::recursive_mutex> lock(s_mutex);
+	if (!ScanFile(scan_path, sd.ModificationTime, lock, metadata))
+	{
+		return false;
+	}
+	lock.unlock();
 	RewriteCacheFile();
 	return true;
 }
@@ -986,9 +1612,9 @@ std::string GameList::GetPlayedTimeFile()
 	return Path::Combine(EmuFolders::Settings, "playtime.dat");
 }
 
-bool GameList::ParsePlayedTimeLine(char* line, std::string& serial, PlayedTimeEntry& entry)
+bool GameList::ParsePlayedTimeLine(const char* line, std::string& serial, PlayedTimeEntry& entry)
 {
-	size_t len = std::strlen(line);
+	const size_t len = std::strlen(line);
 	if (len != (PLAYED_TIME_LINE_LENGTH + 1)) // \n
 	{
 		Console.Warning("(ParsePlayedTimeLine) Malformed line: '%s'", line);
@@ -1021,170 +1647,285 @@ std::string GameList::MakePlayedTimeLine(const std::string& serial, const Played
 		static_cast<unsigned>(PLAYED_TIME_TOTAL_TIME_LENGTH), entry.last_played_time, static_cast<unsigned>(PLAYED_TIME_LAST_TIME_LENGTH));
 }
 
-GameList::PlayedTimeMap GameList::LoadPlayedTimeMap(const std::string& path)
+std::optional<GameList::PlayedTimeMap> GameList::LoadPlayedTimeMap(const std::string& path)
 {
-	PlayedTimeMap ret;
-
-	// Use write mode here, even though we're not writing, so we can lock the file from other updates.
-	auto fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
-
-#ifdef _WIN32
-	// On Windows, the file is implicitly locked.
-	while (!fp && GetLastError() == ERROR_SHARING_VIOLATION)
-	{
-		Sleep(10);
-		fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
-	}
-#endif
-
-	if (fp)
-	{
-#ifndef _WIN32
-		FileSystem::POSIXLock flock(fp.get());
-#endif
-
-		char line[256];
-		while (std::fgets(line, sizeof(line), fp.get()))
-		{
-			std::string serial;
-			PlayedTimeEntry entry;
-			if (!ParsePlayedTimeLine(line, serial, entry))
-				continue;
-
-			if (ret.find(serial) != ret.end())
-			{
-				Console.Warning("(LoadPlayedTimeMap) Duplicate entry: '%s'", serial.c_str());
-				continue;
-			}
-
-			ret.emplace(std::move(serial), entry);
-		}
-	}
-
-	return ret;
-}
-
-GameList::PlayedTimeEntry GameList::UpdatePlayedTimeFile(
-	const std::string& path, const std::string& serial, std::time_t last_time, std::time_t add_time)
-{
-	const PlayedTimeEntry new_entry{last_time, add_time};
-
-	auto fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
-
-#ifdef _WIN32
-	// On Windows, the file is implicitly locked.
-	while (!fp && GetLastError() == ERROR_SHARING_VIOLATION)
-	{
-		Sleep(10);
-		fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
-	}
-#endif
-
-	// Doesn't exist? Create it.
-	if (!fp && errno == ENOENT)
-		fp = FileSystem::OpenManagedCFile(path.c_str(), "w+b");
-
+	FileSystem::ManagedCFilePtr fp = OpenExistingPlayedTimeFile(path);
 	if (!fp)
 	{
-		Console.Error("Failed to open '%s' for update.", path.c_str());
-		return new_entry;
+		if (errno == ENOENT)
+		{
+			return PlayedTimeMap{};
+		}
+		Console.Error("Failed to open played time snapshot '%s'.", path.c_str());
+		return std::nullopt;
+	}
+#ifndef _WIN32
+	const int fd = fileno(fp.get());
+	if (fd < 0)
+	{
+		Console.Error("Failed to get played-time snapshot descriptor for '%s'.", path.c_str());
+		return std::nullopt;
+	}
+	if (lockf(fd, F_LOCK, 0) != 0)
+	{
+		Console.Error("Failed to lock played-time snapshot '%s'.", path.c_str());
+		return std::nullopt;
+	}
+#endif
+
+	PlayedTimeMap entries;
+	char line[256];
+	while (std::fgets(line, sizeof(line), fp.get()))
+	{
+		std::string serial;
+		PlayedTimeEntry entry;
+		if (!ParsePlayedTimeLine(line, serial, entry))
+		{
+			continue;
+		}
+		if (entries.find(serial) != entries.end())
+		{
+			Console.Warning("(LoadPlayedTimeMap) Duplicate entry: '%s'", serial.c_str());
+			continue;
+		}
+		entries.emplace(std::move(serial), entry);
+	}
+	const bool read_failed = (std::ferror(fp.get()) != 0);
+	const int close_result = std::fclose(fp.release());
+	if (read_failed)
+	{
+		Console.Error("Failed to read played-time snapshot '%s'.", path.c_str());
+		return std::nullopt;
+	}
+	if (close_result != 0)
+	{
+		Console.Error("Failed to close played-time snapshot '%s'.", path.c_str());
+		return std::nullopt;
+	}
+	return entries;
+}
+
+FileSystem::ManagedCFilePtr GameList::OpenExistingPlayedTimeFile(const std::string& path)
+{
+	FileSystem::ManagedCFilePtr fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
+#ifdef _WIN32
+	while (!fp && GetLastError() == ERROR_SHARING_VIOLATION)
+	{
+		Sleep(10);
+		fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
+	}
+#endif
+	return fp;
+}
+
+FileSystem::ManagedCFilePtr GameList::OpenPlayedTimeFileForUpdate(const std::string& path)
+{
+	FileSystem::ManagedCFilePtr fp = OpenExistingPlayedTimeFile(path);
+	if (fp)
+	{
+		return fp;
+	}
+	if (errno != ENOENT)
+	{
+		return fp;
 	}
 
-#ifndef _WIN32
-	FileSystem::POSIXLock flock(fp.get());
-#endif
+	fp = FileSystem::OpenManagedCFile(path.c_str(), "w+bx");
+	if (fp)
+	{
+		return fp;
+	}
+	if (errno != EEXIST)
+	{
+		return fp;
+	}
+
+	return OpenExistingPlayedTimeFile(path);
+}
+
+std::optional<GameList::PlayedTimeEntry> GameList::UpdatePlayedTimeStream(std::FILE& stream, const PlayedTimeUpdate& update)
+{
+	const std::string& path = update.path;
+	const std::string& serial = update.serial;
+	const std::time_t last_time = update.last_time;
+	const std::time_t add_time = update.add_time;
+	const PlayedTimeEntry new_entry{last_time, add_time};
+	std::optional<PlayedTimeRecord> match;
 
 	for (;;)
 	{
 		char line[256];
-		const s64 line_pos = FileSystem::FTell64(fp.get());
-		if (!std::fgets(line, sizeof(line), fp.get()))
+		const s64 line_pos = FileSystem::FTell64(&stream);
+		if (line_pos < 0)
+		{
+			Console.Error("Failed to get played-time position in '%s'.", path.c_str());
+			return std::nullopt;
+		}
+		if (!std::fgets(line, sizeof(line), &stream))
+		{
+			if (std::ferror(&stream) != 0)
+			{
+				Console.Error("Failed to read played time from '%s'.", path.c_str());
+				return std::nullopt;
+			}
 			break;
+		}
 
 		std::string line_serial;
 		PlayedTimeEntry line_entry;
 		if (!ParsePlayedTimeLine(line, line_serial, line_entry))
+		{
 			continue;
-
+		}
 		if (line_serial != serial)
+		{
 			continue;
-
-		// found it!
-		line_entry.last_played_time = (last_time != 0) ? last_time : 0;
-		line_entry.total_played_time = (last_time != 0) ? (line_entry.total_played_time + add_time) : 0;
-
-		std::string new_line(MakePlayedTimeLine(serial, line_entry));
-		if (FileSystem::FSeek64(fp.get(), line_pos, SEEK_SET) != 0 || std::fwrite(new_line.data(), new_line.length(), 1, fp.get()) != 1 ||
-			std::fflush(fp.get()) != 0)
-		{
-			Console.Error("Failed to update '%s'.", path.c_str());
 		}
 
-		return line_entry;
+		match.emplace(PlayedTimeRecord{.entry = line_entry, .position = line_pos});
+		break;
 	}
-
-	if (last_time != 0)
+	if (std::ferror(&stream) != 0)
 	{
-		// new entry.
-		std::string new_line(MakePlayedTimeLine(serial, new_entry));
-		if (FileSystem::FSeek64(fp.get(), 0, SEEK_END) != 0 || std::fwrite(new_line.data(), new_line.length(), 1, fp.get()) != 1)
-		{
-			Console.Error("Failed to write '%s'.", path.c_str());
-		}
+		Console.Error("Failed to read played time from '%s'.", path.c_str());
+		return std::nullopt;
+	}
+	if (!match && last_time == 0)
+	{
+		return new_entry;
 	}
 
-	return new_entry;
+	const PlayedTimeEntry updated = match ?
+	                                    PlayedTimeEntry{(last_time != 0) ? last_time : 0, (last_time != 0) ? (match->entry.total_played_time + add_time) : 0} :
+	                                    new_entry;
+	const std::string new_line(MakePlayedTimeLine(serial, updated));
+	const s64 write_position = match ? match->position : 0;
+	const int seek_origin = match ? SEEK_SET : SEEK_END;
+	if (FileSystem::FSeek64(&stream, write_position, seek_origin) != 0)
+	{
+		Console.Error("Failed to seek played time in '%s'.", path.c_str());
+		return std::nullopt;
+	}
+	if (std::fwrite(new_line.data(), new_line.length(), 1, &stream) != 1)
+	{
+		Console.Error("Failed to write played time to '%s'.", path.c_str());
+		return std::nullopt;
+	}
+	if (std::fflush(&stream) != 0)
+	{
+		Console.Error("Failed to flush played time to '%s'.", path.c_str());
+		return std::nullopt;
+	}
+	if (std::ferror(&stream) != 0)
+	{
+		Console.Error("Played-time stream write failed for '%s'.", path.c_str());
+		return std::nullopt;
+	}
+
+	return updated;
 }
 
-void GameList::AddPlayedTimeForSerial(const std::string& serial, std::time_t last_time, std::time_t add_time)
+std::optional<GameList::PlayedTimeEntry> GameList::UpdatePlayedTimeFile(const PlayedTimeUpdate& update)
+{
+	const std::string& path = update.path;
+	FileSystem::ManagedCFilePtr fp = OpenPlayedTimeFileForUpdate(path);
+	if (!fp)
+	{
+		Console.Error("Failed to open '%s' for update.", path.c_str());
+		return std::nullopt;
+	}
+
+#ifndef _WIN32
+	const int fd = fileno(fp.get());
+	if (fd < 0)
+	{
+		Console.Error("Failed to get played-time descriptor for '%s'.", path.c_str());
+		return std::nullopt;
+	}
+	if (lockf(fd, F_LOCK, 0) != 0)
+	{
+		Console.Error("Failed to lock played time in '%s'.", path.c_str());
+		return std::nullopt;
+	}
+#endif
+
+	const std::optional<PlayedTimeEntry> result = UpdatePlayedTimeStream(*fp, update);
+	if (std::fclose(fp.release()) != 0)
+	{
+		Console.Error("Failed to close played time in '%s'.", path.c_str());
+		return std::nullopt;
+	}
+	return result;
+}
+
+std::optional<GameList::PlayedTimeEntry> GameList::ApplyPlayedTimeUpdate(const PlayedTimeUpdate& update)
+{
+	const MetadataTransaction transaction;
+	switch (transaction.GetStatus())
+	{
+		case MetadataTransaction::Status::Acquired:
+		{
+			break;
+		}
+		case MetadataTransaction::Status::Reentrant:
+		default:
+		{
+			Console.Error("Nested played-time update rejected.");
+			return std::nullopt;
+		}
+	}
+	const std::optional<PlayedTimeEntry> result = UpdatePlayedTimeFile(update);
+	if (!result)
+	{
+		return std::nullopt;
+	}
+	CommitPlayedTime(update.serial, *result);
+	return result;
+}
+
+void GameList::AddPlayedTimeForSerial(const std::string& serial, const std::time_t last_time, const std::time_t add_time)
 {
 	if (serial.empty())
-		return;
-
-	const PlayedTimeEntry pt(UpdatePlayedTimeFile(GetPlayedTimeFile(), serial, last_time, add_time));
-	Console.WriteLn("Add %u seconds play time to %s -> now %u", static_cast<unsigned>(add_time), serial.c_str(),
-		static_cast<unsigned>(pt.total_played_time));
-
-	std::unique_lock<std::recursive_mutex> lock(s_mutex);
-	for (GameList::Entry& entry : s_entries)
 	{
-		if (entry.serial != serial)
-			continue;
-
-		entry.last_played_time = pt.last_played_time;
-		entry.total_played_time = pt.total_played_time;
+		return;
 	}
+	const std::optional<PlayedTimeEntry> result = ApplyPlayedTimeUpdate(
+		{.path = GetPlayedTimeFile(), .serial = serial, .last_time = last_time, .add_time = add_time});
+	if (!result)
+	{
+		return;
+	}
+	Console.WriteLn("Add %u seconds play time to %s -> now %u", static_cast<unsigned>(add_time), serial.c_str(),
+		static_cast<unsigned>(result->total_played_time));
 }
 
 void GameList::ClearPlayedTimeForSerial(const std::string& serial)
 {
 	if (serial.empty())
-		return;
-
-	UpdatePlayedTimeFile(GetPlayedTimeFile(), serial, 0, 0);
-
-	std::unique_lock<std::recursive_mutex> lock(s_mutex);
-	for (GameList::Entry& entry : s_entries)
 	{
-		if (entry.serial != serial)
-			continue;
-
-		entry.last_played_time = 0;
-		entry.total_played_time = 0;
+		return;
+	}
+	if (!ApplyPlayedTimeUpdate({.path = GetPlayedTimeFile(), .serial = serial, .last_time = 0, .add_time = 0}))
+	{
+		return;
 	}
 }
-
 
 std::time_t GameList::GetCachedPlayedTimeForSerial(const std::string& serial)
 {
 	if (serial.empty())
-		return 0;
-
-	std::unique_lock<std::recursive_mutex> lock(s_mutex);
-	for (GameList::Entry& entry : s_entries)
 	{
+		return 0;
+	}
+
+	const std::unique_lock<std::recursive_mutex> lock(s_mutex);
+	for (const EntryRecord& record : s_entries)
+	{
+		const Entry& entry = record.entry;
 		if (entry.serial == serial)
+		{
 			return entry.total_played_time;
+		}
 	}
 
 	return 0;
@@ -1247,24 +1988,40 @@ std::string GameList::FormatTimespan(const std::time_t timespan, const bool long
 	if (!long_format)
 	{
 		if (hours >= 100)
+		{
 			ret = fmt::format(TRANSLATE_FS("GameList", "{}h {}m"), hours, minutes);
+		}
 		else if (hours > 0)
+		{
 			ret = fmt::format(TRANSLATE_FS("GameList", "{}h {}m {}s"), hours, minutes, seconds);
+		}
 		else if (minutes > 0)
+		{
 			ret = fmt::format(TRANSLATE_FS("GameList", "{}m {}s"), minutes, seconds);
+		}
 		else if (seconds > 0)
+		{
 			ret = fmt::format(TRANSLATE_FS("GameList", "{}s"), seconds);
+		}
 		else
+		{
 			ret = "None";
+		}
 	}
 	else
 	{
 		if (hours > 0)
+		{
 			ret.assign(TRANSLATE_PLURAL_STR("GameList", "%n hours", "", hours));
+		}
 		else if (minutes > 0)
+		{
 			ret.assign(TRANSLATE_PLURAL_STR("GameList", "%n minutes", "", minutes));
+		}
 		else
+		{
 			ret.assign(TRANSLATE_PLURAL_STR("GameList", "%n seconds", "", seconds));
+		}
 	}
 
 	return ret;
@@ -1289,7 +2046,9 @@ std::string GameList::GetCoverImagePathForEntry(const Entry* entry)
 
 			cover_path = Path::Combine(EmuFolders::Covers, cover_filename);
 			if (FileSystem::FileExists(cover_path.c_str()))
+			{
 				return cover_path;
+			}
 		}
 
 		// Lookup by serial and crc (most specific)
@@ -1300,7 +2059,9 @@ std::string GameList::GetCoverImagePathForEntry(const Entry* entry)
 
 			cover_path = Path::Combine(EmuFolders::Covers, cover_filename);
 			if (FileSystem::FileExists(cover_path.c_str()))
+			{
 				return cover_path;
+			}
 		}
 
 		// Lookup by serial only
@@ -1310,7 +2071,9 @@ std::string GameList::GetCoverImagePathForEntry(const Entry* entry)
 			const std::string cover_filename(entry->serial + extension);
 			cover_path = Path::Combine(EmuFolders::Covers, cover_filename);
 			if (FileSystem::FileExists(cover_path.c_str()))
+			{
 				return cover_path;
+			}
 		}
 
 		// Last resort, check the game title
@@ -1321,7 +2084,9 @@ std::string GameList::GetCoverImagePathForEntry(const Entry* entry)
 
 			cover_path = Path::Combine(EmuFolders::Covers, cover_filename);
 			if (FileSystem::FileExists(cover_path.c_str()))
+			{
 				return cover_path;
+			}
 		}
 		// EN title too
 		if (!entry->title_en.empty())
@@ -1331,7 +2096,9 @@ std::string GameList::GetCoverImagePathForEntry(const Entry* entry)
 
 			cover_path = Path::Combine(EmuFolders::Covers, cover_filename);
 			if (FileSystem::FileExists(cover_path.c_str()))
+			{
 				return cover_path;
+			}
 		}
 	}
 
@@ -1343,31 +2110,63 @@ std::string GameList::GetNewCoverImagePathForEntry(const Entry* entry, const cha
 {
 	const std::string_view extension = Path::GetExtension(new_filename);
 	if (extension.empty())
+	{
 		return {};
+	}
 
-	const std::string existing_filename = GetCoverImagePathForEntry(entry);
+	std::string existing_filename = GetCoverImagePathForEntry(entry);
 	if (!existing_filename.empty())
 	{
 		const std::string_view existing_extension = Path::GetExtension(existing_filename);
 		if (!existing_extension.empty() && existing_extension == extension)
+		{
 			return existing_filename;
+		}
 	}
 
 	std::string cover_filename;
 	if (use_serial)
+	{
 		cover_filename = fmt::format("{}_{:08X}.{}", entry->serial, entry->crc, extension);
+	}
 	else
+	{
 		cover_filename = fmt::format("{}.{}", entry->title, extension);
-
+	}
 	Path::SanitizeFileName(&cover_filename);
 	return Path::Combine(EmuFolders::Covers, cover_filename);
 }
 
-bool GameList::DownloadCovers(const std::vector<std::string>& url_templates, bool use_serial, ProgressCallback* progress,
-	std::function<void(const Entry*, std::string)> save_callback)
+std::vector<GameList::Entry> GameList::CopyCoverEntries()
+{
+	std::vector<Entry> entries;
+	const std::unique_lock<std::recursive_mutex> lock(s_mutex);
+	entries.reserve(s_entries.size());
+	for (const EntryRecord& record : s_entries)
+	{
+		entries.push_back(record.entry);
+	}
+	return entries;
+}
+
+std::optional<GameList::Entry> GameList::CopyCoverEntry(const std::string& path)
+{
+	const std::unique_lock<std::recursive_mutex> lock(s_mutex);
+	const Entry* const entry = GetEntryForPath(path.c_str());
+	if (!entry)
+	{
+		return std::nullopt;
+	}
+	return *entry;
+}
+
+bool GameList::DownloadCovers(const std::vector<std::string>& url_templates, const bool use_serial, ProgressCallback* progress,
+	const std::function<void(const Entry*, std::string)> save_callback)
 {
 	if (!progress)
+	{
 		progress = ProgressCallback::NullProgressCallback;
+	}
 
 	bool has_title = false;
 	bool has_file_title = false;
@@ -1376,49 +2175,75 @@ bool GameList::DownloadCovers(const std::vector<std::string>& url_templates, boo
 	for (const std::string& url_template : url_templates)
 	{
 		if (!has_title && url_template.find("${title}") != std::string::npos)
+		{
 			has_title = true;
+		}
 		if (!has_file_title && url_template.find("${filetitle}") != std::string::npos)
+		{
 			has_file_title = true;
+		}
 		if (!has_serial && url_template.find("${serial}") != std::string::npos)
+		{
 			has_serial = true;
+		}
 		if (!has_crc && url_template.find("${crc}") != std::string::npos)
+		{
 			has_crc = true;
+		}
 	}
 	if (!has_title && !has_file_title && !has_serial && !has_crc)
 	{
 		progress->DisplayError("URL template must contain at least one of ${title}, ${filetitle}, ${serial} or ${crc}.");
 		return false;
 	}
-
 	if (!FileSystem::CreateDirectoryPath(EmuFolders::Covers.c_str(), false))
 	{
 		progress->DisplayError(fmt::format("Failed to create covers directory: {}", EmuFolders::Covers).c_str());
 		return false;
 	}
 
-	std::vector<std::pair<std::string, std::string>> download_urls;
+	const std::vector<Entry> entries = CopyCoverEntries();
+	std::vector<CoverDownloadRequest> download_urls;
+	for (const Entry& entry : entries)
 	{
-		std::unique_lock lock(s_mutex);
-		for (const GameList::Entry& entry : s_entries)
+		const CoverTransaction transaction;
+		switch (transaction.GetStatus())
 		{
-			const std::string existing_path(GetCoverImagePathForEntry(&entry));
-			if (!existing_path.empty())
-				continue;
-
-			for (const std::string& url_template : url_templates)
+			case CoverTransaction::Status::Acquired:
 			{
-				std::string url(url_template);
-				if (has_title)
-					StringUtil::ReplaceAll(&url, "${title}", Path::URLEncode(entry.title));
-				if (has_file_title)
-					StringUtil::ReplaceAll(&url, "${filetitle}", Path::URLEncode(Path::GetFileTitle(entry.path)));
-				if (has_serial)
-					StringUtil::ReplaceAll(&url, "${serial}", Path::URLEncode(entry.serial));
-				if (has_crc)
-					StringUtil::ReplaceAll(&url, "${crc}", Path::URLEncode(fmt::format("{:08X}", entry.crc)));
-
-				download_urls.emplace_back(entry.path, std::move(url));
+				break;
 			}
+			case CoverTransaction::Status::Reentrant:
+			default:
+			{
+				progress->DisplayError("Nested cover-store operation rejected.");
+				return false;
+			}
+		}
+		if (!GetCoverImagePathForEntry(&entry).empty())
+		{
+			continue;
+		}
+		for (const std::string& url_template : url_templates)
+		{
+			std::string url(url_template);
+			if (has_title)
+			{
+				StringUtil::ReplaceAll(&url, StringUtil::StringReplacement{.search = "${title}", .replacement = Path::URLEncode(entry.title)});
+			}
+			if (has_file_title)
+			{
+				StringUtil::ReplaceAll(&url, StringUtil::StringReplacement{.search = "${filetitle}", .replacement = Path::URLEncode(Path::GetFileTitle(entry.path))});
+			}
+			if (has_serial)
+			{
+				StringUtil::ReplaceAll(&url, StringUtil::StringReplacement{.search = "${serial}", .replacement = Path::URLEncode(entry.serial)});
+			}
+			if (has_crc)
+			{
+				StringUtil::ReplaceAll(&url, StringUtil::StringReplacement{.search = "${crc}", .replacement = Path::URLEncode(fmt::format("{:08X}", entry.crc))});
+			}
+			download_urls.push_back(CoverDownloadRequest{.entry_path = entry.path, .url = std::move(url)});
 		}
 	}
 	if (download_urls.empty())
@@ -1426,74 +2251,124 @@ bool GameList::DownloadCovers(const std::vector<std::string>& url_templates, boo
 		progress->DisplayError("No URLs to download enumerated.");
 		return false;
 	}
+	if (!std::in_range<u32>(download_urls.size()))
+	{
+		progress->DisplayError("Too many cover downloads. Reduce the game list or URL templates.");
+		return false;
+	}
 
-	std::unique_ptr<HTTPDownloader> downloader(HTTPDownloader::Create(Host::GetHTTPUserAgent()));
+	const std::unique_ptr<HTTPDownloader> downloader(HTTPDownloader::Create(Host::GetHTTPUserAgent()));
 	if (!downloader)
 	{
 		progress->DisplayError("Failed to create HTTP downloader.");
 		return false;
 	}
-
 	progress->SetCancellable(true);
 	progress->SetProgressRange(static_cast<u32>(download_urls.size()));
 
-	for (auto& [entry_path, url] : download_urls)
+	for (CoverDownloadRequest& request : download_urls)
 	{
 		if (progress->IsCancelled())
-			break;
-
-		// make sure it didn't get done already
 		{
-			std::unique_lock lock(s_mutex);
-			const GameList::Entry* entry = GetEntryForPath(entry_path.c_str());
-			if (!entry || !GetCoverImagePathForEntry(entry).empty())
-			{
-				progress->IncrementProgressValue();
-				continue;
-			}
-
-			progress->SetStatusText(fmt::format(TRANSLATE_FS("GameList", "Downloading cover for {0} [{1}]..."), entry->title, entry->serial).c_str());
+			break;
 		}
+		std::optional<Entry> request_entry;
+		{
+			const CoverTransaction transaction;
+			switch (transaction.GetStatus())
+			{
+				case CoverTransaction::Status::Acquired:
+				{
+					break;
+				}
+				case CoverTransaction::Status::Reentrant:
+				default:
+				{
+					progress->DisplayError("Nested cover-store operation rejected.");
+					return false;
+				}
+			}
+			std::optional<Entry> current = CopyCoverEntry(request.entry_path);
+			if (current && GetCoverImagePathForEntry(&*current).empty())
+			{
+				request_entry.emplace(std::move(*current));
+			}
+		}
+		if (!request_entry)
+		{
+			progress->IncrementProgressValue();
+			continue;
+		}
+		progress->SetStatusText(fmt::format(TRANSLATE_FS("GameList", "Downloading cover for {0} [{1}]..."), request_entry->title, request_entry->serial).c_str());
 
-		// we could actually do a few in parallel here...
-		std::string filename = Path::URLDecode(url);
-		downloader->CreateRequest(
-			std::move(url), [use_serial, &save_callback, entry_path = std::move(entry_path), filename = std::move(filename)](
-								s32 status_code, const std::string& content_type, HTTPDownloader::Request::Data data) {
+		std::string filename = Path::URLDecode(request.url);
+		downloader->CreateRequest(std::move(request.url),
+			[use_serial, &save_callback, entry_path = std::move(request.entry_path), filename = std::move(filename)](
+				const s32 status_code, const std::string& content_type, const HTTPDownloader::Request::Data& data) {
 				if (status_code != HTTPDownloader::HTTP_STATUS_OK || data.empty())
+				{
 					return;
+				}
+				std::optional<Entry> entry;
+				std::string write_path;
+				bool write_succeeded = false;
+				{
+					const CoverTransaction transaction;
+					switch (transaction.GetStatus())
+					{
+						case CoverTransaction::Status::Acquired:
+						{
+							break;
+						}
+						case CoverTransaction::Status::Reentrant:
+						default:
+						{
+							Console.Error("Nested cover-store save rejected.");
+							return;
+						}
+					}
+					entry = CopyCoverEntry(entry_path);
+					if (!entry || !GetCoverImagePathForEntry(&*entry).empty())
+					{
+						return;
+					}
 
-				std::unique_lock lock(s_mutex);
-				const GameList::Entry* entry = GetEntryForPath(entry_path.c_str());
-				if (!entry || !GetCoverImagePathForEntry(entry).empty())
+					std::string template_filename;
+					const std::string content_type_extension(HTTPDownloader::GetExtensionForContentType(content_type));
+					const std::string::size_type last_slash = filename.find('/');
+					const std::string::size_type last_dot = filename.find('.');
+					if (!content_type_extension.empty())
+					{
+						template_filename = fmt::format("cover.{}", content_type_extension);
+					}
+					else if (last_slash != std::string::npos && last_dot != std::string::npos && last_dot > last_slash)
+					{
+						template_filename = Path::GetFileName(filename);
+					}
+					else
+					{
+						template_filename = "cover.jpg";
+					}
+					write_path = GetNewCoverImagePathForEntry(&*entry, template_filename.c_str(), use_serial);
+					if (write_path.empty())
+					{
+						return;
+					}
+					write_succeeded = FileSystem::WriteBinaryFile(write_path.c_str(), data.data(), data.size());
+				}
+				if (!write_succeeded)
+				{
+					Console.Warning("Failed to complete cover save to '%s'.", write_path.c_str());
 					return;
-
-				// prefer the content type from the response for the extension
-				// otherwise, if it's missing, and the request didn't have an extension.. fall back to jpegs.
-				std::string template_filename;
-				std::string content_type_extension(HTTPDownloader::GetExtensionForContentType(content_type));
-
-				// don't treat the domain name as an extension..
-				const std::string::size_type last_slash = filename.find('/');
-				const std::string::size_type last_dot = filename.find('.');
-				if (!content_type_extension.empty())
-					template_filename = fmt::format("cover.{}", content_type_extension);
-				else if (last_slash != std::string::npos && last_dot != std::string::npos && last_dot > last_slash)
-					template_filename = Path::GetFileName(filename);
-				else
-					template_filename = "cover.jpg";
-
-				std::string write_path(GetNewCoverImagePathForEntry(entry, template_filename.c_str(), use_serial));
-				if (write_path.empty())
-					return;
-
-				if (FileSystem::WriteBinaryFile(write_path.c_str(), data.data(), data.size()) && save_callback)
-					save_callback(entry, std::move(write_path));
+				}
+				if (save_callback)
+				{
+					save_callback(&*entry, std::move(write_path));
+				}
 			});
 		downloader->WaitForAllRequests();
 		progress->IncrementProgressValue();
 	}
-
 	return true;
 }
 
@@ -1502,94 +2377,213 @@ std::string GameList::GetCustomPropertiesFile()
 	return Path::Combine(EmuFolders::Settings, "custom_properties.ini");
 }
 
-void GameList::CheckCustomAttributesForPath(const std::string& path, bool& has_custom_title, bool& has_custom_region)
+INISettingsInterface::LoadStatus GameList::LoadCustomPropertiesForUpdate(INISettingsInterface& properties)
+{
+	Error error;
+	const INISettingsInterface::LoadStatus status = properties.LoadWithStatus(&error);
+	switch (status)
+	{
+		case INISettingsInterface::LoadStatus::Loaded:
+		case INISettingsInterface::LoadStatus::Missing:
+		{
+			return status;
+		}
+		case INISettingsInterface::LoadStatus::Failed:
+		{
+			Console.Error("Failed to load custom properties from '%s': %s", properties.GetFileName().c_str(), error.GetDescription().c_str());
+			return status;
+		}
+		default:
+		{
+			Console.Error("Invalid custom-property load status for '%s'.", properties.GetFileName().c_str());
+			return INISettingsInterface::LoadStatus::Failed;
+		}
+	}
+}
+
+void GameList::CheckCustomAttributesForPath(const std::string& path, CustomAttributes& attributes)
 {
 	INISettingsInterface names(GetCustomPropertiesFile());
-	if (names.Load())
+	if (!names.Load())
 	{
-		has_custom_title = names.ContainsValue(EncodeIniKey(path).c_str(), "Title");
-		has_custom_region = names.ContainsValue(EncodeIniKey(path).c_str(), "Region");
+		return;
 	}
+
+	attributes.has_custom_title = names.ContainsValue(EncodeIniKey(path).c_str(), "Title");
+	attributes.has_custom_region = names.ContainsValue(EncodeIniKey(path).c_str(), "Region");
 }
 
 void GameList::SaveCustomTitleForPath(const std::string& path, const std::string& custom_title)
 {
-	INISettingsInterface names(GetCustomPropertiesFile());
-	names.Load();
-
-	if (!custom_title.empty())
-	{
-		names.SetStringValue(EncodeIniKey(path).c_str(), "Title", custom_title.c_str());
-	}
-	else
-	{
-		names.DeleteValue(EncodeIniKey(path).c_str(), "Title");
-	}
-
-	if (names.Save())
-	{
-		// Let the cache update by rescanning
-		RescanPath(path);
-	}
+	SaveCustomTitle(CustomTitleChange{.path = path, .title = custom_title});
 }
 
-void GameList::SaveCustomRegionForPath(const std::string& path, int custom_region)
+void GameList::SaveCustomTitle(const CustomTitleChange& change)
 {
-	INISettingsInterface names(GetCustomPropertiesFile());
-	names.Load();
-
-	if (custom_region >= 0)
+	const std::string& entry_path = change.path;
+	const std::string key = EncodeIniKey(entry_path);
+	std::string title(change.title);
 	{
-		names.SetIntValue(EncodeIniKey(path).c_str(), "Region", custom_region);
-	}
-	else
-	{
-		names.DeleteValue(EncodeIniKey(path).c_str(), "Region");
-	}
-
-	if (names.Save())
-	{
-		// Let the cache update by rescanning
-		RescanPath(path);
-	}
-}
-
-void GameList::SaveFavoriteForPath(const std::string& path, bool favorite)
-{
-	INISettingsInterface custom_attributes_ini(GetCustomPropertiesFile());
-	custom_attributes_ini.Load();
-	const std::string key(EncodeIniKey(path));
-	if (favorite)
-		custom_attributes_ini.SetBoolValue(key.c_str(), "Favorite", true);
-	else
-		custom_attributes_ini.DeleteValue(key.c_str(), "Favorite");
-
-	if (!custom_attributes_ini.Save())
-		return;
-
-	{
-		std::unique_lock lock(s_mutex);
-		for (Entry& entry : s_entries)
+		const MetadataTransaction transaction;
+		switch (transaction.GetStatus())
 		{
-			if (entry.path == path)
+			case MetadataTransaction::Status::Acquired:
 			{
-				entry.is_favorite = favorite;
 				break;
 			}
+			case MetadataTransaction::Status::Reentrant:
+			default:
+			{
+				Console.Error("Nested custom-property update rejected.");
+				return;
+			}
 		}
+
+		INISettingsInterface properties(GetCustomPropertiesFile(), INISettingsInterface::SavePolicy::Explicit);
+		switch (LoadCustomPropertiesForUpdate(properties))
+		{
+			case INISettingsInterface::LoadStatus::Loaded:
+			case INISettingsInterface::LoadStatus::Missing:
+			{
+				break;
+			}
+			case INISettingsInterface::LoadStatus::Failed:
+			default:
+			{
+				return;
+			}
+		}
+
+		if (!title.empty())
+		{
+			properties.SetStringValue(key.c_str(), "Title", title.c_str());
+		}
+		else
+		{
+			properties.DeleteValue(key.c_str(), "Title");
+		}
+		if (!properties.Save())
+		{
+			return;
+		}
+		CommitCustomAttributes(key, CompletedCustomAttributes{.title = std::move(title)});
 	}
-	Host::OnGameListFavoriteChanged(path);
+	RescanPath(entry_path);
+}
+
+void GameList::SaveCustomRegionForPath(const std::string& path, const int custom_region)
+{
+	const std::string& entry_path = path;
+	const std::string key = EncodeIniKey(entry_path);
+	{
+		const MetadataTransaction transaction;
+		switch (transaction.GetStatus())
+		{
+			case MetadataTransaction::Status::Acquired:
+			{
+				break;
+			}
+			case MetadataTransaction::Status::Reentrant:
+			default:
+			{
+				Console.Error("Nested custom-property update rejected.");
+				return;
+			}
+		}
+
+		INISettingsInterface properties(GetCustomPropertiesFile(), INISettingsInterface::SavePolicy::Explicit);
+		switch (LoadCustomPropertiesForUpdate(properties))
+		{
+			case INISettingsInterface::LoadStatus::Loaded:
+			case INISettingsInterface::LoadStatus::Missing:
+			{
+				break;
+			}
+			case INISettingsInterface::LoadStatus::Failed:
+			default:
+			{
+				return;
+			}
+		}
+
+		if (custom_region >= 0)
+		{
+			properties.SetIntValue(key.c_str(), "Region", custom_region);
+		}
+		else
+		{
+			properties.DeleteValue(key.c_str(), "Region");
+		}
+		if (!properties.Save())
+		{
+			return;
+		}
+		CommitCustomAttributes(key, CompletedCustomAttributes{.region = custom_region});
+	}
+	RescanPath(entry_path);
+}
+
+void GameList::SaveFavoriteForPath(const std::string& path, const bool favorite)
+{
+	const std::string& entry_path = path;
+	const std::string key = EncodeIniKey(entry_path);
+	{
+		const MetadataTransaction transaction;
+		switch (transaction.GetStatus())
+		{
+			case MetadataTransaction::Status::Acquired:
+			{
+				break;
+			}
+			case MetadataTransaction::Status::Reentrant:
+			default:
+			{
+				Console.Error("Nested custom-property update rejected.");
+				return;
+			}
+		}
+
+		INISettingsInterface properties(GetCustomPropertiesFile(), INISettingsInterface::SavePolicy::Explicit);
+		switch (LoadCustomPropertiesForUpdate(properties))
+		{
+			case INISettingsInterface::LoadStatus::Loaded:
+			case INISettingsInterface::LoadStatus::Missing:
+			{
+				break;
+			}
+			case INISettingsInterface::LoadStatus::Failed:
+			default:
+			{
+				return;
+			}
+		}
+
+		if (favorite)
+		{
+			properties.SetBoolValue(key.c_str(), "Favorite", true);
+		}
+		else
+		{
+			properties.DeleteValue(key.c_str(), "Favorite");
+		}
+		if (!properties.Save())
+		{
+			return;
+		}
+		CommitCustomAttributes(key, CompletedCustomAttributes{.favorite = favorite});
+	}
+	Host::OnGameListFavoriteChanged(entry_path);
 }
 
 void GameList::SetCustomSettingsForPath(const std::string& path, bool custom_settings)
 {
 	{
 		std::unique_lock lock(s_mutex);
-		for (Entry& entry : s_entries)
+		for (EntryRecord& record : s_entries)
 		{
-			if (entry.path == path)
+			if (record.entry.path == path)
 			{
-				entry.has_custom_settings = custom_settings;
+				record.entry.has_custom_settings = custom_settings;
 				break;
 			}
 		}
@@ -1601,8 +2595,8 @@ std::string GameList::GetCustomTitleForPath(const std::string& path)
 {
 	std::string ret;
 
-	std::unique_lock lock(s_mutex);
-	const GameList::Entry* entry = GetEntryForPath(EncodeIniKey(path).c_str());
+	const std::unique_lock<std::recursive_mutex> lock(s_mutex);
+	const GameList::Entry* const entry = GetEntryForPath(path.c_str());
 	if (entry)
 	{
 		ret = entry->title;
@@ -1616,14 +2610,20 @@ static std::string GameList::EncodeIniKey(const std::string_view& input)
 	std::string out;
 	out.reserve(input.size());
 
-	for (char c : input)
+	for (const char c : input)
 	{
 		if (c == '[')
+		{
 			out += "{{";
+		}
 		else if (c == ']')
+		{
 			out += "}}";
+		}
 		else
+		{
 			out += c;
+		}
 	}
 
 	return out;

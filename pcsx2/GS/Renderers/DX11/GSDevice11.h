@@ -39,7 +39,10 @@ public:
 		};
 		u64 key;
 
-		constexpr OMBlendSelector() : key(0) {}
+		constexpr OMBlendSelector()
+			: key(0)
+		{
+		}
 		constexpr OMBlendSelector(GSHWDrawConfig::ColorMaskSelector colormask_, GSHWDrawConfig::BlendState blend_)
 		{
 			key = 0;
@@ -309,15 +312,16 @@ protected:
 	using GSDevice::DoStretchRect; // Suppress overloaded virtual function warning
 	virtual void DoStretchRect(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
 		ShaderConvertSelector shader, Filter filter) override;
+
 public:
 	GSDevice11();
 	~GSDevice11() override;
 
 	static void SetD3DDebugObjectName(ID3D11DeviceChild* obj, std::string_view name);
 
-	__fi static GSDevice11* GetInstance() { return static_cast<GSDevice11*>(g_gs_device.get()); }
-	__fi ID3D11Device1* GetD3DDevice() const { return m_dev.get(); }
-	__fi ID3D11DeviceContext1* GetD3DContext() const { return m_ctx.get(); }
+	PCSX2_FORCE_INLINE static GSDevice11* GetInstance() { return static_cast<GSDevice11*>(g_gs_device.get()); }
+	PCSX2_FORCE_INLINE ID3D11Device1* GetD3DDevice() const { return m_dev.get(); }
+	PCSX2_FORCE_INLINE ID3D11DeviceContext1* GetD3DContext() const { return m_ctx.get(); }
 
 	bool Create(GSVSyncMode vsync_mode, bool allow_present_throttle) override;
 	void Destroy() override;
@@ -389,7 +393,7 @@ public:
 	void IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY topology);
 
 	void VSSetShader(ID3D11VertexShader* vs, ID3D11Buffer* vs_cb);
-	void VSSetPushConstants(u32 base_vertex, u32 base_index	= 0, bool force_update = false);
+	void VSSetPushConstants(u32 base_vertex, u32 base_index = 0, bool force_update = false);
 	u16* VSMapIndexBuffer(u32 count);
 	void VSUnmapIndexBuffer(u32 count);
 	bool VSSetIndexBuffer(const void* indices, u32 count);

@@ -35,34 +35,33 @@ typedef char* (*TdisR3000AF)(u32 code, u32 pc);
 	}
 
 
-#undef _Funct_
-#undef _Rd_
-#undef _Rt_
-#undef _Rs_
-#undef _Sa_
-#undef _Im_
-#undef _InstrucTarget_
+#undef MIPS_Funct
+#undef MIPS_Rd
+#undef MIPS_Rt
+#undef MIPS_Rs
+#undef MIPS_Sa
+#undef MIPS_Im
+#undef MIPS_InstrucTarget
 
-#define _Funct_  ((code      ) & 0x3F) // The funct part of the instruction register
-#define _Rd_     ((code >> 11) & 0x1F) // The rd part of the instruction register
-#define _Rt_     ((code >> 16) & 0x1F) // The rt part of the instruction register
-#define _Rs_     ((code >> 21) & 0x1F) // The rs part of the instruction register
-#define _Sa_     ((code >>  6) & 0x1F) // The sa part of the instruction register
-#define _Im_     ( code & 0xFFFF)      // The immediate part of the instruction register
+#define MIPS_Funct  ((code      ) & 0x3Fu) // The funct part of the instruction register
+#define MIPS_Rd     ((code >> 11u) & 0x1Fu) // The rd part of the instruction register
+#define MIPS_Rt     ((code >> 16u) & 0x1Fu) // The rt part of the instruction register
+#define MIPS_Rs     ((code >> 21u) & 0x1Fu) // The rs part of the instruction register
+#define MIPS_Sa     ((code >>  6u) & 0x1Fu) // The sa part of the instruction register
+#define MIPS_Im     ( code & 0xFFFFu)      // The immediate part of the instruction register
 
-#define _InstrucTarget_  ((pc & 0xf0000000) + ((code & 0x03ffffff) * 4))
-#define _Branch_  (pc + 4 + ((short)_Im_ * 4))
-#define _OfB_     _Im_, _nRs_
+#define MIPS_InstrucTarget  ((pc & 0xf0000000) + ((code & 0x03ffffffu) * 4))
+#define _Branch_  (pc + 4 + ((short)MIPS_Im * 4))
 
 #define dName(i)	std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %-7s,", i)
 #define dGPR(i)		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %8.8x (%s),", psxRegs.GPR.r[i], disRNameGPR[i])
 #define dCP0(i)		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %8.8x (%s),", psxRegs.CP0.r[i], disRNameCP0[i])
 #define dHI()		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %8.8x (%s),", psxRegs.GPR.n.hi, "hi")
 #define dLO()		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %8.8x (%s),", psxRegs.GPR.n.lo, "lo")
-#define dImm()		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %4.4x (%d),", _Im_, _Im_)
-#define dTarget()	std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %8.8x,", _InstrucTarget_)
-#define dSa()		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %2.2x (%d),", _Sa_, _Sa_)
-#define dOfB()		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %4.4x (%8.8x (%s)),", _Im_, psxRegs.GPR.r[_Rs_], disRNameGPR[_Rs_])
+#define dImm()		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %4.4x (%d),", MIPS_Im, MIPS_Im)
+#define dTarget()	std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %8.8x,", MIPS_InstrucTarget)
+#define dSa()		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %2.2x (%d),", MIPS_Sa, MIPS_Sa)
+#define dOfB()		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %4.4x (%8.8x (%s)),", MIPS_Im, psxRegs.GPR.r[MIPS_Rs], disRNameGPR[MIPS_Rs])
 #define dOffset()	std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %8.8x,", _Branch_)
 #define dCode()		std::snprintf(ostr + std::strlen(ostr), std::size(ostr) - std::strlen(ostr), " %8.8x,", (code >> 6) & 0xffffff)
 
@@ -70,84 +69,84 @@ typedef char* (*TdisR3000AF)(u32 code, u32 pc);
 * Arithmetic with immediate operand                      *
 * Format:  OP rt, rs, immediate                          *
 *********************************************************/
-MakeDisF(disADDI,		dName("ADDI");  dGPR(_Rt_); dGPR(_Rs_); dImm();)
-MakeDisF(disADDIU,		dName("ADDIU"); dGPR(_Rt_); dGPR(_Rs_); dImm();)
-MakeDisF(disANDI,		dName("ANDI");  dGPR(_Rt_); dGPR(_Rs_); dImm();)
-MakeDisF(disORI,		dName("ORI");   dGPR(_Rt_); dGPR(_Rs_); dImm();)
-MakeDisF(disSLTI,		dName("SLTI");  dGPR(_Rt_); dGPR(_Rs_); dImm();)
-MakeDisF(disSLTIU,		dName("SLTIU"); dGPR(_Rt_); dGPR(_Rs_); dImm();)
-MakeDisF(disXORI,		dName("XORI");  dGPR(_Rt_); dGPR(_Rs_); dImm();)
+MakeDisF(disADDI,		dName("ADDI");  dGPR(MIPS_Rt); dGPR(MIPS_Rs); dImm();)
+MakeDisF(disADDIU,		dName("ADDIU"); dGPR(MIPS_Rt); dGPR(MIPS_Rs); dImm();)
+MakeDisF(disANDI,		dName("ANDI");  dGPR(MIPS_Rt); dGPR(MIPS_Rs); dImm();)
+MakeDisF(disORI,		dName("ORI");   dGPR(MIPS_Rt); dGPR(MIPS_Rs); dImm();)
+MakeDisF(disSLTI,		dName("SLTI");  dGPR(MIPS_Rt); dGPR(MIPS_Rs); dImm();)
+MakeDisF(disSLTIU,		dName("SLTIU"); dGPR(MIPS_Rt); dGPR(MIPS_Rs); dImm();)
+MakeDisF(disXORI,		dName("XORI");  dGPR(MIPS_Rt); dGPR(MIPS_Rs); dImm();)
 
 /*********************************************************
 * Register arithmetic                                    *
 * Format:  OP rd, rs, rt                                 *
 *********************************************************/
-MakeDisF(disADD,		dName("ADD");  dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disADDU,		dName("ADDU"); dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disAND,		dName("AND");  dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disNOR,		dName("NOR");  dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disOR,			dName("OR");   dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disSLT,		dName("SLT");  dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disSLTU,		dName("SLTU"); dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disSUB,		dName("SUB");  dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disSUBU,		dName("SUBU"); dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disXOR,		dName("XOR");  dGPR(_Rd_); dGPR(_Rs_); dGPR(_Rt_);)
+MakeDisF(disADD,		dName("ADD");  dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disADDU,		dName("ADDU"); dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disAND,		dName("AND");  dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disNOR,		dName("NOR");  dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disOR,			dName("OR");   dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disSLT,		dName("SLT");  dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disSLTU,		dName("SLTU"); dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disSUB,		dName("SUB");  dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disSUBU,		dName("SUBU"); dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disXOR,		dName("XOR");  dGPR(MIPS_Rd); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
 
 /*********************************************************
 * Register arithmetic & Register trap logic              *
 * Format:  OP rs, rt                                     *
 *********************************************************/
-MakeDisF(disDIV,		dName("DIV");   dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disDIVU,		dName("DIVU");  dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disMULT,		dName("MULT");  dGPR(_Rs_); dGPR(_Rt_);)
-MakeDisF(disMULTU,		dName("MULTU"); dGPR(_Rs_); dGPR(_Rt_);)
+MakeDisF(disDIV,		dName("DIV");   dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disDIVU,		dName("DIVU");  dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disMULT,		dName("MULT");  dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
+MakeDisF(disMULTU,		dName("MULTU"); dGPR(MIPS_Rs); dGPR(MIPS_Rt);)
 
 /*********************************************************
 * Register branch logic                                  *
 * Format:  OP rs, offset                                 *
 *********************************************************/
-MakeDisF(disBGEZ,		dName("BGEZ");   dGPR(_Rs_); dOffset();)
-MakeDisF(disBGEZAL,		dName("BGEZAL"); dGPR(_Rs_); dOffset();)
-MakeDisF(disBGTZ,		dName("BGTZ");   dGPR(_Rs_); dOffset();)
-MakeDisF(disBLEZ,		dName("BLEZ");   dGPR(_Rs_); dOffset();)
-MakeDisF(disBLTZ,		dName("BLTZ");   dGPR(_Rs_); dOffset();)
-MakeDisF(disBLTZAL,		dName("BLTZAL"); dGPR(_Rs_); dOffset();)
+MakeDisF(disBGEZ,		dName("BGEZ");   dGPR(MIPS_Rs); dOffset();)
+MakeDisF(disBGEZAL,		dName("BGEZAL"); dGPR(MIPS_Rs); dOffset();)
+MakeDisF(disBGTZ,		dName("BGTZ");   dGPR(MIPS_Rs); dOffset();)
+MakeDisF(disBLEZ,		dName("BLEZ");   dGPR(MIPS_Rs); dOffset();)
+MakeDisF(disBLTZ,		dName("BLTZ");   dGPR(MIPS_Rs); dOffset();)
+MakeDisF(disBLTZAL,		dName("BLTZAL"); dGPR(MIPS_Rs); dOffset();)
 
 /*********************************************************
 * Shift arithmetic with constant shift                   *
 * Format:  OP rd, rt, sa                                 *
 *********************************************************/
-MakeDisF(disSLL,		if (code) { dName("SLL"); dGPR(_Rd_); dGPR(_Rt_); dSa(); } else { dName("NOP"); })
-MakeDisF(disSRA,		dName("SRA"); dGPR(_Rd_); dGPR(_Rt_); dSa();)
-MakeDisF(disSRL,		dName("SRL"); dGPR(_Rd_); dGPR(_Rt_); dSa();)
+MakeDisF(disSLL,		if (code) { dName("SLL"); dGPR(MIPS_Rd); dGPR(MIPS_Rt); dSa(); } else { dName("NOP"); })
+MakeDisF(disSRA,		dName("SRA"); dGPR(MIPS_Rd); dGPR(MIPS_Rt); dSa();)
+MakeDisF(disSRL,		dName("SRL"); dGPR(MIPS_Rd); dGPR(MIPS_Rt); dSa();)
 
 /*********************************************************
 * Shift arithmetic with variant register shift           *
 * Format:  OP rd, rt, rs                                 *
 *********************************************************/
-MakeDisF(disSLLV,		dName("SLLV");  dGPR(_Rd_); dGPR(_Rt_); dGPR(_Rs_);)
-MakeDisF(disSRAV,		dName("SRAV");  dGPR(_Rd_); dGPR(_Rt_); dGPR(_Rs_);)
-MakeDisF(disSRLV,		dName("SRLV");  dGPR(_Rd_); dGPR(_Rt_); dGPR(_Rs_);)
+MakeDisF(disSLLV,		dName("SLLV");  dGPR(MIPS_Rd); dGPR(MIPS_Rt); dGPR(MIPS_Rs);)
+MakeDisF(disSRAV,		dName("SRAV");  dGPR(MIPS_Rd); dGPR(MIPS_Rt); dGPR(MIPS_Rs);)
+MakeDisF(disSRLV,		dName("SRLV");  dGPR(MIPS_Rd); dGPR(MIPS_Rt); dGPR(MIPS_Rs);)
 
 /*********************************************************
 * Load higher 16 bits of the first word in GPR with imm  *
 * Format:  OP rt, immediate                              *
 *********************************************************/
-MakeDisF(disLUI,		dName("LUI"); dGPR(_Rt_); dImm();)
+MakeDisF(disLUI,		dName("LUI"); dGPR(MIPS_Rt); dImm();)
 
 /*********************************************************
 * Move from HI/LO to GPR                                 *
 * Format:  OP rd                                         *
 *********************************************************/
-MakeDisF(disMFHI,		dName("MFHI"); dGPR(_Rd_); dHI();)
-MakeDisF(disMFLO,		dName("MFLO"); dGPR(_Rd_); dLO();)
+MakeDisF(disMFHI,		dName("MFHI"); dGPR(MIPS_Rd); dHI();)
+MakeDisF(disMFLO,		dName("MFLO"); dGPR(MIPS_Rd); dLO();)
 
 /*********************************************************
 * Move from GPR to HI/LO                                 *
 * Format:  OP rd                                         *
 *********************************************************/
-MakeDisF(disMTHI,		dName("MTHI"); dHI(); dGPR(_Rs_);)
-MakeDisF(disMTLO,		dName("MTLO"); dLO(); dGPR(_Rs_);)
+MakeDisF(disMTHI,		dName("MTHI"); dHI(); dGPR(MIPS_Rs);)
+MakeDisF(disMTLO,		dName("MTLO"); dLO(); dGPR(MIPS_Rs);)
 
 /*********************************************************
 * Special purpose instructions                           *
@@ -182,8 +181,8 @@ MakeDisF(disGPF  ,		dName("GPF"))
 MakeDisF(disGPL  ,		dName("GPL"))
 MakeDisF(disNCCT ,		dName("NCCT"))
 
-MakeDisF(disMFC2,		dName("MFC2"); dGPR(_Rt_);)
-MakeDisF(disCFC2,		dName("CFC2"); dGPR(_Rt_);)
+MakeDisF(disMFC2,		dName("MFC2"); dGPR(MIPS_Rt);)
+MakeDisF(disCFC2,		dName("CFC2"); dGPR(MIPS_Rt);)
 MakeDisF(disMTC2,		dName("MTC2"))
 MakeDisF(disCTC2,		dName("CTC2"))
 
@@ -191,8 +190,8 @@ MakeDisF(disCTC2,		dName("CTC2"))
 * Register branch logic                                  *
 * Format:  OP rs, rt, offset                             *
 *********************************************************/
-MakeDisF(disBEQ,		dName("BEQ"); dGPR(_Rs_); dGPR(_Rt_); dOffset();)
-MakeDisF(disBNE,		dName("BNE"); dGPR(_Rs_); dGPR(_Rt_); dOffset();)
+MakeDisF(disBEQ,		dName("BEQ"); dGPR(MIPS_Rs); dGPR(MIPS_Rt); dOffset();)
+MakeDisF(disBNE,		dName("BNE"); dGPR(MIPS_Rs); dGPR(MIPS_Rt); dOffset();)
 
 /*********************************************************
 * Jump to target                                         *
@@ -205,36 +204,36 @@ MakeDisF(disJAL,		dName("JAL"); dTarget(); dGPR(31);)
 * Register jump                                          *
 * Format:  OP rs, rd                                     *
 *********************************************************/
-MakeDisF(disJR,			dName("JR");   dGPR(_Rs_);)
-MakeDisF(disJALR,		dName("JALR"); dGPR(_Rs_); dGPR(_Rd_))
+MakeDisF(disJR,			dName("JR");   dGPR(MIPS_Rs);)
+MakeDisF(disJALR,		dName("JALR"); dGPR(MIPS_Rs); dGPR(MIPS_Rd))
 
 /*********************************************************
 * Load and store for GPR                                 *
 * Format:  OP rt, offset(base)                           *
 *********************************************************/
-MakeDisF(disLB,			dName("LB");    dGPR(_Rt_);  dOfB();)
-MakeDisF(disLBU,		dName("LBU");   dGPR(_Rt_);  dOfB();)
-MakeDisF(disLH,			dName("LH");    dGPR(_Rt_);  dOfB();)
-MakeDisF(disLHU,		dName("LHU");   dGPR(_Rt_);  dOfB();)
-MakeDisF(disLW,			dName("LW");    dGPR(_Rt_);  dOfB();)
-MakeDisF(disLWL,		dName("LWL");   dGPR(_Rt_);  dOfB();)
-MakeDisF(disLWR,		dName("LWR");   dGPR(_Rt_);  dOfB();)
-MakeDisF(disLWC2,		dName("LWC2");  dGPR(_Rt_);  dOfB();)
-MakeDisF(disSB,			dName("SB");    dGPR(_Rt_);  dOfB();)
-MakeDisF(disSH,			dName("SH");    dGPR(_Rt_);  dOfB();)
-MakeDisF(disSW,			dName("SW");    dGPR(_Rt_);  dOfB();)
-MakeDisF(disSWL,		dName("SWL");   dGPR(_Rt_);  dOfB();)
-MakeDisF(disSWR,		dName("SWR");   dGPR(_Rt_);  dOfB();)
-MakeDisF(disSWC2,		dName("SWC2");  dGPR(_Rt_);  dOfB();)
+MakeDisF(disLB,			dName("LB");    dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disLBU,		dName("LBU");   dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disLH,			dName("LH");    dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disLHU,		dName("LHU");   dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disLW,			dName("LW");    dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disLWL,		dName("LWL");   dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disLWR,		dName("LWR");   dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disLWC2,		dName("LWC2");  dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disSB,			dName("SB");    dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disSH,			dName("SH");    dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disSW,			dName("SW");    dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disSWL,		dName("SWL");   dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disSWR,		dName("SWR");   dGPR(MIPS_Rt);  dOfB();)
+MakeDisF(disSWC2,		dName("SWC2");  dGPR(MIPS_Rt);  dOfB();)
 
 /*********************************************************
 * Moves between GPR and COPx                             *
 * Format:  OP rt, fs                                     *
 *********************************************************/
-MakeDisF(disMFC0,		dName("MFC0"); dGPR(_Rt_); dCP0(_Rd_);)
-MakeDisF(disMTC0,		dName("MTC0"); dCP0(_Rd_); dGPR(_Rt_);)
-MakeDisF(disCFC0,		dName("CFC0"); dGPR(_Rt_); dCP0(_Rd_);)
-MakeDisF(disCTC0,		dName("CTC0"); dCP0(_Rd_); dGPR(_Rt_);)
+MakeDisF(disMFC0,		dName("MFC0"); dGPR(MIPS_Rt); dCP0(MIPS_Rd);)
+MakeDisF(disMTC0,		dName("MTC0"); dCP0(MIPS_Rd); dGPR(MIPS_Rt);)
+MakeDisF(disCFC0,		dName("CFC0"); dGPR(MIPS_Rt); dCP0(MIPS_Rd);)
+MakeDisF(disCTC0,		dName("CTC0"); dCP0(MIPS_Rd); dGPR(MIPS_Rt);)
 
 /*********************************************************
 * Unknow instruction (would generate an exception)       *
@@ -253,7 +252,7 @@ TdisR3000AF disR3000A_SPECIAL[] = { // Subset of disSPECIAL
 	disNULL, disNULL , disNULL, disNULL, disNULL   , disNULL  , disNULL   , disNULL ,
 	disNULL, disNULL , disNULL, disNULL, disNULL   , disNULL  , disNULL  , disNULL};
 
-MakeDisF(disSPECIAL,	disR3000A_SPECIAL[_Funct_](code, pc))
+MakeDisF(disSPECIAL,	disR3000A_SPECIAL[MIPS_Funct](code, pc))
 
 TdisR3000AF disR3000A_BCOND[] = { // Subset of disBCOND
 	disBLTZ  , disBGEZ  , disNULL, disNULL, disNULL, disNULL, disNULL, disNULL,
@@ -261,7 +260,7 @@ TdisR3000AF disR3000A_BCOND[] = { // Subset of disBCOND
 	disBLTZAL, disBGEZAL, disNULL, disNULL, disNULL, disNULL, disNULL, disNULL,
 	disNULL  , disNULL  , disNULL, disNULL, disNULL, disNULL, disNULL, disNULL};
 
-MakeDisF(disBCOND,	disR3000A_BCOND[_Rt_](code, pc))
+MakeDisF(disBCOND,	disR3000A_BCOND[MIPS_Rt](code, pc))
 
 TdisR3000AF disR3000A_COP0[] = { // Subset of disCOP0
 	disMFC0, disNULL, disCFC0, disNULL, disMTC0, disNULL, disCTC0, disNULL,
@@ -269,7 +268,7 @@ TdisR3000AF disR3000A_COP0[] = { // Subset of disCOP0
 	disRFE , disNULL, disNULL, disNULL, disNULL, disNULL, disNULL, disNULL,
 	disNULL, disNULL, disNULL, disNULL, disNULL, disNULL, disNULL, disNULL};
 
-MakeDisF(disCOP0,		disR3000A_COP0[_Rs_](code, pc))
+MakeDisF(disCOP0,		disR3000A_COP0[MIPS_Rs](code, pc))
 
 TdisR3000AF disR3000A_BASIC[] = { // Subset of disBASIC (based on rs)
 	disMFC2, disNULL, disCFC2, disNULL, disMTC2, disNULL, disCTC2, disNULL,
@@ -277,7 +276,7 @@ TdisR3000AF disR3000A_BASIC[] = { // Subset of disBASIC (based on rs)
 	disNULL, disNULL, disNULL, disNULL, disNULL, disNULL, disNULL, disNULL,
 	disNULL, disNULL, disNULL, disNULL, disNULL, disNULL, disNULL, disNULL};
 
-MakeDisF(disBASIC,		disR3000A_BASIC[_Rs_](code, pc))
+MakeDisF(disBASIC,		disR3000A_BASIC[MIPS_Rs](code, pc))
 
 TdisR3000AF disR3000A_COP2[] = { // Subset of disR3000F_COP2 (based on funct)
 	disBASIC, disRTPS , disNULL , disNULL , disNULL, disNULL , disNCLIP, disNULL,
@@ -289,7 +288,7 @@ TdisR3000AF disR3000A_COP2[] = { // Subset of disR3000F_COP2 (based on funct)
 	disRTPT , disNULL , disNULL , disNULL , disNULL, disNULL , disNULL , disNULL,
 	disNULL , disNULL , disNULL , disNULL , disNULL, disGPF  , disGPL  , disNCCT   };
 
-MakeDisF(disCOP2,		disR3000A_COP2[_Funct_](code, pc))
+MakeDisF(disCOP2,		disR3000A_COP2[MIPS_Funct](code, pc))
 
 TdisR3000AF disR3000A[] = {
 	disSPECIAL    , disBCOND     , disJ       , disJAL  , disBEQ , disBNE , disBLEZ , disBGTZ ,
@@ -301,6 +300,6 @@ TdisR3000AF disR3000A[] = {
 	disNULL       , disNULL      , disLWC2    , disNULL , disNULL, disNULL, disNULL , disNULL ,
 	disNULL       , disNULL      , disSWC2    , disNULL  , disNULL, disNULL, disNULL , disNULL };
 
-MakeDisFg(disR3000AF,	disR3000A[code >> 26](code, pc))
+MakeDisFg(disR3000AF,	disR3000A[code >> 26u](code, pc))
 
 }

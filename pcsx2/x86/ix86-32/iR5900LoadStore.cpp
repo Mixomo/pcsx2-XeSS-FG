@@ -26,18 +26,18 @@ namespace R5900::Dynarec::OpcodeImpl
 
 namespace Interp = R5900::Interpreter::OpcodeImpl;
 
-REC_FUNC_DEL(LB, _Rt_);
-REC_FUNC_DEL(LBU, _Rt_);
-REC_FUNC_DEL(LH, _Rt_);
-REC_FUNC_DEL(LHU, _Rt_);
-REC_FUNC_DEL(LW, _Rt_);
-REC_FUNC_DEL(LWU, _Rt_);
-REC_FUNC_DEL(LWL, _Rt_);
-REC_FUNC_DEL(LWR, _Rt_);
-REC_FUNC_DEL(LD, _Rt_);
-REC_FUNC_DEL(LDR, _Rt_);
-REC_FUNC_DEL(LDL, _Rt_);
-REC_FUNC_DEL(LQ, _Rt_);
+REC_FUNC_DEL(LB, MIPS_Rt);
+REC_FUNC_DEL(LBU, MIPS_Rt);
+REC_FUNC_DEL(LH, MIPS_Rt);
+REC_FUNC_DEL(LHU, MIPS_Rt);
+REC_FUNC_DEL(LW, MIPS_Rt);
+REC_FUNC_DEL(LWU, MIPS_Rt);
+REC_FUNC_DEL(LWL, MIPS_Rt);
+REC_FUNC_DEL(LWR, MIPS_Rt);
+REC_FUNC_DEL(LD, MIPS_Rt);
+REC_FUNC_DEL(LDR, MIPS_Rt);
+REC_FUNC_DEL(LDL, MIPS_Rt);
+REC_FUNC_DEL(LQ, MIPS_Rt);
 REC_FUNC(SB);
 REC_FUNC(SH);
 REC_FUNC(SW);
@@ -66,33 +66,39 @@ static void recLoadQuad(u32 bits, bool sign)
 
 	// This mess is so we allocate *after* the vtlb flush, not before.
 	vtlb_ReadRegAllocCallback alloc_cb = nullptr;
-	if (_Rt_)
-		alloc_cb = []() { return _allocGPRtoXMMreg(_Rt_, MODE_WRITE); };
+	if (MIPS_Rt)
+	{
+		alloc_cb = []() { return _allocGPRtoXMMreg(MIPS_Rt, MODE_WRITE); };
+	}
 
 	int xmmreg;
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		const u32 srcadr = (g_cpuConstRegs[_Rs_].UL[0] + _Imm_) & ~0x0f;
-		xmmreg = vtlb_DynGenReadQuad_Const(bits, srcadr, _Rt_ ? alloc_cb : nullptr);
+		const u32 srcadr = (g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm) & ~0x0fu;
+		xmmreg = vtlb_DynGenReadQuad_Const(bits, srcadr, MIPS_Rt ? alloc_cb : nullptr);
 	}
 	else
 	{
 		// Load ECX with the source memory address that we're reading from.
 		_freeX86reg(arg1regd);
-		_eeMoveGPRtoR(arg1reg, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		_eeMoveGPRtoR(arg1reg, MIPS_Rs);
+		if (MIPS_Imm != 0)
+		{
+			xADD(arg1regd, MIPS_Imm);
+		}
 
 		// force 16 byte alignment on 128 bit reads
-		xAND(arg1regd, ~0x0F);
+		xAND(arg1regd, -16);
 
-		xmmreg = vtlb_DynGenReadQuad(bits, arg1regd.GetId(), _Rt_ ? alloc_cb : nullptr);
+		xmmreg = vtlb_DynGenReadQuad(bits, arg1regd.GetId(), MIPS_Rt ? alloc_cb : nullptr);
 	}
 
 	// if there was a constant, it should have been invalidated.
-	pxAssert(!_Rt_ || !GPR_IS_CONST1(_Rt_));
-	if (!_Rt_)
+	pxAssert(!MIPS_Rt || !GPR_IS_CONST1(MIPS_Rt));
+	if (!MIPS_Rt)
+	{
 		_freeXMMreg(xmmreg);
+	}
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -104,18 +110,22 @@ static void recLoad(u32 bits, bool sign)
 	// This mess is so we allocate *after* the vtlb flush, not before.
 	// TODO(Stenzek): If not live, save directly to state, and delete constant.
 	vtlb_ReadRegAllocCallback alloc_cb = nullptr;
-	if (_Rt_)
-		alloc_cb = []() { return _allocX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE); };
+	if (MIPS_Rt)
+	{
+		alloc_cb = []() { return _allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_WRITE); };
+	}
 
 	int x86reg;
 	bool needs_flush = false;
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		const u32 srcadr = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
+		const u32 srcadr = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
 
 		// Force event test on EE counter read to improve read + interrupt syncing. Namely ESPN Games.
 		if (bits <= 32 && (srcadr & 0xFFFFE000) == 0x10000000)
+		{
 			needs_flush = true;
+		}
 
 		x86reg = vtlb_DynGenReadNonQuad_Const(bits, sign, false, srcadr, alloc_cb);
 	}
@@ -123,17 +133,27 @@ static void recLoad(u32 bits, bool sign)
 	{
 		// Load arg1 with the source memory address that we're reading from.
 		_freeX86reg(arg1regd);
-		_eeMoveGPRtoR(arg1regd, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		const int base = MIPS_Imm ? _checkX86reg(X86TYPE_GPR, MIPS_Rs, MODE_READ) : -1;
+		if (base >= 0)
+		{
+			xLEA(arg1regd, ptr[xAddressReg(base) + MIPS_Imm], true);
+		}
+		else
+		{
+			_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+			if (MIPS_Imm)
+				xADD(arg1regd, MIPS_Imm);
+		}
 
 		x86reg = vtlb_DynGenReadNonQuad(bits, sign, false, arg1regd.GetId(), alloc_cb);
 	}
 
 	// if there was a constant, it should have been invalidated.
-	pxAssert(!_Rt_ || !GPR_IS_CONST1(_Rt_));
-	if (!_Rt_)
+	pxAssert(!MIPS_Rt || !GPR_IS_CONST1(MIPS_Rt));
+	if (!MIPS_Rt)
+	{
 		_freeX86reg(x86reg);
+	}
 
 	if (bits <= 32 && needs_flush)
 	{
@@ -155,42 +175,48 @@ static void recStore(u32 bits)
 	bool xmm;
 	if (bits < 128)
 	{
-		regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+		regt = _allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_READ);
 		xmm = false;
 	}
 	else
 	{
-		regt = _allocGPRtoXMMreg(_Rt_, MODE_READ);
+		regt = _allocGPRtoXMMreg(MIPS_Rt, MODE_READ);
 		xmm = true;
 	}
 
 	// Load ECX with the destination address, or issue a direct optimized write
 	// if the address is a constant propagation.
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		u32 dstadr = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
+		u32 dstadr = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
 		if (bits == 128)
-			dstadr &= ~0x0f;
+		{
+			dstadr &= ~0x0fu;
+		}
 
 		vtlb_DynGenWrite_Const(bits, xmm, dstadr, regt);
 	}
 	else
 	{
-		if (_Rs_ != 0)
+		if (MIPS_Rs != 0)
 		{
 			// TODO(Stenzek): Preload Rs when it's live. Turn into LEA.
-			_eeMoveGPRtoR(arg1regd, _Rs_);
-			if (_Imm_ != 0)
-				xADD(arg1regd, _Imm_);
+			_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+			if (MIPS_Imm != 0)
+			{
+				xADD(arg1regd, MIPS_Imm);
+			}
 		}
 		else
 		{
-			xMOV(arg1regd, _Imm_);
+			xMOV(arg1regd, MIPS_Imm);
 		}
 
 		if (bits == 128)
-			xAND(arg1regd, ~0x0F);
+		{
+			xAND(arg1regd, -16);
+		}
 
 		// TODO(Stenzek): Use Rs directly if imm=0. But beware of upper bits.
 		vtlb_DynGenWrite(bits, xmm, arg1regd.GetId(), regt);
@@ -278,26 +304,32 @@ void recLWL()
 	_freeX86reg(arg1regd);
 
 	// avoid flushing and immediately reading back
-	if (_Rt_)
-		_addNeededX86reg(X86TYPE_GPR, _Rt_);
-	if (_Rs_)
-		_addNeededX86reg(X86TYPE_GPR, _Rs_);
+	if (MIPS_Rt)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rt);
+	}
+	if (MIPS_Rs)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rs);
+	}
 
 	const xRegister32 temp(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
 
-	_eeMoveGPRtoR(arg1regd, _Rs_);
-	if (_Imm_ != 0)
-		xADD(arg1regd, _Imm_);
+	_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+	if (MIPS_Imm != 0)
+	{
+		xADD(arg1regd, MIPS_Imm);
+	}
 
 	// calleeSavedReg1 = bit offset in word
 	xMOV(temp, arg1regd);
 	xAND(temp, 3);
 	xSHL(temp, 3);
 
-	xAND(arg1regd, ~3);
+	xAND(arg1regd, -4);
 	vtlb_DynGenReadNonQuad(32, false, false, arg1regd.GetId(), RETURN_READ_IN_RAX);
 
-	if (!_Rt_)
+	if (!MIPS_Rt)
 	{
 		_freeX86reg(temp);
 		return;
@@ -307,7 +339,7 @@ void recLWL()
 	xMOV(ecx, temp);
 	_freeX86reg(temp);
 
-	const int treg = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ | MODE_WRITE);
+	const int treg = _allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_READ | MODE_WRITE);
 	xMOV(edx, 0xffffff);
 	xSHR(edx, cl);
 	xAND(edx, xRegister32(treg));
@@ -320,8 +352,8 @@ void recLWL()
 	xMOVSX(xRegister64(treg), eax);
 #else
 	iFlushCall(FLUSH_INTERPRETER);
-	_deleteEEreg(_Rs_, 1);
-	_deleteEEreg(_Rt_, 1);
+	_deleteEEreg(MIPS_Rs, 1);
+	_deleteEEreg(MIPS_Rt, 1);
 
 	recCall(LWL);
 #endif
@@ -339,33 +371,39 @@ void recLWR()
 	_freeX86reg(arg1regd);
 
 	// avoid flushing and immediately reading back
-	if (_Rt_)
-		_addNeededX86reg(X86TYPE_GPR, _Rt_);
-	if (_Rs_)
-		_addNeededX86reg(X86TYPE_GPR, _Rs_);
+	if (MIPS_Rt)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rt);
+	}
+	if (MIPS_Rs)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rs);
+	}
 
 	const xRegister32 temp(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
 
-	_eeMoveGPRtoR(arg1regd, _Rs_);
-	if (_Imm_ != 0)
-		xADD(arg1regd, _Imm_);
+	_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+	if (MIPS_Imm != 0)
+	{
+		xADD(arg1regd, MIPS_Imm);
+	}
 
 	// edi = bit offset in word
 	xMOV(temp, arg1regd);
 
-	xAND(arg1regd, ~3);
+	xAND(arg1regd, -4);
 	vtlb_DynGenReadNonQuad(32, false, false, arg1regd.GetId(), RETURN_READ_IN_RAX);
 
-	if (!_Rt_)
+	if (!MIPS_Rt)
 	{
 		_freeX86reg(temp);
 		return;
 	}
 
-	const int treg = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ | MODE_WRITE);
+	const int treg = _allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_READ | MODE_WRITE);
 	xAND(temp, 3);
 
-	xForwardJE8 nomask;
+	xForwardJE8 const nomask;
 	xSHL(temp, 3);
 	// mask off bytes loaded
 	xMOV(ecx, 24);
@@ -379,7 +417,7 @@ void recLWR()
 	xSHR(eax, cl);
 	xOR(xRegister32(treg), eax);
 
-	xForwardJump8 end;
+	xForwardJump8 const end;
 	nomask.SetTarget();
 	// NOTE: This might look wrong, but it's correct - see interpreter.
 	xMOVSX(xRegister64(treg), eax);
@@ -387,8 +425,8 @@ void recLWR()
 	_freeX86reg(temp);
 #else
 	iFlushCall(FLUSH_INTERPRETER);
-	_deleteEEreg(_Rs_, 1);
-	_deleteEEreg(_Rt_, 1);
+	_deleteEEreg(MIPS_Rs, 1);
+	_deleteEEreg(MIPS_Rt, 1);
 
 	recCall(LWR);
 #endif
@@ -402,13 +440,17 @@ void recSWL()
 {
 #ifdef REC_STORES
 	// avoid flushing and immediately reading back
-	_addNeededX86reg(X86TYPE_GPR, _Rs_);
+	_addNeededX86reg(X86TYPE_GPR, MIPS_Rs);
 
 	// preload Rt, since we can't do so inside the branch
-	if (!GPR_IS_CONST1(_Rt_))
-		_allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+	if (!GPR_IS_CONST1(MIPS_Rt))
+	{
+		_allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_READ);
+	}
 	else
-		_addNeededX86reg(X86TYPE_GPR, _Rt_);
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rt);
+	}
 
 	const xRegister32 temp(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
 	_freeX86reg(eax);
@@ -416,22 +458,26 @@ void recSWL()
 	_freeX86reg(arg1regd);
 	_freeX86reg(arg2regd);
 
-	_eeMoveGPRtoR(arg1regd, _Rs_);
-	if (_Imm_ != 0)
-		xADD(arg1regd, _Imm_);
+	_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+	if (MIPS_Imm != 0)
+	{
+		xADD(arg1regd, MIPS_Imm);
+	}
 
 	// edi = bit offset in word
 	xMOV(temp, arg1regd);
-	xAND(arg1regd, ~3);
+	xAND(arg1regd, -4);
 	xAND(temp, 3);
 	xCMP(temp, 3);
 
 	// If we're not using fastmem, we need to flush early. Because the first read
 	// (which would flush) happens inside a branch.
 	if (!CHECK_FASTMEM || vtlb_IsFaultingPC(pc))
+	{
 		iFlushCall(FLUSH_FULLVTLB);
+	}
 
-	xForwardJE8 skip;
+	xForwardJE8 const skip;
 	xSHL(temp, 3);
 
 	vtlb_DynGenReadNonQuad(32, false, false, arg1regd.GetId(), RETURN_READ_IN_RAX);
@@ -442,32 +488,34 @@ void recSWL()
 	xSHL(arg2regd, cl);
 	xAND(arg2regd, eax);
 
-	if (_Rt_)
+	if (MIPS_Rt)
 	{
 		// mask write and OR -> edx
 		xNEG(ecx);
 		xADD(ecx, 24);
-		_eeMoveGPRtoR(eax, _Rt_, false);
+		_eeMoveGPRtoR(eax, MIPS_Rt, false);
 		xSHR(eax, cl);
 		xOR(arg2regd, eax);
 	}
 
-	_eeMoveGPRtoR(arg1regd, _Rs_, false);
-	if (_Imm_ != 0)
-		xADD(arg1regd, _Imm_);
-	xAND(arg1regd, ~3);
+	_eeMoveGPRtoR(arg1regd, MIPS_Rs, false);
+	if (MIPS_Imm != 0)
+	{
+		xADD(arg1regd, MIPS_Imm);
+	}
+	xAND(arg1regd, -4);
 
-	xForwardJump8 end;
+	xForwardJump8 const end;
 	skip.SetTarget();
-	_eeMoveGPRtoR(arg2regd, _Rt_, false);
+	_eeMoveGPRtoR(arg2regd, MIPS_Rt, false);
 	end.SetTarget();
 
 	_freeX86reg(temp);
 	vtlb_DynGenWrite(32, false, arg1regd.GetId(), arg2regd.GetId());
 #else
 	iFlushCall(FLUSH_INTERPRETER);
-	_deleteEEreg(_Rs_, 1);
-	_deleteEEreg(_Rt_, 1);
+	_deleteEEreg(MIPS_Rs, 1);
+	_deleteEEreg(MIPS_Rt, 1);
 	recCall(SWL);
 #endif
 
@@ -479,34 +527,42 @@ void recSWR()
 {
 #ifdef REC_STORES
 	// avoid flushing and immediately reading back
-	_addNeededX86reg(X86TYPE_GPR, _Rs_);
+	_addNeededX86reg(X86TYPE_GPR, MIPS_Rs);
 
 	// preload Rt, since we can't do so inside the branch
-	if (!GPR_IS_CONST1(_Rt_))
-		_allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+	if (!GPR_IS_CONST1(MIPS_Rt))
+	{
+		_allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_READ);
+	}
 	else
-		_addNeededX86reg(X86TYPE_GPR, _Rt_);
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rt);
+	}
 
 	const xRegister32 temp(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
 	_freeX86reg(ecx);
 	_freeX86reg(arg1regd);
 	_freeX86reg(arg2regd);
 
-	_eeMoveGPRtoR(arg1regd, _Rs_);
-	if (_Imm_ != 0)
-		xADD(arg1regd, _Imm_);
+	_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+	if (MIPS_Imm != 0)
+	{
+		xADD(arg1regd, MIPS_Imm);
+	}
 
 	// edi = bit offset in word
 	xMOV(temp, arg1regd);
-	xAND(arg1regd, ~3);
+	xAND(arg1regd, -4);
 	xAND(temp, 3);
 
 	// If we're not using fastmem, we need to flush early. Because the first read
 	// (which would flush) happens inside a branch.
 	if (!CHECK_FASTMEM || vtlb_IsFaultingPC(pc))
+	{
 		iFlushCall(FLUSH_FULLVTLB);
+	}
 
-	xForwardJE8 skip;
+	xForwardJE8 const skip;
 	xSHL(temp, 3);
 
 	vtlb_DynGenReadNonQuad(32, false, false, arg1regd.GetId(), RETURN_READ_IN_RAX);
@@ -518,31 +574,33 @@ void recSWR()
 	xSHR(arg2regd, cl);
 	xAND(arg2regd, eax);
 
-	if (_Rt_)
+	if (MIPS_Rt)
 	{
 		// mask write and OR -> edx
 		xMOV(ecx, temp);
-		_eeMoveGPRtoR(eax, _Rt_, false);
+		_eeMoveGPRtoR(eax, MIPS_Rt, false);
 		xSHL(eax, cl);
 		xOR(arg2regd, eax);
 	}
 
-	_eeMoveGPRtoR(arg1regd, _Rs_, false);
-	if (_Imm_ != 0)
-		xADD(arg1regd, _Imm_);
-	xAND(arg1regd, ~3);
+	_eeMoveGPRtoR(arg1regd, MIPS_Rs, false);
+	if (MIPS_Imm != 0)
+	{
+		xADD(arg1regd, MIPS_Imm);
+	}
+	xAND(arg1regd, -4);
 
-	xForwardJump8 end;
+	xForwardJump8 const end;
 	skip.SetTarget();
-	_eeMoveGPRtoR(arg2regd, _Rt_, false);
+	_eeMoveGPRtoR(arg2regd, MIPS_Rt, false);
 	end.SetTarget();
 
 	_freeX86reg(temp);
 	vtlb_DynGenWrite(32, false, arg1regd.GetId(), arg2regd.GetId());
 #else
 	iFlushCall(FLUSH_INTERPRETER);
-	_deleteEEreg(_Rs_, 1);
-	_deleteEEreg(_Rt_, 1);
+	_deleteEEreg(MIPS_Rs, 1);
+	_deleteEEreg(MIPS_Rt, 1);
 	recCall(SWR);
 #endif
 
@@ -585,15 +643,21 @@ static void ldlrhelper(const xRegister32& maskamt, const xImpl_Group2& maskshift
 
 void recLDL()
 {
-	if (!_Rt_)
+	if (!MIPS_Rt)
+	{
 		return;
+	}
 
 #ifdef REC_LOADS
 	// avoid flushing and immediately reading back
-	if (_Rt_)
-		_addNeededX86reg(X86TYPE_GPR, _Rt_);
-	if (_Rs_)
-		_addNeededX86reg(X86TYPE_GPR, _Rs_);
+	if (MIPS_Rt)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rt);
+	}
+	if (MIPS_Rs)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rs);
+	}
 
 	const xRegister32 temp1(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
 	_freeX86reg(eax);
@@ -601,15 +665,17 @@ void recLDL()
 	_freeX86reg(edx);
 	_freeX86reg(arg1regd);
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		u32 srcadr = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
+		u32 srcadr = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
 
 		// If _Rs_ is equal to _Rt_ we need to put the shift in to eax since it won't take the CONST path.
-		if (_Rs_ == _Rt_)
+		if (MIPS_Rs == MIPS_Rt)
+		{
 			xMOV(temp1, srcadr);
+		}
 
-		srcadr &= ~0x07;
+		srcadr &= ~0x07u;
 
 		vtlb_DynGenReadNonQuad_Const(64, false, false, srcadr, RETURN_READ_IN_RAX);
 	}
@@ -617,25 +683,27 @@ void recLDL()
 	{
 		// Load ECX with the source memory address that we're reading from.
 		_freeX86reg(arg1regd);
-		_eeMoveGPRtoR(arg1regd, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+		if (MIPS_Imm != 0)
+		{
+			xADD(arg1regd, MIPS_Imm);
+		}
 
 		xMOV(temp1, arg1regd);
-		xAND(arg1regd, ~0x07);
+		xAND(arg1regd, -8);
 
 		vtlb_DynGenReadNonQuad(64, false, false, arg1regd.GetId(), RETURN_READ_IN_RAX);
 	}
 
-	const xRegister64 treg(_allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ | MODE_WRITE));
+	const xRegister64 treg(_allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_READ | MODE_WRITE));
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		u32 shift = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
-		shift = ((shift & 0x7) + 1) * 8;
+		u32 shift = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
+		shift = ((shift & 0x7u) + 1) * 8;
 		if (shift != 64)
 		{
-			ldlrhelper_const(shift, xSHR, 64 - shift, xSHL, rax, treg);
+			ldlrhelper_const(static_cast<int>(shift), xSHR, static_cast<int>(64u - shift), xSHL, rax, treg);
 		}
 		else
 		{
@@ -647,7 +715,7 @@ void recLDL()
 		xAND(temp1, 0x7);
 		xCMP(temp1, 7);
 		xCMOVE(treg, rax); // swap register with memory when not shifting
-		xForwardJE8 skip;
+		xForwardJE8 const skip;
 		// Calculate the shift from top bit to lowest.
 		xADD(temp1, 1);
 		xMOV(edx, 64);
@@ -661,8 +729,8 @@ void recLDL()
 	_freeX86reg(temp1);
 #else
 	iFlushCall(FLUSH_INTERPRETER);
-	_deleteEEreg(_Rs_, 1);
-	_deleteEEreg(_Rt_, 1);
+	_deleteEEreg(MIPS_Rs, 1);
+	_deleteEEreg(MIPS_Rt, 1);
 	recCall(LDL);
 #endif
 
@@ -672,15 +740,21 @@ void recLDL()
 ////////////////////////////////////////////////////
 void recLDR()
 {
-	if (!_Rt_)
+	if (!MIPS_Rt)
+	{
 		return;
+	}
 
 #ifdef REC_LOADS
 	// avoid flushing and immediately reading back
-	if (_Rt_)
-		_addNeededX86reg(X86TYPE_GPR, _Rt_);
-	if (_Rs_)
-		_addNeededX86reg(X86TYPE_GPR, _Rs_);
+	if (MIPS_Rt)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rt);
+	}
+	if (MIPS_Rs)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rs);
+	}
 
 	const xRegister32 temp1(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
 	_freeX86reg(eax);
@@ -688,15 +762,17 @@ void recLDR()
 	_freeX86reg(edx);
 	_freeX86reg(arg1regd);
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		u32 srcadr = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
+		u32 srcadr = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
 
 		// If _Rs_ is equal to _Rt_ we need to put the shift in to eax since it won't take the CONST path.
-		if (_Rs_ == _Rt_)
+		if (MIPS_Rs == MIPS_Rt)
+		{
 			xMOV(temp1, srcadr);
+		}
 
-		srcadr &= ~0x07;
+		srcadr &= ~0x07u;
 
 		vtlb_DynGenReadNonQuad_Const(64, false, false, srcadr, RETURN_READ_IN_RAX);
 	}
@@ -704,25 +780,27 @@ void recLDR()
 	{
 		// Load ECX with the source memory address that we're reading from.
 		_freeX86reg(arg1regd);
-		_eeMoveGPRtoR(arg1regd, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+		if (MIPS_Imm != 0)
+		{
+			xADD(arg1regd, MIPS_Imm);
+		}
 
 		xMOV(temp1, arg1regd);
-		xAND(arg1regd, ~0x07);
+		xAND(arg1regd, -8);
 
 		vtlb_DynGenReadNonQuad(64, false, false, arg1regd.GetId(), RETURN_READ_IN_RAX);
 	}
 
-	const xRegister64 treg(_allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ | MODE_WRITE));
+	const xRegister64 treg(_allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_READ | MODE_WRITE));
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		u32 shift = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
-		shift = (shift & 0x7) * 8;
+		u32 shift = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
+		shift = (shift & 0x7u) * 8;
 		if (shift != 0)
 		{
-			ldlrhelper_const(64 - shift, xSHL, shift, xSHR, rax, treg);
+			ldlrhelper_const(static_cast<int>(64u - shift), xSHL, static_cast<int>(shift), xSHR, rax, treg);
 		}
 		else
 		{
@@ -733,7 +811,7 @@ void recLDR()
 	{
 		xAND(temp1, 0x7);
 		xCMOVE(treg, rax); // swap register with memory when not shifting
-		xForwardJE8 skip;
+		xForwardJE8 const skip;
 		// Calculate the shift from top bit to lowest.
 		xMOV(edx, 64);
 		xSHL(temp1, 3);
@@ -746,8 +824,8 @@ void recLDR()
 	_freeX86reg(temp1);
 #else
 	iFlushCall(FLUSH_INTERPRETER);
-	_deleteEEreg(_Rs_, 1);
-	_deleteEEreg(_Rt_, 1);
+	_deleteEEreg(MIPS_Rs, 1);
+	_deleteEEreg(MIPS_Rt, 1);
 	recCall(LDR);
 #endif
 
@@ -790,59 +868,67 @@ void recSDL()
 {
 #ifdef REC_STORES
 	// avoid flushing and immediately reading back
-	if (_Rt_)
-		_addNeededX86reg(X86TYPE_GPR, _Rt_);
+	if (MIPS_Rt)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rt);
+	}
 
 	_freeX86reg(ecx);
 	_freeX86reg(arg2regd);
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		u32 adr = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
-		u32 aligned = adr & ~0x07;
-		u32 shift = ((adr & 0x7) + 1) * 8;
+		u32 const adr = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
+		u32 const aligned = adr & ~0x07u;
+		u32 const shift = ((adr & 0x7u) + 1) * 8;
 		if (shift == 64)
 		{
-			_eeMoveGPRtoR(arg2reg, _Rt_);
+			_eeMoveGPRtoR(arg2reg, MIPS_Rt);
 		}
 		else
 		{
 			vtlb_DynGenReadNonQuad_Const(64, false, false, aligned, RETURN_READ_IN_RAX);
-			_eeMoveGPRtoR(arg2reg, _Rt_);
-			sdlrhelper_const(shift, xSHL, 64 - shift, xSHR, rax, arg2reg);
+			_eeMoveGPRtoR(arg2reg, MIPS_Rt);
+			sdlrhelper_const(static_cast<int>(shift), xSHL, static_cast<int>(64u - shift), xSHR, rax, arg2reg);
 		}
 		vtlb_DynGenWrite_Const(64, false, aligned, arg2regd.GetId());
 	}
 	else
 	{
-		if (_Rs_)
-			_addNeededX86reg(X86TYPE_GPR, _Rs_);
+		if (MIPS_Rs)
+		{
+			_addNeededX86reg(X86TYPE_GPR, MIPS_Rs);
+		}
 
 		// Load ECX with the source memory address that we're reading from.
 		_freeX86reg(arg1regd);
-		_eeMoveGPRtoR(arg1regd, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+		if (MIPS_Imm != 0)
+		{
+			xADD(arg1regd, MIPS_Imm);
+		}
 
 		_freeX86reg(ecx);
 		_freeX86reg(edx);
 		_freeX86reg(arg2regd);
 		const xRegister32 temp1(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
 		const xRegister64 temp2(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
-		_eeMoveGPRtoR(arg2reg, _Rt_);
+		_eeMoveGPRtoR(arg2reg, MIPS_Rt);
 
 		xMOV(temp1, arg1regd);
 		xMOV(temp2, arg2reg);
-		xAND(arg1regd, ~0x07);
+		xAND(arg1regd, -8);
 		xAND(temp1, 0x7);
 		xCMP(temp1, 7);
 
 		// If we're not using fastmem, we need to flush early. Because the first read
 		// (which would flush) happens inside a branch.
 		if (!CHECK_FASTMEM || vtlb_IsFaultingPC(pc))
+		{
 			iFlushCall(FLUSH_FULLVTLB);
+		}
 
-		xForwardJE8 skip;
+		xForwardJE8 const skip;
 		xADD(temp1, 1);
 		vtlb_DynGenReadNonQuad(64, false, false, arg1regd.GetId(), RETURN_READ_IN_RAX);
 
@@ -853,10 +939,12 @@ void recSDL()
 
 		sdlrhelper(temp1, xSHL, edx, xSHR, rax, temp2);
 
-		_eeMoveGPRtoR(arg1regd, _Rs_, false);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
-		xAND(arg1regd, ~0x7);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs, false);
+		if (MIPS_Imm != 0)
+		{
+			xADD(arg1regd, MIPS_Imm);
+		}
+		xAND(arg1regd, -8);
 		skip.SetTarget();
 
 		vtlb_DynGenWrite(64, false, arg1regd.GetId(), temp2.GetId());
@@ -865,8 +953,8 @@ void recSDL()
 	}
 #else
 	iFlushCall(FLUSH_INTERPRETER);
-	_deleteEEreg(_Rs_, 1);
-	_deleteEEreg(_Rt_, 1);
+	_deleteEEreg(MIPS_Rs, 1);
+	_deleteEEreg(MIPS_Rt, 1);
 	recCall(SDL);
 #endif
 	EE::Profiler.EmitOp(eeOpcode::SDL);
@@ -877,58 +965,66 @@ void recSDR()
 {
 #ifdef REC_STORES
 	// avoid flushing and immediately reading back
-	if (_Rt_)
-		_addNeededX86reg(X86TYPE_GPR, _Rt_);
+	if (MIPS_Rt)
+	{
+		_addNeededX86reg(X86TYPE_GPR, MIPS_Rt);
+	}
 
 	_freeX86reg(ecx);
 	_freeX86reg(arg2regd);
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		u32 adr = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
-		u32 aligned = adr & ~0x07;
-		u32 shift = (adr & 0x7) * 8;
+		u32 const adr = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
+		u32 const aligned = adr & ~0x07u;
+		u32 const shift = (adr & 0x7u) * 8;
 		if (shift == 0)
 		{
-			_eeMoveGPRtoR(arg2reg, _Rt_);
+			_eeMoveGPRtoR(arg2reg, MIPS_Rt);
 		}
 		else
 		{
 			vtlb_DynGenReadNonQuad_Const(64, false, false, aligned, RETURN_READ_IN_RAX);
-			_eeMoveGPRtoR(arg2reg, _Rt_);
-			sdlrhelper_const(64 - shift, xSHR, shift, xSHL, rax, arg2reg);
+			_eeMoveGPRtoR(arg2reg, MIPS_Rt);
+			sdlrhelper_const(static_cast<int>(64u - shift), xSHR, static_cast<int>(shift), xSHL, rax, arg2reg);
 		}
 
 		vtlb_DynGenWrite_Const(64, false, aligned, arg2reg.GetId());
 	}
 	else
 	{
-		if (_Rs_)
-			_addNeededX86reg(X86TYPE_GPR, _Rs_);
+		if (MIPS_Rs)
+		{
+			_addNeededX86reg(X86TYPE_GPR, MIPS_Rs);
+		}
 
 		// Load ECX with the source memory address that we're reading from.
-		_eeMoveGPRtoR(arg1regd, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+		if (MIPS_Imm != 0)
+		{
+			xADD(arg1regd, MIPS_Imm);
+		}
 
 		_freeX86reg(ecx);
 		_freeX86reg(edx);
 		_freeX86reg(arg2regd);
 		const xRegister32 temp1(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
 		const xRegister64 temp2(_allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED));
-		_eeMoveGPRtoR(arg2reg, _Rt_);
+		_eeMoveGPRtoR(arg2reg, MIPS_Rt);
 
 		xMOV(temp1, arg1regd);
 		xMOV(temp2, arg2reg);
-		xAND(arg1regd, ~0x07);
+		xAND(arg1regd, -8);
 		xAND(temp1, 0x7);
 
 		// If we're not using fastmem, we need to flush early. Because the first read
 		// (which would flush) happens inside a branch.
 		if (!CHECK_FASTMEM || vtlb_IsFaultingPC(pc))
+		{
 			iFlushCall(FLUSH_FULLVTLB);
+		}
 
-		xForwardJE8 skip;
+		xForwardJE8 const skip;
 		vtlb_DynGenReadNonQuad(64, false, false, arg1regd.GetId(), RETURN_READ_IN_RAX);
 
 		xMOV(edx, 64);
@@ -937,10 +1033,12 @@ void recSDR()
 
 		sdlrhelper(edx, xSHR, temp1, xSHL, rax, temp2);
 
-		_eeMoveGPRtoR(arg1regd, _Rs_, false);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
-		xAND(arg1regd, ~0x7);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs, false);
+		if (MIPS_Imm != 0)
+		{
+			xADD(arg1regd, MIPS_Imm);
+		}
+		xAND(arg1regd, -8);
 		xMOV(arg2reg, temp2);
 		skip.SetTarget();
 
@@ -950,8 +1048,8 @@ void recSDR()
 	}
 #else
 	iFlushCall(FLUSH_INTERPRETER);
-	_deleteEEreg(_Rs_, 1);
-	_deleteEEreg(_Rt_, 1);
+	_deleteEEreg(MIPS_Rs, 1);
+	_deleteEEreg(MIPS_Rt, 1);
 	recCall(SDR);
 #endif
 	EE::Profiler.EmitOp(eeOpcode::SDR);
@@ -971,18 +1069,20 @@ void recLWC1()
 	recCall(::R5900::Interpreter::OpcodeImpl::LWC1);
 #else
 
-	const vtlb_ReadRegAllocCallback alloc_cb = []() { return _allocFPtoXMMreg(_Rt_, MODE_WRITE); };
-	if (GPR_IS_CONST1(_Rs_))
+	const vtlb_ReadRegAllocCallback alloc_cb = []() { return _allocFPtoXMMreg(MIPS_Rt, MODE_WRITE); };
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		const u32 addr = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
+		const u32 addr = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
 		vtlb_DynGenReadNonQuad_Const(32, false, true, addr, alloc_cb);
 	}
 	else
 	{
 		_freeX86reg(arg1regd);
-		_eeMoveGPRtoR(arg1regd, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+		if (MIPS_Imm != 0)
+		{
+			xADD(arg1regd, MIPS_Imm);
+		}
 
 		vtlb_DynGenReadNonQuad(32, false, true, arg1regd.GetId(), alloc_cb);
 	}
@@ -998,18 +1098,20 @@ void recSWC1()
 #ifndef FPU_RECOMPILE
 	recCall(::R5900::Interpreter::OpcodeImpl::SWC1);
 #else
-	const int regt = _allocFPtoXMMreg(_Rt_, MODE_READ);
-	if (GPR_IS_CONST1(_Rs_))
+	const int regt = _allocFPtoXMMreg(MIPS_Rt, MODE_READ);
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		const u32 addr = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
+		const u32 addr = g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm;
 		vtlb_DynGenWrite_Const(32, true, addr, regt);
 	}
 	else
 	{
 		_freeX86reg(arg1regd);
-		_eeMoveGPRtoR(arg1regd, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+		if (MIPS_Imm != 0)
+		{
+			xADD(arg1regd, MIPS_Imm);
+		}
 
 		vtlb_DynGenWrite(32, true, arg1regd.GetId(), regt);
 	}

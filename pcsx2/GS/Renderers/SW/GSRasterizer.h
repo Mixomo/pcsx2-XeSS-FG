@@ -11,27 +11,34 @@
 #include "GS/GSRingHeap.h"
 #include "GS/MultiISA.h"
 
+#include <atomic>
+
 MULTI_ISA_UNSHARED_START
 
 class GSDrawScanline;
 
 class alignas(32) GSRasterizerData : public GSAlignedClass<32>
 {
-	static int s_counter;
+	static u32 s_counter;
 
 public:
 	GSVector4i scissor;
 	GSVector4i bbox;
 	GS_PRIM_CLASS primclass;
+
+private:
+	friend class GSRendererSW;
 	u8* buff;
-	GSVertexSW* vertex;
+
+public:
+	const GSVertexSW* vertex;
 	int vertex_count;
-	u16* index;
+	const u16* index;
 	int index_count;
 	u64 frame;
 	u64 start;
-	int pixels;
-	int counter;
+	mutable std::atomic<int> pixels;
+	const u32 counter;
 	u8 scanmsk_value;
 
 	GSScanlineGlobalData global;
@@ -52,9 +59,9 @@ public:
 		, frame(0)
 		, start(0)
 		, pixels(0)
+		, counter(s_counter++)
 		, scanmsk_value(0)
 	{
-		counter = s_counter++;
 	}
 
 	virtual ~GSRasterizerData()
@@ -76,8 +83,15 @@ protected:
 	GSVector4i m_scissor;
 	GSVector4 m_fscissor_x;
 	GSVector4 m_fscissor_y;
-	struct { GSVertexSW* buff; int count; } m_edge;
-	struct { int sum, actual, total; } m_pixels;
+	struct
+	{
+		GSVertexSW* buff;
+		int count;
+	} m_edge;
+	struct
+	{
+		int sum, actual, total;
+	} m_pixels;
 	int m_primcount;
 
 	// For the current draw.
@@ -86,7 +100,7 @@ protected:
 	GSDrawScanline::DrawScanlinePtr m_draw_scanline = nullptr;
 	GSDrawScanline::DrawScanlinePtr m_draw_edge = nullptr;
 
-	__forceinline bool HasEdge() const { return (m_draw_edge != nullptr); }
+	PCSX2_FORCE_INLINE bool HasEdge() const { return (m_draw_edge != nullptr); }
 
 	template <bool step_x, bool pos_x, bool pos_y, bool tl, bool side>
 	void DrawEdgeTriangle(const GSVertexSW& v0, const GSVertexSW& v1, const GSVertexSW& dv,
@@ -96,14 +110,14 @@ protected:
 	void DrawEdgeTriangle(const GSVertexSW& v0, const GSVertexSW& v1, const GSVertexSW& dv,
 		const GSVector4i& efun1, const GSVector4i& efun2, bool topleft);
 	void DrawEdgeLine(const GSVertexSW& v0, const GSVertexSW& v1, const GSVertexSW& dv, bool has_edge);
-	
+
 	template <bool scissor_test>
 	void DrawPoint(const GSVertexSW* vertex, int vertex_count, const u16* index, int index_count);
 	void DrawLine(const GSVertexSW* vertex, const u16* index);
 	void DrawTriangle(const GSVertexSW* vertex, const u16* index);
 	void DrawSprite(const GSVertexSW* vertex, const u16* index);
 
-	using DrawEdgeTrianglePtr = void (GSRasterizer::*)(const GSVertexSW& , const GSVertexSW&, const GSVertexSW&,
+	using DrawEdgeTrianglePtr = void (GSRasterizer::*)(const GSVertexSW&, const GSVertexSW&, const GSVertexSW&,
 		const GSVector4i&, const GSVector4i&);
 	static const DrawEdgeTrianglePtr m_draw_edge_triangle[2][2][2][2][2];
 
@@ -111,28 +125,28 @@ protected:
 	static const DrawEdgeLinePtr m_draw_edge_line[2][2][2][2];
 
 #if _M_SSE >= 0x501
-	__forceinline void DrawTriangleSection(int top, int bottom, GSVertexSW2& RESTRICT edge, const GSVertexSW2& RESTRICT dedge, const GSVertexSW2& RESTRICT dscan, const GSVector4& RESTRICT p0);
+	PCSX2_FORCE_INLINE void DrawTriangleSection(int top, int bottom, GSVertexSW2& RESTRICT edge, const GSVertexSW2& RESTRICT dedge, const GSVertexSW2& RESTRICT dscan, const GSVector4& RESTRICT p0);
 #else
-	__forceinline void DrawTriangleSection(int top, int bottom, GSVertexSW& RESTRICT edge, const GSVertexSW& RESTRICT dedge, const GSVertexSW& RESTRICT dscan, const GSVector4& RESTRICT p0);
+	PCSX2_FORCE_INLINE void DrawTriangleSection(int top, int bottom, GSVertexSW& RESTRICT edge, const GSVertexSW& RESTRICT dedge, const GSVertexSW& RESTRICT dscan, const GSVector4& RESTRICT p0);
 #endif
 
 	void DrawEdge(const GSVertexSW& v0, const GSVertexSW& v1, const GSVertexSW& dv, int orientation, int side);
 
-	__forceinline void AddScanline(GSVertexSW* e, int pixels, int left, int top, const GSVertexSW& scan);
-	__forceinline void Flush(const GSVertexSW* vertex, const u16* index, const GSVertexSW& dscan, bool edge = false);
+	PCSX2_FORCE_INLINE void AddScanline(GSVertexSW* e, int pixels, int left, int top, const GSVertexSW& scan);
+	PCSX2_FORCE_INLINE void Flush(const GSVertexSW* vertex, const u16* index, const GSVertexSW& dscan, bool edge = false);
 
-	__forceinline void DrawScanline(int pixels, int left, int top, const GSVertexSW& scan);
-	__forceinline void DrawEdge(int pixels, int left, int top, const GSVertexSW& scan);
+	PCSX2_FORCE_INLINE void DrawScanline(int pixels, int left, int top, const GSVertexSW& scan);
+	PCSX2_FORCE_INLINE void DrawEdge(int pixels, int left, int top, const GSVertexSW& scan);
 
 public:
 	GSRasterizer(GSDrawScanline* ds, int id, int threads);
 	~GSRasterizer();
 
-	__forceinline bool IsOneOfMyScanlines(int top) const;
-	__forceinline bool IsOneOfMyScanlines(int top, int bottom) const;
-	__forceinline int FindMyNextScanline(int top) const;
+	PCSX2_FORCE_INLINE bool IsOneOfMyScanlines(int top) const;
+	PCSX2_FORCE_INLINE bool IsOneOfMyScanlines(int top, int bottom) const;
+	PCSX2_FORCE_INLINE int FindMyNextScanline(int top) const;
 
-	void Draw(GSRasterizerData& data);
+	void Draw(const GSRasterizerData& data);
 	int GetPixels(bool reset);
 };
 
@@ -170,7 +184,7 @@ private:
 class GSRasterizerList final : public IRasterizer
 {
 protected:
-	using GSWorker = GSJobQueue<GSRingHeap::SharedPtr<GSRasterizerData>, 65536>;
+	using GSWorker = GSJobQueue<GSRingHeap::SharedPtr<const GSRasterizerData>, 65536>;
 
 	GSDrawScanline m_ds;
 

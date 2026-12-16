@@ -5,11 +5,103 @@
 #include "Error.h"
 #include "StringUtil.h"
 
-MemorySettingsInterface::MemorySettingsInterface() = default;
+#include "fmt/format.h"
 
+#include <cstdio>
+#include <optional>
+#include <type_traits>
+#include <utility>
+
+MemorySettingsInterface::MemorySettingsInterface() = default;
 MemorySettingsInterface::~MemorySettingsInterface() = default;
 
-bool MemorySettingsInterface::Save(Error* error)
+void MemorySettingsInterface::ReportInvalidInput(const char* const message)
+{
+	// This path must not invoke log callbacks while callers may hold their settings lock.
+	std::fputs(message, stderr);
+	std::fflush(stderr);
+}
+
+bool MemorySettingsInterface::ValidateLocation(const SettingLocation& location)
+{
+	if (location.section == nullptr)
+	{
+		ReportInvalidInput("Memory settings section is null. Skipping lookup or update.\n");
+		return false;
+	}
+	if (location.key == nullptr)
+	{
+		ReportInvalidInput("Memory settings key is null. Skipping lookup or update.\n");
+		return false;
+	}
+	return true;
+}
+
+const MemorySettingsInterface::KeyMap* MemorySettingsInterface::FindSection(const char* const section) const
+{
+	if (section == nullptr)
+	{
+		ReportInvalidInput("Memory settings section is null. Skipping lookup.\n");
+		return nullptr;
+	}
+	const SectionMap::const_iterator section_iter = m_sections.find(section);
+	if (section_iter == m_sections.end())
+		return nullptr;
+	return &section_iter->second;
+}
+
+MemorySettingsInterface::KeyMap* MemorySettingsInterface::GetOrCreateSection(const char* const section)
+{
+	if (section == nullptr)
+	{
+		ReportInvalidInput("Memory settings section is null. Skipping update.\n");
+		return nullptr;
+	}
+	const SectionMap::iterator existing = m_sections.find(section);
+	if (existing != m_sections.end())
+		return &existing->second;
+	return &m_sections.try_emplace(std::string(section)).first->second;
+}
+
+const std::string* MemorySettingsInterface::FindValue(const SettingLocation& location) const
+{
+	if (!ValidateLocation(location))
+		return nullptr;
+	const KeyMap* const section = FindSection(location.section);
+	if (section == nullptr)
+		return nullptr;
+	const KeyMap::const_iterator value_iter = section->find(location.key);
+	if (value_iter == section->end())
+		return nullptr;
+	return &value_iter->second;
+}
+
+template <typename Value>
+bool MemorySettingsInterface::GetValue(const SettingLocation& location, Value* const value) const
+{
+	if (value == nullptr)
+	{
+		ReportInvalidInput("Memory settings destination is null. Skipping lookup.\n");
+		return false;
+	}
+	const std::string* const stored = FindValue(location);
+	if (stored == nullptr)
+		return false;
+	if constexpr (std::is_arithmetic_v<Value>)
+	{
+		const std::optional<Value> parsed = StringUtil::FromChars<Value>(*stored);
+		if (!parsed.has_value())
+			return false;
+		*value = parsed.value();
+	}
+	else
+	{
+		value->assign(*stored);
+	}
+	return true;
+}
+
+bool MemorySettingsInterface::Save(Error* const error)
 {
 	Error::SetStringView(error, "Memory settings cannot be saved.");
 	return false;
@@ -25,318 +117,258 @@ bool MemorySettingsInterface::IsEmpty()
 	return m_sections.empty();
 }
 
-bool MemorySettingsInterface::GetIntValue(const char* section, const char* key, s32* value) const
+bool MemorySettingsInterface::GetIntValue(const char* const section, const char* const key, s32* const value) const
 {
-	const auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		return false;
-
-	const auto iter = sit->second.find(key);
-	if (iter == sit->second.end())
-		return false;
-
-	std::optional<s32> parsed = StringUtil::FromChars<s32>(iter->second, 10);
-	if (!parsed.has_value())
-		return false;
-
-	*value = parsed.value();
-	return true;
+	return GetValue<s32>({.section = section, .key = key}, value);
 }
 
-bool MemorySettingsInterface::GetUIntValue(const char* section, const char* key, u32* value) const
+bool MemorySettingsInterface::GetUIntValue(const char* const section, const char* const key, u32* const value) const
 {
-	const auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		return false;
-
-	const auto iter = sit->second.find(key);
-	if (iter == sit->second.end())
-		return false;
-
-	std::optional<u32> parsed = StringUtil::FromChars<u32>(iter->second, 10);
-	if (!parsed.has_value())
-		return false;
-
-	*value = parsed.value();
-	return true;
+	return GetValue<u32>({.section = section, .key = key}, value);
 }
 
-bool MemorySettingsInterface::GetFloatValue(const char* section, const char* key, float* value) const
+bool MemorySettingsInterface::GetFloatValue(const char* const section, const char* const key, float* const value) const
 {
-	const auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		return false;
-
-	const auto iter = sit->second.find(key);
-	if (iter == sit->second.end())
-		return false;
-
-	std::optional<float> parsed = StringUtil::FromChars<float>(iter->second);
-	if (!parsed.has_value())
-		return false;
-
-	*value = parsed.value();
-	return true;
+	return GetValue<float>({.section = section, .key = key}, value);
 }
 
-bool MemorySettingsInterface::GetDoubleValue(const char* section, const char* key, double* value) const
+bool MemorySettingsInterface::GetDoubleValue(const char* const section, const char* const key, double* const value) const
 {
-	const auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		return false;
-
-	const auto iter = sit->second.find(key);
-	if (iter == sit->second.end())
-		return false;
-
-	std::optional<double> parsed = StringUtil::FromChars<double>(iter->second);
-	if (!parsed.has_value())
-		return false;
-
-	*value = parsed.value();
-	return true;
+	return GetValue<double>({.section = section, .key = key}, value);
 }
 
-bool MemorySettingsInterface::GetBoolValue(const char* section, const char* key, bool* value) const
+bool MemorySettingsInterface::GetBoolValue(const char* const section, const char* const key, bool* const value) const
 {
-	const auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		return false;
-
-	const auto iter = sit->second.find(key);
-	if (iter == sit->second.end())
-		return false;
-
-	std::optional<bool> parsed = StringUtil::FromChars<bool>(iter->second);
-	if (!parsed.has_value())
-		return false;
-
-	*value = parsed.value();
-	return true;
+	return GetValue<bool>({.section = section, .key = key}, value);
 }
 
-bool MemorySettingsInterface::GetStringValue(const char* section, const char* key, std::string* value) const
+bool MemorySettingsInterface::GetStringValue(const char* const section, const char* const key, std::string* const value) const
 {
-	const auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		return false;
-
-	const auto iter = sit->second.find(key);
-	if (iter == sit->second.end())
-		return false;
-
-	*value = iter->second;
-	return true;
+	return GetValue<std::string>({.section = section, .key = key}, value);
 }
 
-bool MemorySettingsInterface::GetStringValue(const char* section, const char* key, SmallStringBase* value) const
+bool MemorySettingsInterface::GetStringValue(const char* const section, const char* const key, SmallStringBase* const value) const
 {
-	const auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		return false;
-
-	const auto iter = sit->second.find(key);
-	if (iter == sit->second.end())
-		return false;
-
-	value->assign(iter->second);
-	return true;
+	return GetValue<SmallStringBase>({.section = section, .key = key}, value);
 }
 
-void MemorySettingsInterface::SetIntValue(const char* section, const char* key, s32 value)
+void MemorySettingsInterface::SetIntValue(const char* const section, const char* const key, const s32 value)
 {
-	SetValue(section, key, std::to_string(value));
+	SetValue({.section = section, .key = key}, std::to_string(value));
 }
 
-void MemorySettingsInterface::SetUIntValue(const char* section, const char* key, u32 value)
+void MemorySettingsInterface::SetUIntValue(const char* const section, const char* const key, const u32 value)
 {
-	SetValue(section, key, std::to_string(value));
+	SetValue({.section = section, .key = key}, std::to_string(value));
 }
 
-void MemorySettingsInterface::SetFloatValue(const char* section, const char* key, float value)
+void MemorySettingsInterface::SetFloatValue(const char* const section, const char* const key, const float value)
 {
-	SetValue(section, key, std::to_string(value));
+	SetValue({.section = section, .key = key}, fmt::format("{}", value));
 }
 
-void MemorySettingsInterface::SetDoubleValue(const char* section, const char* key, double value)
+void MemorySettingsInterface::SetDoubleValue(const char* const section, const char* const key, const double value)
 {
-	SetValue(section, key, std::to_string(value));
+	SetValue({.section = section, .key = key}, fmt::format("{}", value));
 }
 
-void MemorySettingsInterface::SetBoolValue(const char* section, const char* key, bool value)
+void MemorySettingsInterface::SetBoolValue(const char* const section, const char* const key, const bool value)
 {
-	SetValue(section, key, std::to_string(value));
+	SetValue({.section = section, .key = key}, std::to_string(value));
 }
 
-void MemorySettingsInterface::SetStringValue(const char* section, const char* key, const char* value)
+void MemorySettingsInterface::SetStringValue(const char* const section, const char* const key, const char* const value)
 {
-	SetValue(section, key, value);
-}
-
-std::vector<std::pair<std::string, std::string>> MemorySettingsInterface::GetKeyValueList(const char* section) const
-{
-	std::vector<std::pair<std::string, std::string>> output;
-	auto sit = m_sections.find(section);
-	if (sit != m_sections.end())
+	if (value == nullptr)
 	{
-		for (const auto& it : sit->second)
-			output.emplace_back(it.first, it.second);
+		ReportInvalidInput("Memory settings string is null. Skipping update.\n");
+		return;
 	}
+	SetValue({.section = section, .key = key}, value);
+}
+
+std::vector<std::pair<std::string, std::string>> MemorySettingsInterface::GetKeyValueList(const char* const section) const
+{
+	const KeyMap* const entries = FindSection(section);
+	if (entries == nullptr)
+		return {};
+	std::vector<std::pair<std::string, std::string>> output;
+	output.reserve(entries->size());
+	for (const KeyMap::value_type& item : *entries)
+		output.emplace_back(item.first, item.second);
 	return output;
 }
 
-void MemorySettingsInterface::SetKeyValueList(const char* section, const std::vector<std::pair<std::string, std::string>>& items)
+void MemorySettingsInterface::SetKeyValueList(const char* const section, const std::vector<std::pair<std::string, std::string>>& items)
 {
-	auto sit = m_sections.find(section);
-	sit->second.clear();
-	for (const auto& [key, value] : items)
-		sit->second.emplace(key, value);
+	KeyMap* const entries = GetOrCreateSection(section);
+	if (entries == nullptr)
+		return;
+	entries->clear();
+	for (const std::pair<std::string, std::string>& item : items)
+		entries->emplace(item.first, item.second);
 }
 
-void MemorySettingsInterface::SetValue(const char* section, const char* key, std::string value)
+void MemorySettingsInterface::SetValue(const SettingLocation& location, std::string value)
 {
-	auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		sit = m_sections.emplace(std::make_pair(std::string(section), KeyMap())).first;
-
-	const auto range = sit->second.equal_range(key);
-	if (range.first == sit->second.end())
+	if (!ValidateLocation(location))
+		return;
+	KeyMap* const entries = GetOrCreateSection(location.section);
+	if (entries == nullptr)
+		return;
+	const KeyRange range = entries->equal_range(location.key);
+	if (range.first == entries->end())
 	{
-		sit->second.emplace(std::string(key), std::move(value));
+		entries->emplace(std::string(location.key), std::move(value));
 		return;
 	}
-
-	auto iter = range.first;
-	iter->second = std::move(value);
-	++iter;
-
-	// remove other values
-	while (iter != range.second)
-	{
-		auto remove = iter++;
-		sit->second.erase(remove);
-	}
+	KeyMap::iterator value_iter = range.first;
+	value_iter->second = std::move(value);
+	++value_iter;
+	while (value_iter != range.second)
+		value_iter = entries->erase(value_iter);
 }
 
-std::vector<std::string> MemorySettingsInterface::GetStringList(const char* section, const char* key) const
+std::vector<std::string> MemorySettingsInterface::GetStringList(const char* const section, const char* const key) const
 {
-	std::vector<std::string> ret;
-
-	const auto sit = m_sections.find(section);
-	if (sit != m_sections.end())
-	{
-		const auto range = sit->second.equal_range(key);
-		for (auto iter = range.first; iter != range.second; ++iter)
-			ret.emplace_back(iter->second);
-	}
-
-	return ret;
-}
-
-void MemorySettingsInterface::SetStringList(const char* section, const char* key, const std::vector<std::string>& items)
-{
-	auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		sit = m_sections.emplace(std::make_pair(std::string(section), KeyMap())).first;
-
-	const auto range = sit->second.equal_range(key);
-	for (auto iter = range.first; iter != range.second;)
-		sit->second.erase(iter++);
-
-	std::string_view keysv(key);
-	for (const std::string& value : items)
-		sit->second.emplace(keysv, value);
-}
-
-bool MemorySettingsInterface::RemoveFromStringList(const char* section, const char* key, const char* item)
-{
-	auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		sit = m_sections.emplace(std::make_pair(std::string(section), KeyMap())).first;
-
-	const auto range = sit->second.equal_range(key);
-	bool result = false;
-	for (auto iter = range.first; iter != range.second;)
-	{
-		if (iter->second == item)
-		{
-			sit->second.erase(iter++);
-			result = true;
-		}
-		else
-		{
-			++iter;
-		}
-	}
-
+	const SettingLocation location{.section = section, .key = key};
+	if (!ValidateLocation(location))
+		return {};
+	const KeyMap* const entries = FindSection(location.section);
+	if (entries == nullptr)
+		return {};
+	const ConstKeyRange range = entries->equal_range(location.key);
+	std::vector<std::string> result;
+	result.reserve(entries->count(location.key));
+	for (KeyMap::const_iterator value_iter = range.first; value_iter != range.second; ++value_iter)
+		result.emplace_back(value_iter->second);
 	return result;
 }
 
-bool MemorySettingsInterface::AddToStringList(const char* section, const char* key, const char* item)
+void MemorySettingsInterface::SetStringList(const char* const section, const char* const key, const std::vector<std::string>& items)
 {
-	auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		sit = m_sections.emplace(std::make_pair(std::string(section), KeyMap())).first;
+	const SettingLocation location{.section = section, .key = key};
+	if (!ValidateLocation(location))
+		return;
+	KeyMap* const entries = GetOrCreateSection(location.section);
+	if (entries == nullptr)
+		return;
+	const KeyRange range = entries->equal_range(location.key);
+	for (KeyMap::iterator value_iter = range.first; value_iter != range.second;)
+		value_iter = entries->erase(value_iter);
+	for (const std::string& item : items)
+		entries->emplace(std::string_view(location.key), item);
+}
 
-	const auto range = sit->second.equal_range(key);
-	for (auto iter = range.first; iter != range.second; ++iter)
+bool MemorySettingsInterface::RemoveFromStringList(const char* const section, const char* const key, const char* const item)
+{
+	return RemoveStringListItem({.location = {.section = section, .key = key}, .item = item});
+}
+
+bool MemorySettingsInterface::RemoveStringListItem(const SettingListMutation& mutation)
+{
+	const SettingLocation& location = mutation.location;
+	const char* const item = mutation.item;
+	if (!ValidateLocation(location))
+		return false;
+	if (item == nullptr)
 	{
-		if (iter->second == item)
+		ReportInvalidInput("Memory settings list item is null. Skipping removal.\n");
+		return false;
+	}
+	KeyMap* const entries = GetOrCreateSection(location.section);
+	if (entries == nullptr)
+		return false;
+	const KeyRange range = entries->equal_range(location.key);
+	bool removed = false;
+	for (KeyMap::iterator value_iter = range.first; value_iter != range.second;)
+	{
+		if (value_iter->second != item)
+		{
+			++value_iter;
+			continue;
+		}
+		value_iter = entries->erase(value_iter);
+		removed = true;
+	}
+	return removed;
+}
+
+bool MemorySettingsInterface::AddToStringList(const char* const section, const char* const key, const char* const item)
+{
+	return AddStringListItem({.location = {.section = section, .key = key}, .item = item});
+}
+
+bool MemorySettingsInterface::AddStringListItem(const SettingListMutation& mutation)
+{
+	const SettingLocation& location = mutation.location;
+	const char* const item = mutation.item;
+	if (!ValidateLocation(location))
+		return false;
+	if (item == nullptr)
+	{
+		ReportInvalidInput("Memory settings list item is null. Skipping insertion.\n");
+		return false;
+	}
+	KeyMap* const entries = GetOrCreateSection(location.section);
+	if (entries == nullptr)
+		return false;
+	const ConstKeyRange range = std::as_const(*entries).equal_range(location.key);
+	for (KeyMap::const_iterator value_iter = range.first; value_iter != range.second; ++value_iter)
+	{
+		if (value_iter->second == item)
 			return false;
 	}
-
-	sit->second.emplace(std::string(key), std::string(item));
+	entries->emplace(std::string(location.key), std::string(item));
 	return true;
 }
 
-bool MemorySettingsInterface::ContainsValue(const char* section, const char* key) const
+bool MemorySettingsInterface::ContainsValue(const char* const section, const char* const key) const
 {
-	const auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		return false;
-
-	return (sit->second.find(key) != sit->second.end());
+	return FindValue({.section = section, .key = key}) != nullptr;
 }
 
-void MemorySettingsInterface::DeleteValue(const char* section, const char* key)
+void MemorySettingsInterface::DeleteValue(const char* const section, const char* const key)
 {
-	auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
+	const SettingLocation location{.section = section, .key = key};
+	if (!ValidateLocation(location))
 		return;
-
-	const auto range = sit->second.equal_range(key);
-	for (auto iter = range.first; iter != range.second;)
-		sit->second.erase(iter++);
+	const SectionMap::iterator section_iter = m_sections.find(location.section);
+	if (section_iter == m_sections.end())
+		return;
+	KeyMap& entries = section_iter->second;
+	const KeyRange range = entries.equal_range(location.key);
+	for (KeyMap::iterator value_iter = range.first; value_iter != range.second;)
+		value_iter = entries.erase(value_iter);
 }
 
-void MemorySettingsInterface::ClearSection(const char* section)
+void MemorySettingsInterface::ClearSection(const char* const section)
 {
-	auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
+	if (section == nullptr)
+	{
+		ReportInvalidInput("Memory settings section is null. Skipping removal.\n");
 		return;
-
-	m_sections.erase(sit);
+	}
+	const SectionMap::iterator section_iter = m_sections.find(section);
+	if (section_iter == m_sections.end())
+		return;
+	m_sections.erase(section_iter);
 }
 
-void MemorySettingsInterface::RemoveSection(const char* section)
+void MemorySettingsInterface::RemoveSection(const char* const section)
 {
-	auto sit = m_sections.find(section);
-	if (sit == m_sections.end())
-		return;
-
-	m_sections.erase(sit);
+	ClearSection(section);
 }
 
 void MemorySettingsInterface::RemoveEmptySections()
 {
-	for (auto sit = m_sections.begin(); sit != m_sections.end();)
+	for (SectionMap::iterator section_iter = m_sections.begin(); section_iter != m_sections.end();)
 	{
-		if (sit->second.size() > 0)
+		if (!section_iter->second.empty())
 		{
-			++sit;
+			++section_iter;
 			continue;
 		}
-
-		sit = m_sections.erase(sit);
+		section_iter = m_sections.erase(section_iter);
 	}
 }

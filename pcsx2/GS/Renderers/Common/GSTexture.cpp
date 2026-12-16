@@ -17,29 +17,47 @@ GSTexture::GSTexture() = default;
 GSTexture::~GSTexture()
 {
 	if (IsDepthStencil())
+	{
 		g_gs_device->InvalidateDSAsRT(this);
+	}
 }
 
 bool GSTexture::ValidateUsageAndFormat(Usage usage, Format format)
 {
 	if (IsDepthStencil(usage) && (usage & (Usage::ShaderWrite | Usage::RenderTarget)))
+	{
 		return false; // DS is not compatible with Write or RT
+	}
 	if (IsFeedback(usage) && !(usage & (Usage::DepthStencil | Usage::RenderTarget)))
+	{
 		return false; // Feedback requires RT or DS
+	}
 	if (usage == (Usage::ShaderWrite | Usage::RenderTarget))
+	{
 		return false; // We always include Feedback for RT+Write
+	}
 	if (format == Format::UNorm8 && !IsTexture(usage)) // Unorm8 only used for sampling
+	{
 		return false;
+	}
 	if (IsFeedback(usage) && !IsFeedbackFormat(format)) // Only some formats used with feedback
+	{
 		return false;
+	}
 	if (IsShaderWrite(usage) && !IsShaderWriteFormat(format)) // Only some formats used with shader write
+	{
 		return false;
+	}
 	if (IsDepthStencil(usage) && (format != Format::DepthStencil)) // Only use DepthStencil format with DepthStencil usage
+	{
 		return false;
+	}
 	if (!g_gs_device->Features().depth_feedback)
 	{
 		if (IsDepthStencil(usage) && IsFeedback(usage))
+		{
 			return false;
+		}
 	}
 	return true;
 }
@@ -87,6 +105,22 @@ bool GSTexture::Save(const std::string& fn)
 
 	const int compression = GSConfig.PNGCompressionLevel;
 	return GSPng::Save(format, fn, dl->GetMapPointer(), m_size.x, m_size.y, dl->GetMapPitch(), compression, false);
+}
+
+u64 GSTexture::EstimateMemoryUsage(Format format, u32 width, u32 height, int levels)
+{
+	const u32 block = GetCompressedBlockSize(format);
+	const u32 bytes = GetCompressedBytesPerBlock(format);
+	u64 total = 0;
+	for (int level = 0; level < levels; ++level)
+	{
+		const u32 columns = (width + block - 1) / block;
+		const u32 rows = (height + block - 1) / block;
+		total += static_cast<u64>(columns) * rows * bytes;
+		width = std::max(width / 2, 1u);
+		height = std::max(height / 2, 1u);
+	}
+	return total;
 }
 
 const char* GSTexture::GetFormatName(Format format)
@@ -169,7 +203,9 @@ u32 GSTexture::GetCompressedBlockSize(Format format)
 u32 GSTexture::CalcUploadPitch(Format format, u32 width)
 {
 	if (format >= Format::BC1 && format <= Format::BC7)
+	{
 		width = Common::AlignUpPow2(width, 4) / 4;
+	}
 
 	return width * GetCompressedBytesPerBlock(format);
 }
@@ -205,7 +241,7 @@ u32 GSTexture::CalcUploadSize(Format format, u32 height, u32 pitch)
 bool GSTexture::IsFeedbackFormat(Format format)
 {
 	return format == Format::Color || format == Format::ColorClip || format == Format::ColorHDR ||
-		format == Format::DepthColor || format == Format::DepthStencil;
+	       format == Format::DepthColor || format == Format::DepthStencil;
 }
 
 bool GSTexture::IsShaderWriteFormat(Format format)
@@ -216,7 +252,9 @@ bool GSTexture::IsShaderWriteFormat(Format format)
 void GSTexture::GenerateMipmapsIfNeeded()
 {
 	if (!m_needs_mipmaps_generated || m_mipmap_levels <= 1 || IsCompressedFormat())
+	{
 		return;
+	}
 
 	m_needs_mipmaps_generated = false;
 	GenerateMipmap();
@@ -261,18 +299,23 @@ void GSDownloadTexture::GetTransferSize(const GSVector4i& rc, u32* copy_offset, 
 	const u32 tb = ((tw + (block_size - 1)) / block_size);
 
 	*copy_offset = (((static_cast<u32>(rc.y) + (block_size - 1)) / block_size) * m_current_pitch) +
-				   ((static_cast<u32>(rc.x) + (block_size - 1)) / block_size) * bytes_per_block;
-	*copy_size = tb * bytes_per_block;
+	               ((static_cast<u32>(rc.x) + (block_size - 1)) / block_size) * bytes_per_block;
 	*copy_rows = ((static_cast<u32>(rc.height()) + (block_size - 1)) / block_size);
+	// Include pitch between rows; the transfer ends after the last row's texels.
+	*copy_size = (*copy_rows && tb) ? (*copy_rows - 1) * m_current_pitch + tb * bytes_per_block : 0;
 }
 
 bool GSDownloadTexture::ReadTexels(const GSVector4i& rc, void* out_ptr, u32 out_stride)
 {
 	if (m_needs_flush)
+	{
 		Flush();
+	}
 
 	if (!Map(rc))
+	{
 		return false;
+	}
 
 	const u32 block_size = GSTexture::GetCompressedBlockSize(m_format);
 	const u32 bytes_per_block = GSTexture::GetCompressedBytesPerBlock(m_format);
@@ -280,10 +323,9 @@ bool GSDownloadTexture::ReadTexels(const GSVector4i& rc, void* out_ptr, u32 out_
 	const u32 tb = ((tw + (block_size - 1)) / block_size);
 
 	const u32 copy_offset = (((static_cast<u32>(rc.y) + (block_size - 1)) / block_size) * m_current_pitch) +
-							((static_cast<u32>(rc.x) + (block_size - 1)) / block_size) * bytes_per_block;
+	                        ((static_cast<u32>(rc.x) + (block_size - 1)) / block_size) * bytes_per_block;
 	const u32 copy_size = tb * bytes_per_block;
 	const u32 copy_rows = ((static_cast<u32>(rc.height()) + (block_size - 1)) / block_size);
 
-	StringUtil::StrideMemCpy(out_ptr, out_stride, m_map_pointer + copy_offset, m_current_pitch, copy_size, copy_rows);
-	return true;
+	return StringUtil::StrideMemCpy(out_ptr, out_stride, m_map_pointer + copy_offset, m_current_pitch, StringUtil::StridedMemoryExtent{.row_bytes = copy_size, .row_count = copy_rows});
 }

@@ -4,19 +4,22 @@
 #pragma once
 
 #include <QtCore/QThread>
-#include <QtCore/QSemaphore>
+#include <QtCore/QString>
 
 #include "common/ProgressCallback.h"
 #include "common/Timer.h"
+
+#include <atomic>
 
 class GameListRefreshThread;
 
 class AsyncRefreshProgressCallback : public BaseProgressCallback
 {
 public:
-	AsyncRefreshProgressCallback(bool popup_on_error, GameListRefreshThread* parent);
+	AsyncRefreshProgressCallback(bool popup_on_error, GameListRefreshThread& parent);
 
 	void Cancel();
+	[[nodiscard]] bool IsCancelled() const override;
 
 	void SetStatusText(const char* text) override;
 	void SetProgressRange(u32 range) override;
@@ -33,7 +36,8 @@ public:
 private:
 	void fireUpdate();
 
-	GameListRefreshThread* m_parent;
+	GameListRefreshThread& m_parent;
+	std::atomic<bool> m_cancel_requested{false};
 	Common::Timer m_last_update_time;
 	QString m_status_text;
 	int m_last_range = 1;
@@ -61,5 +65,4 @@ protected:
 private:
 	AsyncRefreshProgressCallback m_progress;
 	bool m_invalidate_cache;
-	bool m_popup_on_error;
 };

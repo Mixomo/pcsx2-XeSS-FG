@@ -25,10 +25,8 @@ extern bool s_nBlockInterlocked; // Current block has VU0 interlocking
 alignas(16) extern const u32 g_minvals[4];
 alignas(16) extern const u32 g_maxvals[4];
 
-// x86 can use shorter displacement if it fits in an s8, so offset 144 bytes into the cpuRegs
-// This will allow us to reach r1-r16 with a shorter encoding
-// TODO: Actually figure out what things are used most often, maybe rearrange the cpuRegs struct, and point at that
-#define R5900_TEXTPTR (&cpuRegs.GPR.r[9])
+// Keep the EE clock, event deadline and scalar FPU registers within a signed byte displacement.
+#define R5900_TEXTPTR (&fpuRegs.fpr[0])
 
 //////////////////////////////////////////////////////////////////////////////////////////
 //
@@ -92,26 +90,29 @@ namespace R5900
 ////////////////////////////////////////////////////////////////////
 // Constant Propagation - From here to the end of the header!
 
-#define GPR_IS_CONST1(reg) (EE_CONST_PROP && (reg) < 32 && (g_cpuHasConstReg & (1 << (reg))))
-#define GPR_IS_CONST2(reg1, reg2) (EE_CONST_PROP && (g_cpuHasConstReg & (1 << (reg1))) && (g_cpuHasConstReg & (1 << (reg2))))
-#define GPR_IS_DIRTY_CONST(reg) (EE_CONST_PROP && (reg) < 32 && (g_cpuHasConstReg & (1 << (reg))) && (!(g_cpuFlushedConstReg & (1 << (reg)))))
-#define GPR_SET_CONST(reg) \
-	{ \
-		if ((reg) < 32) \
-		{ \
-			g_cpuHasConstReg |= (1 << (reg)); \
-			g_cpuFlushedConstReg &= ~(1 << (reg)); \
-		} \
-	}
-
-#define GPR_DEL_CONST(reg) \
-	{ \
-		if ((reg) < 32) \
-			g_cpuHasConstReg &= ~(1 << (reg)); \
-	}
+#define GPR_IS_CONST1(reg) (EE_CONST_PROP && (g_cpuHasConstReg & GprConstMask(static_cast<u32>(reg))) != 0u)
+#define GPR_IS_CONST2(reg1, reg2) (GPR_IS_CONST1(reg1) && GPR_IS_CONST1(reg2))
+#define GPR_IS_DIRTY_CONST(reg) (EE_CONST_PROP && ((g_cpuHasConstReg & ~g_cpuFlushedConstReg) & GprConstMask(static_cast<u32>(reg))) != 0u)
 
 alignas(16) extern GPR_reg64 g_cpuConstRegs[32];
 extern u32 g_cpuHasConstReg, g_cpuFlushedConstReg;
+
+inline void GPR_SET_CONST(u32 reg)
+{
+	const u32 bit = GprConstMask(reg);
+	if (bit != 0u)
+	{
+		g_cpuHasConstReg |= bit;
+		g_cpuFlushedConstReg &= ~bit;
+	}
+}
+
+inline void GPR_DEL_CONST(u32 reg)
+{
+	const u32 bit = GprConstMask(reg);
+	if (bit != 0u)
+		g_cpuHasConstReg &= ~bit;
+}
 
 // finds where the GPR is stored and moves lower 32 bits to EAX
 void _eeMoveGPRtoR(const x86Emitter::xRegister32& to, int fromgpr, bool allow_preload = true);

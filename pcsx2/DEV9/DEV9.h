@@ -5,6 +5,7 @@
 
 #include <stdio.h>
 #include <string>
+#include <span>
 
 #include "net.h"
 #include "PacketReader/IP/IP_Address.h"
@@ -75,7 +76,8 @@ typedef struct
 	u8 fifo[16 * 512];
 
 	// DMA
-	u8* dma_iop_ptr;
+	u32 dma_iop_address;
+	bool dma_iop_active;
 	int dma_iop_transfered;
 	int dma_iop_size;
 } dev9Struct;
@@ -680,8 +682,19 @@ void _DEV9irq(int cause, int cycles);
 int DEV9irqHandler(void);
 void DEV9async(u32 cycles);
 void DEV9runFIFO();
-void DEV9writeDMA8Mem(u32* pMem, int size);
-void DEV9readDMA8Mem(u32* pMem, int size);
+struct Dev9DmaRequest
+{
+	u32 address;
+	int bytes;
+};
+enum class Dev9FifoDirection : u8
+{
+	ToIop,
+	FromIop,
+};
+u32 DEV9transferFifo(Dev9DmaRequest request, std::span<u8> fifo, u32 position, Dev9FifoDirection direction);
+void DEV9writeDMA8Mem(Dev9DmaRequest request);
+void DEV9readDMA8Mem(Dev9DmaRequest request);
 u8 DEV9read8(u32 addr);
 u16 DEV9read16(u32 addr);
 u32 DEV9read32(u32 addr);

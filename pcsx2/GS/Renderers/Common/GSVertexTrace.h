@@ -3,13 +3,13 @@
 
 #pragma once
 
-#include "GS/GS.h"
-#include "GS/GSDrawingContext.h"
+#include "GS/GSAlignedClass.h"
+#include "GS/GSRegs.h"
+#include "GS/GSVector.h"
 #include "GS/MultiISA.h"
 #include "GSVertex.h"
-#include "GS/Renderers/SW/GSVertexSW.h"
-#include "GS/Renderers/HW/GSVertexHW.h"
-#include "GSFunctionMap.h"
+
+#include <span>
 
 class GSState;
 class GSVertexTrace;
@@ -22,6 +22,13 @@ class alignas(32) GSVertexTrace final : public GSAlignedClass<32>
 	MULTI_ISA_FRIEND(GSVertexTraceFMM)
 
 public:
+	struct Input
+	{
+		const std::span<const GSVertex> vertices;
+		const std::span<const u16> indices;
+		const GS_PRIM_CLASS primclass;
+	};
+
 	struct Vertex
 	{
 		GSVector4i c;
@@ -39,9 +46,9 @@ public:
 	bool m_accurate_stq = false;
 
 protected:
-	const GSState* m_state;
+	const GSState& m_state;
 
-	typedef void (*FindMinMaxPtr)(GSVertexTrace& vt, const void* vertex, const u16* index, int count);
+	using FindMinMaxPtr = void (*)(GSVertexTrace& vt, const Input& input);
 
 	FindMinMaxPtr m_fmm[2][2][2][2][4];
 
@@ -55,8 +62,14 @@ public:
 	union
 	{
 		u32 value;
-		struct { u32 r:4, g:4, b:4, a:4, x:1, y:1, z:1, f:1, s:1, t:1, q:1, _pad:1; };
-		struct { u32 rgba:16, xyzf:4, stq:4; };
+		struct
+		{
+			u32 r : 4, g : 4, b : 4, a : 4, x : 1, y : 1, z : 1, f : 1, s : 1, t : 1, q : 1, _pad : 1;
+		};
+		struct
+		{
+			u32 rgba : 16, xyzf : 4, stq : 4;
+		};
 	} m_eq = {};
 
 	union
@@ -74,18 +87,21 @@ public:
 
 	union
 	{
-		struct { u32 mmag:1, mmin:1, linear:1, opt_linear:1; };
+		struct
+		{
+			u32 mmag : 1, mmin : 1, linear : 1, opt_linear : 1;
+		};
 	} m_filter = {};
 
 	GSVector2 m_lod = {}; // x = min, y = max
 
 public:
-	GSVertexTrace(const GSState* state);
+	explicit GSVertexTrace(const GSState& state);
 
-	void Update(const void* vertex, const u16* index, int v_count, int i_count, GS_PRIM_CLASS primclass);
+	void Update(const Input& input);
 
 	bool IsLinear() const { return m_filter.opt_linear; }
 	bool IsRealLinear() const { return m_filter.linear; }
 
-	void CorrectDepthTrace(const void* vertex, int count);
+	void CorrectDepthTrace(const std::span<const GSVertex>& vertices);
 };

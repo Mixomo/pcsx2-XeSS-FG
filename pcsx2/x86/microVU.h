@@ -3,7 +3,7 @@
 
 #pragma once
 
- //#define mVUlogProg // Dumps MicroPrograms to \logs\*.html
+//#define mVUlogProg // Dumps MicroPrograms to \logs\*.html
 //#define mVUprofileProg // Shows opcode statistics in console
 
 #include <deque>
@@ -39,17 +39,17 @@ struct microBlockLinkRef
 struct microRange
 {
 	s32 start; // Start PC (The opcode the block starts at)
-	s32 end;   // End PC   (The opcode the block ends with)
+	s32 end; // End PC   (The opcode the block ends with)
 };
 
 #define mProgSize (0x4000 / 4)
 struct microProgram
 {
-	u32                data [mProgSize];     // Holds a copy of the VU microProgram
+	u32 data[mProgSize]; // Holds a copy of the VU microProgram
 	microBlockManager* block[mProgSize / 2]; // Array of Block Managers
-	std::deque<microRange>* ranges;          // The ranges of the microProgram that have already been recompiled
+	std::deque<microRange>* ranges; // The ranges of the microProgram that have already been recompiled
 	u32 startPC; // Start PC of this program
-	int idx;     // Program index
+	int idx; // Program index
 };
 
 typedef std::deque<microProgram*> microProgramList;
@@ -57,83 +57,85 @@ typedef std::deque<microProgram*> microProgramList;
 struct microProgramQuick
 {
 	microBlockManager* block; // Quick reference to valid microBlockManager for current startPC
-	microProgram*      prog;  // The microProgram who is the owner of 'block'
+	microProgram* prog; // The microProgram who is the owner of 'block'
 };
 
 struct microProgManager
 {
-	microIR<mProgSize> IRinfo;             // IR information
-	microProgramList*  prog [mProgSize/2]; // List of microPrograms indexed by startPC values
-	microProgramQuick  quick[mProgSize/2]; // Quick reference to valid microPrograms for current execution
-	microProgram*      cur;                // Pointer to currently running MicroProgram
-	int                total;              // Total Number of valid MicroPrograms
-	int                isSame;             // Current cached microProgram is Exact Same program as mVU.regs().Micro (-1 = unknown, 0 = No, 1 = Yes)
-	int                cleared;            // Micro Program is Indeterminate so must be searched for (and if no matches are found then recompile a new one)
-	u32                curFrame;           // Frame Counter
-	u8*                x86ptr;             // Pointer to program's recompilation code
-	u8*                x86start;           // Start of program's rec-cache
-	u8*                x86end;             // Limit of program's rec-cache
-	microRegInfo       lpState;            // Pipeline state from where program left off (useful for continuing execution)
+	microIR<mProgSize> IRinfo; // IR information
+	microProgramList* prog[mProgSize / 2]; // List of microPrograms indexed by startPC values
+	microProgramQuick quick[mProgSize / 2]; // Quick reference to valid microPrograms for current execution
+	microProgram* cur; // Pointer to currently running MicroProgram
+	int total; // Total Number of valid MicroPrograms
+	int isSame; // Current cached microProgram is Exact Same program as mVU.regs().Micro (-1 = unknown, 0 = No, 1 = Yes)
+	int cleared; // Micro Program is Indeterminate so must be searched for (and if no matches are found then recompile a new one)
+	u32 curFrame; // Frame Counter
+	u8* x86ptr; // Pointer to program's recompilation code
+	u8* x86start; // Start of program's rec-cache
+	u8* x86end; // Limit of program's rec-cache
+	microRegInfo lpState; // Pipeline state from where program left off (useful for continuing execution)
 };
 
-static const uint mVUcacheSafeZone =  3; // Safe-Zone for program recompilation (in megabytes)
+static const uint mVUcacheSafeZone = 3; // Safe-Zone for program recompilation (in megabytes)
 
 struct microVU
 {
 
 	alignas(16) u32 statFlag[4]; // 4 instances of status flag (backup for xgkick)
-	alignas(16) u32 macFlag [4]; // 4 instances of mac    flag (used in execution)
+	alignas(16) u32 macFlag[4]; // 4 instances of mac    flag (used in execution)
 	alignas(16) u32 clipFlag[4]; // 4 instances of clip   flag (used in execution)
-	alignas(16) u32 xmmCTemp[4];     // Backup used in mVUclamp2()
+	alignas(16) u32 xmmCTemp[4]; // Backup used in mVUclamp2()
 	alignas(16) u32 xmmBackup[16][4]; // Backup for xmm0~xmm15
 
-	u32 index;        // VU Index (VU0 or VU1)
-	u32 cop2;         // VU is in COP2 mode?  (No/Yes)
-	u32 vuMemSize;    // VU Main  Memory Size (in bytes)
+	u32 index; // VU Index (VU0 or VU1)
+	u32 cop2; // VU is in COP2 mode?  (No/Yes)
+	u32 vuMemSize; // VU Main  Memory Size (in bytes)
 	u32 microMemSize; // VU Micro Memory Size (in bytes)
-	u32 progSize;     // VU Micro Memory Size (in u32's)
-	u32 progMemMask;  // VU Micro Memory Size (in u32's)
-	u32 cacheSize;    // VU Cache Size
+	u32 progSize; // VU Micro Memory Size (in u32's)
+	u32 progMemMask; // VU Micro Memory Size (in u32's)
+	u32 cacheSize; // VU Cache Size
 
-	microProgManager               prog;     // Micro Program Data
-	microProfiler                  profiler; // Opcode Profiler
+	microProgManager prog; // Micro Program Data
+	microProfiler profiler; // Opcode Profiler
 	std::unique_ptr<microRegAlloc> regAlloc; // Reg Alloc Class
-	std::FILE*                     logFile;  // Log File Pointer
+	std::FILE* logFile; // Log File Pointer
 
-	u8* cache;        // Dynarec Cache Start (where we will start writing the recompiled code to)
-	u8* startFunct;   // Function Ptr to the recompiler dispatcher (start)
-	u8* exitFunct;    // Function Ptr to the recompiler dispatcher (exit)
+	u8* cache; // Dynarec Cache Start (where we will start writing the recompiled code to)
+	u8* startFunct; // Function Ptr to the recompiler dispatcher (start)
+	u8* exitFunct; // Function Ptr to the recompiler dispatcher (exit)
 	u8* startFunctXG; // Function Ptr to the recompiler dispatcher (xgkick resume)
-	u8* exitFunctXG;  // Function Ptr to the recompiler dispatcher (xgkick exit)
-	u8* compareStateF;// Function Ptr to search which compares all state.
-	u8* waitMTVU;     // Ptr to function to save registers/sync VU1 thread
-	u8* copyPLState;  // Ptr to function to copy pipeline state into microVU
-	u8* resumePtrXG;  // Ptr to recompiled code position to resume xgkick
-	u32 code;         // Contains the current Instruction
-	u32 divFlag;      // 1 instance of I/D flags
-	u32 VIbackup;     // Holds a backup of a VI reg if modified before a branch
-	u32 VIxgkick;     // Holds a backup of a VI reg used for xgkick-delays
-	u32 branch;       // Holds branch compare result (IBxx) OR Holds address to Jump to (JALR/JR)
-	u32 badBranch;    // For Branches in Branch Delay Slots, holds Address the first Branch went to + 8
-	u32 evilBranch;   // For Branches in Branch Delay Slots, holds Address to Jump to
-	u32 evilevilBranch;// For Branches in Branch Delay Slots (chained), holds Address to Jump to
-	u32 p;            // Holds current P instance index
-	u32 q;            // Holds current Q instance index
-	u32 totalCycles;  // Total Cycles that mVU is expected to run for
-	s32 cycles;       // Cycles Counter
+	u8* exitFunctXG; // Function Ptr to the recompiler dispatcher (xgkick exit)
+	u8* compareStateF; // Function Ptr to search which compares all state.
+	u8* waitMTVU; // Ptr to function to save registers/sync VU1 thread
+	u8* copyPLState; // Ptr to function to copy pipeline state into microVU
+	u8* resumePtrXG; // Ptr to recompiled code position to resume xgkick
+	u32 code; // Contains the current Instruction
+	u32 divFlag; // 1 instance of I/D flags
+	u32 VIbackup; // Holds a backup of a VI reg if modified before a branch
+	u32 VIxgkick; // Holds a backup of a VI reg used for xgkick-delays
+	u32 branch; // Holds branch compare result (IBxx) OR Holds address to Jump to (JALR/JR)
+	u32 badBranch; // For Branches in Branch Delay Slots, holds Address the first Branch went to + 8
+	u32 evilBranch; // For Branches in Branch Delay Slots, holds Address to Jump to
+	u32 evilevilBranch; // For Branches in Branch Delay Slots (chained), holds Address to Jump to
+	u32 p; // Holds current P instance index
+	u32 q; // Holds current Q instance index
+	u32 clock_multiplier; // Raw execution clocks per scheduler tick for this dispatch.
+	u32 totalCycles; // Total Cycles that mVU is expected to run for
+	s32 cycles; // Cycles Counter
 
 	VURegs& regs() const { return ::vuRegs[index]; }
 	void* textPtr() const { return (index && THREAD_VU1) ? (void*)&regs().VF[9] : (void*)R5900_TEXTPTR; }
 
-	__fi REG_VI& getVI(uint reg) const { return regs().VI[reg]; }
-	__fi VECTOR& getVF(uint reg) const { return regs().VF[reg]; }
-	__fi VIFregisters& getVifRegs() const
+	PCSX2_FORCE_INLINE REG_VI& getVI(uint reg) const { return regs().VI[reg]; }
+	PCSX2_FORCE_INLINE VECTOR& getVF(uint reg) const { return regs().VF[reg]; }
+	PCSX2_FORCE_INLINE VIFregisters& getVifRegs() const
 	{
 		return (index && THREAD_VU1) ? vu1Thread.vifRegs : regs().GetVifRegs();
 	}
 
-	__fi u32 compareState(microRegInfo* lhs, microRegInfo* rhs) const {
-		return reinterpret_cast<u32(*)(void*, void*)>(compareStateF)(lhs, rhs);
+	PCSX2_FORCE_INLINE u32 compareState(microRegInfo* lhs, microRegInfo* rhs) const
+	{
+		return reinterpret_cast<u32 (*)(void*, void*)>(compareStateF)(lhs, rhs);
 	}
 };
 
@@ -187,15 +189,15 @@ public:
 				qListI++;
 
 			microBlockLink*& blockList = fullCmp ? fBlockList : qBlockList;
-			microBlockLink*& blockEnd  = fullCmp ? fBlockEnd  : qBlockEnd;
-			microBlockLink*  newBlock  = (microBlockLink*)_aligned_malloc(sizeof(microBlockLink), 32);
-			newBlock->block.jumpCache  = nullptr;
-			newBlock->next             = nullptr;
+			microBlockLink*& blockEnd = fullCmp ? fBlockEnd : qBlockEnd;
+			microBlockLink* newBlock = (microBlockLink*)_aligned_malloc(sizeof(microBlockLink), 32);
+			newBlock->block.jumpCache = nullptr;
+			newBlock->next = nullptr;
 
 			if (blockEnd)
 			{
 				blockEnd->next = newBlock;
-				blockEnd       = newBlock;
+				blockEnd = newBlock;
 			}
 			else
 			{
@@ -209,7 +211,7 @@ public:
 		}
 		return thisBlock;
 	}
-	__ri microBlock* search(microVU& mVU, microRegInfo* pState)
+	PCSX2_RELEASE_INLINE microBlock* search(microVU& mVU, microRegInfo* pState)
 	{
 		if (pState->needExactMatch) // Needs Detailed Search (Exact Match of Pipeline State)
 		{
@@ -240,10 +242,13 @@ public:
 					if ((ref.quick & ~0x3002) != (quick64 & ~0x3002))
 						continue;
 				}
-				else if (ref.quick != quick64) continue;
+				else if (ref.quick != quick64)
+					continue;
 
-				if (doConstProp && (ref.pBlock->pState.vi15 != pState->vi15))  continue;
-				if (doConstProp && (ref.pBlock->pState.vi15v != pState->vi15v)) continue;
+				if (doConstProp && (ref.pBlock->pState.vi15 != pState->vi15))
+					continue;
+				if (doConstProp && (ref.pBlock->pState.vi15v != pState->vi15v))
+					continue;
 				return ref.pBlock;
 			}
 		}
@@ -258,9 +263,12 @@ public:
 		for (int i = 0; i <= listI; i++)
 		{
 			u32 viCRC = 0, vfCRC = 0, crc = 0, z = sizeof(microRegInfo) / 4;
-			for (u32 j = 0; j < 4;  j++) viCRC -= ((u32*)linkI->block.pState.VI)[j];
-			for (u32 j = 0; j < 32; j++) vfCRC -= linkI->block.pState.VF[j].x + (linkI->block.pState.VF[j].y << 8) + (linkI->block.pState.VF[j].z << 16) + (linkI->block.pState.VF[j].w << 24);
-			for (u32 j = 0; j < z;  j++) crc   -= ((u32*)&linkI->block.pState)[j];
+			for (u32 j = 0; j < 4; j++)
+				viCRC -= ((u32*)linkI->block.pState.VI)[j];
+			for (u32 j = 0; j < 32; j++)
+				vfCRC -= linkI->block.pState.VF[j].x + (linkI->block.pState.VF[j].y << 8) + (linkI->block.pState.VF[j].z << 16) + (linkI->block.pState.VF[j].w << 24);
+			for (u32 j = 0; j < z; j++)
+				crc -= ((u32*)&linkI->block.pState)[j];
 			DevCon.WriteLn(Color_Green,
 				"[%04x][Block #%d][crc=%08x][q=%02d][p=%02d][xgkick=%d][vi15=%04x][vi15v=%d][viBackup=%02d]"
 				"[flags=%02x][exactMatch=%x][blockType=%d][viCRC=%08x][vfCRC=%08x]",

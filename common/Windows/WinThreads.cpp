@@ -11,14 +11,14 @@
 #include <process.h>
 #include <timeapi.h>
 
-__fi void Threading::Timeslice()
+PCSX2_FORCE_INLINE void Threading::Timeslice()
 {
 	::Sleep(0);
 }
 
 // For use in spin/wait loops,  Acts as a hint to Intel CPUs and should, in theory
 // improve performance and reduce cpu power consumption.
-__fi void Threading::SpinWait()
+PCSX2_FORCE_INLINE void Threading::SpinWait()
 {
 #ifdef ARCH_X86
 	_mm_pause();
@@ -27,7 +27,7 @@ __fi void Threading::SpinWait()
 #endif
 }
 
-__fi void Threading::EnableHiresScheduler()
+PCSX2_FORCE_INLINE void Threading::EnableHiresScheduler()
 {
 	// This improves accuracy of Sleep() by some amount, and only adds a negligible amount of
 	// overhead on modern CPUs.  Typically desktops are already set pretty low, but laptops in
@@ -38,7 +38,7 @@ __fi void Threading::EnableHiresScheduler()
 	timeBeginPeriod(1);
 }
 
-__fi void Threading::DisableHiresScheduler()
+PCSX2_FORCE_INLINE void Threading::DisableHiresScheduler()
 {
 	timeEndPeriod(1);
 }
@@ -174,7 +174,7 @@ unsigned Threading::Thread::ThreadProc(void* param)
 bool Threading::Thread::Start(EntryPoint func)
 {
 	pxAssertRel(!m_native_handle, "Can't start an already-started thread");
-	
+
 	std::unique_ptr<EntryPoint> func_clone(std::make_unique<EntryPoint>(std::move(func)));
 	unsigned thread_id;
 	m_native_handle = reinterpret_cast<void*>(_beginthreadex(nullptr, m_stack_size, ThreadProc, func_clone.get(), 0, &thread_id));

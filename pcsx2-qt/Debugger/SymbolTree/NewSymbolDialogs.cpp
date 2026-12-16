@@ -3,6 +3,8 @@
 
 #include "NewSymbolDialogs.h"
 
+#include "common/Console.h"
+
 #include "AsyncDialogs.h"
 #include "Debugger/DebuggerWindow.h"
 #include "Debugger/SymbolTree/TypeString.h"
@@ -11,11 +13,15 @@
 #include <QtCore/QMetaMethod>
 #include <QtWidgets/QPushButton>
 
-NewSymbolDialog::NewSymbolDialog(u32 flags, u32 alignment, DebugInterface& cpu, QWidget* parent)
+#include <algorithm>
+#include <limits>
+
+NewSymbolDialog::NewSymbolDialog(Options options, DebugInterface& cpu, QWidget* parent)
 	: QDialog(parent)
 	, m_cpu(cpu)
-	, m_alignment(alignment)
+	, m_alignment(options.alignment)
 {
+	const u32 flags = options.flags;
 	m_ui.setupUi(this);
 
 	connect(m_ui.buttonBox, &QDialogButtonBox::accepted, this, &NewSymbolDialog::createSymbol);
@@ -23,13 +29,13 @@ NewSymbolDialog::NewSymbolDialog(u32 flags, u32 alignment, DebugInterface& cpu, 
 
 	if (flags & GLOBAL_STORAGE)
 	{
-		int tab = m_ui.storageTabBar->addTab(tr("Global"));
+		const int tab = m_ui.storageTabBar->addTab(tr("Global"));
 		m_ui.storageTabBar->setTabData(tab, GLOBAL_STORAGE);
 	}
 
 	if (flags & REGISTER_STORAGE)
 	{
-		int tab = m_ui.storageTabBar->addTab(tr("Register"));
+		const int tab = m_ui.storageTabBar->addTab(tr("Register"));
 		m_ui.storageTabBar->setTabData(tab, REGISTER_STORAGE);
 
 		setupRegisterField();
@@ -37,7 +43,7 @@ NewSymbolDialog::NewSymbolDialog(u32 flags, u32 alignment, DebugInterface& cpu, 
 
 	if (flags & STACK_STORAGE)
 	{
-		int tab = m_ui.storageTabBar->addTab(tr("Stack"));
+		const int tab = m_ui.storageTabBar->addTab(tr("Stack"));
 		m_ui.storageTabBar->setTabData(tab, STACK_STORAGE);
 	}
 
@@ -63,7 +69,7 @@ NewSymbolDialog::NewSymbolDialog(u32 flags, u32 alignment, DebugInterface& cpu, 
 	adjustSize();
 }
 
-void NewSymbolDialog::setName(QString name)
+void NewSymbolDialog::setName(const QString& name)
 {
 	m_ui.nameLineEdit->setText(name);
 }
@@ -76,7 +82,8 @@ void NewSymbolDialog::setAddress(u32 address)
 void NewSymbolDialog::setCustomSize(u32 size)
 {
 	m_ui.customSizeRadioButton->setChecked(true);
-	m_ui.customSizeSpinBox->setValue(size);
+	const u32 bounded_size = std::min(size, static_cast<u32>(std::numeric_limits<int>::max()));
+	m_ui.customSizeSpinBox->setValue(static_cast<int>(bounded_size));
 }
 
 void NewSymbolDialog::setupRegisterField()
@@ -112,14 +119,15 @@ void NewSymbolDialog::setupFunctionField()
 
 void NewSymbolDialog::connectInputWidgets()
 {
-	QMetaMethod parse_user_input = metaObject()->method(metaObject()->indexOfSlot("parseUserInput()"));
-	for (QObject* child : children())
+	const QMetaMethod parse_user_input = NewSymbolDialog::staticMetaObject.method(
+		NewSymbolDialog::staticMetaObject.indexOfSlot("parseUserInput()"));
+	for (const QObject* child : children())
 	{
-		QWidget* widget = qobject_cast<QWidget*>(child);
+		const QWidget* widget = qobject_cast<const QWidget*>(child);
 		if (!widget)
 			continue;
 
-		QMetaProperty property = widget->metaObject()->userProperty();
+		const QMetaProperty property = widget->metaObject()->userProperty();
 		if (!property.isValid() || !property.hasNotifySignal())
 			continue;
 
@@ -127,7 +135,7 @@ void NewSymbolDialog::connectInputWidgets()
 	}
 }
 
-void NewSymbolDialog::updateErrorMessage(QString error_message)
+void NewSymbolDialog::updateErrorMessage(const QString& error_message)
 {
 	m_ui.buttonBox->button(QDialogButtonBox::Ok)->setEnabled(error_message.isEmpty());
 	m_ui.errorMessage->setText(error_message);
@@ -146,12 +154,12 @@ NewSymbolDialog::FunctionSizeType NewSymbolDialog::functionSizeType() const
 
 void NewSymbolDialog::updateSizeField()
 {
-	bool ok;
-	u32 address = m_ui.addressLineEdit->text().toUInt(&ok, 16);
+	bool ok = false;
+	const u32 address = m_ui.addressLineEdit->text().toUInt(&ok, 16);
 	if (ok)
 	{
 		m_cpu.GetSymbolGuardian().Read([&](const ccc::SymbolDatabase& database) {
-			std::optional<u32> fill_existing_function_size = fillExistingFunctionSize(address, database);
+			const std::optional<u32> fill_existing_function_size = fillExistingFunctionSize(address, database);
 			if (fill_existing_function_size.has_value())
 				m_ui.fillExistingFunctionRadioButton->setText(
 					tr("Fill existing function (%1 bytes)").arg(*fill_existing_function_size));
@@ -160,7 +168,7 @@ void NewSymbolDialog::updateSizeField()
 					tr("Fill existing function (none found)"));
 			m_ui.fillExistingFunctionRadioButton->setEnabled(fill_existing_function_size.has_value());
 
-			std::optional<u32> fill_empty_space_size = fillEmptySpaceSize(address, database);
+			const std::optional<u32> fill_empty_space_size = fillEmptySpaceSize(address, database);
 			if (fill_empty_space_size.has_value())
 				m_ui.fillEmptySpaceRadioButton->setText(
 					tr("Fill space (%1 bytes)").arg(*fill_empty_space_size));
@@ -173,7 +181,7 @@ void NewSymbolDialog::updateSizeField()
 	{
 		// Add some padding to the end of the radio button text so that the
 		// layout engine knows we need some more space for the size.
-		QString padding(16, ' ');
+		const QString padding(16, ' ');
 		m_ui.fillExistingFunctionRadioButton->setText(tr("Fill existing function").append(padding));
 		m_ui.fillEmptySpaceRadioButton->setText(tr("Fill space").append(padding));
 	}
@@ -191,7 +199,7 @@ std::optional<u32> NewSymbolDialog::fillExistingFunctionSize(u32 address, const 
 std::optional<u32> NewSymbolDialog::fillEmptySpaceSize(u32 address, const ccc::SymbolDatabase& database)
 {
 	const ccc::Symbol* next_symbol = database.symbol_after_address(
-		address, ccc::FUNCTION | ccc::GLOBAL_VARIABLE | ccc::LOCAL_VARIABLE);
+		address, static_cast<u32>(ccc::FUNCTION) | static_cast<u32>(ccc::GLOBAL_VARIABLE) | static_cast<u32>(ccc::LOCAL_VARIABLE));
 	if (!next_symbol)
 		return std::nullopt;
 
@@ -205,13 +213,13 @@ u32 NewSymbolDialog::storageType() const
 
 void NewSymbolDialog::onStorageTabChanged(int index)
 {
-	u32 storage = m_ui.storageTabBar->tabData(index).toUInt();
+	const u32 storage = m_ui.storageTabBar->tabData(index).toUInt();
 
 	m_ui.form->setRowVisible(Row::ADDRESS, storage == GLOBAL_STORAGE);
 	m_ui.form->setRowVisible(Row::REGISTER, storage == REGISTER_STORAGE);
 	m_ui.form->setRowVisible(Row::STACK_POINTER_OFFSET, storage == STACK_STORAGE);
 
-	QTimer::singleShot(0, this, [&]() {
+	QTimer::singleShot(0, this, [this]() {
 		parseUserInput();
 	});
 }
@@ -227,10 +235,17 @@ std::string NewSymbolDialog::parseName(QString& error_message)
 
 u32 NewSymbolDialog::parseAddress(QString& error_message)
 {
-	bool ok;
-	u32 address = m_ui.addressLineEdit->text().toUInt(&ok, 16);
+	bool ok = false;
+	const u32 address = m_ui.addressLineEdit->text().toUInt(&ok, 16);
 	if (!ok)
 		error_message = tr("Address is not valid.");
+
+	if (m_alignment == 0)
+	{
+		Console.Error("NewSymbolDialog has zero address alignment.");
+		error_message = tr("Address alignment is invalid.");
+		return 0;
+	}
 
 	if (address % m_alignment != 0)
 		error_message = tr("Address is not aligned.");
@@ -241,7 +256,7 @@ u32 NewSymbolDialog::parseAddress(QString& error_message)
 // *****************************************************************************
 
 NewFunctionDialog::NewFunctionDialog(DebugInterface& cpu, QWidget* parent)
-	: NewSymbolDialog(GLOBAL_STORAGE | SIZE_FIELD | EXISTING_FUNCTIONS_FIELD, 4, cpu, parent)
+	: NewSymbolDialog({.flags = static_cast<u32>(GLOBAL_STORAGE) | static_cast<u32>(SIZE_FIELD) | static_cast<u32>(EXISTING_FUNCTIONS_FIELD), .alignment = 4}, cpu, parent)
 {
 	setWindowTitle(tr("New Function"));
 
@@ -265,7 +280,7 @@ bool NewFunctionDialog::parseUserInput()
 		{
 			case FILL_EXISTING_FUNCTION:
 			{
-				std::optional<u32> fill_existing_function_size = fillExistingFunctionSize(m_address, database);
+				const std::optional<u32> fill_existing_function_size = fillExistingFunctionSize(m_address, database);
 				if (!fill_existing_function_size.has_value())
 				{
 					error_message = tr("No existing function found.");
@@ -278,7 +293,7 @@ bool NewFunctionDialog::parseUserInput()
 			}
 			case FILL_EMPTY_SPACE:
 			{
-				std::optional<u32> fill_space_size = fillEmptySpaceSize(m_address, database);
+				const std::optional<u32> fill_space_size = fillEmptySpaceSize(m_address, database);
 				if (!fill_space_size.has_value())
 				{
 					error_message = tr("No next symbol found.");
@@ -291,7 +306,7 @@ bool NewFunctionDialog::parseUserInput()
 			}
 			case CUSTOM_SIZE:
 			{
-				m_size = m_ui.customSizeSpinBox->value();
+				m_size = static_cast<u32>(m_ui.customSizeSpinBox->value());
 				break;
 			}
 		}
@@ -366,7 +381,7 @@ void NewFunctionDialog::createSymbol()
 // *****************************************************************************
 
 NewGlobalVariableDialog::NewGlobalVariableDialog(DebugInterface& cpu, QWidget* parent)
-	: NewSymbolDialog(GLOBAL_STORAGE | TYPE_FIELD, 1, cpu, parent)
+	: NewSymbolDialog({.flags = static_cast<u32>(GLOBAL_STORAGE) | static_cast<u32>(TYPE_FIELD), .alignment = 1}, cpu, parent)
 {
 	setWindowTitle(tr("New Global Variable"));
 }
@@ -423,7 +438,7 @@ void NewGlobalVariableDialog::createSymbol()
 // *****************************************************************************
 
 NewLocalVariableDialog::NewLocalVariableDialog(DebugInterface& cpu, QWidget* parent)
-	: NewSymbolDialog(GLOBAL_STORAGE | REGISTER_STORAGE | STACK_STORAGE | TYPE_FIELD | FUNCTION_FIELD, 1, cpu, parent)
+	: NewSymbolDialog({.flags = static_cast<u32>(GLOBAL_STORAGE) | static_cast<u32>(REGISTER_STORAGE) | static_cast<u32>(STACK_STORAGE) | static_cast<u32>(TYPE_FIELD) | static_cast<u32>(FUNCTION_FIELD), .alignment = 1}, cpu, parent)
 {
 	setWindowTitle(tr("New Local Variable"));
 }
@@ -436,11 +451,20 @@ bool NewLocalVariableDialog::parseUserInput()
 		if (!error_message.isEmpty())
 			return;
 
-		int function_index = m_ui.functionComboBox->currentIndex();
-		if (function_index > 0 && function_index < (int)m_functions.size())
-			m_function = m_functions[m_ui.functionComboBox->currentIndex()];
-		else
-			m_function = ccc::FunctionHandle();
+		const int function_index = m_ui.functionComboBox->currentIndex();
+		m_function = ccc::FunctionHandle();
+		if (function_index < 0)
+		{
+			error_message = tr("Invalid function.");
+			return;
+		}
+		const size_t function_offset = static_cast<size_t>(function_index);
+		if (function_offset >= m_functions.size())
+		{
+			error_message = tr("Invalid function.");
+			return;
+		}
+		m_function = m_functions[function_offset];
 
 		const ccc::Function* function = database.functions.symbol_from_handle(m_function);
 		if (!function)
@@ -463,29 +487,48 @@ bool NewLocalVariableDialog::parseUserInput()
 			}
 			case REGISTER_STORAGE:
 			{
+				const int register_index = m_ui.registerComboBox->currentIndex();
+				if (register_index < 0)
+				{
+					error_message = tr("Invalid register.");
+					return;
+				}
 				ccc::RegisterStorage& register_storage = m_storage.emplace<ccc::RegisterStorage>();
-				register_storage.dbx_register_number = m_ui.registerComboBox->currentIndex();
+				register_storage.dbx_register_number = register_index;
 				break;
 			}
 			case STACK_STORAGE:
 			{
-				ccc::StackStorage& stack_storage = m_storage.emplace<ccc::StackStorage>();
-				stack_storage.stack_pointer_offset = m_ui.stackPointerOffsetSpinBox->value();
-
-				// Convert to caller sp relative.
-				if (std::optional<u32> stack_frame_size = m_cpu.getStackFrameSize(*function))
-					stack_storage.stack_pointer_offset -= *stack_frame_size;
-				else
+				const std::optional<u32> stack_frame_size = m_cpu.getStackFrameSize(*function);
+				if (!stack_frame_size.has_value())
 				{
 					error_message = tr("Cannot determine stack frame size of selected function.");
 					return;
 				}
 
+				// Convert to caller sp relative.
+				const s64 stack_pointer_offset = static_cast<s64>(m_ui.stackPointerOffsetSpinBox->value()) -
+				                                 static_cast<s64>(*stack_frame_size);
+				if (stack_pointer_offset < std::numeric_limits<s32>::min() ||
+					stack_pointer_offset > std::numeric_limits<s32>::max())
+				{
+					error_message = tr("Stack pointer offset is out of range.");
+					return;
+				}
+
+				ccc::StackStorage& stack_storage = m_storage.emplace<ccc::StackStorage>();
+				stack_storage.stack_pointer_offset = static_cast<s32>(stack_pointer_offset);
+
 				break;
+			}
+			default:
+			{
+				error_message = tr("Invalid storage type.");
+				return;
 			}
 		}
 
-		std::string type_string = m_ui.typeLineEdit->text().toStdString();
+		const std::string type_string = m_ui.typeLineEdit->text().toStdString();
 		m_type = stringToType(type_string, database, error_message);
 		if (!error_message.isEmpty())
 			return;
@@ -541,7 +584,7 @@ void NewLocalVariableDialog::createSymbol()
 // *****************************************************************************
 
 NewParameterVariableDialog::NewParameterVariableDialog(DebugInterface& cpu, QWidget* parent)
-	: NewSymbolDialog(REGISTER_STORAGE | STACK_STORAGE | TYPE_FIELD | FUNCTION_FIELD, 1, cpu, parent)
+	: NewSymbolDialog({.flags = static_cast<u32>(REGISTER_STORAGE) | static_cast<u32>(STACK_STORAGE) | static_cast<u32>(TYPE_FIELD) | static_cast<u32>(FUNCTION_FIELD), .alignment = 1}, cpu, parent)
 {
 	setWindowTitle(tr("New Parameter Variable"));
 }
@@ -554,11 +597,20 @@ bool NewParameterVariableDialog::parseUserInput()
 		if (!error_message.isEmpty())
 			return;
 
-		int function_index = m_ui.functionComboBox->currentIndex();
-		if (function_index > 0 && function_index < (int)m_functions.size())
-			m_function = m_functions[m_ui.functionComboBox->currentIndex()];
-		else
-			m_function = ccc::FunctionHandle();
+		const int function_index = m_ui.functionComboBox->currentIndex();
+		m_function = ccc::FunctionHandle();
+		if (function_index < 0)
+		{
+			error_message = tr("Invalid function.");
+			return;
+		}
+		const size_t function_offset = static_cast<size_t>(function_index);
+		if (function_offset >= m_functions.size())
+		{
+			error_message = tr("Invalid function.");
+			return;
+		}
+		m_function = m_functions[function_offset];
 
 		const ccc::Function* function = database.functions.symbol_from_handle(m_function);
 		if (!function)
@@ -576,29 +628,48 @@ bool NewParameterVariableDialog::parseUserInput()
 			}
 			case REGISTER_STORAGE:
 			{
+				const int register_index = m_ui.registerComboBox->currentIndex();
+				if (register_index < 0)
+				{
+					error_message = tr("Invalid register.");
+					return;
+				}
 				ccc::RegisterStorage& register_storage = m_storage.emplace<ccc::RegisterStorage>();
-				register_storage.dbx_register_number = m_ui.registerComboBox->currentIndex();
+				register_storage.dbx_register_number = register_index;
 				break;
 			}
 			case STACK_STORAGE:
 			{
-				ccc::StackStorage& stack_storage = m_storage.emplace<ccc::StackStorage>();
-				stack_storage.stack_pointer_offset = m_ui.stackPointerOffsetSpinBox->value();
-
-				// Convert to caller sp relative.
-				if (std::optional<u32> stack_frame_size = m_cpu.getStackFrameSize(*function))
-					stack_storage.stack_pointer_offset -= *stack_frame_size;
-				else
+				const std::optional<u32> stack_frame_size = m_cpu.getStackFrameSize(*function);
+				if (!stack_frame_size.has_value())
 				{
 					error_message = tr("Cannot determine stack frame size of selected function.");
 					return;
 				}
 
+				// Convert to caller sp relative.
+				const s64 stack_pointer_offset = static_cast<s64>(m_ui.stackPointerOffsetSpinBox->value()) -
+				                                 static_cast<s64>(*stack_frame_size);
+				if (stack_pointer_offset < std::numeric_limits<s32>::min() ||
+					stack_pointer_offset > std::numeric_limits<s32>::max())
+				{
+					error_message = tr("Stack pointer offset is out of range.");
+					return;
+				}
+
+				ccc::StackStorage& stack_storage = m_storage.emplace<ccc::StackStorage>();
+				stack_storage.stack_pointer_offset = static_cast<s32>(stack_pointer_offset);
+
 				break;
+			}
+			default:
+			{
+				error_message = tr("Invalid storage type.");
+				return;
 			}
 		}
 
-		std::string type_string = m_ui.typeLineEdit->text().toStdString();
+		const std::string type_string = m_ui.typeLineEdit->text().toStdString();
 		m_type = stringToType(type_string, database, error_message);
 		if (!error_message.isEmpty())
 			return;
@@ -651,4 +722,4 @@ void NewParameterVariableDialog::createSymbol()
 		AsyncDialogs::warning(g_debugger_window, tr("Cannot Create Parameter Variable"), error_message);
 }
 
-#include "moc_NewSymbolDialogs.cpp"
+#include "moc_NewSymbolDialogs.cpp" // NOLINT(bugprone-suspicious-include): Qt requires the generated meta-object definitions.

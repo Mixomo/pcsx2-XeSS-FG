@@ -1471,7 +1471,7 @@ std::string ImGuiManager::StripIconCharacters(std::string_view str)
 	for (size_t offset = 0; offset < str.length();)
 	{
 		char32_t utf;
-		offset += StringUtil::DecodeUTF8(str, offset, &utf);
+		offset += StringUtil::DecodeUTF8(str, offset, utf);
 
 		// icon if outside BMP/SMP/TIP, or inside private use area
 		if (utf > 0x32FFF || (utf >= 0xE000 && utf <= 0xF8FF))

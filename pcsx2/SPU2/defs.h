@@ -18,8 +18,8 @@ extern const std::array<u16*, 0x401> regtable;
 //  SPU2 Memory Indexers
 // --------------------------------------------------------------------------------------
 
-#define spu2Rs16(mmem) (*(s16*)((s8*)spu2regs + ((mmem)&0x1fff)))
-#define spu2Ru16(mmem) (*(u16*)((s8*)spu2regs + ((mmem)&0x1fff)))
+#define spu2Rs16(mmem) (*(s16*)((s8*)spu2regs + ((mmem) & 0x1fffu)))
+#define spu2Ru16(mmem) (*(u16*)((s8*)spu2regs + ((mmem) & 0x1fffu)))
 
 struct StereoOut32
 {
@@ -71,17 +71,17 @@ extern void spu2M_Write(u32 addr, u16 value);
 MULTI_ISA_DEF(void spu2Mix();)
 extern void spu2Output(StereoOut32 out);
 
-static __forceinline s16 SignExtend16(u16 v)
+static PCSX2_FORCE_INLINE s16 SignExtend16(u16 v)
 {
-	return (s16)v;
+	return static_cast<s16>(v);
 }
 
-static __forceinline s32 clamp_mix(s32 x)
+static PCSX2_FORCE_INLINE s32 clamp_mix(s32 x)
 {
 	return std::clamp(x, -0x8000, 0x7fff);
 }
 
-static __forceinline StereoOut32 clamp_mix(StereoOut32 sample)
+static PCSX2_FORCE_INLINE StereoOut32 clamp_mix(StereoOut32 sample)
 {
 	return StereoOut32(clamp_mix(sample.Left), clamp_mix(sample.Right));
 }
@@ -260,7 +260,7 @@ struct V_Voice
 	// Last outputted audio value, used for voice modulation.
 	s32 OutX;
 
-	// SBuffer now points directly to an ADPCM cache entry.
+	// A voice owns its decoded block until it consumes the last word.
 	s16* SBuffer;
 
 	// Each voice has a buffer of decoded samples
@@ -488,7 +488,8 @@ struct V_Core
 		, DMAPtr(nullptr)
 	{
 	}
-	V_Core(int idx) : Index(idx) {};
+	V_Core(int idx)
+		: Index(idx) {};
 
 	void Init(int index);
 	void UpdateEffectsBufferSize();
@@ -520,23 +521,23 @@ struct V_Core
 	// returns either '4' or '7'
 	char GetDmaIndexChar() const
 	{
-		return 0x30 + GetDmaIndex();
+		return static_cast<char>(0x30 + GetDmaIndex());
 	}
 
-	__forceinline u16 DmaRead()
+	PCSX2_FORCE_INLINE u16 DmaRead()
 	{
 		const u16 ret = static_cast<u16>(spu2M_Read(ActiveTSA));
 		++ActiveTSA;
-		ActiveTSA &= 0xfffff;
+		ActiveTSA &= 0xfffffu;
 		TSA = ActiveTSA;
 		return ret;
 	}
 
-	__forceinline void DmaWrite(u16 value)
+	PCSX2_FORCE_INLINE void DmaWrite(u16 value)
 	{
 		spu2M_Write(ActiveTSA, value);
 		++ActiveTSA;
-		ActiveTSA &= 0xfffff;
+		ActiveTSA &= 0xfffffu;
 		TSA = ActiveTSA;
 	}
 
@@ -554,8 +555,7 @@ struct V_Core
 
 MULTI_ISA_DEF(
 	StereoOut32 ReverbUpsample(V_Core& core);
-	s32 ReverbDownsample(V_Core& core, bool right);
-)
+	s32 ReverbDownsample(V_Core & core, bool right);)
 
 extern StereoOut32 (*ReverbUpsample)(V_Core& core);
 extern s32 (*ReverbDownsample)(V_Core& core, bool right);
@@ -595,7 +595,7 @@ namespace SPU2Savestate
 // --------------------------------------------------------------------------------------
 //  the cache data size is determined by taking the number of adpcm blocks
 //  (2MB / 16) and multiplying it by the decoded block size (28 samples).
-//  Thus: pcm_cache_data = 7,340,032 bytes (ouch!)
+//  Decoded samples occupy 7 MiB plus 1 MiB of predictor history.
 //  Expanded: 16 bytes expands to 56 bytes [3.5:1 ratio]
 //    Resulting in 2MB * 3.5.
 
@@ -613,15 +613,18 @@ static constexpr int pcm_BlockCount = 0x100000 / pcm_WordsPerBlock;
 // 28 samples per decoded PCM block (as stored in our cache)
 static constexpr int pcm_DecodedSamplesPerBlock = 28;
 
-struct PcmCacheEntry
+struct alignas(64) PcmCacheEntry
 {
-	bool Validated;
 	s16 Sampledata[pcm_DecodedSamplesPerBlock];
 	s32 Prev1;
 	s32 Prev2;
 };
 
+static_assert(sizeof(PcmCacheEntry) == 64);
 extern PcmCacheEntry pcm_cache_data[pcm_BlockCount];
+// Contiguous flags keep DMA invalidation out of the decoded sample lines.
+extern bool pcm_cache_valid[pcm_BlockCount];
+extern s16 pcm_voice_samples[2][V_Core::NumVoices][pcm_DecodedSamplesPerBlock];
 extern int g_counter_cache_hits;
 extern int g_counter_cache_misses;
 extern int g_counter_cache_ignores;

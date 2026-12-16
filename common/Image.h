@@ -49,16 +49,16 @@ public:
 		return *this;
 	}
 
-	__fi bool IsValid() const { return (m_width > 0 && m_height > 0); }
-	__fi u32 GetWidth() const { return m_width; }
-	__fi u32 GetHeight() const { return m_height; }
-	__fi u32 GetPitch() const { return (sizeof(PixelType) * m_width); }
-	__fi const PixelType* GetPixels() const { return m_pixels.data(); }
-	__fi PixelType* GetPixels() { return m_pixels.data(); }
-	__fi const PixelType* GetRowPixels(u32 y) const { return &m_pixels[y * m_width]; }
-	__fi PixelType* GetRowPixels(u32 y) { return &m_pixels[y * m_width]; }
-	__fi void SetPixel(u32 x, u32 y, PixelType pixel) { m_pixels[y * m_width + x] = pixel; }
-	__fi PixelType GetPixel(u32 x, u32 y) const { return m_pixels[y * m_width + x]; }
+	PCSX2_FORCE_INLINE bool IsValid() const { return (m_width > 0 && m_height > 0); }
+	PCSX2_FORCE_INLINE u32 GetWidth() const { return m_width; }
+	PCSX2_FORCE_INLINE u32 GetHeight() const { return m_height; }
+	PCSX2_FORCE_INLINE u32 GetPitch() const { return (sizeof(PixelType) * m_width); }
+	PCSX2_FORCE_INLINE const PixelType* GetPixels() const { return m_pixels.data(); }
+	PCSX2_FORCE_INLINE PixelType* GetPixels() { return m_pixels.data(); }
+	PCSX2_FORCE_INLINE const PixelType* GetRowPixels(u32 y) const { return &m_pixels[y * m_width]; }
+	PCSX2_FORCE_INLINE PixelType* GetRowPixels(u32 y) { return &m_pixels[y * m_width]; }
+	PCSX2_FORCE_INLINE void SetPixel(u32 x, u32 y, PixelType pixel) { m_pixels[y * m_width + x] = pixel; }
+	PCSX2_FORCE_INLINE PixelType GetPixel(u32 x, u32 y) const { return m_pixels[y * m_width + x]; }
 
 	void Clear(PixelType fill_value = static_cast<PixelType>(0))
 	{

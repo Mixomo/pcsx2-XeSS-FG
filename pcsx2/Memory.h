@@ -28,12 +28,12 @@ namespace HostMemoryMap
 	// PS2 main memory, SPR, and ROMs (approximately 143MB).
 	// Needs to be big enough to fit the EEVM_MemoryAllocMess struct
 	static constexpr u32 EEmemOffset = 0x00000000;
-	static constexpr u32 EEmemSize = Common::AlignUp(sizeof(EEVM_MemoryAllocMess), _1mb);
+	static constexpr u32 EEmemSize = Common::AlignUp(sizeof(EEVM_MemoryAllocMess), Size1MiB);
 
 	// IOP main memory (approximately 3MB).
 	// Needs to be big enough to fit the IopVM_MemoryAllocMess struct
 	static constexpr u32 IOPmemOffset = EEmemOffset + EEmemSize;
-	static constexpr u32 IOPmemSize = Common::AlignUp(sizeof(IopVM_MemoryAllocMess), _1mb);
+	static constexpr u32 IOPmemSize = Common::AlignUp(sizeof(IopVM_MemoryAllocMess), Size1MiB);
 
 	// VU0 and VU1 memory (40KB, rounded up to 1MB for simplicity).
 	static constexpr u32 VUmemOffset = IOPmemOffset + IOPmemSize;
@@ -116,48 +116,48 @@ namespace SysMemory
 	//////////////////////////////////////////////////////////////////////////
 	// Data Memory Accessors
 	//////////////////////////////////////////////////////////////////////////
-	__fi static u8* GetEEMem() { return GetDataPtr(HostMemoryMap::EEmemOffset); }
-	__fi static u8* GetEEMemEnd() { return GetDataPtr(HostMemoryMap::EEmemOffset + HostMemoryMap::EEmemSize); }
-	__fi static u8* GetIOPMem() { return GetDataPtr(HostMemoryMap::IOPmemOffset); }
-	__fi static u8* GetIOPMemEnd() { return GetDataPtr(HostMemoryMap::IOPmemOffset + HostMemoryMap::IOPmemSize); }
-	__fi static u8* GetVUMem() { return GetDataPtr(HostMemoryMap::VUmemOffset); }
-	__fi static u8* GetVUMemEnd() { return GetDataPtr(HostMemoryMap::VUmemOffset + HostMemoryMap::VUmemSize); }
-	__fi static u8* GetVTLBVirtualMap() { return GetDataPtr(HostMemoryMap::VTLBVirtualMapOffset); }
-	__fi static u8* GetVTLBVirtualMapEnd() { return GetDataPtr(HostMemoryMap::VTLBVirtualMapOffset + HostMemoryMap::VTLBVirtualMapSize); }
-	__fi static u8* GetVTLBAddressMap() { return GetDataPtr(HostMemoryMap::VTLBAddressMapOffset); }
-	__fi static u8* GetVTLBAddressMapEnd() { return GetDataPtr(HostMemoryMap::VTLBAddressMapOffset + HostMemoryMap::VTLBAddressMapSize); }
+	PCSX2_FORCE_INLINE static u8* GetEEMem() { return GetDataPtr(HostMemoryMap::EEmemOffset); }
+	PCSX2_FORCE_INLINE static u8* GetEEMemEnd() { return GetDataPtr(HostMemoryMap::EEmemOffset + HostMemoryMap::EEmemSize); }
+	PCSX2_FORCE_INLINE static u8* GetIOPMem() { return GetDataPtr(HostMemoryMap::IOPmemOffset); }
+	PCSX2_FORCE_INLINE static u8* GetIOPMemEnd() { return GetDataPtr(HostMemoryMap::IOPmemOffset + HostMemoryMap::IOPmemSize); }
+	PCSX2_FORCE_INLINE static u8* GetVUMem() { return GetDataPtr(HostMemoryMap::VUmemOffset); }
+	PCSX2_FORCE_INLINE static u8* GetVUMemEnd() { return GetDataPtr(HostMemoryMap::VUmemOffset + HostMemoryMap::VUmemSize); }
+	PCSX2_FORCE_INLINE static u8* GetVTLBVirtualMap() { return GetDataPtr(HostMemoryMap::VTLBVirtualMapOffset); }
+	PCSX2_FORCE_INLINE static u8* GetVTLBVirtualMapEnd() { return GetDataPtr(HostMemoryMap::VTLBVirtualMapOffset + HostMemoryMap::VTLBVirtualMapSize); }
+	PCSX2_FORCE_INLINE static u8* GetVTLBAddressMap() { return GetDataPtr(HostMemoryMap::VTLBAddressMapOffset); }
+	PCSX2_FORCE_INLINE static u8* GetVTLBAddressMapEnd() { return GetDataPtr(HostMemoryMap::VTLBAddressMapOffset + HostMemoryMap::VTLBAddressMapSize); }
 
 	//////////////////////////////////////////////////////////////////////////
 	// Code Memory Accessors
 	//////////////////////////////////////////////////////////////////////////
-	__fi static u8* GetEERec() { return GetCodePtr(HostMemoryMap::EErecOffset); }
-	__fi static u8* GetEERecEnd() { return GetCodePtr(HostMemoryMap::EErecOffset + HostMemoryMap::EErecSize); }
-	__fi static u8* GetIOPRec() { return GetCodePtr(HostMemoryMap::IOPrecOffset); }
-	__fi static u8* GetIOPRecEnd() { return GetCodePtr(HostMemoryMap::IOPrecOffset + HostMemoryMap::IOPrecSize); }
-	__fi static u8* GetVU0Rec() { return GetCodePtr(HostMemoryMap::mVU0recOffset); }
-	__fi static u8* GetVU0RecEnd() { return GetCodePtr(HostMemoryMap::mVU0recOffset + HostMemoryMap::mVU0recSize); }
-	__fi static u8* GetVU1Rec() { return GetCodePtr(HostMemoryMap::mVU1recOffset); }
-	__fi static u8* GetVU1RecEnd() { return GetCodePtr(HostMemoryMap::mVU1recOffset + HostMemoryMap::mVU1recSize); }
-	__fi static u8* GetVIFUnpackRec() { return GetCodePtr(HostMemoryMap::VIFUnpackRecOffset); }
-	__fi static u8* GetVIFUnpackRecEnd() { return GetCodePtr(HostMemoryMap::VIFUnpackRecOffset + HostMemoryMap::VIFUnpackRecSize); }
-	__fi static u8* GetSWRec() { return GetCodePtr(HostMemoryMap::SWrecOffset); }
-	__fi static u8* GetSWRecEnd() { return GetCodePtr(HostMemoryMap::SWrecOffset + HostMemoryMap::SWrecSize); }
+	PCSX2_FORCE_INLINE static u8* GetEERec() { return GetCodePtr(HostMemoryMap::EErecOffset); }
+	PCSX2_FORCE_INLINE static u8* GetEERecEnd() { return GetCodePtr(HostMemoryMap::EErecOffset + HostMemoryMap::EErecSize); }
+	PCSX2_FORCE_INLINE static u8* GetIOPRec() { return GetCodePtr(HostMemoryMap::IOPrecOffset); }
+	PCSX2_FORCE_INLINE static u8* GetIOPRecEnd() { return GetCodePtr(HostMemoryMap::IOPrecOffset + HostMemoryMap::IOPrecSize); }
+	PCSX2_FORCE_INLINE static u8* GetVU0Rec() { return GetCodePtr(HostMemoryMap::mVU0recOffset); }
+	PCSX2_FORCE_INLINE static u8* GetVU0RecEnd() { return GetCodePtr(HostMemoryMap::mVU0recOffset + HostMemoryMap::mVU0recSize); }
+	PCSX2_FORCE_INLINE static u8* GetVU1Rec() { return GetCodePtr(HostMemoryMap::mVU1recOffset); }
+	PCSX2_FORCE_INLINE static u8* GetVU1RecEnd() { return GetCodePtr(HostMemoryMap::mVU1recOffset + HostMemoryMap::mVU1recSize); }
+	PCSX2_FORCE_INLINE static u8* GetVIFUnpackRec() { return GetCodePtr(HostMemoryMap::VIFUnpackRecOffset); }
+	PCSX2_FORCE_INLINE static u8* GetVIFUnpackRecEnd() { return GetCodePtr(HostMemoryMap::VIFUnpackRecOffset + HostMemoryMap::VIFUnpackRecSize); }
+	PCSX2_FORCE_INLINE static u8* GetSWRec() { return GetCodePtr(HostMemoryMap::SWrecOffset); }
+	PCSX2_FORCE_INLINE static u8* GetSWRecEnd() { return GetCodePtr(HostMemoryMap::SWrecOffset + HostMemoryMap::SWrecSize); }
 
 	// clang-format on
 } // namespace SysMemory
 
 
-#define PSM(mem) (vtlb_GetPhyPtr((mem)&0x1fffffff))
+#define PSM(mem) (vtlb_GetPhyPtr(static_cast<u32>(mem) & 0x1fffffffu))
 
-#define psHu8(mem) (*(u8*)&eeHw[(mem)&0xffff])
-#define psHu16(mem) (*(u16*)&eeHw[(mem)&0xffff])
-#define psHu32(mem) (*(u32*)&eeHw[(mem)&0xffff])
-#define psHu64(mem) (*(u64*)&eeHw[(mem)&0xffff])
-#define psHu128(mem) (*(u128*)&eeHw[(mem)&0xffff])
+#define psHu8(mem) (*(u8*)&eeHw[static_cast<u32>(mem) & 0xffffu])
+#define psHu16(mem) (*(u16*)&eeHw[static_cast<u32>(mem) & 0xffffu])
+#define psHu32(mem) (*(u32*)&eeHw[static_cast<u32>(mem) & 0xffffu])
+#define psHu64(mem) (*(u64*)&eeHw[static_cast<u32>(mem) & 0xffffu])
+#define psHu128(mem) (*(u128*)&eeHw[static_cast<u32>(mem) & 0xffffu])
 
-#define psSu32(mem) (*(u32*)&eeMem->Scratch[(mem)&0x3fff])
-#define psSu64(mem) (*(u64*)&eeMem->Scratch[(mem)&0x3fff])
-#define psSu128(mem) (*(u128*)&eeMem->Scratch[(mem)&0x3fff])
+#define psSu32(mem) (*(u32*)&eeMem->Scratch[(mem) & 0x3fff])
+#define psSu64(mem) (*(u64*)&eeMem->Scratch[(mem) & 0x3fff])
+#define psSu128(mem) (*(u128*)&eeMem->Scratch[(mem) & 0x3fff])
 
 extern void memSetKernelMode();
 //extern void memSetSupervisorMode();
@@ -179,14 +179,14 @@ extern void memMapVUmicro();
 #define memWrite32 vtlb_memWrite<mem32_t>
 #define memWrite64 vtlb_memWrite<mem64_t>
 
-static __fi void memRead128(u32 mem, mem128_t* out)
+static PCSX2_FORCE_INLINE void memRead128(u32 mem, mem128_t* out)
 {
 	r128_store(out, vtlb_memRead128(mem));
 }
-static __fi void memRead128(u32 mem, mem128_t& out) { memRead128(mem, &out); }
+static PCSX2_FORCE_INLINE void memRead128(u32 mem, mem128_t& out) { memRead128(mem, &out); }
 
-static __fi void memWrite128(u32 mem, const mem128_t* val) { vtlb_memWrite128(mem, r128_load(val)); }
-static __fi void memWrite128(u32 mem, const mem128_t& val) { vtlb_memWrite128(mem, r128_load(&val)); }
+static PCSX2_FORCE_INLINE void memWrite128(u32 mem, const mem128_t* val) { vtlb_memWrite128(mem, r128_load(val)); }
+static PCSX2_FORCE_INLINE void memWrite128(u32 mem, const mem128_t& val) { vtlb_memWrite128(mem, r128_load(&val)); }
 
 extern void ba0W16(u32 mem, u16 value);
 extern u16 ba0R16(u32 mem);

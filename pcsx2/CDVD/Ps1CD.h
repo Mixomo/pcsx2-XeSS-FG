@@ -34,7 +34,7 @@ struct cdrStruct
 	u8 StatP;
 
 	u8 Transfer[2352];
-	u8* pTransfer;
+	uptr TransferOffset; // Byte offset in the latched sector window; occupies the legacy pointer slot.
 
 	u8 Prev[4];
 	u8 Param[8];
@@ -69,8 +69,10 @@ struct cdrStruct
 	u8 Irq;
 	u32 eCycle;
 
-	u32 TransferRemaining;
-	char Unused[4083];
+	// Keep the legacy cdrom save-state size and all earlier member offsets.
+	u8 Subchannel[16];
+	u8 TransferIsRaw;
+	char Unused[4087 - sizeof(Subchannel) - sizeof(TransferIsRaw)];
 };
 
 extern cdrStruct cdr;

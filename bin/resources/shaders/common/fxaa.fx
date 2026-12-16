@@ -76,7 +76,18 @@ struct FxaaTex { SamplerState smpl; Texture2D tex; };
 #define FxaaSat(x) clamp(x, 0.0, 1.0)
 #define FxaaTex sampler2D
 #define FxaaTexTop(t, p) textureLod(t, p, 0.0)
+#if FXAA_GLSL_VK
+// Vulkan draws FXAA over an equally sized target. Only the nine neighborhood
+// samples land on texel centers. The edge search still needs linear filtering.
+vec4 FxaaNeighbor(sampler2D tex, ivec2 offset)
+{
+	ivec2 pixel = ivec2(gl_FragCoord.xy) + offset;
+	return texelFetch(tex, clamp(pixel, ivec2(0), textureSize(tex, 0) - 1), 0);
+}
+#define FxaaTexOff(t, p, o, r) FxaaNeighbor(t, o)
+#else
 #define FxaaTexOff(t, p, o, r) textureLodOffset(t, p, 0.0, o)
+#endif
 
 #elif defined(__METAL_VERSION__)
 #define FxaaTex texture2d<float>
@@ -161,7 +172,11 @@ float FxaaLuma(float4 rgba)
 float4 FxaaPixelShader(float2 pos, FxaaTex tex, float2 fxaaRcpFrame, float fxaaSubpix, float fxaaEdgeThreshold, float fxaaEdgeThresholdMin)
 {
 	float2 posM = pos;
+#if FXAA_GLSL_VK
+	float4 rgbyM = texelFetch(tex, ivec2(gl_FragCoord.xy), 0);
+#else
 	float4 rgbyM = FxaaTexTop(tex, posM);
+#endif
 	rgbyM.w = RGBLuminance(rgbyM.xyz);
 	#define lumaM rgbyM.w
 
@@ -183,11 +198,9 @@ float4 FxaaPixelShader(float2 pos, FxaaTex tex, float2 fxaaRcpFrame, float fxaaS
 	float rangeMaxScaled = rangeMax * fxaaEdgeThreshold;
 	float rangeMaxClamped = max(fxaaEdgeThresholdMin, rangeMaxScaled);
 
-	#if (FxaaEarlyExit == 1)
-	// Potential optimization, early exit.
-	if (range < rangeMaxClamped)
+	// A flat neighborhood has no edge direction, and its range has no reciprocal.
+	if (range == 0.0 || (FxaaEarlyExit == 1 && range < rangeMaxClamped))
 		return rgbyM;
-	#endif
 
 	float lumaNW = FxaaLuma(FxaaTexOff(tex, posM, int2(-1,-1), fxaaRcpFrame.xy));
 	float lumaSE = FxaaLuma(FxaaTexOff(tex, posM, int2( 1, 1), fxaaRcpFrame.xy));

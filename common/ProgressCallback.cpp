@@ -3,19 +3,18 @@
 
 #include "PrecompiledHeader.h"
 
-#include "Assertions.h"
 #include "ProgressCallback.h"
 #include "StringUtil.h"
 #include "Console.h"
-#include <cmath>
-#include <cstdio>
+#include <cstdarg>
 #include <limits>
+#include <utility>
 
-ProgressCallback::~ProgressCallback() {}
+ProgressCallback::~ProgressCallback() = default;
 
-void ProgressCallback::SetFormattedStatusText(const char* Format, ...)
+void ProgressCallback::SetFormattedStatusText(const char* const Format, ...)
 {
-	va_list ap;
+	std::va_list ap;
 
 	va_start(ap, Format);
 	const std::string str(StringUtil::StdStringFromFormatV(Format, ap));
@@ -24,9 +23,9 @@ void ProgressCallback::SetFormattedStatusText(const char* Format, ...)
 	SetStatusText(str.c_str());
 }
 
-void ProgressCallback::DisplayFormattedError(const char* format, ...)
+void ProgressCallback::DisplayFormattedError(const char* const format, ...)
 {
-	va_list ap;
+	std::va_list ap;
 
 	va_start(ap, format);
 	const std::string str(StringUtil::StdStringFromFormatV(format, ap));
@@ -35,9 +34,9 @@ void ProgressCallback::DisplayFormattedError(const char* format, ...)
 	DisplayError(str.c_str());
 }
 
-void ProgressCallback::DisplayFormattedWarning(const char* format, ...)
+void ProgressCallback::DisplayFormattedWarning(const char* const format, ...)
 {
-	va_list ap;
+	std::va_list ap;
 
 	va_start(ap, format);
 	const std::string str(StringUtil::StdStringFromFormatV(format, ap));
@@ -46,9 +45,9 @@ void ProgressCallback::DisplayFormattedWarning(const char* format, ...)
 	DisplayWarning(str.c_str());
 }
 
-void ProgressCallback::DisplayFormattedInformation(const char* format, ...)
+void ProgressCallback::DisplayFormattedInformation(const char* const format, ...)
 {
-	va_list ap;
+	std::va_list ap;
 
 	va_start(ap, format);
 	const std::string str(StringUtil::StdStringFromFormatV(format, ap));
@@ -57,9 +56,9 @@ void ProgressCallback::DisplayFormattedInformation(const char* format, ...)
 	DisplayInformation(str.c_str());
 }
 
-void ProgressCallback::DisplayFormattedDebugMessage(const char* format, ...)
+void ProgressCallback::DisplayFormattedDebugMessage(const char* const format, ...)
 {
-	va_list ap;
+	std::va_list ap;
 
 	va_start(ap, format);
 	const std::string str(StringUtil::StdStringFromFormatV(format, ap));
@@ -68,9 +67,9 @@ void ProgressCallback::DisplayFormattedDebugMessage(const char* format, ...)
 	DisplayDebugMessage(str.c_str());
 }
 
-void ProgressCallback::DisplayFormattedModalError(const char* format, ...)
+void ProgressCallback::DisplayFormattedModalError(const char* const format, ...)
 {
-	va_list ap;
+	std::va_list ap;
 
 	va_start(ap, format);
 	const std::string str(StringUtil::StdStringFromFormatV(format, ap));
@@ -79,9 +78,9 @@ void ProgressCallback::DisplayFormattedModalError(const char* format, ...)
 	ModalError(str.c_str());
 }
 
-bool ProgressCallback::DisplayFormattedModalConfirmation(const char* format, ...)
+bool ProgressCallback::DisplayFormattedModalConfirmation(const char* const format, ...)
 {
-	va_list ap;
+	std::va_list ap;
 
 	va_start(ap, format);
 	const std::string str(StringUtil::StdStringFromFormatV(format, ap));
@@ -90,9 +89,9 @@ bool ProgressCallback::DisplayFormattedModalConfirmation(const char* format, ...
 	return ModalConfirmation(str.c_str());
 }
 
-void ProgressCallback::DisplayFormattedModalInformation(const char* format, ...)
+void ProgressCallback::DisplayFormattedModalInformation(const char* const format, ...)
 {
-	va_list ap;
+	std::va_list ap;
 
 	va_start(ap, format);
 	const std::string str(StringUtil::StdStringFromFormatV(format, ap));
@@ -109,87 +108,80 @@ namespace
 		void PushState() override {}
 		void PopState() override {}
 
-		bool IsCancelled() const override { return false; }
-		bool IsCancellable() const override { return false; }
+		[[nodiscard]] bool IsCancelled() const override { return false; }
+		[[nodiscard]] bool IsCancellable() const override { return false; }
 
-		void SetCancellable(bool cancellable) override {}
-		void SetTitle(const char* title) override {}
-		void SetStatusText(const char* statusText) override {}
-		void SetProgressRange(u32 range) override {}
-		void SetProgressValue(u32 value) override {}
+		void SetCancellable(const bool cancellable) override {}
+		void SetTitle(const char* const title) override {}
+		void SetStatusText(const char* const statusText) override {}
+		void SetProgressRange(const u32 range) override {}
+		void SetProgressValue(const u32 value) override {}
 		void IncrementProgressValue() override {}
-		void SetProgressState(ProgressState state) override {}
+		void SetProgressState(const ProgressState state) override {}
 
-		void DisplayError(const char* message) override { Console.Error("%s", message); }
-		void DisplayWarning(const char* message) override { Console.Warning("%s", message); }
-		void DisplayInformation(const char* message) override { Console.WriteLn("%s", message); }
-		void DisplayDebugMessage(const char* message) override { DevCon.WriteLn("%s", message); }
+		void DisplayError(const char* const message) override { Console.Error("%s", message); }
+		void DisplayWarning(const char* const message) override { Console.Warning("%s", message); }
+		void DisplayInformation(const char* const message) override { Console.WriteLn("%s", message); }
+		void DisplayDebugMessage(const char* const message) override { DevCon.WriteLn("%s", message); }
 
-		void ModalError(const char* message) override { Console.Error(message); }
-		bool ModalConfirmation(const char* message) override
+		void ModalError(const char* const message) override { Console.Error("%s", message); }
+		[[nodiscard]] bool ModalConfirmation(const char* const message) override
 		{
 			Console.WriteLn("%s", message);
 			return false;
 		}
-		void ModalInformation(const char* message) override { Console.WriteLn("%s", message); }
+		void ModalInformation(const char* const message) override { Console.WriteLn("%s", message); }
 	};
 } // namespace
 
 static NullProgressCallbacks s_nullProgressCallbacks;
-ProgressCallback* ProgressCallback::NullProgressCallback = &s_nullProgressCallbacks;
+ProgressCallback* const ProgressCallback::NullProgressCallback = &s_nullProgressCallbacks;
 
 std::unique_ptr<ProgressCallback> ProgressCallback::CreateNullProgressCallback()
 {
 	return std::make_unique<NullProgressCallbacks>();
 }
 
-BaseProgressCallback::BaseProgressCallback()
-{
-}
+BaseProgressCallback::BaseProgressCallback() = default;
 
-BaseProgressCallback::~BaseProgressCallback()
-{
-	State* pNextState = m_saved_state;
-	while (pNextState != NULL)
-	{
-		State* pCurrentState = pNextState;
-		pNextState = pCurrentState->next_saved_state;
-		delete pCurrentState;
-	}
-}
+BaseProgressCallback::~BaseProgressCallback() = default;
 
 void BaseProgressCallback::PushState()
 {
-	State* pNewState = new State;
-	pNewState->cancellable = m_cancellable;
-	pNewState->status_text = m_status_text;
-	pNewState->progress_range = m_progress_range;
-	pNewState->progress_value = m_progress_value;
-	pNewState->base_progress_value = m_base_progress_value;
-	pNewState->next_saved_state = m_saved_state;
-	m_saved_state = pNewState;
+	m_saved_states.push_back(State{
+		.status_text = m_status_text,
+		.progress_range = m_progress_range,
+		.progress_value = m_progress_value,
+		.base_progress_value = m_base_progress_value,
+		.cancellable = m_cancellable,
+		.progress_state = m_progress_state});
 }
 
 void BaseProgressCallback::PopState()
 {
-	pxAssert(m_saved_state);
-	State* state = m_saved_state;
-	m_saved_state = nullptr;
+	if (m_saved_states.empty())
+	{
+		Console.Error("ProgressCallback: cannot pop an empty state stack.");
+		return;
+	}
 
-	// impose the current position into the previous range
-	const u32 new_progress_value =
-		(m_progress_range != 0) ?
-			static_cast<u32>(((float)m_progress_value / (float)m_progress_range) * (float)state->progress_range) :
-			state->progress_value;
+	const State& state = m_saved_states.back();
+	const u64 scaled_progress = (m_progress_range != 0) ?
+	                                (static_cast<u64>(m_progress_value) * state.progress_range) / m_progress_range :
+	                                state.progress_value;
+	if (scaled_progress > std::numeric_limits<u32>::max())
+	{
+		Console.Error("ProgressCallback: cannot restore progress; scaled value exceeds u32.");
+		return;
+	}
 
-	m_cancellable = state->cancellable;
-	m_status_text = std::move(state->status_text);
-	m_progress_range = state->progress_range;
-	m_progress_value = new_progress_value;
-
-	m_base_progress_value = state->base_progress_value;
-	m_saved_state = state->next_saved_state;
-	delete state;
+	m_cancellable = state.cancellable;
+	m_status_text = std::move(m_saved_states.back().status_text);
+	m_progress_range = state.progress_range;
+	m_progress_value = static_cast<u32>(scaled_progress);
+	m_base_progress_value = state.base_progress_value;
+	m_progress_state = state.progress_state;
+	m_saved_states.pop_back();
 }
 
 bool BaseProgressCallback::IsCancelled() const
@@ -202,44 +194,80 @@ bool BaseProgressCallback::IsCancellable() const
 	return m_cancellable;
 }
 
-void BaseProgressCallback::SetCancellable(bool cancellable)
+void BaseProgressCallback::SetCancellable(const bool cancellable)
 {
 	m_cancellable = cancellable;
 }
 
-void BaseProgressCallback::SetStatusText(const char* text)
+void BaseProgressCallback::SetStatusText(const char* const text)
 {
+	if (!text)
+	{
+		Console.Error("ProgressCallback: cannot set status from a null pointer.");
+		return;
+	}
 	m_status_text = text;
 }
 
-void BaseProgressCallback::SetProgressRange(u32 range)
+void BaseProgressCallback::SetProgressRange(const u32 range)
 {
-	if (m_saved_state)
-	{
-		// impose the previous range on this range
-		m_progress_range = m_saved_state->progress_range * range;
-		m_base_progress_value = m_progress_value = m_saved_state->progress_value * range;
-	}
-	else
+	if (m_saved_states.empty())
 	{
 		m_progress_range = range;
 		m_progress_value = 0;
 		m_base_progress_value = 0;
+		return;
 	}
+
+	const State& state = m_saved_states.back();
+	const u64 nested_range = static_cast<u64>(state.progress_range) * range;
+	const u64 nested_value = static_cast<u64>(state.progress_value) * range;
+	if (nested_range > std::numeric_limits<u32>::max())
+	{
+		Console.Error("ProgressCallback: cannot set nested range; product exceeds u32.");
+		return;
+	}
+	if (nested_value > std::numeric_limits<u32>::max())
+	{
+		Console.Error("ProgressCallback: cannot set nested value; product exceeds u32.");
+		return;
+	}
+
+	m_progress_range = static_cast<u32>(nested_range);
+	m_base_progress_value = static_cast<u32>(nested_value);
+	m_progress_value = m_base_progress_value;
 }
 
-void BaseProgressCallback::SetProgressValue(u32 value)
+void BaseProgressCallback::SetProgressValue(const u32 value)
 {
+	const u64 progress_value = static_cast<u64>(m_base_progress_value) + value;
+	if (progress_value > std::numeric_limits<u32>::max())
+	{
+		Console.Error("ProgressCallback: cannot set progress; sum exceeds u32.");
+		return;
+	}
+
 	SetProgressState(ProgressState::Normal);
-	m_progress_value = m_base_progress_value + value;
+	m_progress_value = static_cast<u32>(progress_value);
 }
 
 void BaseProgressCallback::IncrementProgressValue()
 {
-	SetProgressValue((m_progress_value - m_base_progress_value) + 1);
+	if (m_progress_value < m_base_progress_value)
+	{
+		Console.Error("ProgressCallback: cannot increment progress below its base value.");
+		return;
+	}
+	const u32 relative_value = m_progress_value - m_base_progress_value;
+	if (relative_value == std::numeric_limits<u32>::max())
+	{
+		Console.Error("ProgressCallback: cannot increment progress; value exceeds u32.");
+		return;
+	}
+	SetProgressValue(relative_value + 1u);
 }
 
-void BaseProgressCallback::SetProgressState(ProgressState state)
+void BaseProgressCallback::SetProgressState(const ProgressState state)
 {
 	m_progress_state = state;
 }

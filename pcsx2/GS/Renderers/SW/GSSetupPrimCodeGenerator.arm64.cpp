@@ -59,7 +59,7 @@ void GSSetupPrimCodeGenerator::Generate()
 
 	armAsm->FinalizeCode();
 
-	Perf::any.RegisterKey(GetCode(), GetSize(), "GSSetupPrim_", m_sel.key);
+	Perf::any.RegisterKey(Perf::CodeRegion{.data = GetCode(), .size = GetSize()}, "GSSetupPrim_", m_sel.key);
 }
 
 void GSSetupPrimCodeGenerator::Depth()
@@ -198,8 +198,12 @@ void GSSetupPrimCodeGenerator::Texture()
 
 				switch (j)
 				{
-					case 0: armAsm->Str(v2, _local(d[i].s)); break;
-					case 1: armAsm->Str(v2, _local(d[i].t)); break;
+					case 0:
+						armAsm->Str(v2, _local(d[i].s));
+						break;
+					case 1:
+						armAsm->Str(v2, _local(d[i].t));
+						break;
 				}
 			}
 			else
@@ -208,9 +212,15 @@ void GSSetupPrimCodeGenerator::Texture()
 
 				switch (j)
 				{
-					case 0: armAsm->Str(v2, _local(d[i].s)); break;
-					case 1: armAsm->Str(v2, _local(d[i].t)); break;
-					case 2: armAsm->Str(v2, _local(d[i].q)); break;
+					case 0:
+						armAsm->Str(v2, _local(d[i].s));
+						break;
+					case 1:
+						armAsm->Str(v2, _local(d[i].t));
+						break;
+					case 2:
+						armAsm->Str(v2, _local(d[i].q));
+						break;
 				}
 			}
 		}
@@ -295,10 +305,18 @@ void GSSetupPrimCodeGenerator::Color()
 
 		switch (m_sel.prim)
 		{
-			case GS_POINT_CLASS:    last = 0; break;
-			case GS_LINE_CLASS:     last = 1; break;
-			case GS_TRIANGLE_CLASS: last = 2; break;
-			case GS_SPRITE_CLASS:   last = 1; break;
+			case GS_POINT_CLASS:
+				last = 0;
+				break;
+			case GS_LINE_CLASS:
+				last = 1;
+				break;
+			case GS_TRIANGLE_CLASS:
+				last = 2;
+				break;
+			case GS_SPRITE_CLASS:
+				last = 1;
+				break;
 		}
 
 		if (!(m_sel.prim == GS_SPRITE_CLASS && (m_en.z || m_en.f))) // if this is a sprite, the last vertex was already loaded in Depth()

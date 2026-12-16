@@ -4,7 +4,7 @@
 #pragma once
 
 // Sets FDIV Flags at the proper time
-__fi void mVUdivSet(mV)
+PCSX2_FORCE_INLINE void mVUdivSet(mV)
 {
 	if (mVUinfo.doDivFlag)
 	{
@@ -17,7 +17,7 @@ __fi void mVUdivSet(mV)
 
 // Optimizes out unneeded status flag updates
 // This can safely be done when there is an FSSET opcode
-__fi void mVUstatusFlagOp(mV)
+PCSX2_FORCE_INLINE void mVUstatusFlagOp(mV)
 {
 	int curPC = iPC;
 	int i = mVUcount;
@@ -104,7 +104,7 @@ void sortFullFlag(int* fFlag, int* bFlag)
 #define sHackCond (mVUsFlagHack && !sFLAG.doNonSticky)
 
 // Note: Flag handling is 'very' complex, it requires full knowledge of how microVU recs work, so don't touch!
-__fi void mVUsetFlags(mV, microFlagCycles& mFC)
+PCSX2_FORCE_INLINE void mVUsetFlags(mV, microFlagCycles& mFC)
 {
 	int endPC = iPC;
 	u32 aCount = 0; // Amount of instructions needed to get valid mac flag instances for block linking
@@ -142,8 +142,8 @@ __fi void mVUsetFlags(mV, microFlagCycles& mFC)
 	for (int i = 0; i < 4; i++)
 	{
 		mFC.xStatus[i] = i;
-		mFC.xMac   [i] = i;
-		mFC.xClip  [i] = i;
+		mFC.xMac[i] = i;
+		mFC.xClip[i] = i;
 	}
 
 	if (!(mVUpBlock->pState.needExactMatch & 1))
@@ -192,8 +192,8 @@ __fi void mVUsetFlags(mV, microFlagCycles& mFC)
 		mFC.cycles += mVUstall;
 
 		sFLAG.read = doSFlagInsts ? findFlagInst(mFC.xStatus, mFC.cycles) : 0;
-		mFLAG.read = doMFlagInsts ? findFlagInst(mFC.xMac,    mFC.cycles) : 0;
-		cFLAG.read = doCFlagInsts ? findFlagInst(mFC.xClip,   mFC.cycles) : 0;
+		mFLAG.read = doMFlagInsts ? findFlagInst(mFC.xMac, mFC.cycles) : 0;
+		cFLAG.read = doCFlagInsts ? findFlagInst(mFC.xClip, mFC.cycles) : 0;
 
 		sFLAG.write = doSFlagInsts ? xS : 0;
 		mFLAG.write = doMFlagInsts ? xM : 0;
@@ -240,19 +240,19 @@ __fi void mVUsetFlags(mV, microFlagCycles& mFC)
 	}
 
 	mVUregs.flagInfo |= ((__Status) ? 0 : (xS << 2));
-	mVUregs.flagInfo |= /*((__Mac||1) ? 0 :*/ (xM << 4)/*)*/; //TODO: Optimise this? Might help with number of blocks.
-	mVUregs.flagInfo |= ((__Clip)   ? 0 : (xC << 6));
+	mVUregs.flagInfo |= /*((__Mac||1) ? 0 :*/ (xM << 4) /*)*/; //TODO: Optimise this? Might help with number of blocks.
+	mVUregs.flagInfo |= ((__Clip) ? 0 : (xC << 6));
 	iPC = endPC;
 }
 
 #define getFlagReg2(x) ((bStatus[0] == x) ? getFlagReg(x) : gprT1)
 #define getFlagReg3(x) ((gFlag == x) ? gprT1 : getFlagReg(x))
 #define getFlagReg4(x) ((gFlag == x) ? gprT1 : gprT2)
-#define shuffleMac     ((bMac[3] << 6) | (bMac[2] << 4) | (bMac[1] << 2) | bMac[0])
-#define shuffleClip    ((bClip[3] << 6) | (bClip[2] << 4) | (bClip[1] << 2) | bClip[0])
+#define shuffleMac ((bMac[3] << 6) | (bMac[2] << 4) | (bMac[1] << 2) | bMac[0])
+#define shuffleClip ((bClip[3] << 6) | (bClip[2] << 4) | (bClip[1] << 2) | bClip[0])
 
 // Recompiles Code for Proper Flags on Block Linkings
-__fi void mVUsetupFlags(mV, microFlagCycles& mFC)
+PCSX2_FORCE_INLINE void mVUsetupFlags(mV, microFlagCycles& mFC)
 {
 
 	if (mVUregs.flagInfo & 1)
@@ -283,8 +283,8 @@ __fi void mVUsetupFlags(mV, microFlagCycles& mFC)
 		}
 		else if (sortRegs == 2)
 		{
-			xMOV(gprT1, getFlagReg (bStatus[3]));
-			xMOV(gprF0, getFlagReg (bStatus[0]));
+			xMOV(gprT1, getFlagReg(bStatus[3]));
+			xMOV(gprF0, getFlagReg(bStatus[0]));
 			xMOV(gprF1, getFlagReg2(bStatus[1]));
 			xMOV(gprF2, getFlagReg2(bStatus[2]));
 			xMOV(gprF3, gprT1);
@@ -292,9 +292,9 @@ __fi void mVUsetupFlags(mV, microFlagCycles& mFC)
 		else if (sortRegs == 3)
 		{
 			int gFlag = (bStatus[0] == bStatus[1]) ? bStatus[2] : bStatus[1];
-			xMOV(gprT1, getFlagReg (gFlag));
-			xMOV(gprT2, getFlagReg (bStatus[3]));
-			xMOV(gprF0, getFlagReg (bStatus[0]));
+			xMOV(gprT1, getFlagReg(gFlag));
+			xMOV(gprT2, getFlagReg(bStatus[3]));
+			xMOV(gprF0, getFlagReg(bStatus[0]));
 			xMOV(gprF1, getFlagReg3(bStatus[1]));
 			xMOV(gprF2, getFlagReg4(bStatus[2]));
 			xMOV(gprF3, gprT2);

@@ -3,12 +3,13 @@
 
 #pragma once
 
-#include "common/Pcsx2Defs.h"
+#include "common/Pcsx2Types.h"
 
 #include "ui_AutoUpdaterDialog.h"
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <QtCore/QDateTime>
 #include <QtCore/QStringList>
@@ -54,15 +55,16 @@ private:
 	void checkIfUpdateNeeded();
 	QString getCurrentUpdateTag() const;
 
-	void getLatestReleaseComplete(s32 status_code, std::vector<u8> data);
+	void getLatestReleaseComplete(s32 status_code, const std::vector<u8>& data);
 
 	void queueGetChanges();
-	void getChangesComplete(s32 status_code, std::vector<u8> data);
+	void getChangesComplete(s32 status_code, const std::vector<u8>& data);
 
 	bool processUpdate(const std::vector<u8>& data, QProgressDialog& progress);
 #if defined(_WIN32)
+	struct UpdatePaths;
 	bool doesUpdaterNeedElevation(const std::string& application_dir) const;
-	bool doUpdate(const std::string& application_dir, const std::string& zip_path, const std::string& updater_path);
+	bool doUpdate(const UpdatePaths& paths);
 #endif
 
 	Ui::AutoUpdaterDialog m_ui;

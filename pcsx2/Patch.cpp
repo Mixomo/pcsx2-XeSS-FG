@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
-#define _PC_ // disables MIPS opcode macros.
+#define MIPS_PC // disables MIPS opcode macros.
 
 #include "common/Assertions.h"
 #include "common/ByteSwap.h"
@@ -37,7 +37,9 @@ namespace Patch
 		for (size_t i = 0; i < arr.size(); i++)
 		{
 			if (val == arr[i])
+			{
 				return static_cast<EnumType>(i);
+			}
 		}
 		return std::nullopt;
 	}
@@ -72,8 +74,8 @@ namespace Patch
 	namespace PatchFunc
 	{
 		static void patch(PatchGroup* group, const std::string_view cmd, const std::string_view param);
-		static void gsaspectratio(PatchGroup* group, const std::string_view cmd, const std::string_view param);
-		static void gsinterlacemode(PatchGroup* group, const std::string_view cmd, const std::string_view param);
+		static void gsaspectratio(PatchGroup* group, const std::string_view, const std::string_view param);
+		static void gsinterlacemode(PatchGroup* group, const std::string_view, const std::string_view param);
 		static void dpatch(PatchGroup* group, const std::string_view cmd, const std::string_view param);
 	} // namespace PatchFunc
 
@@ -101,7 +103,7 @@ namespace Patch
 
 	template <typename EEMemory, typename IOPMemory>
 		requires std::is_base_of_v<MemoryInterface, EEMemory> &&
-	             std::is_base_of_v<MemoryInterface, IOPMemory>
+		         std::is_base_of_v<MemoryInterface, IOPMemory>
 	void ApplyPatch(const PatchCommand* p, EEMemory& ee, IOPMemory& iop, ExtendedState& state);
 	static void ApplyDynaPatch(const DynamicPatch& patch, u32 address);
 	template <typename Memory>
@@ -162,7 +164,9 @@ void Patch::TrimPatchLine(std::string& buffer)
 	// check for comments at the end of a line
 	const std::string::size_type pos = buffer.find("//");
 	if (pos != std::string::npos)
+	{
 		buffer.erase(pos);
+	}
 }
 
 bool Patch::ContainsPatchName(const std::vector<PatchGroup>& patch_list, const std::string_view patch_name)
@@ -182,7 +186,9 @@ int Patch::PatchTableExecute(PatchGroup* group, const std::string_view lhs, cons
 		if (lhs.compare(Table[i].text) == 0)
 		{
 			if (Table[i].func)
+			{
 				Table[i].func(group, lhs, rhs);
+			}
 			break;
 		}
 		i++;
@@ -194,8 +200,13 @@ int Patch::PatchTableExecute(PatchGroup* group, const std::string_view lhs, cons
 // This routine is for executing the commands of the ini file.
 void Patch::LoadPatchLine(PatchGroup* group, const std::string_view line)
 {
-	std::string_view key, value;
-	StringUtil::ParseAssignmentString(line, &key, &value);
+	const std::optional<StringUtil::ParsedAssignment> assignment = StringUtil::ParseAssignmentString(line);
+	if (!assignment.has_value())
+	{
+		return;
+	}
+	const std::string_view& key = assignment->key;
+	const std::string_view& value = assignment->value;
 
 	PatchTableExecute(group, key, value, s_patch_commands);
 }
@@ -216,11 +227,13 @@ u32 Patch::LoadPatchesFromString(std::vector<PatchGroup>* patch_list, const std:
 				if (ungrouped_patch != patch_list->end())
 				{
 					Console.WriteLn(Color_Gray, fmt::format(
-						"Patch: Merging {} new patch commands into ungrouped list.", current_patch_group.patches.size()));
+													"Patch: Merging {} new patch commands into ungrouped list.", current_patch_group.patches.size()));
 
 					ungrouped_patch->patches.reserve(ungrouped_patch->patches.size() + current_patch_group.patches.size());
 					for (PatchCommand& cmd : current_patch_group.patches)
+					{
 						ungrouped_patch->patches.push_back(std::move(cmd));
+					}
 				}
 				else
 				{
@@ -233,7 +246,9 @@ u32 Patch::LoadPatchesFromString(std::vector<PatchGroup>* patch_list, const std:
 		}
 
 		if (current_patch_group.patches.empty() && current_patch_group.dpatches.empty())
+		{
 			return;
+		}
 
 		// Don't show patches with duplicate names, prefer the first loaded.
 		if (!ContainsPatchName(*patch_list, current_patch_group.name))
@@ -243,8 +258,8 @@ u32 Patch::LoadPatchesFromString(std::vector<PatchGroup>* patch_list, const std:
 		else
 		{
 			Console.WriteLn(Color_Gray, fmt::format(
-				"Patch: Skipped loading patch '{}' since a patch with a duplicate name was already loaded.",
-				current_patch_group.name));
+											"Patch: Skipped loading patch '{}' since a patch with a duplicate name was already loaded.",
+											current_patch_group.name));
 		}
 	};
 
@@ -254,7 +269,9 @@ u32 Patch::LoadPatchesFromString(std::vector<PatchGroup>* patch_list, const std:
 	{
 		TrimPatchLine(line);
 		if (line.empty())
+		{
 			continue;
+		}
 
 		if (line.front() == '[')
 		{
@@ -272,7 +289,9 @@ u32 Patch::LoadPatchesFromString(std::vector<PatchGroup>* patch_list, const std:
 
 			current_patch_group.name = line.substr(1, line.length() - 2);
 			if (current_patch_group.name.empty())
+			{
 				Console.Error(fmt::format("Malformed patch name: {}", line));
+			}
 
 			continue;
 		}
@@ -281,7 +300,9 @@ u32 Patch::LoadPatchesFromString(std::vector<PatchGroup>* patch_list, const std:
 	}
 
 	if (!current_patch_group.name.empty() || !current_patch_group.patches.empty() || !current_patch_group.dpatches.empty())
+	{
 		add_current_patch();
+	}
 
 	return static_cast<u32>(patch_list->size() - before);
 }
@@ -289,13 +310,19 @@ u32 Patch::LoadPatchesFromString(std::vector<PatchGroup>* patch_list, const std:
 bool Patch::OpenPatchesZip()
 {
 	if (s_patches_zip)
+	{
 		return true;
+	}
 
 	const std::string filename = Path::Combine(EmuFolders::Resources, PATCHES_ZIP_NAME);
 
 	zip_error ze = {};
 	zip_source_t* zs = zip_source_file_create(filename.c_str(), 0, 0, &ze);
-	if (zs && !(s_patches_zip = zip_open_from_source(zs, ZIP_RDONLY, &ze)))
+	if (zs)
+	{
+		s_patches_zip = zip_open_from_source(zs, ZIP_RDONLY, &ze);
+	}
+	if (zs && !s_patches_zip)
 	{
 		static bool warning_shown = false;
 		if (!warning_shown)
@@ -323,9 +350,13 @@ std::string Patch::GetPnachTemplate(const std::string_view serial, u32 crc, bool
 	if (!serial.empty())
 	{
 		if (all_crcs)
+		{
 			return fmt::format("{}_*.pnach", serial);
+		}
 		else if (include_serial)
+		{
 			return fmt::format("{}_{:08X}{}.pnach", serial, crc, add_wildcard ? "*" : "");
+		}
 	}
 	return fmt::format("{:08X}{}.pnach", crc, add_wildcard ? "*" : "");
 }
@@ -341,7 +372,9 @@ std::vector<std::string> Patch::FindPatchFilesOnDisk(const std::string_view seri
 	ret.reserve(files.size());
 
 	for (FILESYSTEM_FIND_DATA& fd : files)
+	{
 		ret.push_back(std::move(fd.FileName));
+	}
 
 	// and patches without serials
 	FileSystem::FindFiles(cheats ? EmuFolders::Cheats.c_str() : EmuFolders::Patches.c_str(),
@@ -349,7 +382,9 @@ std::vector<std::string> Patch::FindPatchFilesOnDisk(const std::string_view seri
 		&files);
 	ret.reserve(ret.size() + files.size());
 	for (FILESYSTEM_FIND_DATA& fd : files)
+	{
 		ret.push_back(std::move(fd.FileName));
+	}
 
 	return ret;
 }
@@ -367,7 +402,9 @@ void Patch::EnumeratePnachFiles(const std::string_view serial, u32 crc, bool che
 	// Prefer files on disk over the zip.
 	std::vector<std::string> disk_patch_files;
 	if (for_ui || !Achievements::IsHardcoreModeActive())
+	{
 		disk_patch_files = FindPatchFilesOnDisk(serial, crc, cheats, for_ui);
+	}
 
 	bool unlabeled_patch_found = false;
 	if (!disk_patch_files.empty())
@@ -391,7 +428,9 @@ void Patch::EnumeratePnachFiles(const std::string_view serial, u32 crc, bool che
 
 	// Otherwise fall back to the zip.
 	if (cheats || unlabeled_patch_found || !OpenPatchesZip())
+	{
 		return;
+	}
 
 	// Prefer filename with serial.
 	std::string zip_filename = GetPnachTemplate(serial, crc, true, false, false);
@@ -402,7 +441,9 @@ void Patch::EnumeratePnachFiles(const std::string_view serial, u32 crc, bool che
 		pnach_data = ReadFileInZipToString(s_patches_zip, zip_filename.c_str());
 	}
 	if (pnach_data.has_value())
+	{
 		f(std::move(zip_filename), std::move(pnach_data.value()));
+	}
 }
 
 bool Patch::PatchStringHasUnlabelledPatch(const std::string& pnach_data)
@@ -415,22 +456,32 @@ bool Patch::PatchStringHasUnlabelledPatch(const std::string& pnach_data)
 	{
 		TrimPatchLine(line);
 		if (line.empty())
+		{
 			continue;
+		}
 
 		if (line.length() > 2 && line.front() == '[' && line.back() == ']')
 		{
 			if (!foundPatch)
+			{
 				return false;
+			}
 			foundLabel = true;
 			continue;
 		}
 
-		std::string_view key, value;
-		StringUtil::ParseAssignmentString(line, &key, &value);
+		const std::optional<StringUtil::ParsedAssignment> assignment = StringUtil::ParseAssignmentString(line);
+		if (!assignment.has_value())
+		{
+			continue;
+		}
+		const std::string_view& key = assignment->key;
 		if (key == "patch")
 		{
 			if (!foundLabel)
+			{
 				return true;
+			}
 
 			foundPatch = true;
 		}
@@ -451,7 +502,9 @@ void Patch::ExtractPatchInfo(std::vector<PatchInfo>* dst, const std::string& pna
 	{
 		TrimPatchLine(line);
 		if (line.empty())
+		{
 			continue;
+		}
 
 		const bool has_patch = !current_patch.name.empty();
 
@@ -481,8 +534,13 @@ void Patch::ExtractPatchInfo(std::vector<PatchInfo>* dst, const std::string& pna
 			continue;
 		}
 
-		std::string_view key, value;
-		StringUtil::ParseAssignmentString(line, &key, &value);
+		const std::optional<StringUtil::ParsedAssignment> assignment = StringUtil::ParseAssignmentString(line);
+		if (!assignment.has_value())
+		{
+			continue;
+		}
+		const std::string_view& key = assignment->key;
+		const std::string_view& value = assignment->value;
 
 		// Just ignore other directives, who knows what rubbish people have in here.
 		// Use comment for description if it hasn't been otherwise specified.
@@ -490,28 +548,30 @@ void Patch::ExtractPatchInfo(std::vector<PatchInfo>* dst, const std::string& pna
 		{
 			current_patch.author = value;
 		}
-		else if (key == "description")
-		{
-			current_patch.description = value;
-		}
-		else if (key == "comment" && current_patch.description.empty())
+		else if (key == "description" || (key == "comment" && current_patch.description.empty()))
 		{
 			current_patch.description = value;
 		}
 		else if (key == "patch")
 		{
 			if (!has_patch && num_unlabelled_patches)
+			{
 				(*num_unlabelled_patches)++;
+			}
 
 			// Try to extract the place value of the patch lines so we can
 			// display it in the GUI if they all match. TODO: Don't duplicate
 			// all this parsing logic twice.
 			if (unknown_place)
+			{
 				continue;
+			}
 
-			std::string::size_type comma_pos = value.find(",");
+			std::string::size_type comma_pos = value.find(',');
 			if (comma_pos == std::string::npos)
+			{
 				comma_pos = 0;
+			}
 			const std::string_view padded_place = value.substr(0, comma_pos);
 			const std::string_view place_string = StringUtil::StripWhitespace(padded_place);
 			const std::optional<patch_place_type> place = LookupEnumName<patch_place_type>(
@@ -549,7 +609,9 @@ std::string_view Patch::PatchInfo::GetNamePart() const
 	const std::string::size_type pos = name.rfind('\\');
 	std::string_view ret = name;
 	if (pos != std::string::npos)
+	{
 		ret = ret.substr(pos + 1);
+	}
 	return ret;
 }
 
@@ -558,7 +620,9 @@ std::string_view Patch::PatchInfo::GetNameParentPart() const
 	const std::string::size_type pos = name.rfind('\\');
 	std::string_view ret;
 	if (pos != std::string::npos)
+	{
 		ret = std::string_view(name).substr(0, pos);
+	}
 	return ret;
 }
 
@@ -567,7 +631,9 @@ std::vector<Patch::PatchInfo> Patch::GetPatchInfo(const std::string_view serial,
 	std::vector<PatchInfo> ret;
 
 	if (num_unlabelled_patches)
+	{
 		*num_unlabelled_patches = 0;
+	}
 
 	EnumeratePnachFiles(serial, crc, cheats, showAllCRCS,
 		[&ret, num_unlabelled_patches](const std::string& filename, const std::string& pnach_data) {
@@ -586,9 +652,13 @@ void Patch::ReloadEnabledLists()
 {
 	const std::vector<std::string> prev_enabled_cheats = std::move(s_enabled_cheats);
 	if (EmuConfig.EnableCheats && !Achievements::IsHardcoreModeActive())
+	{
 		s_enabled_cheats = Host::GetStringListSetting(CHEATS_CONFIG_SECTION, PATCH_ENABLE_CONFIG_KEY);
+	}
 	else
+	{
 		s_enabled_cheats = {};
+	}
 
 	const std::vector<std::string> prev_enabled_patches = std::exchange(s_enabled_patches, Host::GetStringListSetting(PATCHES_CONFIG_SECTION, PATCH_ENABLE_CONFIG_KEY));
 	const std::vector<std::string> disabled_patches = Host::GetStringListSetting(PATCHES_CONFIG_SECTION, PATCH_DISABLE_CONFIG_KEY);
@@ -649,7 +719,9 @@ u32 Patch::EnablePatches(const std::vector<PatchGroup>* patches, const std::vect
 		// For compatibility, we auto enable anything that's not labelled.
 		// Also for gamedb patches.
 		if (!p.name.empty() && std::find(enable_list.begin(), enable_list.end(), p.name) == enable_list.end())
+		{
 			continue;
+		}
 
 		Console.WriteLn(Color_Green, fmt::format("Enabled patch: {}",
 										 p.name.empty() ? std::string_view("<unknown>") : std::string_view(p.name)));
@@ -662,7 +734,9 @@ u32 Patch::EnablePatches(const std::vector<PatchGroup>* patches, const std::vect
 		{
 			// print the actual patch lines only in verbose mode (even in devel)
 			if (Log::GetMaxLevel() >= LOGLEVEL_DEV)
+			{
 				DevCon.WriteLnFmt("  {}", ip.ToString());
+			}
 
 			s_active_patches.push_back(&ip);
 		}
@@ -673,9 +747,13 @@ u32 Patch::EnablePatches(const std::vector<PatchGroup>* patches, const std::vect
 		}
 
 		if (p.override_aspect_ratio.has_value())
+		{
 			s_override_aspect_ratio = p.override_aspect_ratio;
+		}
 		if (p.override_interlace_mode.has_value())
+		{
 			s_override_interlace_mode = p.override_interlace_mode;
+		}
 
 		// Count unlabelled patches once per command, or one patch per group.
 		count += p.name.empty() ? (static_cast<u32>(p.patches.size()) + static_cast<u32>(p.dpatches.size())) : 1;
@@ -694,7 +772,9 @@ u32 Patch::EnablePatches(const std::vector<PatchGroup>* patches, const std::vect
 												   enable_immediately_list->end(),
 												   group.name) != enable_immediately_list->end();
 				if (!apply_immediately)
+				{
 					continue;
+				}
 
 				EEMemoryInterface ee;
 				IOPMemoryInterface iop;
@@ -703,7 +783,9 @@ u32 Patch::EnablePatches(const std::vector<PatchGroup>* patches, const std::vect
 				for (const PatchCommand& command : group.patches)
 				{
 					if (command.placetopatch != PPT_ON_LOAD_OR_WHEN_ENABLED)
+					{
 						continue;
+					}
 
 					ApplyPatch(&command, ee, iop, state);
 				}
@@ -732,7 +814,9 @@ void Patch::ReloadPatches(const std::string& serial, u32 crc, bool reload_files,
 			{
 				const u32 patch_count = LoadPatchesFromString(&s_gamedb_patches, *patches);
 				if (patch_count > 0)
+				{
 					Console.WriteLn(Color_Green, fmt::format("Found {} game patches in GameDB.", patch_count));
+				}
 			}
 
 			LoadDynamicPatches(game->dynaPatches);
@@ -743,7 +827,9 @@ void Patch::ReloadPatches(const std::string& serial, u32 crc, bool reload_files,
 			serial, s_patches_crc, false, false, [](const std::string& filename, const std::string& pnach_data) {
 				const u32 patch_count = LoadPatchesFromString(&s_game_patches, pnach_data);
 				if (patch_count > 0)
+				{
 					Console.WriteLn(Color_Green, fmt::format("Found {} game patches in {}.", patch_count, filename));
+				}
 			});
 
 		s_cheat_patches.clear();
@@ -751,7 +837,9 @@ void Patch::ReloadPatches(const std::string& serial, u32 crc, bool reload_files,
 			serial, s_patches_crc, true, false, [](const std::string& filename, const std::string& pnach_data) {
 				const u32 patch_count = LoadPatchesFromString(&s_cheat_patches, pnach_data);
 				if (patch_count > 0)
+				{
 					Console.WriteLn(Color_Green, fmt::format("Found {} cheats in {}.", patch_count, filename));
+				}
 			});
 	}
 
@@ -761,7 +849,9 @@ void Patch::ReloadPatches(const std::string& serial, u32 crc, bool reload_files,
 void Patch::UpdateActivePatches(bool reload_enabled_list, bool verbose, bool verbose_if_changed, bool apply_new_patches)
 {
 	if (reload_enabled_list)
+	{
 		ReloadEnabledLists();
+	}
 
 	const size_t prev_count = s_active_patches.size();
 	s_active_patches.clear();
@@ -776,24 +866,32 @@ void Patch::UpdateActivePatches(bool reload_enabled_list, bool verbose, bool ver
 		gp_count = EnablePatches(&s_gamedb_patches, std::vector<std::string>(), nullptr);
 		s_gamedb_counts = gp_count;
 		if (gp_count > 0)
+		{
 			message.append(TRANSLATE_PLURAL_STR("Patch", "%n GameDB patches are active.", "OSD Message", gp_count));
+		}
 	}
 
 	const u32 p_count = EnablePatches(
 		&s_game_patches, s_enabled_patches, apply_new_patches ? &s_just_enabled_patches : nullptr);
 	s_patches_counts = p_count;
 	if (p_count > 0)
+	{
 		message.append_format("{}{}", message.empty() ? "" : "\n",
 			TRANSLATE_PLURAL_STR("Patch", "%n game patches are active.", "OSD Message", p_count));
+	}
 
 	u32 c_count = 0;
 	if (EmuConfig.EnableCheats)
+	{
 		c_count = EnablePatches(
 			&s_cheat_patches, s_enabled_cheats, apply_new_patches ? &s_just_enabled_cheats : nullptr);
+	}
 	s_cheats_counts = c_count;
 	if (c_count > 0)
+	{
 		message.append_format("{}{}", message.empty() ? "" : "\n",
 			TRANSLATE_PLURAL_STR("Patch", "%n cheat patches are active.", "OSD Message", c_count));
+	}
 
 	// Display message on first boot when we load patches.
 	// Except when it's just GameDB.
@@ -814,7 +912,9 @@ void Patch::UpdateActivePatches(bool reload_enabled_list, bool verbose, bool ver
 	}
 
 	if ((!s_active_gamedb_dynamic_patches.empty() || !s_active_pnach_dynamic_patches.empty()) && Cpu)
+	{
 		Cpu->Reset();
+	}
 }
 
 void Patch::ApplyPatchSettingOverrides()
@@ -850,7 +950,7 @@ bool Patch::ReloadPatchAffectingOptions()
 	AspectRatioType new_ar = Pcsx2Config::GSOptions::DEFAULT_ASPECT_RATIO;
 	const std::string ar_value = Host::GetStringSettingValue("EmuCore/GS", "AspectRatio",
 		Pcsx2Config::GSOptions::AspectRatioNames[static_cast<u8>(EmuConfig.GS.AspectRatio)]);
-	for (u32 i = 0; i < static_cast<u32>(AspectRatioType::MaxCount); i++)
+	for (u32 i = 0; i < NUM_ASPECT_RATIOS; i++)
 	{
 		if (ar_value == Pcsx2Config::GSOptions::AspectRatioNames[i])
 		{
@@ -960,9 +1060,9 @@ void Patch::PatchFunc::patch(PatchGroup* group, const std::string_view cmd, cons
 #undef PATCH_ERROR
 }
 
-void Patch::PatchFunc::gsaspectratio(PatchGroup* group, const std::string_view cmd, const std::string_view param)
+void Patch::PatchFunc::gsaspectratio(PatchGroup* group, const std::string_view, const std::string_view param)
 {
-	std::string str(param);
+	const std::string str(param);
 	std::istringstream ss(str);
 	uint dividend, divisor;
 	char delimiter;
@@ -983,7 +1083,7 @@ void Patch::PatchFunc::gsaspectratio(PatchGroup* group, const std::string_view c
 	Console.Error(fmt::format("Patch error: {} is an unknown aspect ratio.", param));
 }
 
-void Patch::PatchFunc::gsinterlacemode(PatchGroup* group, const std::string_view cmd, const std::string_view param)
+void Patch::PatchFunc::gsinterlacemode(PatchGroup* group, const std::string_view, const std::string_view param)
 {
 	const std::optional<int> interlace_mode = StringUtil::FromChars<int>(param);
 	if (!interlace_mode.has_value() || interlace_mode.value() < 0 ||
@@ -1132,7 +1232,9 @@ void Patch::ApplyPatches(
 		}
 
 		if (patch->placetopatch != place)
+		{
 			continue;
+		}
 
 		ApplyPatch(patch, ee, iop, state);
 	}
@@ -1155,7 +1257,9 @@ void Patch::ApplyPatches(
 		}
 
 		if (patch->placetopatch != place)
+		{
 			continue;
+		}
 
 		ApplyPatch(patch, ee, iop, state);
 	}
@@ -1189,15 +1293,21 @@ bool Patch::IsGloballyToggleablePatch(const PatchInfo& patch_info)
 void Patch::ApplyDynamicPatches(u32 pc)
 {
 	for (const auto& dynpatch : s_active_pnach_dynamic_patches)
+	{
 		ApplyDynaPatch(dynpatch, pc);
+	}
 	for (const auto& dynpatch : s_active_gamedb_dynamic_patches)
+	{
 		ApplyDynaPatch(dynpatch, pc);
+	}
 }
 
 void Patch::LoadDynamicPatches(const std::vector<DynamicPatch>& patches)
 {
 	for (const DynamicPatch& it : patches)
+	{
 		s_active_gamedb_dynamic_patches.push_back(it);
+	}
 }
 
 template <typename Memory>
@@ -1207,10 +1317,10 @@ void Patch::writeCheat(Memory& memory, ExtendedState& state)
 	switch (state.last_type)
 	{
 		case 0x0:
-			memory.IdempotentWrite8(state.prev_cheat_addr, state.iteration_increment & 0xFF);
+			memory.IdempotentWrite8(state.prev_cheat_addr, state.iteration_increment & 0xFFu);
 			break;
 		case 0x1:
-			memory.IdempotentWrite16(state.prev_cheat_addr, state.iteration_increment & 0xFFFF);
+			memory.IdempotentWrite16(state.prev_cheat_addr, state.iteration_increment & 0xFFFFu);
 			break;
 		case 0x2:
 			memory.IdempotentWrite32(state.prev_cheat_addr, state.iteration_increment);
@@ -1229,11 +1339,12 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 		state.skip_count--;
 	}
 	else
+	{
 		switch (state.prev_cheat_type)
 		{
 			case 0x3040: // vvvvvvvv 00000000 Inc
 			{
-				u32 mem = memory.Read32(state.prev_cheat_addr);
+				u32 const mem = memory.Read32(state.prev_cheat_addr);
 				memory.Write32(state.prev_cheat_addr, mem + (p->addr));
 				state.prev_cheat_type = 0;
 				break;
@@ -1241,7 +1352,7 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 
 			case 0x3050: // vvvvvvvv 00000000 Dec
 			{
-				u32 mem = memory.Read32(state.prev_cheat_addr);
+				u32 const mem = memory.Read32(state.prev_cheat_addr);
 				memory.Write32(state.prev_cheat_addr, mem - (p->addr));
 				state.prev_cheat_type = 0;
 				break;
@@ -1258,8 +1369,8 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 			case 0x5000: // bbbbbbbb 00000000
 				for (u32 i = 0; i < state.iteration_count; i++)
 				{
-					u8 mem = memory.Read8(state.prev_cheat_addr + i);
-					memory.IdempotentWrite8((p->addr + i) & 0x0FFFFFFF, mem);
+					u8 const mem = memory.Read8(state.prev_cheat_addr + i);
+					memory.IdempotentWrite8((p->addr + i) & 0x0FFFFFFFu, mem);
 				}
 				state.prev_cheat_type = 0;
 				break;
@@ -1269,16 +1380,22 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 				state.null_pointer_encountered = false;
 
 				// Get Number of pointers
-				if (((u32)p->addr & 0x0000FFFF) == 0)
+				if (((u32)p->addr & 0x0000FFFFu) == 0)
+				{
 					state.iteration_count = 1;
+				}
 				else
-					state.iteration_count = (u32)p->addr & 0x0000FFFF;
+				{
+					state.iteration_count = (u32)p->addr & 0x0000FFFFu;
+				}
 
 				// Read first pointer
-				state.last_type = ((u32)p->addr & 0x000F0000) >> 16;
-				u32 mem = memory.Read32(state.prev_cheat_addr);
-				if (((mem & 0x0FFFFFFF) & 0x3FFFFFFC) == 0)
+				state.last_type = ((u32)p->addr & 0x000F0000u) >> 16u;
+				u32 const mem = memory.Read32(state.prev_cheat_addr);
+				if (((mem & 0x0FFFFFFFu) & 0x3FFFFFFCu) == 0)
+				{
 					state.null_pointer_encountered = true;
+				}
 
 				state.prev_cheat_addr = mem + (u32)p->data;
 				state.iteration_count--;
@@ -1288,7 +1405,9 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 				{
 					state.prev_cheat_type = 0;
 					if (!state.null_pointer_encountered)
+					{
 						writeCheat(memory, state);
+					}
 				}
 				else
 				{
@@ -1303,9 +1422,11 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 				u32 mem = 0;
 				if (!state.null_pointer_encountered)
 				{
-					mem = memory.Read32(state.prev_cheat_addr & 0x0FFFFFFF);
-					if (((mem & 0x0FFFFFFF) & 0x3FFFFFFC) == 0)
+					mem = memory.Read32(state.prev_cheat_addr & 0x0FFFFFFFu);
+					if (((mem & 0x0FFFFFFFu) & 0x3FFFFFFCu) == 0)
+					{
 						state.null_pointer_encountered = true;
+					}
 				}
 
 				state.prev_cheat_addr = mem + (u32)p->addr;
@@ -1316,15 +1437,19 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 				{
 					state.prev_cheat_type = 0;
 					if (!state.null_pointer_encountered)
+					{
 						writeCheat(memory, state);
+					}
 				}
 				else
 				{
 					if (!state.null_pointer_encountered)
 					{
 						mem = memory.Read32(state.prev_cheat_addr);
-						if (((mem & 0x0FFFFFFF) & 0x3FFFFFFC) == 0)
+						if (((mem & 0x0FFFFFFFu) & 0x3FFFFFFCu) == 0)
+						{
 							state.null_pointer_encountered = true;
+						}
 					}
 					else
 					{
@@ -1337,7 +1462,9 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					{
 						state.prev_cheat_type = 0;
 						if (!state.null_pointer_encountered)
+						{
 							writeCheat(memory, state);
+						}
 					}
 				}
 			}
@@ -1346,41 +1473,41 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 			default:
 				if ((p->addr & 0xF0000000) == 0x00000000) // 0aaaaaaa 0000000vv
 				{
-					memory.IdempotentWrite8(p->addr & 0x0FFFFFFF, (u8)p->data & 0x000000FF);
+					memory.IdempotentWrite8(p->addr & 0x0FFFFFFFu, (u8)p->data & 0x000000FFu);
 					state.prev_cheat_type = 0;
 				}
 				else if ((p->addr & 0xF0000000) == 0x10000000) // 1aaaaaaa 0000vvvv
 				{
-					memory.IdempotentWrite16(p->addr & 0x0FFFFFFF, (u16)p->data & 0x0000FFFF);
+					memory.IdempotentWrite16(p->addr & 0x0FFFFFFFu, (u16)p->data & 0x0000FFFFu);
 					state.prev_cheat_type = 0;
 				}
 				else if ((p->addr & 0xF0000000) == 0x20000000) // 2aaaaaaa vvvvvvvv
 				{
-					memory.IdempotentWrite32(p->addr & 0x0FFFFFFF, (u32)p->data);
+					memory.IdempotentWrite32(p->addr & 0x0FFFFFFFu, (u32)p->data);
 					state.prev_cheat_type = 0;
 				}
 				else if ((p->addr & 0xFFFF0000) == 0x30000000) // 300000vv 0aaaaaaa Inc
 				{
-					u8 mem = memory.Read8((u32)p->data);
-					memory.Write8((u32)p->data, mem + (p->addr & 0x000000FF));
+					u8 const mem = memory.Read8((u32)p->data);
+					memory.Write8((u32)p->data, mem + (p->addr & 0x000000FFu));
 					state.prev_cheat_type = 0;
 				}
 				else if ((p->addr & 0xFFFF0000) == 0x30100000) // 301000vv 0aaaaaaa Dec
 				{
-					u8 mem = memory.Read8((u32)p->data);
-					memory.Write8((u32)p->data, mem - (p->addr & 0x000000FF));
+					u8 const mem = memory.Read8((u32)p->data);
+					memory.Write8((u32)p->data, mem - (p->addr & 0x000000FFu));
 					state.prev_cheat_type = 0;
 				}
 				else if ((p->addr & 0xFFFF0000) == 0x30200000) // 3020vvvv 0aaaaaaa Inc
 				{
-					u16 mem = memory.Read16((u32)p->data);
-					memory.Write16((u32)p->data, mem + (p->addr & 0x0000FFFF));
+					u16 const mem = memory.Read16((u32)p->data);
+					memory.Write16((u32)p->data, mem + (p->addr & 0x0000FFFFu));
 					state.prev_cheat_type = 0;
 				}
 				else if ((p->addr & 0xFFFF0000) == 0x30300000) // 3030vvvv 0aaaaaaa Dec
 				{
-					u16 mem = memory.Read16((u32)p->data);
-					memory.Write16((u32)p->data, mem - (p->addr & 0x0000FFFF));
+					u16 const mem = memory.Read16((u32)p->data);
+					memory.Write16((u32)p->data, mem - (p->addr & 0x0000FFFFu));
 					state.prev_cheat_type = 0;
 				}
 				else if ((p->addr & 0xFFFF0000) == 0x30400000) // 30400000 0aaaaaaa Inc + Another line
@@ -1395,55 +1522,55 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 				}
 				else if ((p->addr & 0xF0000000) == 0x40000000) // 4aaaaaaa nnnnssss + Another line
 				{
-					state.iteration_count = ((u32)p->data & 0xFFFF0000) >> 16;
-					state.iteration_increment = ((u32)p->data & 0x0000FFFF) * 4;
-					state.prev_cheat_addr = (u32)p->addr & 0x0FFFFFFF;
+					state.iteration_count = ((u32)p->data & 0xFFFF0000u) >> 16u;
+					state.iteration_increment = ((u32)p->data & 0x0000FFFFu) * 4;
+					state.prev_cheat_addr = (u32)p->addr & 0x0FFFFFFFu;
 					state.prev_cheat_type = 0x4000;
 				}
 				else if ((p->addr & 0xF0000000) == 0x50000000) // 5sssssss nnnnnnnn + Another line
 				{
-					state.prev_cheat_addr = (u32)p->addr & 0x0FFFFFFF;
+					state.prev_cheat_addr = (u32)p->addr & 0x0FFFFFFFu;
 					state.iteration_count = ((u32)p->data);
 					state.prev_cheat_type = 0x5000;
 				}
 				else if ((p->addr & 0xF0000000) == 0x60000000) // 6aaaaaaa 000000vv + Another line/s
 				{
-					state.prev_cheat_addr = (u32)p->addr & 0x0FFFFFFF;
+					state.prev_cheat_addr = (u32)p->addr & 0x0FFFFFFFu;
 					state.iteration_increment = ((u32)p->data);
 					state.iteration_count = 0;
 					state.prev_cheat_type = 0x6000;
 				}
 				else if ((p->addr & 0xF0000000) == 0x70000000)
 				{
-					if ((p->data & 0x00F00000) == 0x00000000) // 7aaaaaaa 000000vv
+					if ((p->data & 0x00F00000u) == 0x00000000) // 7aaaaaaa 000000vv
 					{
-						u8 mem = memory.Read8((u32)p->addr & 0x0FFFFFFF);
-						memory.Write8((u32)p->addr & 0x0FFFFFFF, (u8)(mem | (p->data & 0x000000FF)));
+						u8 const mem = memory.Read8((u32)p->addr & 0x0FFFFFFFu);
+						memory.Write8((u32)p->addr & 0x0FFFFFFFu, (u8)(mem | (p->data & 0x000000FFu)));
 					}
-					else if ((p->data & 0x00F00000) == 0x00100000) // 7aaaaaaa 0010vvvv
+					else if ((p->data & 0x00F00000u) == 0x00100000) // 7aaaaaaa 0010vvvv
 					{
-						u16 mem = memory.Read16((u32)p->addr & 0x0FFFFFFF);
-						memory.Write16((u32)p->addr & 0x0FFFFFFF, (u16)(mem | (p->data & 0x0000FFFF)));
+						u16 const mem = memory.Read16((u32)p->addr & 0x0FFFFFFFu);
+						memory.Write16((u32)p->addr & 0x0FFFFFFFu, (u16)(mem | (p->data & 0x0000FFFFu)));
 					}
-					else if ((p->data & 0x00F00000) == 0x00200000) // 7aaaaaaa 002000vv
+					else if ((p->data & 0x00F00000u) == 0x00200000) // 7aaaaaaa 002000vv
 					{
-						u8 mem = memory.Read8((u32)p->addr & 0x0FFFFFFF);
-						memory.Write8((u32)p->addr & 0x0FFFFFFF, (u8)(mem & (p->data & 0x000000FF)));
+						u8 const mem = memory.Read8((u32)p->addr & 0x0FFFFFFFu);
+						memory.Write8((u32)p->addr & 0x0FFFFFFFu, (u8)(mem & (p->data & 0x000000FFu)));
 					}
-					else if ((p->data & 0x00F00000) == 0x00300000) // 7aaaaaaa 0030vvvv
+					else if ((p->data & 0x00F00000u) == 0x00300000) // 7aaaaaaa 0030vvvv
 					{
-						u16 mem = memory.Read16((u32)p->addr & 0x0FFFFFFF);
-						memory.Write16((u32)p->addr & 0x0FFFFFFF, (u16)(mem & (p->data & 0x0000FFFF)));
+						u16 const mem = memory.Read16((u32)p->addr & 0x0FFFFFFFu);
+						memory.Write16((u32)p->addr & 0x0FFFFFFFu, (u16)(mem & (p->data & 0x0000FFFFu)));
 					}
-					else if ((p->data & 0x00F00000) == 0x00400000) // 7aaaaaaa 004000vv
+					else if ((p->data & 0x00F00000u) == 0x00400000) // 7aaaaaaa 004000vv
 					{
-						u8 mem = memory.Read8((u32)p->addr & 0x0FFFFFFF);
-						memory.Write8((u32)p->addr & 0x0FFFFFFF, (u8)(mem ^ (p->data & 0x000000FF)));
+						u8 const mem = memory.Read8((u32)p->addr & 0x0FFFFFFFu);
+						memory.Write8((u32)p->addr & 0x0FFFFFFFu, (u8)(mem ^ (p->data & 0x000000FFu)));
 					}
-					else if ((p->data & 0x00F00000) == 0x00500000) // 7aaaaaaa 0050vvvv
+					else if ((p->data & 0x00F00000u) == 0x00500000) // 7aaaaaaa 0050vvvv
 					{
-						u16 mem = memory.Read16((u32)p->addr & 0x0FFFFFFF);
-						memory.Write16((u32)p->addr & 0x0FFFFFFF, (u16)(mem ^ (p->data & 0x0000FFFF)));
+						u16 const mem = memory.Read16((u32)p->addr & 0x0FFFFFFFu);
+						memory.Write16((u32)p->addr & 0x0FFFFFFFu, (u16)(mem ^ (p->data & 0x0000FFFFu)));
 					}
 				}
 				else if ((p->addr & 0xF0000000) == 0xD0000000 || (p->addr & 0xF0000000) == 0xE0000000)
@@ -1458,24 +1585,24 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					if ((addr & 0xF0000000) == 0xE0000000)
 					{
 						// Ezyyvvvv taaaaaaa  ->  Daaaaaaa yytzvvvv
-						addr = 0xD0000000 | ((u32)p->data & 0x0FFFFFFF);
-						data = 0x00000000 | ((u32)p->addr & 0x0000FFFF);
-						data = data | ((u32)p->addr & 0x00FF0000) << 8;
-						data = data | ((u32)p->addr & 0x0F000000) >> 8;
-						data = data | ((u32)p->data & 0xF0000000) >> 8;
+						addr = 0xD0000000 | ((u32)p->data & 0x0FFFFFFFu);
+						data = ((u32)p->addr & 0x0000FFFFu);
+						data = data | ((u32)p->addr & 0x00FF0000u) << 8u;
+						data = data | ((u32)p->addr & 0x0F000000u) >> 8u;
+						data = data | ((u32)p->data & 0xF0000000u) >> 8u;
 					}
 
-					const u8 type = (data & 0x000F0000) >> 16;
-					const u8 cond = (data & 0x00F00000) >> 20;
+					const u8 type = (data & 0x000F0000u) >> 16u;
+					const u8 cond = (data & 0x00F00000u) >> 20u;
 
 					if (cond == 0) // Daaaaaaa yy0zvvvv
 					{
 						if (type == 0) // Daaaaaaa yy00vvvv
 						{
-							u16 mem = memory.Read16(addr & 0x0FFFFFFF);
-							if (mem != (data & 0x0000FFFF))
+							u16 const mem = memory.Read16(addr & 0x0FFFFFFFu);
+							if (mem != (data & 0x0000FFFFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1485,10 +1612,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 						}
 						else if (type == 1) // Daaaaaaa yy0100vv
 						{
-							u8 mem = memory.Read8(addr & 0x0FFFFFFF);
-							if (mem != (data & 0x000000FF))
+							u8 const mem = memory.Read8(addr & 0x0FFFFFFFu);
+							if (mem != (data & 0x000000FFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1501,10 +1628,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					{
 						if (type == 0) // Daaaaaaa yy10vvvv
 						{
-							u16 mem = memory.Read16(addr & 0x0FFFFFFF);
-							if (mem == (data & 0x0000FFFF))
+							u16 const mem = memory.Read16(addr & 0x0FFFFFFFu);
+							if (mem == (data & 0x0000FFFFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1514,10 +1641,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 						}
 						else if (type == 1) // Daaaaaaa yy1100vv
 						{
-							u8 mem = memory.Read8(addr & 0x0FFFFFFF);
-							if (mem == (data & 0x000000FF))
+							u8 const mem = memory.Read8(addr & 0x0FFFFFFFu);
+							if (mem == (data & 0x000000FFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1530,10 +1657,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					{
 						if (type == 0) // Daaaaaaa yy20vvvv
 						{
-							u16 mem = memory.Read16(addr & 0x0FFFFFFF);
-							if (mem >= (data & 0x0000FFFF))
+							u16 const mem = memory.Read16(addr & 0x0FFFFFFFu);
+							if (mem >= (data & 0x0000FFFFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1543,10 +1670,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 						}
 						else if (type == 1) // Daaaaaaa yy2100vv
 						{
-							u8 mem = memory.Read8(addr & 0x0FFFFFFF);
-							if (mem >= (data & 0x000000FF))
+							u8 const mem = memory.Read8(addr & 0x0FFFFFFFu);
+							if (mem >= (data & 0x000000FFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1559,10 +1686,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					{
 						if (type == 0) // Daaaaaaa yy30vvvv
 						{
-							u16 mem = memory.Read16(addr & 0x0FFFFFFF);
-							if (mem <= (data & 0x0000FFFF))
+							u16 const mem = memory.Read16(addr & 0x0FFFFFFFu);
+							if (mem <= (data & 0x0000FFFFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1572,10 +1699,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 						}
 						else if (type == 1) // Daaaaaaa yy3100vv
 						{
-							u8 mem = memory.Read8(addr & 0x0FFFFFFF);
-							if (mem <= (data & 0x000000FF))
+							u8 const mem = memory.Read8(addr & 0x0FFFFFFFu);
+							if (mem <= (data & 0x000000FFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1588,10 +1715,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					{
 						if (type == 0) // Daaaaaaa yy40vvvv
 						{
-							u16 mem = memory.Read16(addr & 0x0FFFFFFF);
-							if (mem & (data & 0x0000FFFF))
+							u16 const mem = memory.Read16(addr & 0x0FFFFFFFu);
+							if (mem & (data & 0x0000FFFFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1601,10 +1728,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 						}
 						else if (type == 1) // Daaaaaaa yy4100vv
 						{
-							u8 mem = memory.Read8(addr & 0x0FFFFFFF);
-							if (mem & (data & 0x000000FF))
+							u8 const mem = memory.Read8(addr & 0x0FFFFFFFu);
+							if (mem & (data & 0x000000FFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1617,10 +1744,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					{
 						if (type == 0) // Daaaaaaa yy50vvvv
 						{
-							u16 mem = memory.Read16(addr & 0x0FFFFFFF);
-							if (!(mem & (data & 0x0000FFFF)))
+							u16 const mem = memory.Read16(addr & 0x0FFFFFFFu);
+							if (!(mem & (data & 0x0000FFFFu)))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1630,10 +1757,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 						}
 						else if (type == 1) // Daaaaaaa yy5100vv
 						{
-							u8 mem = memory.Read8(addr & 0x0FFFFFFF);
-							if (!(mem & (data & 0x000000FF)))
+							u8 const mem = memory.Read8(addr & 0x0FFFFFFFu);
+							if (!(mem & (data & 0x000000FFu)))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1646,10 +1773,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					{
 						if (type == 0) // Daaaaaaa yy60vvvv
 						{
-							u16 mem = memory.Read16(addr & 0x0FFFFFFF);
-							if (mem | (data & 0x0000FFFF))
+							u16 const mem = memory.Read16(addr & 0x0FFFFFFFu);
+							if (mem | (data & 0x0000FFFFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1659,10 +1786,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 						}
 						else if (type == 1) // Daaaaaaa yy6100vv
 						{
-							u8 mem = memory.Read8(addr & 0x0FFFFFFF);
-							if (mem | (data & 0x000000FF))
+							u8 const mem = memory.Read8(addr & 0x0FFFFFFFu);
+							if (mem | (data & 0x000000FFu))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1675,10 +1802,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					{
 						if (type == 0) // Daaaaaaa yy70vvvv
 						{
-							u16 mem = memory.Read16(addr & 0x0FFFFFFF);
-							if (!(mem | (data & 0x0000FFFF)))
+							u16 const mem = memory.Read16(addr & 0x0FFFFFFFu);
+							if (!(mem | (data & 0x0000FFFFu)))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1688,10 +1815,10 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 						}
 						else if (type == 1) // Daaaaaaa yy7100vv
 						{
-							u8 mem = memory.Read8(addr & 0x0FFFFFFF);
-							if (!(mem | (data & 0x000000FF)))
+							u8 const mem = memory.Read8(addr & 0x0FFFFFFFu);
+							if (!(mem | (data & 0x000000FFu)))
 							{
-								state.skip_count = (data & 0xFF000000) >> 24;
+								state.skip_count = (data & 0xFF000000u) >> 24u;
 								if (!state.skip_count)
 								{
 									state.skip_count = 1;
@@ -1702,11 +1829,12 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					}
 				}
 		}
+	}
 }
 
 template <typename EEMemory, typename IOPMemory>
 	requires std::is_base_of_v<MemoryInterface, EEMemory> &&
-             std::is_base_of_v<MemoryInterface, IOPMemory>
+	         std::is_base_of_v<MemoryInterface, IOPMemory>
 void Patch::ApplyPatch(const PatchCommand* p, EEMemory& ee, IOPMemory& iop, ExtendedState& state)
 {
 	switch (p->cpu)
@@ -1742,19 +1870,19 @@ void Patch::ApplyPatch(const PatchCommand* p, EEMemory& ee, IOPMemory& iop, Exte
 				}
 				case SHORT_BE_T:
 				{
-					u16 value = ByteSwap(static_cast<u16>(p->data));
+					u16 const value = ByteSwap(static_cast<u16>(p->data));
 					ee.IdempotentWrite16(p->addr, value);
 					break;
 				}
 				case WORD_BE_T:
 				{
-					u32 value = ByteSwap(static_cast<u32>(p->data));
+					u32 const value = ByteSwap(static_cast<u32>(p->data));
 					ee.IdempotentWrite32(p->addr, value);
 					break;
 				}
 				case DOUBLE_BE_T:
 				{
-					u64 value = ByteSwap(p->data);
+					u64 const value = ByteSwap(p->data);
 					ee.IdempotentWrite64(p->addr, value);
 					break;
 				}
@@ -1814,7 +1942,9 @@ void Patch::ApplyDynaPatch(const DynamicPatch& patch, u32 address)
 	for (const auto& pattern : patch.pattern)
 	{
 		if (*static_cast<u32*>(PSM(address + pattern.offset)) != pattern.value)
+		{
 			return;
+		}
 	}
 
 	Console.WriteLn("Applying Dynamic Patch to address 0x%08X", address);
@@ -1828,8 +1958,10 @@ void Patch::ApplyDynaPatch(const DynamicPatch& patch, u32 address)
 const char* Patch::PlaceToString(std::optional<patch_place_type> place)
 {
 	if (!place.has_value())
+	{
 		//: Time when a patch is applied.
 		return TRANSLATE("Patch", "Unknown");
+	}
 
 	switch (*place)
 	{

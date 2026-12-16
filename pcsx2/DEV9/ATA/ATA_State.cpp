@@ -3,6 +3,7 @@
 
 #include "common/Assertions.h"
 #include "common/FileSystem.h"
+#include "common/Timer.h"
 
 #include "ATA.h"
 #include "DEV9/DEV9.h"
@@ -31,11 +32,14 @@ ATA::ATA()
 ATA::~ATA()
 {
 	if (hddImage)
+	{
 		std::fclose(hddImage);
+	}
 }
 
 int ATA::Open(const std::string& hddPath)
 {
+	syncReadStats = {};
 	readBufferLen = 256 * 512;
 	readBuffer = new u8[readBufferLen];
 	memset(sceSec, 0, sizeof(sceSec));
@@ -44,7 +48,9 @@ int ATA::Open(const std::string& hddPath)
 
 	//Open File
 	if (!FileSystem::FileExists(hddPath.c_str()))
+	{
 		return -1;
+	}
 
 	hddImage = FileSystem::OpenCFile(hddPath.c_str(), "r+b");
 	const s64 size = hddImage ? FileSystem::FSize64(hddImage) : -1;
@@ -55,8 +61,8 @@ int ATA::Open(const std::string& hddPath)
 	}
 
 	// Open and read the content of the hddid file
-	std::string hddidPath = Path::ReplaceExtension(hddPath, "hddid");
-	std::optional<std::vector<u8>> fileContent = FileSystem::ReadBinaryFile(hddidPath.c_str());
+	const std::string hddidPath = Path::ReplaceExtension(Path::ExtensionReplacement{.path = hddPath, .new_extension = "hddid"});
+	const std::optional<std::vector<u8>> fileContent = FileSystem::ReadBinaryFile(hddidPath.c_str());
 
 	if (fileContent.has_value() && fileContent.value().size() <= sizeof(sceSec))
 	{
@@ -123,7 +129,9 @@ void ATA::InitSparseSupport(const std::string& hddPath)
 	hddSparse = fileAttributes & FILE_ATTRIBUTE_SPARSE_FILE;
 
 	if (!hddSparse)
+	{
 		return;
+	}
 
 	// Get OS specific file handle for spare writing.
 	// HANDLE is owned by FILE* hddImage.
@@ -158,18 +166,28 @@ void ATA::InitSparseSupport(const std::string& hddPath)
 				DWORD bytesPerSector;
 				DWORD temp1, temp2;
 				if (GetDiskFreeSpace(finalPath.c_str(), &sectorsPerCluster, &bytesPerSector, &temp1, &temp2) == TRUE)
+				{
 					hddSparseBlockSize = sectorsPerCluster * bytesPerSector;
+				}
 				else
+				{
 					Console.Error("DEV9: ATA: Failed to get sparse block size (GetDiskFreeSpace() returned false)");
+				}
 			}
 			else
+			{
 				Console.Error("DEV9: ATA: Failed to get sparse block size (PathCchSkipRoot() returned false)");
+			}
 		}
 		else
+		{
 			Console.Error("DEV9: ATA: Failed to get sparse block size (PathBuildRoot() returned 0)");
+		}
 	}
 	else
+	{
 		Console.Error("DEV9: ATA: Failed to get sparse block size (GetFinalPathNameByHandle() returned 0)");
+	}
 
 	/*  https://askbob.tech/the-ntfs-blog-sparse-and-compressed-file/
 	 *  NTFS Sparse Block Size are the same size as a compression unit
@@ -235,12 +253,18 @@ void ATA::InitSparseSupport(const std::string& hddPath)
 		hddSparseBlockSize = 4096;
 		struct stat fileInfo;
 		if (fstat(hddNativeHandle, &fileInfo) == 0)
+		{
 			hddSparseBlockSize = fileInfo.st_blksize;
+		}
 		else
+		{
 			Console.Error("DEV9: ATA: Failed to get sparse block size (fstat returned != 0)");
+		}
 	}
 	else
+	{
 		Console.Error("DEV9: ATA: Failed to open file for sparse");
+	}
 #endif
 	hddSparseBlock = std::make_unique<u8[]>(hddSparseBlockSize);
 	hddSparseBlockValid = false;
@@ -283,6 +307,13 @@ void ATA::Close()
 	}
 	if (hddImage)
 	{
+		if (syncReadStats.commands)
+		{
+			Console.WriteLnFmt("DEV9 HDD: {} synchronous reads, {} sectors, {:.2f} ms waiting for the worker, "
+			                   "{:.2f} ms reading, longest host stall {:.2f} ms.",
+				syncReadStats.commands, syncReadStats.sectors, Common::Timer::ConvertValueToMilliseconds(syncReadStats.waitTicks),
+				Common::Timer::ConvertValueToMilliseconds(syncReadStats.readTicks), Common::Timer::ConvertValueToMilliseconds(syncReadStats.maxTicks));
+		}
 		std::fclose(hddImage);
 		hddImage = nullptr;
 	}
@@ -314,7 +345,9 @@ void ATA::ResetEnd(bool hard)
 	{
 		pioMode = 4;
 		if (udmaMode == -1)
+		{
 			mdmaMode = 2;
+		}
 	}
 
 	regStatus |= ATA_STAT_SEEK;
@@ -337,47 +370,75 @@ u16 ATA::Read(u32 addr, int width)
 	{
 		case ATA_R_DATA:
 			if (width == 8)
+			{
 				Console.Error("DEV9:ATA : ATA_R_DATA 8bit read???, Active %s", (GetSelectedDevice() == 0) ? "True" : "False");
+			}
 			//else
 			//	DevCon.WriteLn("DEV9: ATA: ATA_R_DATA %dbit read, Active %s", width, hard, (GetSelectedDevice() == 0) ? "True" : "False");
 			return ATAreadPIO();
 		case ATA_R_ERROR:
 			//DevCon.WriteLn("DEV9: ATA: ATA_R_ERROR %dbit read %x, Active %s", width, regError, (GetSelectedDevice() == 0) ? "True" : "False");
 			if (GetSelectedDevice() != 0)
+			{
 				return 0;
+			}
 			return regError;
 		case ATA_R_NSECTOR:
 			//DevCon.WriteLn("DEV9: ATA: ATA_R_NSECTOR %dbit read %x, Active %s", width, nsector, (GetSelectedDevice() == 0) ? "True" : "False");
 			if (GetSelectedDevice() != 0)
+			{
 				return 0;
+			}
 			if (!regControlHOBRead)
+			{
 				return regNsector;
+			}
 			else
+			{
 				return regNsectorHOB;
+			}
 		case ATA_R_SECTOR:
 			//DevCon.WriteLn("DEV9: ATA: ATA_R_NSECTOR %dbit read %x, Active %s", width, regSector, (GetSelectedDevice() == 0) ? "True" : "False");
 			if (GetSelectedDevice() != 0)
+			{
 				return 0;
+			}
 			if (!regControlHOBRead)
+			{
 				return regSector;
+			}
 			else
+			{
 				return regSectorHOB;
+			}
 		case ATA_R_LCYL:
 			//DevCon.WriteLn("DEV9: ATA: ATA_R_LCYL %dbit read %x, Active %s", width, regLcyl, (GetSelectedDevice() == 0) ? "True" : "False");
 			if (GetSelectedDevice() != 0)
+			{
 				return 0;
+			}
 			if (!regControlHOBRead)
+			{
 				return regLcyl;
+			}
 			else
+			{
 				return regLcylHOB;
+			}
 		case ATA_R_HCYL:
 			//DevCon.WriteLn("DEV9: ATA: ATA_R_HCYL %dbit read %x, Active %s", width, regHcyl, (GetSelectedDevice() == 0) ? " True " : " False ");
 			if (GetSelectedDevice() != 0)
+			{
 				return 0;
+			}
 			if (!regControlHOBRead)
+			{
 				return regHcyl;
+			}
 			else
+			{
 				return regHcylHOB;
+			}
 		case ATA_R_SELECT:
 			//DevCon.WriteLn("DEV9: ATA: ATA_R_SELECT %dbit read %x, Active %s", width, regSelect, (GetSelectedDevice() == 0) ? " True " : " False ");
 			return regSelect;
@@ -390,10 +451,14 @@ u16 ATA::Read(u32 addr, int width)
 			//DevCon.WriteLn("DEV9: ATA: %s %dbit read %x, Active %s", addr == ATA_R_ALT_STATUS ? "ATA_R_ALT_STATUS" : "ATA_R_STATUS", width, regStatus, (GetSelectedDevice() == 0) ? " True " : " False ");
 
 			if (!EmuConfig.DEV9.HddEnable)
+			{
 				return 0xff7f; // PS2 confirmed response when no HDD is actually connected. The Expansion bay always says HDD support is connected.
+			}
 
 			if (GetSelectedDevice() != 0)
+			{
 				return 0;
+			}
 
 			// When an error occurs, the seek bit shall not be changed until the Status Register is read, after which the bit then indicates the current Seek status.
 			// This handles reporting the locked value, and then unlocking if read form STATUS rather then ALT_STATUS.
@@ -403,7 +468,9 @@ u16 ATA::Read(u32 addr, int width)
 				u8 hard = (regStatus & ~ATA_STAT_SEEK);
 				hard |= (regStatusSeekLock > 0) ? ATA_STAT_SEEK : static_cast<u8>(0);
 				if (addr == ATA_R_STATUS)
+				{
 					regStatusSeekLock = 0;
+				}
 				return hard;
 			}
 
@@ -466,7 +533,9 @@ void ATA::Write(u32 addr, u16 value, int width)
 			else if (oldDev == 1 && newDev == 0)
 			{
 				if (regControlEnableIRQ && pendingInterrupt)
+				{
 					_DEV9irq(ATA_INTR_INTRQ, 1);
+				}
 			}
 
 			regSelect = static_cast<u8>(value);
@@ -483,7 +552,9 @@ void ATA::Write(u32 addr, u16 value, int width)
 			else
 			{
 				if (GetSelectedDevice() == 0 && regControlEnableIRQ == false && pendingInterrupt)
+				{
 					_DEV9irq(ATA_INTR_INTRQ, 1);
+				}
 				regControlEnableIRQ = true;
 			}
 
@@ -494,7 +565,9 @@ void ATA::Write(u32 addr, u16 value, int width)
 				ResetEnd(false);
 			}
 			if ((value & 0x80) != 0)
+			{
 				regControlHOBRead = true;
+			}
 
 			break;
 		case ATA_R_CMD:
@@ -514,7 +587,9 @@ void ATA::Write(u32 addr, u16 value, int width)
 void ATA::Async(uint cycles)
 {
 	if (!hddImage)
+	{
 		return;
+	}
 
 	if ((regStatus & (ATA_STAT_BUSY | ATA_STAT_DRQ)) == 0 ||
 		awaitFlush || (waitingCmd != nullptr))
@@ -522,8 +597,10 @@ void ATA::Async(uint cycles)
 		{
 			std::lock_guard ioSignallock(ioMutex);
 			if (ioRead || ioWrite)
+			{
 				//IO Running
 				return;
+			}
 		}
 
 		//Note, ioThread may still be working.
@@ -566,11 +643,11 @@ s64 ATA::HDD_GetLBA()
 		else
 		{
 			return (static_cast<s64>(regHcylHOB) << 40) |
-				   (static_cast<s64>(regLcylHOB) << 32) |
-				   (static_cast<s64>(regSectorHOB) << 24) |
-				   (static_cast<s64>(regHcyl) << 16) |
-				   (static_cast<s64>(regLcyl) << 8) |
-				   regSector;
+			       (static_cast<s64>(regLcylHOB) << 32) |
+			       (static_cast<s64>(regSectorHOB) << 24) |
+			       (static_cast<s64>(regHcyl) << 16) |
+			       (static_cast<s64>(regLcyl) << 8) |
+			       regSector;
 		}
 	}
 	else
@@ -625,11 +702,15 @@ bool ATA::HDD_CanAccess(int* sectors)
 {
 	s64 maxLBA = hddImageSize / 512 - 1;
 	if ((regSelect & 0x40) == 0) //CHS mode
+	{
 		maxLBA = std::min<s64>(maxLBA, curCylinders * curHeads * curSectors);
+	}
 
 	const s64 posStart = HDD_GetLBA();
 	if (posStart == -1)
+	{
 		return false;
+	}
 
 	//DevCon.WriteLn("DEV9: LBA :%i", lba);
 	if (posStart > maxLBA)

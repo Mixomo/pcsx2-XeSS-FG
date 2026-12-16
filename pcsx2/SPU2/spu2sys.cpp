@@ -36,7 +36,7 @@ static bool has_to_call_irq_dma[2] = {false, false};
 StereoOut32 (*ReverbUpsample)(V_Core& core);
 s32 (*ReverbDownsample)(V_Core& core, bool right);
 
-// Function pointer for multi-isa mixer 
+// Function pointer for multi-isa mixer
 void (*spu2Mix)();
 
 static bool psxmode = false;
@@ -58,7 +58,7 @@ void SetIrqCallDMA(int core)
 	has_to_call_irq_dma[core] = true;
 }
 
-__forceinline s16* GetMemPtr(u32 addr)
+PCSX2_FORCE_INLINE s16* GetMemPtr(u32 addr)
 {
 #ifndef DEBUG_FAST
 	// In case you're wondering, this assert is the reason SPU2
@@ -68,14 +68,14 @@ __forceinline s16* GetMemPtr(u32 addr)
 	return (_spu2mem + addr);
 }
 
-__forceinline s16 spu2M_Read(u32 addr)
+PCSX2_FORCE_INLINE s16 spu2M_Read(u32 addr)
 {
 	return *GetMemPtr(addr & 0xfffff);
 }
 
 // writes a signed value to the SPU2 ram
 // Invalidates the ADPCM cache in the process.
-__forceinline void spu2M_Write(u32 addr, s16 value)
+PCSX2_FORCE_INLINE void spu2M_Write(u32 addr, s16 value)
 {
 	// Make sure the cache is invalidated:
 	// (note to self : addr address WORDs, not bytes)
@@ -84,7 +84,7 @@ __forceinline void spu2M_Write(u32 addr, s16 value)
 	if (addr >= SPU2_DYN_MEMLINE)
 	{
 		const int cacheIdx = addr / pcm_WordsPerBlock;
-		pcm_cache_data[cacheIdx].Validated = false;
+		pcm_cache_valid[cacheIdx] = false;
 
 		if (SPU2::MsgToConsole() && SPU2::MsgCache())
 			SPU2::ConLog("* SPU2: PcmCache Block Clear at 0x%x (cacheIdx=0x%x)\n", addr, cacheIdx);
@@ -93,7 +93,7 @@ __forceinline void spu2M_Write(u32 addr, s16 value)
 }
 
 // writes an unsigned value to the SPU2 ram
-__forceinline void spu2M_Write(u32 addr, u16 value)
+PCSX2_FORCE_INLINE void spu2M_Write(u32 addr, u16 value)
 {
 	spu2M_Write(addr, (s16)value);
 }
@@ -229,11 +229,13 @@ void V_Voice::Start()
 
 void V_Voice::Stop()
 {
+	// The next voice can still use this sample as its pitch modulator.
+	OutX = 0;
 	ADSR.Value = 0;
 	ADSR.Phase = V_ADSR::PHASE_STOPPED;
 }
 
-__forceinline void CounterUpdate(u32 DMAICounter)
+PCSX2_FORCE_INLINE void CounterUpdate(u32 DMAICounter)
 {
 	if (((psxCounters[6].startCycle + psxCounters[6].deltaCycles) - psxRegs.cycle) > (u32)DMAICounter)
 	{
@@ -247,7 +249,7 @@ __forceinline void CounterUpdate(u32 DMAICounter)
 	}
 }
 
-__forceinline void CheckDMAProgress(int cid)
+PCSX2_FORCE_INLINE void CheckDMAProgress(int cid)
 {
 	V_Core& core = Cores[cid];
 	int adma_cbit = 1 << cid;
@@ -314,7 +316,7 @@ __forceinline void CheckDMAProgress(int cid)
 static constexpr uint TickInterval = 768;
 static constexpr int SanityInterval = 4800;
 
-__forceinline void TimeUpdate(u64 cClocks)
+PCSX2_FORCE_INLINE void TimeUpdate(u64 cClocks)
 {
 	u32 dClocks = cClocks - lClocks;
 
@@ -344,7 +346,7 @@ __forceinline void TimeUpdate(u64 cClocks)
 		lClocks += TickInterval;
 		Cycles++;
 
-		for(int c = 0; c < 2; c++)
+		for (int c = 0; c < 2; c++)
 		{
 			if (Cores[c].KeyOff)
 			{
@@ -366,7 +368,7 @@ __forceinline void TimeUpdate(u64 cClocks)
 	CheckDMAProgress(1);
 }
 
-__forceinline void UpdateSpdifMode()
+PCSX2_FORCE_INLINE void UpdateSpdifMode()
 {
 	const int OPM = PlayMode;
 
@@ -395,7 +397,7 @@ __forceinline void UpdateSpdifMode()
 	if (OPM != PlayMode && SPU2::MsgToConsole())
 	{
 		SPU2::ConLog("* SPU2: Play Mode Set to %s (%d).\n",
-			   (PlayMode == 0) ? "Normal" : ((PlayMode == 1) ? "PCM Clone" : ((PlayMode == 2) ? "PCM Bypass" : "BitStream Bypass")), PlayMode);
+			(PlayMode == 0) ? "Normal" : ((PlayMode == 1) ? "PCM Clone" : ((PlayMode == 2) ? "PCM Bypass" : "BitStream Bypass")), PlayMode);
 	}
 }
 
@@ -563,7 +565,7 @@ void V_Core::WriteRegPS1(u32 mem, u16 value)
 
 			case 0x1da2: //         Reverb work area start
 				EffectsStartA = map_spu1to2(value);
-			break;
+				break;
 
 			case 0x1da4:
 				IRQA = map_spu1to2(value);
@@ -599,23 +601,23 @@ void V_Core::WriteRegPS1(u32 mem, u16 value)
 				break;
 
 			case 0x1dae: // 1F801DAEh - SPU Status Register (SPUSTAT) (R)
-						 // The SPUSTAT register should be treated read-only (writing is possible in so far that the written
-						 // value can be read-back for a short moment, however, thereafter the hardware is overwriting that value).
-						 //Regs.STATX = value;
+				// The SPUSTAT register should be treated read-only (writing is possible in so far that the written
+				// value can be read-back for a short moment, however, thereafter the hardware is overwriting that value).
+				//Regs.STATX = value;
 				break;
 
 			case 0x1DB0: // 1F801DB0h 4  CD Volume Left/Right
-				break;   // cd left?
+				break; // cd left?
 			case 0x1DB2:
-				break;   // cd right?
+				break; // cd right?
 			case 0x1DB4: // 1F801DB4h 4  Extern Volume Left / Right
-				break;   // Extern left?
+				break; // Extern left?
 			case 0x1DB6:
-				break;   // Extern right?
+				break; // Extern right?
 			case 0x1DB8: // 1F801DB8h 4  Current Main Volume Left/Right
-				break;   // Current left?
+				break; // Current left?
 			case 0x1DBA:
-				break;   // Current right?
+				break; // Current right?
 			case 0x1DBC: // 1F801DBCh 4  Unknown? (R/W)
 				break;
 			case 0x1DBE:
@@ -767,7 +769,7 @@ u16 V_Core::ReadRegPS1(u32 mem)
 			case 0xa:
 				value = Voices[voice].ADSR.regADSR2;
 				break;
-			case 0xc:                                   // Voice 0..23 ADSR Current Volume
+			case 0xc: // Voice 0..23 ADSR Current Volume
 				value = Voices[voice].ADSR.Value;
 				//if (value != 0) ConLog("voice %d read ADSR.Value result = %x\n", voice, value);
 				break;
@@ -871,12 +873,12 @@ u16 V_Core::ReadRegPS1(u32 mem)
 }
 
 // Ah the joys of endian-specific code! :D
-static __forceinline void SetHiWord(u32& src, u16 value)
+static PCSX2_FORCE_INLINE void SetHiWord(u32& src, u16 value)
 {
 	((u16*)&src)[1] = value;
 }
 
-static __forceinline void SetLoWord(u32& src, u16 value)
+static PCSX2_FORCE_INLINE void SetLoWord(u32& src, u16 value)
 {
 	((u16*)&src)[0] = value;
 }
@@ -1018,12 +1020,12 @@ static void RegWrite_Core(u16 value)
 			bool oldFXenable = thiscore.FxEnable;
 			u8 oldDmaMode = thiscore.DmaMode;
 
-			thiscore.AttrBit0 = (value >> 0) & 0x01;  //1 bit
-			thiscore.DMABits = (value >> 1) & 0x07;   //3 bits
-			thiscore.DmaMode = (value >> 4) & 0x03;   //2 bit (not necessary, we get the direction from the iop)
+			thiscore.AttrBit0 = (value >> 0) & 0x01; //1 bit
+			thiscore.DMABits = (value >> 1) & 0x07; //3 bits
+			thiscore.DmaMode = (value >> 4) & 0x03; //2 bit (not necessary, we get the direction from the iop)
 			thiscore.IRQEnable = (value >> 6) & 0x01; //1 bit
-			thiscore.FxEnable = (value >> 7) & 0x01;  //1 bit
-			thiscore.NoiseClk = (value >> 8) & 0x3f;  //6 bits
+			thiscore.FxEnable = (value >> 7) & 0x01; //1 bit
+			thiscore.NoiseClk = (value >> 8) & 0x3f; //6 bits
 			//thiscore.Mute		=(value>>14) & 0x01; //1 bit
 			thiscore.Mute = 0;
 			//thiscore.CoreEnabled=(value>>15) & 0x01; //1 bit
@@ -1061,9 +1063,8 @@ static void RegWrite_Core(u16 value)
 
 				if (!thiscore.IRQEnable)
 					Spdif.Info &= ~(4 << thiscore.Index);
-				else
-					if ((thiscore.IRQA & 0xFFF00000) != 0)
-						DevCon.Warning("SPU2: Core %d IRQA Outside of SPU2 memory, Addr %x", thiscore.Index, thiscore.IRQA);
+				else if ((thiscore.IRQA & 0xFFF00000) != 0)
+					DevCon.Warning("SPU2: Core %d IRQA Outside of SPU2 memory, Addr %x", thiscore.Index, thiscore.IRQA);
 			}
 		}
 		break;
@@ -1094,20 +1095,20 @@ static void RegWrite_Core(u16 value)
 
 // Games like to repeatedly write these regs over and over with the same value, hence
 // the shortcut that skips the bitloop if the values are equal.
-#define vx_SetSomeBits(reg_out, mask_out, hiword)                       \
-	{                                                                   \
-		const u32 result = thiscore.Regs.reg_out;                       \
-		if (hiword)                                                     \
-			SetHiWord(thiscore.Regs.reg_out, value);                    \
-		else                                                            \
-			SetLoWord(thiscore.Regs.reg_out, value);                    \
-		if (result == thiscore.Regs.reg_out)                            \
-			break;                                                      \
-                                                                        \
-		const uint start_bit = (hiword) ? 16 : 0;                       \
-		const uint end_bit = (hiword) ? 24 : 16;                        \
+#define vx_SetSomeBits(reg_out, mask_out, hiword) \
+	{ \
+		const u32 result = thiscore.Regs.reg_out; \
+		if (hiword) \
+			SetHiWord(thiscore.Regs.reg_out, value); \
+		else \
+			SetLoWord(thiscore.Regs.reg_out, value); \
+		if (result == thiscore.Regs.reg_out) \
+			break; \
+\
+		const uint start_bit = (hiword) ? 16 : 0; \
+		const uint end_bit = (hiword) ? 24 : 16; \
 		for (uint vc = start_bit, vx = 1; vc < end_bit; ++vc, vx <<= 1) \
-			thiscore.VoiceGates[vc].mask_out = (value & vx) ? -1 : 0;   \
+			thiscore.VoiceGates[vc].mask_out = (value & vx) ? -1 : 0; \
 	}
 
 		case REG_S_VMIXL:
@@ -1312,22 +1313,22 @@ static void RegWrite_Null(u16 value)
 // --------------------------------------------------------------------------------------
 //  Macros for tbl_reg_writes
 // --------------------------------------------------------------------------------------
-#define VoiceParamsSet(core, voice)                                                 \
-	RegWrite_VoiceParams<core, voice, 0>, RegWrite_VoiceParams<core, voice, 1>,     \
+#define VoiceParamsSet(core, voice) \
+	RegWrite_VoiceParams<core, voice, 0>, RegWrite_VoiceParams<core, voice, 1>, \
 		RegWrite_VoiceParams<core, voice, 2>, RegWrite_VoiceParams<core, voice, 3>, \
 		RegWrite_VoiceParams<core, voice, 4>, RegWrite_VoiceParams<core, voice, 5>, \
 		RegWrite_VoiceParams<core, voice, 6>, RegWrite_VoiceParams<core, voice, 7>
 
-#define VoiceParamsCore(core)                                                                                   \
-	VoiceParamsSet(core, 0), VoiceParamsSet(core, 1), VoiceParamsSet(core, 2), VoiceParamsSet(core, 3),         \
-		VoiceParamsSet(core, 4), VoiceParamsSet(core, 5), VoiceParamsSet(core, 6), VoiceParamsSet(core, 7),     \
-		VoiceParamsSet(core, 8), VoiceParamsSet(core, 9), VoiceParamsSet(core, 10), VoiceParamsSet(core, 11),   \
+#define VoiceParamsCore(core) \
+	VoiceParamsSet(core, 0), VoiceParamsSet(core, 1), VoiceParamsSet(core, 2), VoiceParamsSet(core, 3), \
+		VoiceParamsSet(core, 4), VoiceParamsSet(core, 5), VoiceParamsSet(core, 6), VoiceParamsSet(core, 7), \
+		VoiceParamsSet(core, 8), VoiceParamsSet(core, 9), VoiceParamsSet(core, 10), VoiceParamsSet(core, 11), \
 		VoiceParamsSet(core, 12), VoiceParamsSet(core, 13), VoiceParamsSet(core, 14), VoiceParamsSet(core, 15), \
 		VoiceParamsSet(core, 16), VoiceParamsSet(core, 17), VoiceParamsSet(core, 18), VoiceParamsSet(core, 19), \
 		VoiceParamsSet(core, 20), VoiceParamsSet(core, 21), VoiceParamsSet(core, 22), VoiceParamsSet(core, 23)
 
-#define VoiceAddrSet(core, voice)                                               \
-	RegWrite_VoiceAddr<core, voice, 0>, RegWrite_VoiceAddr<core, voice, 1>,     \
+#define VoiceAddrSet(core, voice) \
+	RegWrite_VoiceAddr<core, voice, 0>, RegWrite_VoiceAddr<core, voice, 1>, \
 		RegWrite_VoiceAddr<core, voice, 2>, RegWrite_VoiceAddr<core, voice, 3>, \
 		RegWrite_VoiceAddr<core, voice, 4>, RegWrite_VoiceAddr<core, voice, 5>
 
@@ -1376,28 +1377,28 @@ static RegWriteHandler* const tbl_reg_writes[0x401] =
 
 		CoreParamsPair(0, REG_A_ESA),
 
-		CoreParamsPair(0, R_APF1_SIZE),   //       0x02E4		// Feedback Source A
-		CoreParamsPair(0, R_APF2_SIZE),   //       0x02E8		// Feedback Source B
-		CoreParamsPair(0, R_SAME_L_DST),  //    0x02EC
-		CoreParamsPair(0, R_SAME_R_DST),  //    0x02F0
+		CoreParamsPair(0, R_APF1_SIZE), //       0x02E4		// Feedback Source A
+		CoreParamsPair(0, R_APF2_SIZE), //       0x02E8		// Feedback Source B
+		CoreParamsPair(0, R_SAME_L_DST), //    0x02EC
+		CoreParamsPair(0, R_SAME_R_DST), //    0x02F0
 		CoreParamsPair(0, R_COMB1_L_SRC), //     0x02F4
 		CoreParamsPair(0, R_COMB1_R_SRC), //     0x02F8
 		CoreParamsPair(0, R_COMB2_L_SRC), //     0x02FC
 		CoreParamsPair(0, R_COMB2_R_SRC), //     0x0300
-		CoreParamsPair(0, R_SAME_L_SRC),  //     0x0304
-		CoreParamsPair(0, R_SAME_R_SRC),  //     0x0308
-		CoreParamsPair(0, R_DIFF_L_DST),  //    0x030C
-		CoreParamsPair(0, R_DIFF_R_DST),  //    0x0310
+		CoreParamsPair(0, R_SAME_L_SRC), //     0x0304
+		CoreParamsPair(0, R_SAME_R_SRC), //     0x0308
+		CoreParamsPair(0, R_DIFF_L_DST), //    0x030C
+		CoreParamsPair(0, R_DIFF_R_DST), //    0x0310
 		CoreParamsPair(0, R_COMB3_L_SRC), //     0x0314
 		CoreParamsPair(0, R_COMB3_R_SRC), //     0x0318
 		CoreParamsPair(0, R_COMB4_L_SRC), //     0x031C
 		CoreParamsPair(0, R_COMB4_R_SRC), //     0x0320
-		CoreParamsPair(0, R_DIFF_L_SRC),  //     0x0324
-		CoreParamsPair(0, R_DIFF_R_SRC),  //     0x0328
-		CoreParamsPair(0, R_APF1_L_DST),  //    0x032C
-		CoreParamsPair(0, R_APF1_R_DST),  //    0x0330
-		CoreParamsPair(0, R_APF2_L_DST),  //    0x0334
-		CoreParamsPair(0, R_APF2_R_DST),  //    0x0338
+		CoreParamsPair(0, R_DIFF_L_SRC), //     0x0324
+		CoreParamsPair(0, R_DIFF_R_SRC), //     0x0328
+		CoreParamsPair(0, R_APF1_L_DST), //    0x032C
+		CoreParamsPair(0, R_APF1_R_DST), //    0x0330
+		CoreParamsPair(0, R_APF2_L_DST), //    0x0334
+		CoreParamsPair(0, R_APF2_R_DST), //    0x0338
 
 		RegWrite_Core<0, REG_A_EEA>, RegWrite_Null,
 
@@ -1466,28 +1467,28 @@ static RegWriteHandler* const tbl_reg_writes[0x401] =
 
 		CoreParamsPair(1, REG_A_ESA),
 
-		CoreParamsPair(1, R_APF1_SIZE),   //       0x02E4		// Feedback Source A
-		CoreParamsPair(1, R_APF2_SIZE),   //       0x02E8		// Feedback Source B
-		CoreParamsPair(1, R_SAME_L_DST),  //    0x02EC
-		CoreParamsPair(1, R_SAME_R_DST),  //    0x02F0
+		CoreParamsPair(1, R_APF1_SIZE), //       0x02E4		// Feedback Source A
+		CoreParamsPair(1, R_APF2_SIZE), //       0x02E8		// Feedback Source B
+		CoreParamsPair(1, R_SAME_L_DST), //    0x02EC
+		CoreParamsPair(1, R_SAME_R_DST), //    0x02F0
 		CoreParamsPair(1, R_COMB1_L_SRC), //     0x02F4
 		CoreParamsPair(1, R_COMB1_R_SRC), //     0x02F8
 		CoreParamsPair(1, R_COMB2_L_SRC), //     0x02FC
 		CoreParamsPair(1, R_COMB2_R_SRC), //     0x0300
-		CoreParamsPair(1, R_SAME_L_SRC),  //     0x0304
-		CoreParamsPair(1, R_SAME_R_SRC),  //     0x0308
-		CoreParamsPair(1, R_DIFF_L_DST),  //    0x030C
-		CoreParamsPair(1, R_DIFF_R_DST),  //    0x0310
+		CoreParamsPair(1, R_SAME_L_SRC), //     0x0304
+		CoreParamsPair(1, R_SAME_R_SRC), //     0x0308
+		CoreParamsPair(1, R_DIFF_L_DST), //    0x030C
+		CoreParamsPair(1, R_DIFF_R_DST), //    0x0310
 		CoreParamsPair(1, R_COMB3_L_SRC), //     0x0314
 		CoreParamsPair(1, R_COMB3_R_SRC), //     0x0318
 		CoreParamsPair(1, R_COMB4_L_SRC), //     0x031C
 		CoreParamsPair(1, R_COMB4_R_SRC), //     0x0320
-		CoreParamsPair(1, R_DIFF_R_SRC),  //     0x0324
-		CoreParamsPair(1, R_DIFF_L_SRC),  //     0x0328
-		CoreParamsPair(1, R_APF1_L_DST),  //    0x032C
-		CoreParamsPair(1, R_APF1_R_DST),  //    0x0330
-		CoreParamsPair(1, R_APF2_L_DST),  //    0x0334
-		CoreParamsPair(1, R_APF2_R_DST),  //    0x0338
+		CoreParamsPair(1, R_DIFF_R_SRC), //     0x0324
+		CoreParamsPair(1, R_DIFF_L_SRC), //     0x0328
+		CoreParamsPair(1, R_APF1_L_DST), //    0x032C
+		CoreParamsPair(1, R_APF1_R_DST), //    0x0330
+		CoreParamsPair(1, R_APF2_L_DST), //    0x0334
+		CoreParamsPair(1, R_APF2_R_DST), //    0x0338
 
 		RegWrite_Core<1, REG_A_EEA>, RegWrite_Null,
 
@@ -1501,49 +1502,49 @@ static RegWriteHandler* const tbl_reg_writes[0x401] =
 
 		// ------ -------
 
-		RegWrite_CoreExt<0, REG_P_MVOLL>,  //     0x0760		// Master Volume Left
-		RegWrite_CoreExt<0, REG_P_MVOLR>,  //     0x0762		// Master Volume Right
-		RegWrite_CoreExt<0, REG_P_EVOLL>,  //     0x0764		// Effect Volume Left
-		RegWrite_CoreExt<0, REG_P_EVOLR>,  //     0x0766		// Effect Volume Right
-		RegWrite_CoreExt<0, REG_P_AVOLL>,  //     0x0768		// Core External Input Volume Left  (Only Core 1)
-		RegWrite_CoreExt<0, REG_P_AVOLR>,  //     0x076A		// Core External Input Volume Right (Only Core 1)
-		RegWrite_CoreExt<0, REG_P_BVOLL>,  //     0x076C 		// Sound Data Volume Left
-		RegWrite_CoreExt<0, REG_P_BVOLR>,  //     0x076E		// Sound Data Volume Right
+		RegWrite_CoreExt<0, REG_P_MVOLL>, //     0x0760		// Master Volume Left
+		RegWrite_CoreExt<0, REG_P_MVOLR>, //     0x0762		// Master Volume Right
+		RegWrite_CoreExt<0, REG_P_EVOLL>, //     0x0764		// Effect Volume Left
+		RegWrite_CoreExt<0, REG_P_EVOLR>, //     0x0766		// Effect Volume Right
+		RegWrite_CoreExt<0, REG_P_AVOLL>, //     0x0768		// Core External Input Volume Left  (Only Core 1)
+		RegWrite_CoreExt<0, REG_P_AVOLR>, //     0x076A		// Core External Input Volume Right (Only Core 1)
+		RegWrite_CoreExt<0, REG_P_BVOLL>, //     0x076C 		// Sound Data Volume Left
+		RegWrite_CoreExt<0, REG_P_BVOLR>, //     0x076E		// Sound Data Volume Right
 		RegWrite_CoreExt<0, REG_P_MVOLXL>, //     0x0770		// Current Master Volume Left
 		RegWrite_CoreExt<0, REG_P_MVOLXR>, //     0x0772		// Current Master Volume Right
 
-		RegWrite_CoreExt<0, R_IIR_VOL>,   //     0x0774		//IIR alpha (% used)
+		RegWrite_CoreExt<0, R_IIR_VOL>, //     0x0774		//IIR alpha (% used)
 		RegWrite_CoreExt<0, R_COMB1_VOL>, //     0x0776
 		RegWrite_CoreExt<0, R_COMB2_VOL>, //     0x0778
 		RegWrite_CoreExt<0, R_COMB3_VOL>, //     0x077A
 		RegWrite_CoreExt<0, R_COMB4_VOL>, //     0x077C
-		RegWrite_CoreExt<0, R_WALL_VOL>,  //     0x077E
-		RegWrite_CoreExt<0, R_APF1_VOL>,  //     0x0780		//feedback alpha (% used)
-		RegWrite_CoreExt<0, R_APF2_VOL>,  //     0x0782		//feedback
+		RegWrite_CoreExt<0, R_WALL_VOL>, //     0x077E
+		RegWrite_CoreExt<0, R_APF1_VOL>, //     0x0780		//feedback alpha (% used)
+		RegWrite_CoreExt<0, R_APF2_VOL>, //     0x0782		//feedback
 		RegWrite_CoreExt<0, R_IN_COEF_L>, //     0x0784
 		RegWrite_CoreExt<0, R_IN_COEF_R>, //     0x0786
 
 		// ------ -------
 
-		RegWrite_CoreExt<1, REG_P_MVOLL>,  //     0x0788		// Master Volume Left
-		RegWrite_CoreExt<1, REG_P_MVOLR>,  //     0x078A		// Master Volume Right
-		RegWrite_CoreExt<1, REG_P_EVOLL>,  //     0x0764		// Effect Volume Left
-		RegWrite_CoreExt<1, REG_P_EVOLR>,  //     0x0766		// Effect Volume Right
-		RegWrite_CoreExt<1, REG_P_AVOLL>,  //     0x0768		// Core External Input Volume Left  (Only Core 1)
-		RegWrite_CoreExt<1, REG_P_AVOLR>,  //     0x076A		// Core External Input Volume Right (Only Core 1)
-		RegWrite_CoreExt<1, REG_P_BVOLL>,  //     0x076C		// Sound Data Volume Left
-		RegWrite_CoreExt<1, REG_P_BVOLR>,  //     0x076E		// Sound Data Volume Right
+		RegWrite_CoreExt<1, REG_P_MVOLL>, //     0x0788		// Master Volume Left
+		RegWrite_CoreExt<1, REG_P_MVOLR>, //     0x078A		// Master Volume Right
+		RegWrite_CoreExt<1, REG_P_EVOLL>, //     0x0764		// Effect Volume Left
+		RegWrite_CoreExt<1, REG_P_EVOLR>, //     0x0766		// Effect Volume Right
+		RegWrite_CoreExt<1, REG_P_AVOLL>, //     0x0768		// Core External Input Volume Left  (Only Core 1)
+		RegWrite_CoreExt<1, REG_P_AVOLR>, //     0x076A		// Core External Input Volume Right (Only Core 1)
+		RegWrite_CoreExt<1, REG_P_BVOLL>, //     0x076C		// Sound Data Volume Left
+		RegWrite_CoreExt<1, REG_P_BVOLR>, //     0x076E		// Sound Data Volume Right
 		RegWrite_CoreExt<1, REG_P_MVOLXL>, //     0x0770		// Current Master Volume Left
 		RegWrite_CoreExt<1, REG_P_MVOLXR>, //     0x0772		// Current Master Volume Right
 
-		RegWrite_CoreExt<1, R_IIR_VOL>,   //     0x0774		//IIR alpha (% used)
+		RegWrite_CoreExt<1, R_IIR_VOL>, //     0x0774		//IIR alpha (% used)
 		RegWrite_CoreExt<1, R_COMB1_VOL>, //     0x0776
 		RegWrite_CoreExt<1, R_COMB2_VOL>, //     0x0778
 		RegWrite_CoreExt<1, R_COMB3_VOL>, //     0x077A
 		RegWrite_CoreExt<1, R_COMB4_VOL>, //     0x077C
-		RegWrite_CoreExt<1, R_WALL_VOL>,  //     0x077E
-		RegWrite_CoreExt<1, R_APF1_VOL>,  //     0x0780		//feedback alpha (% used)
-		RegWrite_CoreExt<1, R_APF2_VOL>,  //     0x0782		//feedback
+		RegWrite_CoreExt<1, R_WALL_VOL>, //     0x077E
+		RegWrite_CoreExt<1, R_APF1_VOL>, //     0x0780		//feedback alpha (% used)
+		RegWrite_CoreExt<1, R_APF2_VOL>, //     0x0782		//feedback
 		RegWrite_CoreExt<1, R_IN_COEF_L>, //     0x0784
 		RegWrite_CoreExt<1, R_IN_COEF_R>, //     0x0786
 
@@ -1552,10 +1553,10 @@ static RegWriteHandler* const tbl_reg_writes[0x401] =
 
 		//  SPDIF interface
 
-		RegWrite_SPDIF<SPDIF_OUT>,     //    0x07C0		// SPDIF Out: OFF/'PCM'/Bitstream/Bypass
+		RegWrite_SPDIF<SPDIF_OUT>, //    0x07C0		// SPDIF Out: OFF/'PCM'/Bitstream/Bypass
 		RegWrite_SPDIF<SPDIF_IRQINFO>, //    0x07C2
 		REGRAW(0x7C4),
-		RegWrite_SPDIF<SPDIF_MODE>,  //    0x07C6
+		RegWrite_SPDIF<SPDIF_MODE>, //    0x07C6
 		RegWrite_SPDIF<SPDIF_MEDIA>, //    0x07C8		// SPDIF Media: 'CD'/DVD
 		REGRAW(0x7CA),
 		RegWrite_SPDIF<SPDIF_PROTECT>, //	 0x07CC		// SPDIF Copy Protection
@@ -1596,13 +1597,13 @@ void StartVoices(int core, u32 value)
 				V_Voice& thisvc(Cores[core].Voices[vc]);
 
 				SPU2::ConLog("* SPU2: KeyOn: C%dV%02d: SSA: %8x; M: %s%s%s%s; H: %04x; P: %04x V: %04x/%04x; ADSR: %04x%04x\n",
-					   core, vc, thisvc.StartA,
-					   (Cores[core].VoiceGates[vc].DryL) ? "+" : "-", (Cores[core].VoiceGates[vc].DryR) ? "+" : "-",
-					   (Cores[core].VoiceGates[vc].WetL) ? "+" : "-", (Cores[core].VoiceGates[vc].WetR) ? "+" : "-",
-					   *(u16*)GetMemPtr(thisvc.StartA),
-					   thisvc.Pitch,
-					   thisvc.Volume.Left.Value, thisvc.Volume.Right.Value,
-					   thisvc.ADSR.regADSR1, thisvc.ADSR.regADSR2);
+					core, vc, thisvc.StartA,
+					(Cores[core].VoiceGates[vc].DryL) ? "+" : "-", (Cores[core].VoiceGates[vc].DryR) ? "+" : "-",
+					(Cores[core].VoiceGates[vc].WetL) ? "+" : "-", (Cores[core].VoiceGates[vc].WetR) ? "+" : "-",
+					*(u16*)GetMemPtr(thisvc.StartA),
+					thisvc.Pitch,
+					thisvc.Volume.Left.Value, thisvc.Volume.Right.Value,
+					thisvc.ADSR.regADSR1, thisvc.ADSR.regADSR2);
 			}
 		}
 	}

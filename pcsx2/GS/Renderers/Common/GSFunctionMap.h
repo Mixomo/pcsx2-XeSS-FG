@@ -8,126 +8,133 @@
 
 #include "common/HostSys.h"
 
+#include <algorithm>
 #include <cinttypes>
+#include <cstdio>
+#include <limits>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+struct GSDrawStats
+{
+	const u64 frame;
+	const u64 ticks;
+	const int actual;
+	const int total;
+	const int prims;
+};
 
 template <class KEY, class VALUE>
 class GSFunctionMap
 {
-protected:
-	struct ActivePtr
+	struct FunctionStats
 	{
-		u64 frame, frames, prims;
-		u64 ticks, actual, total;
-		VALUE f;
+		u64 frame = std::numeric_limits<u64>::max();
+		u64 frames = 0;
+		u64 prims = 0;
+		u64 ticks = 0;
+		u64 actual = 0;
+		u64 total = 0;
 	};
 
-	std::unordered_map<KEY, ActivePtr*> m_map_active;
+	using FunctionMap = std::unordered_map<KEY, VALUE>;
+	using StatsMap = std::unordered_map<KEY, FunctionStats>;
+	using StatsEntry = std::pair<KEY, FunctionStats>;
 
-	ActivePtr* m_active;
+	FunctionMap m_functions;
+	StatsMap m_stats;
+	std::mutex m_stats_mutex;
 
+protected:
 	virtual VALUE GetDefaultFunction(KEY key) = 0;
 
+	void ClearFunctions()
+	{
+		m_functions.clear();
+	}
+
 public:
-	GSFunctionMap()
-		: m_active(NULL)
+	GSFunctionMap() = default;
+	virtual ~GSFunctionMap() = default;
+
+	VALUE operator[](const KEY key)
 	{
-	}
-
-	virtual ~GSFunctionMap()
-	{
-		for (auto& i : m_map_active)
-			delete i.second;
-	}
-
-	VALUE operator[](KEY key)
-	{
-		m_active = NULL;
-
-		auto it = m_map_active.find(key);
-
-		if (it != m_map_active.end())
+		const typename FunctionMap::const_iterator function = m_functions.find(key);
+		if (function == m_functions.end())
 		{
-			m_active = it->second;
-		}
-		else
-		{
-			ActivePtr* p = new ActivePtr();
-
-			memset(p, 0, sizeof(*p));
-
-			p->frame = (u64)-1;
-
-			p->f = GetDefaultFunction(key);
-
-			m_map_active[key] = p;
-
-			m_active = p;
+			const VALUE generated_function = GetDefaultFunction(key);
+			m_functions.emplace(key, generated_function);
+			return generated_function;
 		}
 
-		return m_active->f;
+		return function->second;
 	}
 
-	void UpdateStats(u64 frame, u64 ticks, int actual, int total, int prims)
+	void UpdateStats(const KEY key, const GSDrawStats& draw)
 	{
-		if (m_active)
+		const std::lock_guard<std::mutex> lock(m_stats_mutex);
+		FunctionStats& stats = m_stats[key];
+		if (stats.frame != draw.frame)
 		{
-			if (m_active->frame != frame)
-			{
-				m_active->frame = frame;
-				m_active->frames++;
-			}
-
-			m_active->prims += prims;
-			m_active->ticks += ticks;
-			m_active->actual += actual;
-			m_active->total += total;
-
-			pxAssert(m_active->total >= m_active->actual);
+			stats.frame = draw.frame;
+			stats.frames++;
 		}
+
+		stats.prims += static_cast<u64>(draw.prims);
+		stats.ticks += draw.ticks;
+		stats.actual += static_cast<u64>(draw.actual);
+		stats.total += static_cast<u64>(draw.total);
+
+		pxAssert(stats.total >= stats.actual);
 	}
 
 	void PrintStats()
 	{
-		u64 totalTicks = 0;
-
-		for (const auto& i : m_map_active)
+		std::vector<StatsEntry> sorted;
 		{
-			ActivePtr* p = i.second;
-			totalTicks += p->ticks;
+			const std::lock_guard<std::mutex> lock(m_stats_mutex);
+			sorted.reserve(m_stats.size());
+			for (const typename StatsMap::value_type& entry : m_stats)
+				sorted.emplace_back(entry.first, entry.second);
 		}
 
-		double tick_us = 1.0 / GetTickFrequency();
-		double tick_ms = tick_us / 1000;
-		double tick_ns = tick_us * 1000;
+		u64 totalTicks = 0;
+		for (const StatsEntry& entry : sorted)
+			totalTicks += entry.second.ticks;
+
+		const double tick_us = 1.0 / static_cast<double>(GetTickFrequency());
+		const double tick_ms = tick_us / 1000;
+		const double tick_ns = tick_us * 1000;
 
 		printf("GS stats\n");
 
 		printf("       key       | frames | prims |       runtime       |          pixels\n");
 		printf("                 |        |  #/f  |   pct   ms/f  ns/px |    #/f   #/prim overdraw\n");
 
-		std::vector<std::pair<KEY, ActivePtr*>> sorted(std::begin(m_map_active), std::end(m_map_active));
-		std::sort(std::begin(sorted), std::end(sorted), [](const auto& l, const auto& r){ return l.second->ticks > r.second->ticks; });
+		std::sort(sorted.begin(), sorted.end(), [](const StatsEntry& left, const StatsEntry& right) { return left.second.ticks > right.second.ticks; });
 
-		for (const auto& i : sorted)
+		for (const StatsEntry& entry : sorted)
 		{
-			KEY key = i.first;
-			ActivePtr* p = i.second;
+			const FunctionStats& stats = entry.second;
+			if (stats.frames == 0 || stats.actual == 0)
+				continue;
 
-			if (p->frames && p->actual)
-			{
-				u64 tpf = p->ticks / p->frames;
+			const u64 tpf = stats.ticks / stats.frames;
+			const double runtime_percent = totalTicks == 0 ? 0.0 : static_cast<double>(stats.ticks) * 100.0 / static_cast<double>(totalTicks);
 
-				printf("%016" PRIx64 " | %6" PRIu64 " | %5" PRIu64 " | %5.2f%% %5.1f %6.1f | %8" PRIu64 " %6" PRIu64 " %5.2f%%\n",
-					(u64)key,
-					p->frames,
-					p->prims / p->frames,
-					(double)(p->ticks * 100) / totalTicks,
-					tpf * tick_ms,
-					(p->ticks * tick_ns) / p->actual,
-					p->actual / p->frames,
-					p->actual / (p->prims ? p->prims : 1),
-					(double)((p->total - p->actual) * 100) / p->total);
-			}
+			printf("%016" PRIx64 " | %6" PRIu64 " | %5" PRIu64 " | %5.2f%% %5.1f %6.1f | %8" PRIu64 " %6" PRIu64 " %5.2f%%\n",
+				static_cast<u64>(entry.first),
+				stats.frames,
+				stats.prims / stats.frames,
+				runtime_percent,
+				static_cast<double>(tpf) * tick_ms,
+				(static_cast<double>(stats.ticks) * tick_ns) / static_cast<double>(stats.actual),
+				stats.actual / stats.frames,
+				stats.actual / (stats.prims ? stats.prims : 1),
+				static_cast<double>(stats.total - stats.actual) * 100.0 / static_cast<double>(stats.total));
 		}
 	}
 };
@@ -145,65 +152,62 @@ namespace GSCodeReserve
 
 	u8* ReserveMemory(size_t size);
 	void CommitMemory(size_t size);
-}
+} // namespace GSCodeReserve
 
 template <class CG, class KEY, class VALUE>
 class GSCodeGeneratorFunctionMap : public GSFunctionMap<KEY, VALUE>
 {
-	std::string m_name;
-	std::unordered_map<u64, VALUE> m_cgmap;
+	using GeneratedFunctionMap = std::unordered_map<KEY, VALUE>;
 
-	enum { MAX_SIZE = 8192 };
+	const std::string m_name;
+	GeneratedFunctionMap m_cgmap;
+
+	static constexpr size_t MAX_SIZE = 8192;
 
 public:
-	GSCodeGeneratorFunctionMap(std::string name)
-		: m_name(name)
+	explicit GSCodeGeneratorFunctionMap(std::string name)
+		: m_name(std::move(name))
 	{
 	}
 
-	~GSCodeGeneratorFunctionMap() = default;
+	~GSCodeGeneratorFunctionMap() override = default;
 
 	void Clear()
 	{
+		GSFunctionMap<KEY, VALUE>::ClearFunctions();
 		m_cgmap.clear();
 	}
 
-	VALUE GetDefaultFunction(KEY key)
+	VALUE GetDefaultFunction(const KEY key) override
 	{
-		VALUE ret = nullptr;
+		const typename GeneratedFunctionMap::const_iterator generated = m_cgmap.find(key);
+		if (generated != m_cgmap.end())
+			return generated->second;
 
-		auto i = m_cgmap.find(key);
+		u8* const code_ptr = GSCodeReserve::ReserveMemory(MAX_SIZE);
+		if (code_ptr == nullptr)
+			return nullptr;
 
-		if (i != m_cgmap.end())
-		{
-			ret = i->second;
-		}
-		else
-		{
-			HostSys::BeginCodeWrite();
+		HostSys::BeginCodeWrite();
 
-			u8* code_ptr = GSCodeReserve::ReserveMemory(MAX_SIZE);
-			CG cg(key, code_ptr, MAX_SIZE);
-			cg.Generate();
-			pxAssert(cg.GetSize() < MAX_SIZE);
+		CG cg(key, code_ptr, MAX_SIZE);
+		cg.Generate();
+		pxAssert(cg.GetSize() < MAX_SIZE);
 
 #if 0
-			fprintf(stderr, "%s Location:%p Size:%zu Key:%llx\n", m_name.c_str(), code_ptr, cg.getSize(), (u64)key);
-			GSScanlineSelector sel(key);
-			sel.Print();
+		fprintf(stderr, "%s Location:%p Size:%zu Key:%llx\n", m_name.c_str(), static_cast<void*>(code_ptr), cg.GetSize(), static_cast<u64>(key));
+		GSScanlineSelector sel(key);
+		sel.Print();
 #endif
 
-			const u32 size = static_cast<u32>(cg.GetSize());
-			GSCodeReserve::CommitMemory(size);
+		const u32 size = static_cast<u32>(cg.GetSize());
+		GSCodeReserve::CommitMemory(size);
 
-			HostSys::EndCodeWrite();
-			HostSys::FlushInstructionCache(code_ptr, static_cast<u32>(size));
+		HostSys::EndCodeWrite();
+		HostSys::FlushInstructionCache(code_ptr, size);
 
-			ret = (VALUE)cg.GetCode();
-
-			m_cgmap[key] = ret;
-		}
-
-		return ret;
+		const VALUE function = reinterpret_cast<VALUE>(code_ptr);
+		m_cgmap.emplace(key, function);
+		return function;
 	}
 };

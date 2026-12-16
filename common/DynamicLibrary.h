@@ -9,8 +9,8 @@ class Error;
 
 /**
  * Provides a platform-independent interface for loading a dynamic library and retrieving symbols.
- * The interface maintains an internal reference count to allow one handle to be shared between
- * multiple users.
+ * Each instance owns one loader reference. The operating system counts references when
+ * multiple instances load the same module.
  */
 class DynamicLibrary final
 {
@@ -22,7 +22,7 @@ public:
 	DynamicLibrary(const char* filename);
 
 	/// Move constructor, transfers ownership.
-	DynamicLibrary(DynamicLibrary&& move);
+	DynamicLibrary(DynamicLibrary&& move) noexcept;
 
 	/// Closes the library.
 	~DynamicLibrary();
@@ -39,10 +39,10 @@ public:
 	static std::string GetVersionedFilename(const char* libname, int major = -1, int minor = -1);
 
 	/// Returns true if a module is loaded, otherwise false.
-	bool IsOpen() const { return m_handle != nullptr; }
+	[[nodiscard]] bool IsOpen() const { return m_handle != nullptr; }
 
 	/// Loads (or replaces) the handle with the specified library file name.
-	/// Returns true if the library was loaded and can be used.
+	/// Returns true if the library was loaded and can be used; failure leaves this instance closed.
 	bool Open(const char* filename, Error* error);
 
 	/// Adopts, or takes ownership of an existing opened library.
@@ -65,10 +65,10 @@ public:
 	}
 
 	/// Returns the opaque OS-specific handle.
-	void* GetHandle() const { return m_handle; }
+	[[nodiscard]] void* GetHandle() const { return m_handle; }
 
 	/// Move assignment, transfer ownership.
-	DynamicLibrary& operator=(DynamicLibrary&& move);
+	DynamicLibrary& operator=(DynamicLibrary&& move) noexcept;
 
 private:
 	DynamicLibrary(const DynamicLibrary&) = delete;

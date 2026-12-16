@@ -28,12 +28,12 @@ union alignas(16) microRegInfo
 			struct
 			{
 				u8 needExactMatch; // If set, block needs an exact match of pipeline state
-				u8 flagInfo;       // xC * 2 | xM * 2 | xS * 2 | 0 * 1 | fullFlag Valid * 1
+				u8 flagInfo; // xC * 2 | xM * 2 | xS * 2 | 0 * 1 | fullFlag Valid * 1
 				u8 q;
 				u8 p;
 				u8 xgkick;
-				u8 viBackUp;       // VI reg number that was written to on branch-delay slot
-				u8 blockType;      // 0 = Normal; 1,2 = Compile one instruction (E-bit/Branch Ending)
+				u8 viBackUp; // VI reg number that was written to on branch-delay slot
+				u8 blockType; // 0 = Normal; 1,2 = Compile one instruction (E-bit/Branch Ending)
 				u8 r;
 			};
 			u64 quick64[1];
@@ -53,8 +53,8 @@ union alignas(16) microRegInfo
 	};
 
 	u128 full128[96 / sizeof(u128)];
-	u64  full64[96 / sizeof(u64)];
-	u32  full32[96 / sizeof(u32)];
+	u64 full64[96 / sizeof(u64)];
+	u32 full32[96 / sizeof(u32)];
 };
 
 // Note: mVUcustomSearch needs to be updated if this is changed
@@ -63,92 +63,96 @@ static_assert(sizeof(microRegInfo) == 96, "microRegInfo was not 96 bytes");
 struct microProgram;
 struct microJumpCache
 {
-	microJumpCache() : prog(NULL), x86ptrStart(NULL) {}
+	microJumpCache()
+		: prog(NULL)
+		, x86ptrStart(NULL)
+	{
+	}
 	microProgram* prog; // Program to which the entry point below is part of
-	void* x86ptrStart;  // Start of code (Entry point for block)
+	void* x86ptrStart; // Start of code (Entry point for block)
 };
 
 struct alignas(16) microBlock
 {
-	microRegInfo    pState;      // Detailed State of Pipeline
-	microRegInfo    pStateEnd;   // Detailed State of Pipeline at End of Block (needed by JR/JALR opcodes)
-	u8*             x86ptrStart; // Start of code (Entry point for block)
-	microJumpCache* jumpCache;   // Will point to an array of entry points of size [16k/8] if block ends in JR/JALR
+	microRegInfo pState; // Detailed State of Pipeline
+	microRegInfo pStateEnd; // Detailed State of Pipeline at End of Block (needed by JR/JALR opcodes)
+	u8* x86ptrStart; // Start of code (Entry point for block)
+	microJumpCache* jumpCache; // Will point to an array of entry points of size [16k/8] if block ends in JR/JALR
 };
 
 struct microTempRegInfo
 {
 	regCycleInfo VF[2]; // Holds cycle info for Fd, VF[0] = Upper Instruction, VF[1] = Lower Instruction
-	u8 VFreg[2];        // Index of the VF reg
-	u8 VI;              // Holds cycle info for Id
-	u8 VIreg;           // Index of the VI reg
-	u8 q;               // Holds cycle info for Q reg
-	u8 p;               // Holds cycle info for P reg
-	u8 r;               // Holds cycle info for R reg (Will never cause stalls, but useful to know if R is modified)
-	u8 xgkick;          // Holds the cycle info for XGkick
+	u8 VFreg[2]; // Index of the VF reg
+	u8 VI; // Holds cycle info for Id
+	u8 VIreg; // Index of the VI reg
+	u8 q; // Holds cycle info for Q reg
+	u8 p; // Holds cycle info for P reg
+	u8 r; // Holds cycle info for R reg (Will never cause stalls, but useful to know if R is modified)
+	u8 xgkick; // Holds the cycle info for XGkick
 };
 
 struct microVFreg
 {
 	u8 reg; // Reg Index
-	u8 x;   // X vector read/written to?
-	u8 y;   // Y vector read/written to?
-	u8 z;   // Z vector read/written to?
-	u8 w;   // W vector read/written to?
+	u8 x; // X vector read/written to?
+	u8 y; // Y vector read/written to?
+	u8 z; // Z vector read/written to?
+	u8 w; // W vector read/written to?
 };
 
 struct microVIreg
 {
-	u8 reg;  // Reg Index
+	u8 reg; // Reg Index
 	u8 used; // Reg is Used? (Read/Written)
 };
 
 struct microConstInfo
 {
-	u8  isValid;  // Is the constant in regValue valid?
+	u8 isValid; // Is the constant in regValue valid?
 	u32 regValue; // Constant Value
 };
 
 struct microUpperOp
 {
-	bool eBit;             // Has E-bit set
-	bool iBit;             // Has I-bit set
-	bool mBit;             // Has M-bit set
-	bool tBit;             // Has T-bit set
-	bool dBit;             // Has D-bit set
-	microVFreg VF_write;   // VF Vectors written to by this instruction
+	bool eBit; // Has E-bit set
+	bool iBit; // Has I-bit set
+	bool mBit; // Has M-bit set
+	bool tBit; // Has T-bit set
+	bool dBit; // Has D-bit set
+	microVFreg VF_write; // VF Vectors written to by this instruction
 	microVFreg VF_read[2]; // VF Vectors read by this instruction
 };
 
 struct microLowerOp
 {
-	microVFreg VF_write;      // VF Vectors written to by this instruction
-	microVFreg VF_read[2];    // VF Vectors read by this instruction
-	microVIreg VI_write;      // VI reg written to by this instruction
-	microVIreg VI_read[2];    // VI regs read by this instruction
+	microVFreg VF_write; // VF Vectors written to by this instruction
+	microVFreg VF_read[2]; // VF Vectors read by this instruction
+	microVIreg VI_write; // VI reg written to by this instruction
+	microVIreg VI_read[2]; // VI regs read by this instruction
 	microConstInfo constJump; // Constant Reg Info for JR/JARL instructions
-	u32  branch;     // Branch Type (0 = Not a Branch, 1 = B. 2 = BAL, 3~8 = Conditional Branches, 9 = JR, 10 = JALR)
-	u32  kickcycles; // Number of xgkick cycles accumulated by this instruction
-	bool badBranch;  // This instruction is a Branch who has another branch in its Delay Slot
+	u32 branch; // Branch Type (0 = Not a Branch, 1 = B. 2 = BAL, 3~8 = Conditional Branches, 9 = JR, 10 = JALR)
+	u32 kickcycles; // Number of xgkick cycles accumulated by this instruction
+	bool badBranch; // This instruction is a Branch who has another branch in its Delay Slot
 	bool evilBranch; // This instruction is a Branch in a Branch Delay Slot (Instruction after badBranch)
-	bool isNOP;      // This instruction is a NOP
-	bool isFSSET;    // This instruction is a FSSET
-	bool noWriteVF;  // Don't write back the result of a lower op to VF reg if upper op writes to same reg (or if VF = 0)
-	bool backupVI;   // Backup VI reg to memory if modified before branch (branch uses old VI value unless opcode is ILW or ILWR)
-	bool memReadIs;  // Read Is (VI reg) from memory (used by branches)
-	bool memReadIt;  // Read If (VI reg) from memory (used by branches)
-	bool readFlags;  // Current Instruction reads Status, Mac, or Clip flags
+	bool isNOP; // This instruction is a NOP
+	bool isFSSET; // This instruction is a FSSET
+	bool noWriteVF; // Don't write back the result of a lower op to VF reg if upper op writes to same reg (or if VF = 0)
+	bool backupVI; // Backup VI reg to memory if modified before branch (branch uses old VI value unless opcode is ILW or ILWR)
+	bool memReadIs; // Read Is (VI reg) from memory (used by branches)
+	bool memReadIt; // Read If (VI reg) from memory (used by branches)
+	bool readFlags; // Current Instruction reads Status, Mac, or Clip flags
 	bool isMemWrite; // Current Instruction writes to VU memory
-	bool isKick;     // Op is a kick so don't count kick cycles
+	bool isKick; // Op is a kick so don't count kick cycles
 };
 
 struct microFlagInst
 {
-	bool doFlag;      // Update Flag on this Instruction
+	bool doFlag; // Update Flag on this Instruction
 	bool doNonSticky; // Update O,U,S,Z (non-sticky) bits on this Instruction (status flag only)
-	u8   write;       // Points to the instance that should be written to (s-stage write)
-	u8   lastWrite;   // Points to the instance that was last written to (most up-to-date flag)
-	u8   read;        // Points to the instance that should be read by a lower instruction (t-stage read)
+	u8 write; // Points to the instance that should be written to (s-stage write)
+	u8 lastWrite; // Points to the instance that was last written to (most up-to-date flag)
+	u8 read; // Points to the instance that should be read by a lower instruction (t-stage read)
 };
 
 struct microFlagCycles
@@ -161,39 +165,39 @@ struct microFlagCycles
 
 struct microOp
 {
-	u8   stall;          // Info on how much current instruction stalled
-	bool isBadOp;        // Cur Instruction is a bad opcode (not a legal instruction)
-	bool isEOB;          // Cur Instruction is last instruction in block (End of Block)
-	bool isBdelay;       // Cur Instruction in Branch Delay slot
-	bool swapOps;        // Run Lower Instruction before Upper Instruction
-	bool backupVF;       // Backup mVUlow.VF_write.reg, and restore it before the Upper Instruction is called
-	bool doXGKICK;       // Do XGKICK transfer on this instruction
-	u32  XGKICKPC;       // The PC in which the XGKick has taken place, so if we break early (before it) we don run it.
-	bool doDivFlag;      // Transfer Div flag to Status Flag on this instruction
-	int  readQ;          // Q instance for reading
-	int  writeQ;         // Q instance for writing
-	int  readP;          // P instance for reading
-	int  writeP;         // P instance for writing
+	u8 stall; // Info on how much current instruction stalled
+	bool isBadOp; // Cur Instruction is a bad opcode (not a legal instruction)
+	bool isEOB; // Cur Instruction is last instruction in block (End of Block)
+	bool isBdelay; // Cur Instruction in Branch Delay slot
+	bool swapOps; // Run Lower Instruction before Upper Instruction
+	bool backupVF; // Backup mVUlow.VF_write.reg, and restore it before the Upper Instruction is called
+	bool doXGKICK; // Do XGKICK transfer on this instruction
+	u32 XGKICKPC; // The PC in which the XGKick has taken place, so if we break early (before it) we don run it.
+	bool doDivFlag; // Transfer Div flag to Status Flag on this instruction
+	int readQ; // Q instance for reading
+	int writeQ; // Q instance for writing
+	int readP; // P instance for reading
+	int writeP; // P instance for writing
 	microFlagInst sFlag; // Status Flag Instance Info
 	microFlagInst mFlag; // Mac    Flag Instance Info
 	microFlagInst cFlag; // Clip   Flag Instance Info
-	microUpperOp  uOp;   // Upper Op Info
-	microLowerOp  lOp;   // Lower Op Info
+	microUpperOp uOp; // Upper Op Info
+	microLowerOp lOp; // Lower Op Info
 };
 
 template <u32 pSize>
 struct microIR
 {
-	microBlock       block;           // Block/Pipeline info
-	microBlock*      pBlock;          // Pointer to a block in mVUblocks
-	microTempRegInfo regsTemp;        // Temp Pipeline info (used so that new pipeline info isn't conflicting between upper and lower instructions in the same cycle)
-	microOp          info[pSize / 2]; // Info for Instructions in current block
-	microConstInfo   constReg[16];    // Simple Const Propagation Info for VI regs within blocks
-	u8  branch;
-	u32 cycles;    // Cycles for current block
-	u32 count;     // Number of VU 64bit instructions ran (starts at 0 for each block)
-	u32 curPC;     // Current PC
-	u32 startPC;   // Start PC for Cur Block
+	microBlock block; // Block/Pipeline info
+	microBlock* pBlock; // Pointer to a block in mVUblocks
+	microTempRegInfo regsTemp; // Temp Pipeline info (used so that new pipeline info isn't conflicting between upper and lower instructions in the same cycle)
+	microOp info[pSize / 2]; // Info for Instructions in current block
+	microConstInfo constReg[16]; // Simple Const Propagation Info for VI regs within blocks
+	u8 branch;
+	u32 cycles; // Cycles for current block
+	u32 count; // Number of VU 64bit instructions ran (starts at 0 for each block)
+	u32 curPC; // Current PC
+	u32 startPC; // Start PC for Cur Block
 	u32 sFlagHack; // Optimize out all Status flag updates if microProgram doesn't use Status flags
 };
 
@@ -206,11 +210,11 @@ struct microIR
 
 struct microMapXMM
 {
-	int  VFreg;    // VF Reg Number Stored (-1 = Temp; 0 = vf0 and will not be written back; 32 = ACC; 33 = I reg)
-	int  xyzw;     // xyzw to write back (0 = Don't write back anything AND cached vfReg has all vectors valid)
-	int  count;    // Count of when last used
+	int VFreg; // VF Reg Number Stored (-1 = Temp; 0 = vf0 and will not be written back; 32 = ACC; 33 = I reg)
+	int xyzw; // xyzw to write back (0 = Don't write back anything AND cached vfReg has all vectors valid)
+	int count; // Count of when last used
 	bool isNeeded; // Is needed for current instruction
-	bool isZero;   // Register was loaded from VF00 and doesn't need clamping
+	bool isZero; // Register was loaded from VF00 and doesn't need clamping
 };
 
 struct microMapGPR
@@ -232,23 +236,23 @@ protected:
 	std::array<microMapXMM, xmmTotal> xmmMap;
 	std::array<microMapGPR, gprTotal> gprMap;
 
-	int         counter; // Current allocation count
-	int         index;   // VU0 or VU1
+	int counter; // Current allocation count
+	int index; // VU0 or VU1
 
 	// DO NOT REMOVE THIS.
 	// This is here for a reason. MSVC likes to turn global writes into a load+conditional move+store.
 	// That creates a race with the EE thread when we're compiling on the VU thread, even though
 	// regAllocCOP2 is false. By adding another level of indirection, it emits a branch instead.
-	_xmmregs*   pxmmregs;
+	_xmmregs* pxmmregs;
 
-	bool        regAllocCOP2;    // Local COP2 check
+	bool regAllocCOP2; // Local COP2 check
 
 	// Helper functions to get VU regs
 	VURegs& regs() const { return ::vuRegs[index]; }
-	__fi REG_VI& getVI(uint reg) const { return regs().VI[reg]; }
-	__fi VECTOR& getVF(uint reg) const { return regs().VF[reg]; }
+	PCSX2_FORCE_INLINE REG_VI& getVI(uint reg) const { return regs().VI[reg]; }
+	PCSX2_FORCE_INLINE VECTOR& getVF(uint reg) const { return regs().VF[reg]; }
 
-	__ri void loadIreg(const xmm& reg, int xyzw)
+	PCSX2_RELEASE_INLINE void loadIreg(const xmm& reg, int xyzw)
 	{
 		for (int i = 0; i < gprTotal; i++)
 		{
@@ -680,8 +684,8 @@ public:
 			}
 			if (mapX.xyzw == 0xf) // Make Cached Reg if All Vectors were Modified
 			{
-				mapX.count    = counter;
-				mapX.xyzw     = 0;
+				mapX.count = counter;
+				mapX.xyzw = 0;
 				mapX.isNeeded = false;
 				updateCOP2AllocState(reg.Id);
 				return;
@@ -728,9 +732,9 @@ public:
 						if (mergeRegs == 1)
 						{
 							mVUmergeRegs(xmm(i), reg, clear.xyzw, true);
-							mapI.xyzw  = 0xf;
+							mapI.xyzw = 0xf;
 							mapI.count = counter;
-							mergeRegs  = 2;
+							mergeRegs = 2;
 							updateCOP2AllocState(i);
 						}
 						else
@@ -771,9 +775,8 @@ public:
 			{
 				const xmm& xmmI = xmm::GetInstance(i);
 				microMapXMM& mapI = xmmMap[i];
-				if ((mapI.VFreg == vfLoadReg)
-				 && (!mapI.xyzw                           // Reg Was Not Modified
-				  || (mapI.VFreg && (mapI.xyzw == 0xf)))) // Reg Had All Vectors Modified and != VF0
+				if ((mapI.VFreg == vfLoadReg) && (!mapI.xyzw // Reg Was Not Modified
+				                                     || (mapI.VFreg && (mapI.xyzw == 0xf)))) // Reg Had All Vectors Modified and != VF0
 				{
 					int z = i;
 					if (vfWriteReg >= 0) // Reg will be modified
@@ -835,22 +838,22 @@ public:
 				mVUloadReg(xmmX, ptr[&getVF(vfLoadReg)], xyzw);
 
 			xmmMap[x].VFreg = vfWriteReg;
-			xmmMap[x].xyzw  = xyzw;
+			xmmMap[x].xyzw = xyzw;
 		}
 		else // Reg Will Not Be Modified (always load full reg for caching)
 		{
 			if (vfLoadReg == 33)
 				loadIreg(xmmX, 0xf);
 			else if (vfLoadReg == 32)
-				xMOVAPS (xmmX, ptr128[&regs().ACC]);
+				xMOVAPS(xmmX, ptr128[&regs().ACC]);
 			else if (vfLoadReg >= 0)
-				xMOVAPS (xmmX, ptr128[&getVF(vfLoadReg)]);
+				xMOVAPS(xmmX, ptr128[&getVF(vfLoadReg)]);
 
 			xmmMap[x].VFreg = vfLoadReg;
-			xmmMap[x].xyzw  = 0;
+			xmmMap[x].xyzw = 0;
 		}
 		xmmMap[x].isZero = (vfLoadReg == 0);
-		xmmMap[x].count    = counter;
+		xmmMap[x].count = counter;
 		xmmMap[x].isNeeded = true;
 		updateCOP2AllocState(x);
 		return xmmX;

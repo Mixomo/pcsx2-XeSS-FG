@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "pcsx2/Host.h"
 #include "pcsx2/Input/InputManager.h"
@@ -56,15 +57,15 @@ public:
 	static void start();
 	static void stop();
 
-	__fi QEventLoop* getEventLoop() const { return m_event_loop; }
-	__fi bool isFullscreen() const { return m_is_fullscreen; }
-	__fi bool isExclusiveFullscreen() const { return m_is_exclusive_fullscreen; }
-	__fi bool isRenderingToMain() const { return m_is_rendering_to_main; }
-	__fi bool isSurfaceless() const { return m_is_surfaceless; }
-	__fi bool isRunningFullscreenUI() const { return m_run_fullscreen_ui.load(std::memory_order_acquire); }
+	PCSX2_FORCE_INLINE QEventLoop* getEventLoop() const { return m_event_loop; }
+	PCSX2_FORCE_INLINE bool isFullscreen() const { return m_is_fullscreen; }
+	PCSX2_FORCE_INLINE bool isExclusiveFullscreen() const { return m_is_exclusive_fullscreen; }
+	PCSX2_FORCE_INLINE bool isRenderingToMain() const { return m_is_rendering_to_main; }
+	PCSX2_FORCE_INLINE bool isSurfaceless() const { return m_is_surfaceless; }
+	PCSX2_FORCE_INLINE bool isRunningFullscreenUI() const { return m_run_fullscreen_ui.load(std::memory_order_acquire); }
 
-	__fi bool isOnEmuThread() const { return (QThread::currentThread() == this); }
-	__fi bool isOnUIThread() const { return (QThread::currentThread() == m_ui_thread); }
+	PCSX2_FORCE_INLINE bool isOnEmuThread() const { return (QThread::currentThread() == this); }
+	PCSX2_FORCE_INLINE bool isOnUIThread() const { return (QThread::currentThread() == m_ui_thread); }
 	bool shouldRenderToMain() const;
 
 	/// Called back from the GS thread when the display state changes (e.g. fullscreen, render to main).
@@ -254,8 +255,14 @@ namespace QtHost
 	/// Executes a function on the UI thread.
 	void RunOnUIThread(const std::function<void()>& func, bool block = false);
 
+	struct AvailableLanguage
+	{
+		const QString display_name;
+		const QString code;
+	};
+
 	/// Returns a list of supported languages and codes (suffixes for translation files).
-	std::vector<std::pair<QString, QString>> GetAvailableLanguageList();
+	std::vector<AvailableLanguage> GetAvailableLanguageList();
 
 	/// Call when the language changes.
 	void InstallTranslator(QWidget* dialog_parent);

@@ -280,6 +280,22 @@ namespace VMManager
 	/// Internal callbacks, implemented in the emu core.
 	namespace Internal
 	{
+		struct GuestHardwareSettings
+		{
+			bool enhanced;
+			bool extra_memory;
+			s8 ee_cycle_rate;
+			u8 ee_cycle_skip;
+			u8 iop_clock_rate;
+			u8 vu0_clock_rate;
+			u8 vu1_clock_rate;
+			bool fast_graphics_dma;
+			u8 disc_read_rate;
+			u8 disc_seek_rate;
+		};
+
+		std::optional<GuestHardwareSettings> ExchangeStateHardware(std::optional<GuestHardwareSettings> hardware);
+
 		/// Checks settings version. Call once on startup. If it returns false, you should prompt the user to reset.
 		bool CheckSettingsVersion();
 

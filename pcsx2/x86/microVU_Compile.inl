@@ -7,8 +7,8 @@
 // Messages Called at Execution Time...
 //------------------------------------------------------------------
 
-static inline void mVUbadOp0  (u32 prog, u32 pc) { Console.Error("microVU0 Warning: Exiting... Block contains an illegal opcode. [%04x] [%03d]", pc, prog); }
-static inline void mVUbadOp1  (u32 prog, u32 pc) { Console.Error("microVU1 Warning: Exiting... Block contains an illegal opcode. [%04x] [%03d]", pc, prog); }
+static inline void mVUbadOp0(u32 prog, u32 pc) { Console.Error("microVU0 Warning: Exiting... Block contains an illegal opcode. [%04x] [%03d]", pc, prog); }
+static inline void mVUbadOp1(u32 prog, u32 pc) { Console.Error("microVU1 Warning: Exiting... Block contains an illegal opcode. [%04x] [%03d]", pc, prog); }
 static inline void mVUwarning0(u32 prog, u32 pc) { Console.Error("microVU0 Warning: Exiting from Possible Infinite Loop [%04x] [%03d]", pc, prog); }
 static inline void mVUwarning1(u32 prog, u32 pc) { Console.Error("microVU1 Warning: Exiting from Possible Infinite Loop [%04x] [%03d]", pc, prog); }
 static inline void mVUprintPC1(u32 pc) { Console.WriteLn("Block Start PC = 0x%04x", pc); }
@@ -19,7 +19,7 @@ static inline void mVUprintPC2(u32 pc) { Console.WriteLn("Block End PC   = 0x%04
 //------------------------------------------------------------------
 
 // Used by mVUsetupRange
-__fi void mVUcheckIsSame(mV)
+PCSX2_FORCE_INLINE void mVUcheckIsSame(mV)
 {
 	if (mVU.prog.isSame == -1)
 	{
@@ -67,7 +67,7 @@ void mVUsetupRange(microVU& mVU, s32 pc, bool isStartPC)
 		// existing range covers more area than current PC so no need to process it
 		return;
 	}
-	
+
 	if (doWholeProgCompare)
 		mVUcheckIsSame(mVU);
 
@@ -99,11 +99,11 @@ void mVUsetupRange(microVU& mVU, s32 pc, bool isStartPC)
 	{
 		mVUrange.end = mVU.microMemSize;
 		DevCon.WriteLn(Color_Green, "microVU%d: Prog Range Wrap [%04x] [%04x] PC %x", mVU.index, mVUrange.start, mVUrange.end, cur_pc);
-		microRange mRange = {0, cur_pc };
+		microRange mRange = {0, cur_pc};
 		ranges->push_front(mRange);
 	}
 
-	if(!doWholeProgCompare)
+	if (!doWholeProgCompare)
 		mVUcacheProg(mVU, *mVU.prog.cur);
 }
 
@@ -111,18 +111,18 @@ void mVUsetupRange(microVU& mVU, s32 pc, bool isStartPC)
 // Execute VU Opcode/Instruction (Upper and Lower)
 //------------------------------------------------------------------
 
-__ri void doUpperOp(mV)
+PCSX2_RELEASE_INLINE void doUpperOp(mV)
 {
 	mVUopU(mVU, 1);
 	mVUdivSet(mVU);
 }
-__ri void doLowerOp(mV)
+PCSX2_RELEASE_INLINE void doLowerOp(mV)
 {
 	incPC(-1);
 	mVUopL(mVU, 1);
 	incPC(1);
 }
-__ri void flushRegs(mV)
+PCSX2_RELEASE_INLINE void flushRegs(mV)
 {
 	if (!doRegAlloc)
 		mVU.regAlloc->flushAll();
@@ -222,7 +222,7 @@ void mVUexecuteInstruction(mV)
 //------------------------------------------------------------------
 
 // If 1st op in block is a bad opcode, then don't compile rest of block (Dawn of Mana Level 2)
-__fi void mVUcheckBadOp(mV)
+PCSX2_FORCE_INLINE void mVUcheckBadOp(mV)
 {
 
 	// The BIOS writes upper and lower NOPs in reversed slots (bug)
@@ -238,20 +238,22 @@ __fi void mVUcheckBadOp(mV)
 
 // Prints msg when exiting block early if 1st op was a bad opcode (Dawn of Mana Level 2)
 // #ifdef PCSX2_DEVBUILD because starting with SVN R5586 we get log spam in releases (Shadow Hearts battles)
-__fi void handleBadOp(mV, int count)
+PCSX2_FORCE_INLINE void handleBadOp(mV, int count)
 {
 #ifdef PCSX2_DEVBUILD
 	if (mVUinfo.isBadOp)
 	{
 		mVUbackupRegs(mVU, true);
-		if (!isVU1) xFastCall(mVUbadOp0, mVU.prog.cur->idx, xPC);
-		else        xFastCall(mVUbadOp1, mVU.prog.cur->idx, xPC);
+		if (!isVU1)
+			xFastCall(mVUbadOp0, mVU.prog.cur->idx, xPC);
+		else
+			xFastCall(mVUbadOp1, mVU.prog.cur->idx, xPC);
 		mVUrestoreRegs(mVU, true);
 	}
 #endif
 }
 
-__ri void branchWarning(mV)
+PCSX2_RELEASE_INLINE void branchWarning(mV)
 {
 	incPC(-2);
 	if (mVUup.eBit && mVUbranch)
@@ -273,7 +275,7 @@ __ri void branchWarning(mV)
 	}
 }
 
-__fi void eBitPass1(mV, int& branch)
+PCSX2_FORCE_INLINE void eBitPass1(mV, int& branch)
 {
 	if (mVUregs.blockType != 1)
 	{
@@ -282,10 +284,10 @@ __fi void eBitPass1(mV, int& branch)
 	}
 }
 
-__ri void eBitWarning(mV)
+PCSX2_RELEASE_INLINE void eBitWarning(mV)
 {
 	if (mVUpBlock->pState.blockType == 1)
-		Console.Error("microVU%d Warning: Branch, E-bit, Branch! [%04x]",  mVU.index, xPC);
+		Console.Error("microVU%d Warning: Branch, E-bit, Branch! [%04x]", mVU.index, xPC);
 	if (mVUpBlock->pState.blockType == 2)
 		DevCon.Warning("microVU%d Warning: Branch, Branch, Branch! [%04x]", mVU.index, xPC);
 	incPC(2);
@@ -300,11 +302,11 @@ __ri void eBitWarning(mV)
 //------------------------------------------------------------------
 // Cycles / Pipeline State / Early Exit from Execution
 //------------------------------------------------------------------
-__fi u8 optimizeReg(u8 rState) { return (rState == 1) ? 0 : rState; }
-__fi u8 calcCycles(u8 reg, u8 x) { return ((reg > x) ? (reg - x) : 0); }
-__fi u8 tCycles(u8 dest, u8 src) { return std::max(dest, src); }
-__fi void incP(mV) { mVU.p ^= 1; }
-__fi void incQ(mV) { mVU.q ^= 1; }
+PCSX2_FORCE_INLINE u8 optimizeReg(u8 rState) { return (rState == 1) ? 0 : rState; }
+PCSX2_FORCE_INLINE u8 calcCycles(u8 reg, u8 x) { return ((reg > x) ? (reg - x) : 0); }
+PCSX2_FORCE_INLINE u8 tCycles(u8 dest, u8 src) { return std::max(dest, src); }
+PCSX2_FORCE_INLINE void incP(mV) { mVU.p ^= 1; }
+PCSX2_FORCE_INLINE void incQ(mV) { mVU.q ^= 1; }
 
 // Optimizes the End Pipeline State Removing Unnecessary Info
 // If the cycles remaining is just '1', we don't have to transfer it to the next block
@@ -323,8 +325,22 @@ void mVUoptimizePipeState(mV)
 	{
 		mVUregs.VI[i] = optimizeReg(mVUregs.VI[i]);
 	}
-	if (mVUregs.q) { mVUregs.q = optimizeReg(mVUregs.q); if (!mVUregs.q) { incQ(mVU); } }
-	if (mVUregs.p) { mVUregs.p = optimizeReg(mVUregs.p); if (!mVUregs.p) { incP(mVU); } }
+	if (mVUregs.q)
+	{
+		mVUregs.q = optimizeReg(mVUregs.q);
+		if (!mVUregs.q)
+		{
+			incQ(mVU);
+		}
+	}
+	if (mVUregs.p)
+	{
+		mVUregs.p = optimizeReg(mVUregs.p);
+		if (!mVUregs.p)
+		{
+			incP(mVU);
+		}
+	}
 	mVUregs.r = 0; // There are no stalls on the R-reg, so its Safe to discard info
 }
 
@@ -384,8 +400,7 @@ void cmpVFregs(microVFreg& VFreg1, microVFreg& VFreg2, bool& xVar)
 {
 	if (VFreg1.reg == VFreg2.reg)
 	{
-		if ((VFreg1.x && VFreg2.x) || (VFreg1.y && VFreg2.y)
-		 || (VFreg1.z && VFreg2.z) || (VFreg1.w && VFreg2.w))
+		if ((VFreg1.x && VFreg2.x) || (VFreg1.y && VFreg2.y) || (VFreg1.z && VFreg2.z) || (VFreg1.w && VFreg2.w))
 		{
 			xVar = 1;
 		}
@@ -427,10 +442,10 @@ void mVUsetCycles(mV)
 	mVUregs.VF[mVUregsTemp.VFreg[1]].w = tCycles(mVUregs.VF[mVUregsTemp.VFreg[1]].w, mVUregsTemp.VF[1].w);
 
 	mVUregs.VI[mVUregsTemp.VIreg] = tCycles(mVUregs.VI[mVUregsTemp.VIreg], mVUregsTemp.VI);
-	mVUregs.q                     = tCycles(mVUregs.q,                     mVUregsTemp.q);
-	mVUregs.p                     = tCycles(mVUregs.p,                     mVUregsTemp.p);
-	mVUregs.r                     = tCycles(mVUregs.r,                     mVUregsTemp.r);
-	mVUregs.xgkick                = tCycles(mVUregs.xgkick,                mVUregsTemp.xgkick);
+	mVUregs.q = tCycles(mVUregs.q, mVUregsTemp.q);
+	mVUregs.p = tCycles(mVUregs.p, mVUregsTemp.p);
+	mVUregs.r = tCycles(mVUregs.r, mVUregsTemp.r);
+	mVUregs.xgkick = tCycles(mVUregs.xgkick, mVUregsTemp.xgkick);
 }
 
 // Prints Start/End PC of blocks executed, for debugging...
@@ -439,8 +454,10 @@ void mVUdebugPrintBlocks(microVU& mVU, bool isEndPC)
 	if (mVUdebugNow)
 	{
 		mVUbackupRegs(mVU, true);
-		if (isEndPC) xFastCall(mVUprintPC2, xPC);
-		else         xFastCall(mVUprintPC1, xPC);
+		if (isEndPC)
+			xFastCall(mVUprintPC2, xPC);
+		else
+			xFastCall(mVUprintPC1, xPC);
 		mVUrestoreRegs(mVU, true);
 	}
 }
@@ -450,33 +467,8 @@ void mVUtestCycles(microVU& mVU, microFlagCycles& mFC)
 {
 	iPC = mVUstartPC;
 
-	// If the VUSyncHack is on, we want the VU to run behind, to avoid conditions where the VU is sped up.
-	if (isVU0 && EmuConfig.Speedhacks.EECycleRate != 0 && (!EmuConfig.Gamefixes.VUSyncHack || EmuConfig.Speedhacks.EECycleRate < 0))
-	{
-		switch (std::min(static_cast<int>(EmuConfig.Speedhacks.EECycleRate), static_cast<int>(mVUcycles)))
-		{
-			case -3: // 50%
-				mVUcycles *= 2.0f;
-				break;
-			case -2: // 60%
-				mVUcycles *= 1.6666667f;
-				break;
-			case -1: // 75%
-				mVUcycles *= 1.3333333f;
-				break;
-			case 1: // 130%
-				mVUcycles /= 1.3f;
-				break;
-			case 2: // 180%
-				mVUcycles /= 1.8f;
-				break;
-			case 3: // 300%
-				mVUcycles /= 3.0f;
-				break;
-			default:
-				break;
-		}
-	}
+	if (isVU0)
+		mVUcycles = static_cast<u32>(vu0LegacyElapsedCycles(mVUcycles));
 	xMOV(eax, ptr32[&mVU.cycles]);
 	if (EmuConfig.Gamefixes.VUSyncHack)
 		xSUB(eax, mVUcycles); // Running behind, make sure we have time to run the block
@@ -502,7 +494,7 @@ void mVUtestCycles(microVU& mVU, microFlagCycles& mFC)
 //------------------------------------------------------------------
 
 // This gets run at the start of every loop of mVU's first pass
-__fi void startLoop(mV)
+PCSX2_FORCE_INLINE void startLoop(mV)
 {
 	if (curI & _Mbit_ && isVU0)
 		DevCon.WriteLn(Color_Green, "microVU%d: M-bit set! PC = %x", getIndex, xPC);
@@ -515,11 +507,11 @@ __fi void startLoop(mV)
 }
 
 // Initialize VI Constants (vi15 propagates through blocks)
-__fi void mVUinitConstValues(microVU& mVU)
+PCSX2_FORCE_INLINE void mVUinitConstValues(microVU& mVU)
 {
 	for (int i = 0; i < 16; i++)
 	{
-		mVUconstReg[i].isValid  = 0;
+		mVUconstReg[i].isValid = 0;
 		mVUconstReg[i].regValue = 0;
 	}
 	mVUconstReg[15].isValid = mVUregs.vi15v;
@@ -527,14 +519,14 @@ __fi void mVUinitConstValues(microVU& mVU)
 }
 
 // Initialize Variables
-__fi void mVUinitFirstPass(microVU& mVU, uptr pState, u8* thisPtr)
+PCSX2_FORCE_INLINE void mVUinitFirstPass(microVU& mVU, uptr pState, u8* thisPtr)
 {
 	mVUstartPC = iPC; // Block Start PC
-	mVUbranch  = 0;   // Branch Type
-	mVUcount   = 0;   // Number of instructions ran
-	mVUcycles  = 0;   // Skips "M" phase, and starts counting cycles at "T" stage
-	mVU.p      = 0;   // All blocks start at p index #0
-	mVU.q      = 0;   // All blocks start at q index #0
+	mVUbranch = 0; // Branch Type
+	mVUcount = 0; // Number of instructions ran
+	mVUcycles = 0; // Skips "M" phase, and starts counting cycles at "T" stage
+	mVU.p = 0; // All blocks start at p index #0
+	mVU.q = 0; // All blocks start at q index #0
 	if ((uptr)&mVUregs != pState) // Loads up Pipeline State Info
 	{
 		memcpy((u8*)&mVUregs, (u8*)pState, sizeof(microRegInfo));
@@ -547,8 +539,8 @@ __fi void mVUinitFirstPass(microVU& mVU, uptr pState, u8* thisPtr)
 	mVUpBlock = mVUblocks[mVUstartPC / 2]->add(mVU, &mVUblock); // Add this block to block manager
 	mVUregs.needExactMatch = (mVUpBlock->pState.blockType) ? 7 : 0; // ToDo: Fix 1-Op block flag linking (MGS2:Demo/Sly Cooper)
 	mVUregs.blockType = 0;
-	mVUregs.viBackUp  = 0;
-	mVUregs.flagInfo  = 0;
+	mVUregs.viBackUp = 0;
+	mVUregs.flagInfo = 0;
 	mVUsFlagHack = CHECK_VU_FLAGHACK;
 	mVUinitConstValues(mVU);
 }
@@ -627,8 +619,7 @@ static void mvuPreloadRegisters(microVU& mVU, u32 endCount)
 	int free_regs = mVU.regAlloc->getFreeXmmCount();
 	int free_gprs = mVU.regAlloc->getFreeGPRCount();
 
-	auto preloadVF = [&mVU, &vfs_loaded, &free_regs](u8 reg)
-	{
+	auto preloadVF = [&mVU, &vfs_loaded, &free_regs](u8 reg) {
 		if (free_regs <= REQUIRED_FREE_XMMS || reg == 0 || (vfs_loaded & (1u << reg)) != 0)
 			return;
 
@@ -637,8 +628,7 @@ static void mvuPreloadRegisters(microVU& mVU, u32 endCount)
 		free_regs--;
 	};
 
-	auto preloadVI = [&mVU, &vis_loaded, &free_gprs](u8 reg)
-	{
+	auto preloadVI = [&mVU, &vis_loaded, &free_gprs](u8 reg) {
 		if (free_gprs <= REQUIRED_FREE_GPRS || reg == 0 || (vis_loaded & (1u << reg)) != 0)
 			return;
 
@@ -698,7 +688,7 @@ void* mVUcompile(microVU& mVU, u32 startPC, uptr pState)
 	// First Pass
 	iPC = startPC / 4;
 	mVUsetupRange(mVU, startPC, 1); // Setup Program Bounds/Range
-	mVU.regAlloc->reset(false);          // Reset regAlloc
+	mVU.regAlloc->reset(false); // Reset regAlloc
 	mVUinitFirstPass(mVU, pState, thisPtr);
 	mVUbranch = 0;
 	for (int branch = 0; mVUcount < endCount;)
@@ -856,10 +846,10 @@ void* mVUcompile(microVU& mVU, u32 startPC, uptr pState)
 	// Fix up vi15 const info for propagation through blocks
 	mVUregs.vi15 = (doConstProp && mVUconstReg[15].isValid) ? (u16)mVUconstReg[15].regValue : 0;
 	mVUregs.vi15v = (doConstProp && mVUconstReg[15].isValid) ? 1 : 0;
-	mVUsetFlags(mVU, mFC);           // Sets Up Flag instances
-	mVUoptimizePipeState(mVU);       // Optimize the End Pipeline State for nicer Block Linking
+	mVUsetFlags(mVU, mFC); // Sets Up Flag instances
+	mVUoptimizePipeState(mVU); // Optimize the End Pipeline State for nicer Block Linking
 	mVUdebugPrintBlocks(mVU, false); // Prints Start/End PC of blocks executed, for debugging...
-	mVUtestCycles(mVU, mFC);         // Update VU Cycles and Exit Early if Necessary
+	mVUtestCycles(mVU, mFC); // Update VU Cycles and Exit Early if Necessary
 
 	// Second Pass
 	iPC = mVUstartPC;
@@ -1005,16 +995,16 @@ perf_and_return:
 	if (mVU.regs().start_pc == startPC)
 	{
 		if (mVU.index)
-			Perf::vu1.RegisterPC(thisPtr, static_cast<u32>(x86Ptr - thisPtr), startPC);
+			Perf::vu1.RegisterPC(Perf::CodeRegion{.data = thisPtr, .size = static_cast<u32>(x86Ptr - thisPtr)}, startPC);
 		else
-			Perf::vu0.RegisterPC(thisPtr, static_cast<u32>(x86Ptr - thisPtr), startPC);
+			Perf::vu0.RegisterPC(Perf::CodeRegion{.data = thisPtr, .size = static_cast<u32>(x86Ptr - thisPtr)}, startPC);
 	}
 
 	return thisPtr;
 }
 
 // Returns the entry point of the block (compiles it if not found)
-__fi void* mVUentryGet(microVU& mVU, microBlockManager* block, u32 startPC, uptr pState)
+PCSX2_FORCE_INLINE void* mVUentryGet(microVU& mVU, microBlockManager* block, u32 startPC, uptr pState)
 {
 	microBlock* pBlock = block->search(mVU, (microRegInfo*)pState);
 	if (pBlock)
@@ -1024,7 +1014,7 @@ __fi void* mVUentryGet(microVU& mVU, microBlockManager* block, u32 startPC, uptr
 }
 
 // Search for Existing Compiled Block (if found, return x86ptr; else, compile and return x86ptr)
-__fi void* mVUblockFetch(microVU& mVU, u32 startPC, uptr pState)
+PCSX2_FORCE_INLINE void* mVUblockFetch(microVU& mVU, u32 startPC, uptr pState)
 {
 
 	pxAssert((startPC & 7) == 0);

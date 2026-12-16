@@ -24,9 +24,9 @@ public:
 		int minor_version;
 	};
 
-	__fi const WindowInfo& GetWindowInfo() const { return m_wi; }
-	__fi u32 GetSurfaceWidth() const { return m_wi.surface_width; }
-	__fi u32 GetSurfaceHeight() const { return m_wi.surface_height; }
+	PCSX2_FORCE_INLINE const WindowInfo& GetWindowInfo() const { return m_wi; }
+	PCSX2_FORCE_INLINE u32 GetSurfaceWidth() const { return m_wi.surface_width; }
+	PCSX2_FORCE_INLINE u32 GetSurfaceHeight() const { return m_wi.surface_height; }
 
 	virtual void* GetProcAddress(const char* name) = 0;
 	virtual bool ChangeSurface(const WindowInfo& new_wi) = 0;

@@ -1838,7 +1838,7 @@ namespace
 		QtHostProgressCallback();
 		~QtHostProgressCallback() override;
 
-		__fi const std::string& GetName() const { return m_name; }
+		PCSX2_FORCE_INLINE const std::string& GetName() const { return m_name; }
 
 		void PushState() override;
 		void PopState() override;
@@ -2384,7 +2384,7 @@ bool QtHost::ParseCommandLineOptions(const QStringList& args, std::shared_ptr<VM
 		autoboot.reset();
 	}
 
-	if(autoboot && autoboot->start_turbo.value_or(false) && autoboot->start_unlimited.value_or(false))
+	if (autoboot && autoboot->start_turbo.value_or(false) && autoboot->start_unlimited.value_or(false))
 	{
 		Console.Warning("Both turbo and unlimited frame limit modes requested. Using unlimited.");
 		autoboot->start_turbo.reset();

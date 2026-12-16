@@ -6,6 +6,11 @@
 #include "common/StringUtil.h"
 
 #include "IopDma.h"
+#include "IopMem.h"
+
+#include <algorithm>
+#include <bit>
+#include <cstring>
 
 #ifdef _WIN32
 #include "common/RedtapeWindows.h"
@@ -83,7 +88,7 @@ bool isRunning = false;
 std::string GetHDDPath()
 {
 	//GHC uses UTF8 on all platforms
-	std::string hddPath(EmuConfig.DEV9.HddFile);
+	std::string hddPath = Path::ToNativePath(EmuConfig.DEV9.HddFile);
 
 	if (hddPath.empty())
 		EmuConfig.DEV9.HddEnable = false;
@@ -202,7 +207,7 @@ void DEV9close()
 {
 	DevCon.WriteLn("DEV9: DEV9close");
 
-	dev9.dma_iop_ptr = nullptr;
+	dev9.dma_iop_active = false;
 	dev9.ata->Close();
 	TermNet();
 	isRunning = false;
@@ -283,7 +288,7 @@ void HDDReadFIFO()
 }
 void IOPReadFIFO()
 {
-	pxAssert((dev9.dma_iop_ptr != nullptr) && (dev9.xfr_ctrl & SPD_XFR_DMAEN));
+	pxAssert(dev9.dma_iop_active && (dev9.xfr_ctrl & SPD_XFR_DMAEN));
 	pxAssert((dev9.xfr_ctrl & SPD_XFR_WRITE) == 0);
 
 	const int unread = (dev9.fifo_bytes_write - dev9.fifo_bytes_read);
@@ -295,28 +300,23 @@ void IOPReadFIFO()
 	pxAssert(unread <= SPD_DBUF_AVAIL_MAX * 512);
 
 	if (read == 0)
+	{
 		return;
-
-	if (base + read > SPD_DBUF_AVAIL_MAX * 512)
-	{
-		const int was = SPD_DBUF_AVAIL_MAX * 512 - base;
-
-		std::memcpy(dev9.dma_iop_ptr + dev9.dma_iop_transfered, dev9.fifo + base, was);
-		std::memcpy(dev9.dma_iop_ptr + dev9.dma_iop_transfered + was, dev9.fifo, read - was);
 	}
-	else
-	{
-		std::memcpy(dev9.dma_iop_ptr + dev9.dma_iop_transfered, dev9.fifo + base, read);
-	}
+
+	const Dev9DmaRequest request{.address = dev9.dma_iop_address + static_cast<u32>(dev9.dma_iop_transfered), .bytes = read};
+	DEV9transferFifo(request, dev9.fifo, static_cast<u32>(base), Dev9FifoDirection::ToIop);
 
 	dev9.dma_iop_transfered += read;
 	dev9.fifo_bytes_read += read;
 	if (dev9.fifo_bytes_read > dev9.fifo_bytes_write)
+	{
 		Console.Error("DEV9: UNDERFLOW BY IOP");
+	}
 }
 void IOPWriteFIFO()
 {
-	pxAssert((dev9.dma_iop_ptr != nullptr) && (dev9.xfr_ctrl & SPD_XFR_DMAEN));
+	pxAssert(dev9.dma_iop_active && (dev9.xfr_ctrl & SPD_XFR_DMAEN));
 	pxAssert(dev9.xfr_ctrl & SPD_XFR_WRITE);
 
 	const int unread = (dev9.fifo_bytes_write - dev9.fifo_bytes_read);
@@ -329,24 +329,19 @@ void IOPWriteFIFO()
 	pxAssert(unread <= SPD_DBUF_AVAIL_MAX * 512);
 
 	if (write == 0)
+	{
 		return;
-
-	if (base + write > SPD_DBUF_AVAIL_MAX * 512)
-	{
-		const int was = SPD_DBUF_AVAIL_MAX * 512 - base;
-
-		std::memcpy(dev9.fifo + base, dev9.dma_iop_ptr + dev9.dma_iop_transfered, was);
-		std::memcpy(dev9.fifo + base, dev9.dma_iop_ptr + dev9.dma_iop_transfered + was, write - was);
 	}
-	else
-	{
-		std::memcpy(dev9.fifo + base, dev9.dma_iop_ptr + dev9.dma_iop_transfered, write);
-	}
+
+	const Dev9DmaRequest request{.address = dev9.dma_iop_address + static_cast<u32>(dev9.dma_iop_transfered), .bytes = write};
+	DEV9transferFifo(request, dev9.fifo, static_cast<u32>(base), Dev9FifoDirection::FromIop);
 
 	dev9.dma_iop_transfered += write;
 	dev9.fifo_bytes_write += write;
 	if ((dev9.fifo_bytes_write - dev9.fifo_bytes_read) > SPD_DBUF_AVAIL_MAX * 512)
+	{
 		Console.Error("DEV9: OVERFLOW BY IOP");
+	}
 }
 void FIFOIntr()
 {
@@ -377,10 +372,10 @@ void FIFOIntr()
 	}
 
 	// is DMA finished
-	if ((dev9.dma_iop_ptr != nullptr) &&
+	if (dev9.dma_iop_active &&
 		(dev9.dma_iop_transfered == dev9.dma_iop_size))
 	{
-		dev9.dma_iop_ptr = nullptr;
+		dev9.dma_iop_active = false;
 		psxDMA8Interrupt();
 	}
 }
@@ -392,7 +387,7 @@ void DEV9runFIFO()
 	const bool iopWrite = dev9.xfr_ctrl & SPD_XFR_WRITE; // IOP writes to FIFO
 	const bool hddRead = dev9.if_ctrl & SPD_IF_READ; // HDD writes to FIFO
 
-	const bool iopXfer = (dev9.dma_iop_ptr != nullptr) && (dev9.xfr_ctrl & SPD_XFR_DMAEN);
+	const bool iopXfer = dev9.dma_iop_active && (dev9.xfr_ctrl & SPD_XFR_DMAEN);
 	const bool hddXfer = dev9.ata->dmaReady && (dev9.if_ctrl & SPD_IF_ATA_DMAEN);
 
 	// Order operations based on iopWrite to ensure DMA has data/space to work with.
@@ -1063,25 +1058,57 @@ void DEV9write32(u32 addr, u32 value)
 	}
 }
 
-void DEV9readDMA8Mem(u32* pMem, int size)
+// Both FIFO types are power-of-two rings. The IOP mirror can wrap independently.
+u32 DEV9transferFifo(Dev9DmaRequest request, std::span<u8> fifo, u32 position, Dev9FifoDirection direction)
+{
+	static_assert(std::has_single_bit(sizeof(dev9.fifo)));
+	static_assert(std::has_single_bit(sizeof(dev9.rxfifo)));
+	static_assert(std::has_single_bit(sizeof(dev9.txfifo)));
+	const u32 fifo_size = static_cast<u32>(fifo.size());
+	const u32 ram_size = Ps2MemSize::ExposedIopRam;
+	u32 offset = request.address & (ram_size - 1u);
+	position &= fifo_size - 1u;
+	while (request.bytes > 0)
+	{
+		const u32 chunk = std::min({static_cast<u32>(request.bytes), fifo_size - position, ram_size - offset});
+		if (direction == Dev9FifoDirection::ToIop)
+		{
+			std::memcpy(iopMem->Main + offset, fifo.data() + position, chunk);
+			iopInvalidateDmaRange(offset, chunk);
+		}
+		else
+		{
+			std::memcpy(fifo.data() + position, iopMem->Main + offset, chunk);
+		}
+		request.bytes -= static_cast<int>(chunk);
+		position = (position + chunk) & (fifo_size - 1u);
+		offset = (offset + chunk) & (ram_size - 1u);
+	}
+	return position;
+}
+
+void DEV9readDMA8Mem(Dev9DmaRequest request)
 {
 	if (!EmuConfig.DEV9.EthEnable && !EmuConfig.DEV9.HddEnable)
+	{
 		return;
+	}
 
-	DevCon.WriteLn("DEV9: *DEV9readDMA8Mem: size %x", size);
+	DevCon.WriteLn("DEV9: *DEV9readDMA8Mem: size %x", request.bytes);
 
 	if (dev9.dma_ctrl & SPD_DMA_TO_SMAP)
 	{
-		smap_readDMA8Mem(pMem, size);
+		smap_readDMA8Mem(request);
 		psxDMA8Interrupt();
 	}
 	else
 	{
 		if (!(dev9.xfr_ctrl & SPD_XFR_WRITE))
 		{
-			pxAssert(size <= SPD_DBUF_AVAIL_MAX * 512);
-			dev9.dma_iop_ptr = reinterpret_cast<u8*>(pMem);
-			dev9.dma_iop_size = size;
+			pxAssert(request.bytes <= SPD_DBUF_AVAIL_MAX * 512);
+			dev9.dma_iop_address = request.address;
+			dev9.dma_iop_active = true;
+			dev9.dma_iop_size = request.bytes;
 			dev9.dma_iop_transfered = 0;
 
 			DEV9runFIFO();
@@ -1091,25 +1118,28 @@ void DEV9readDMA8Mem(u32* pMem, int size)
 	//TODO, track if read was successful
 }
 
-void DEV9writeDMA8Mem(u32* pMem, int size)
+void DEV9writeDMA8Mem(Dev9DmaRequest request)
 {
 	if (!EmuConfig.DEV9.EthEnable && !EmuConfig.DEV9.HddEnable)
+	{
 		return;
+	}
 
-	DevCon.WriteLn("DEV9: *DEV9writeDMA8Mem: size %x", size);
+	DevCon.WriteLn("DEV9: *DEV9writeDMA8Mem: size %x", request.bytes);
 
 	if (dev9.dma_ctrl & SPD_DMA_TO_SMAP)
 	{
-		smap_writeDMA8Mem(pMem, size);
+		smap_writeDMA8Mem(request);
 		psxDMA8Interrupt();
 	}
 	else
 	{
 		if (dev9.xfr_ctrl & SPD_XFR_WRITE)
 		{
-			pxAssert(size <= SPD_DBUF_AVAIL_MAX * 512);
-			dev9.dma_iop_ptr = reinterpret_cast<u8*>(pMem);
-			dev9.dma_iop_size = size;
+			pxAssert(request.bytes <= SPD_DBUF_AVAIL_MAX * 512);
+			dev9.dma_iop_address = request.address;
+			dev9.dma_iop_active = true;
+			dev9.dma_iop_size = request.bytes;
 			dev9.dma_iop_transfered = 0;
 
 			DEV9runFIFO();

@@ -79,10 +79,10 @@ struct PadVibrationBinding
 	Motor motors[MAX_MOTORS_PER_PAD] = {};
 
 	/// Returns true if the two motors are bound to the same host motor.
-	__fi bool AreMotorsCombined() const { return motors[0].binding == motors[1].binding; }
+	PCSX2_FORCE_INLINE bool AreMotorsCombined() const { return motors[0].binding == motors[1].binding; }
 
 	/// Returns the intensity when both motors are combined.
-	__fi float GetCombinedIntensity() const { return std::max(motors[0].last_intensity, motors[1].last_intensity); }
+	PCSX2_FORCE_INLINE float GetCombinedIntensity() const { return std::max(motors[0].last_intensity, motors[1].last_intensity); }
 };
 
 // ------------------------------------------------------------------------

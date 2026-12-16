@@ -24,64 +24,64 @@ protected:
 	bool m_exec = false;
 
 public:
-	__fi constexpr PageProtectionMode() = default;
+	PCSX2_FORCE_INLINE constexpr PageProtectionMode() = default;
 
-	__fi constexpr PageProtectionMode& Read(bool allow = true)
+	PCSX2_FORCE_INLINE constexpr PageProtectionMode& Read(bool allow = true)
 	{
 		m_read = allow;
 		return *this;
 	}
 
-	__fi constexpr PageProtectionMode& Write(bool allow = true)
+	PCSX2_FORCE_INLINE constexpr PageProtectionMode& Write(bool allow = true)
 	{
 		m_write = allow;
 		return *this;
 	}
 
-	__fi constexpr PageProtectionMode& Execute(bool allow = true)
+	PCSX2_FORCE_INLINE constexpr PageProtectionMode& Execute(bool allow = true)
 	{
 		m_exec = allow;
 		return *this;
 	}
 
-	__fi constexpr PageProtectionMode& All(bool allow = true)
+	PCSX2_FORCE_INLINE constexpr PageProtectionMode& All(bool allow = true)
 	{
 		m_read = m_write = m_exec = allow;
 		return *this;
 	}
 
-	__fi constexpr bool CanRead() const { return m_read; }
-	__fi constexpr bool CanWrite() const { return m_write; }
-	__fi constexpr bool CanExecute() const { return m_exec && m_read; }
-	__fi constexpr bool IsNone() const { return !m_read && !m_write; }
+	PCSX2_FORCE_INLINE constexpr bool CanRead() const { return m_read; }
+	PCSX2_FORCE_INLINE constexpr bool CanWrite() const { return m_write; }
+	PCSX2_FORCE_INLINE constexpr bool CanExecute() const { return m_exec && m_read; }
+	PCSX2_FORCE_INLINE constexpr bool IsNone() const { return !m_read && !m_write; }
 };
 
-static __fi PageProtectionMode PageAccess_None()
+static PCSX2_FORCE_INLINE PageProtectionMode PageAccess_None()
 {
 	return PageProtectionMode();
 }
 
-static __fi PageProtectionMode PageAccess_ReadOnly()
+static PCSX2_FORCE_INLINE PageProtectionMode PageAccess_ReadOnly()
 {
 	return PageProtectionMode().Read();
 }
 
-static __fi PageProtectionMode PageAccess_WriteOnly()
+static PCSX2_FORCE_INLINE PageProtectionMode PageAccess_WriteOnly()
 {
 	return PageProtectionMode().Write();
 }
 
-static __fi PageProtectionMode PageAccess_ReadWrite()
+static PCSX2_FORCE_INLINE PageProtectionMode PageAccess_ReadWrite()
 {
 	return PageAccess_ReadOnly().Write();
 }
 
-static __fi PageProtectionMode PageAccess_ExecOnly()
+static PCSX2_FORCE_INLINE PageProtectionMode PageAccess_ExecOnly()
 {
 	return PageAccess_ReadOnly().Execute();
 }
 
-static __fi PageProtectionMode PageAccess_Any()
+static PCSX2_FORCE_INLINE PageProtectionMode PageAccess_Any()
 {
 	return PageProtectionMode().All();
 }
@@ -100,8 +100,8 @@ namespace HostSys
 	/// JIT write protect for Apple Silicon. Needs to be called prior to writing to any RWX pages.
 #if !defined(__APPLE__) || !defined(ARCH_ARM64)
 	// clang-format -off
-	[[maybe_unused]] __fi static void BeginCodeWrite() {}
-	[[maybe_unused]] __fi static void EndCodeWrite() {}
+	[[maybe_unused]] PCSX2_FORCE_INLINE static void BeginCodeWrite() {}
+	[[maybe_unused]] PCSX2_FORCE_INLINE static void EndCodeWrite() {}
 	// clang-format on
 #else
 	void BeginCodeWrite();
@@ -111,7 +111,7 @@ namespace HostSys
 	/// Flushes the instruction cache on the host for the specified range.
 	/// Only needed on ARM64, X86 has coherent D/I cache.
 #ifdef ARCH_X86
-	[[maybe_unused]] __fi static void FlushInstructionCache(void* address, u32 size) {}
+	[[maybe_unused]] PCSX2_FORCE_INLINE static void FlushInstructionCache(void*, u32) {}
 #else
 	void FlushInstructionCache(void* address, u32 size);
 #endif
@@ -125,7 +125,7 @@ namespace HostSys
 
 namespace PageFaultHandler
 {
-	enum class HandlerResult
+	enum class HandlerResult : u8
 	{
 		ContinueExecution,
 		ExecuteNextHandler,
@@ -143,12 +143,12 @@ public:
 
 	~SharedMemoryMappingArea();
 
-	__fi size_t GetSize() const { return m_size; }
-	__fi size_t GetNumPages() const { return m_num_pages; }
+	PCSX2_FORCE_INLINE size_t GetSize() const { return m_size; }
+	PCSX2_FORCE_INLINE size_t GetNumPages() const { return m_num_pages; }
 
-	__fi u8* BasePointer() const { return m_base_ptr; }
-	__fi u8* OffsetPointer(size_t offset) const { return m_base_ptr + offset; }
-	__fi u8* PagePointer(size_t page) const { return m_base_ptr + __pagesize * page; }
+	PCSX2_FORCE_INLINE u8* BasePointer() const { return m_base_ptr; }
+	PCSX2_FORCE_INLINE u8* OffsetPointer(size_t offset) const { return m_base_ptr + offset; }
+	PCSX2_FORCE_INLINE u8* PagePointer(size_t page) const { return m_base_ptr + HostPageSize * page; }
 
 	u8* Map(void* file_handle, size_t file_offset, void* map_base, size_t map_size, const PageProtectionMode& mode);
 	bool Unmap(void* map_base, size_t map_size, bool is_file = true);
@@ -184,7 +184,8 @@ extern const u32 SPIN_TIME_NS;
 
 extern std::string GetOSVersionString();
 
-struct CPUInfo {
+struct CPUInfo
+{
 	std::string name;
 	u32 num_big_cores;
 	u32 num_small_cores;
@@ -204,6 +205,6 @@ namespace Common
 	bool PlaySoundAsync(const char* path);
 
 	void SetMousePosition(int x, int y);
-	bool AttachMousePositionCb(std::function<void(int,int)> cb);
+	bool AttachMousePositionCb(std::function<void(int, int)> cb);
 	void DetachMousePositionCb();
 } // namespace Common

@@ -179,7 +179,7 @@ vec3 Fetch(vec2 pos, vec2 off)
 	}
 	else
 	{
-		return ToLinear(texture(TextureSampler, pos.xy).rgb);
+		return ToLinear(texture(TextureSampler, mix(u_source_rect.xy, u_source_rect.zw, pos)).rgb);
 	}
 }
 
@@ -411,17 +411,17 @@ vec3 Mask(vec2 pos)
 vec4 LottesCRTPass()
 {
 	//flipped y axis in opengl
-	vec2 fragcoord = vec2(gl_FragCoord.x, u_target_resolution.y - gl_FragCoord.y) - u_target_rect.xy;
+	vec2 fragcoord = vec2(gl_FragCoord.x - u_target_rect.x, u_target_rect.w - gl_FragCoord.y);
 	vec4 color;
-	vec2 inSize = u_target_resolution - (2.0 * u_target_rect.xy);
 
-	vec2 pos = Warp(fragcoord.xy / inSize);
+	vec2 pos = Warp(fragcoord.xy / u_target_size);
 	color.rgb = Tri(pos);
 	color.rgb += Bloom(pos) * BloomAmount;
 #if UseShadowMask
 	color.rgb *= Mask(fragcoord.xy);
 #endif
 	color.rgb = ToSrgb(color.rgb);
+	color.a = 1.0;
 
 	return color;
 }
@@ -454,22 +454,26 @@ void ps_4x_rgss()
 #ifdef ps_automagical_supersampling
 void ps_automagical_supersampling()
 {
-	vec2 ratio = (u_source_size / u_target_size) * 0.5;
-	vec2 steps = floor(ratio);
-	vec3 col = sample_c(PSin_t).rgb;
-	float div = 1;
-
-	for (float y = 0; y < steps.y; y++)
+	vec2 scale = u_source_size / u_target_size;
+	if (u_source_size.x < 2.0 * u_target_size.x && u_source_size.y < 2.0 * u_target_size.y)
 	{
-		for (float x = 0; x < steps.x; x++)
-		{
-			vec2 offset = vec2(x,y) - ratio * 0.5;
-			col += sample_c(PSin_t + offset * u_rcp_source_resolution * 2.0).rgb;
-			div++;
-		}
+		SV_Target0 = vec4(sample_c(PSin_t).rgb, 1.0);
+		return;
 	}
 
-	SV_Target0 = vec4(col / div, 1);
+	// Keep one sample on axes below 2:1 and cover each downsampled axis independently.
+	vec2 taps = max(floor(scale * 0.5), 1.0 + step(2.0 * u_target_size, u_source_size));
+	vec2 spacing = (scale / taps) * u_rcp_source_resolution;
+	vec3 color = vec3(0.0, 0.0, 0.0);
+	for (int y = 0; y < int(taps.y); y++)
+	{
+		for (int x = 0; x < int(taps.x); x++)
+		{
+			vec2 offset = (vec2(x, y) + 0.5) - taps * 0.5;
+			color += sample_c(PSin_t + offset * spacing).rgb;
+		}
+	}
+	SV_Target0 = vec4(color / (taps.x * taps.y), 1.0);
 }
 #endif
 

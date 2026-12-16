@@ -55,30 +55,30 @@ public:
 	static std::string getActiveGameSettingsEntryPath();
 
 	SettingsInterface* getSettingsInterface() const;
-	__fi bool isPerGameSettings() const { return static_cast<bool>(m_sif); }
-	__fi const std::string& getSerial() const { return m_serial; }
-	__fi u32 getDiscCRC() const { return m_disc_crc; }
+	PCSX2_FORCE_INLINE bool isPerGameSettings() const { return static_cast<bool>(m_sif); }
+	PCSX2_FORCE_INLINE const std::string& getSerial() const { return m_serial; }
+	PCSX2_FORCE_INLINE u32 getDiscCRC() const { return m_disc_crc; }
 
-	__fi InterfaceSettingsWidget* getInterfaceSettingsWidget() const { return m_interface_settings; }
-	__fi GameListSettingsWidget* getGameListSettingsWidget() const { return m_game_list_settings; }
-	__fi BIOSSettingsWidget* getBIOSSettingsWidget() const { return m_bios_settings; }
-	__fi EmulationSettingsWidget* getEmulationSettingsWidget() const { return m_emulation_settings; }
-	__fi GameCheatSettingsWidget* getGameCheatSettingsWidget() const { return m_game_cheat_settings_widget; }
-	__fi GameFixSettingsWidget* getGameFixSettingsWidget() const { return m_game_fix_settings_widget; }
-	__fi GamePatchSettingsWidget* getGamePatchSettingsWidget() const { return m_game_patch_settings_widget; }
-	__fi GraphicsSettingsWidget* getGraphicsSettingsWidget() const { return m_graphics_settings; }
-	__fi OSDSettingsWidget* getOSDSettingsWidget() const { return m_osd_settings; }
-	__fi AudioSettingsWidget* getAudioSettingsWidget() const { return m_audio_settings; }
-	__fi MemoryCardSettingsWidget* getMemoryCardSettingsWidget() const { return m_memory_card_settings; }
-	__fi FolderSettingsWidget* getFolderSettingsWidget() const { return m_folder_settings; }
-	__fi DEV9SettingsWidget* getDEV9SettingsWidget() const { return m_dev9_settings; }
-	__fi AchievementSettingsWidget* getAchievementSettingsWidget() const { return m_achievement_settings; }
-	__fi AdvancedSettingsWidget* getAdvancedSettingsWidget() const { return m_advanced_settings; }
+	PCSX2_FORCE_INLINE InterfaceSettingsWidget* getInterfaceSettingsWidget() const { return m_interface_settings; }
+	PCSX2_FORCE_INLINE GameListSettingsWidget* getGameListSettingsWidget() const { return m_game_list_settings; }
+	PCSX2_FORCE_INLINE BIOSSettingsWidget* getBIOSSettingsWidget() const { return m_bios_settings; }
+	PCSX2_FORCE_INLINE EmulationSettingsWidget* getEmulationSettingsWidget() const { return m_emulation_settings; }
+	PCSX2_FORCE_INLINE GameCheatSettingsWidget* getGameCheatSettingsWidget() const { return m_game_cheat_settings_widget; }
+	PCSX2_FORCE_INLINE GameFixSettingsWidget* getGameFixSettingsWidget() const { return m_game_fix_settings_widget; }
+	PCSX2_FORCE_INLINE GamePatchSettingsWidget* getGamePatchSettingsWidget() const { return m_game_patch_settings_widget; }
+	PCSX2_FORCE_INLINE GraphicsSettingsWidget* getGraphicsSettingsWidget() const { return m_graphics_settings; }
+	PCSX2_FORCE_INLINE OSDSettingsWidget* getOSDSettingsWidget() const { return m_osd_settings; }
+	PCSX2_FORCE_INLINE AudioSettingsWidget* getAudioSettingsWidget() const { return m_audio_settings; }
+	PCSX2_FORCE_INLINE MemoryCardSettingsWidget* getMemoryCardSettingsWidget() const { return m_memory_card_settings; }
+	PCSX2_FORCE_INLINE FolderSettingsWidget* getFolderSettingsWidget() const { return m_folder_settings; }
+	PCSX2_FORCE_INLINE DEV9SettingsWidget* getDEV9SettingsWidget() const { return m_dev9_settings; }
+	PCSX2_FORCE_INLINE AchievementSettingsWidget* getAchievementSettingsWidget() const { return m_achievement_settings; }
+	PCSX2_FORCE_INLINE AdvancedSettingsWidget* getAdvancedSettingsWidget() const { return m_advanced_settings; }
 
-	void registerWidgetHelp(QObject* object, QString title, QString recommended_value, QString text);
+	void registerWidgetHelp(QObject* object, const QString& title, const QString& recommended_value, const QString& text);
 	bool eventFilter(QObject* object, QEvent* event) override;
 
-	void setWindowTitle(const QString& title);
+	void setGameWindowTitle(const QString& title);
 	void setSerial(std::string serial);
 
 	QString getCategory() const;
@@ -117,14 +117,18 @@ protected:
 	void wheelEvent(QWheelEvent* event) override;
 
 private:
-	enum : u32
-	{
-		MAX_SETTINGS_WIDGETS = 14
-	};
+	static constexpr u32 MAX_SETTINGS_WIDGETS = 14;
 
 	void setupUi(const GameList::Entry* game);
 
-	void addWidget(QWidget* widget, QString title, QString icon, QString help_text);
+	struct WidgetMetadata
+	{
+		const QString& title;
+		const QString& icon;
+		QString help_text;
+	};
+
+	void addWidget(WidgetMetadata metadata, QWidget* widget);
 	bool handleWheelEvent(QWheelEvent* event);
 
 	void reopen(const QString& message);

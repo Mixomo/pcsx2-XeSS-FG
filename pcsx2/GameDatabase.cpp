@@ -16,12 +16,11 @@
 #include "common/Timer.h"
 #include "common/YAML.h"
 
-#include <sstream>
 #include "fmt/format.h"
 #include "fmt/ranges.h"
-#include <fstream>
 #include <mutex>
 #include <optional>
+#include <utility>
 
 namespace GameDatabaseSchema
 {
@@ -38,7 +37,8 @@ namespace GameDatabase
 
 static constexpr char GAMEDB_YAML_FILE_NAME[] = "GameIndex.yaml";
 
-static std::unordered_map<std::string, GameDatabaseSchema::GameEntry> s_game_db;
+using GameMap = std::unordered_map<std::string, GameDatabaseSchema::GameEntry>;
+static GameMap s_game_db;
 static std::once_flag s_load_once_flag;
 
 std::string GameDatabaseSchema::GameEntry::memcardFiltersAsString() const
@@ -49,15 +49,21 @@ std::string GameDatabaseSchema::GameEntry::memcardFiltersAsString() const
 const std::string* GameDatabaseSchema::GameEntry::findPatch(u32 crc) const
 {
 	if (crc == 0)
+	{
 		return nullptr;
+	}
 
-	auto it = patches.find(crc);
+	std::unordered_map<u32, std::string>::const_iterator it = patches.find(crc);
 	if (it != patches.end())
+	{
 		return &it->second;
+	}
 
 	it = patches.find(0);
 	if (it != patches.end())
+	{
 		return &it->second;
+	}
 
 	return nullptr;
 }
@@ -67,19 +73,33 @@ const char* GameDatabaseSchema::GameEntry::compatAsString() const
 	switch (compat)
 	{
 		case GameDatabaseSchema::Compatibility::Perfect:
+		{
 			return "Perfect";
+		}
 		case GameDatabaseSchema::Compatibility::Playable:
+		{
 			return "Playable";
+		}
 		case GameDatabaseSchema::Compatibility::InGame:
+		{
 			return "In-Game";
+		}
 		case GameDatabaseSchema::Compatibility::Menu:
+		{
 			return "Menu";
+		}
 		case GameDatabaseSchema::Compatibility::Intro:
+		{
 			return "Intro";
+		}
 		case GameDatabaseSchema::Compatibility::Nothing:
+		{
 			return "Nothing";
+		}
 		default:
+		{
 			return "Unknown";
+		}
 	}
 }
 
@@ -115,18 +135,26 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 			int eeVal = -1;
 			node["roundModes"]["eeRoundMode"] >> eeVal;
 			if (eeVal >= 0 && eeVal < static_cast<int>(FPRoundMode::MaxCount))
+			{
 				gameEntry.eeRoundMode = static_cast<FPRoundMode>(eeVal);
+			}
 			else
+			{
 				Console.Error(fmt::format("GameDB: Invalid EE round mode '{}', specified for serial: '{}'.", eeVal, serial));
+			}
 		}
 		if (node["roundModes"].has_child("eeDivRoundMode"))
 		{
 			int eeVal = -1;
 			node["roundModes"]["eeDivRoundMode"] >> eeVal;
 			if (eeVal >= 0 && eeVal < static_cast<int>(FPRoundMode::MaxCount))
+			{
 				gameEntry.eeDivRoundMode = static_cast<FPRoundMode>(eeVal);
+			}
 			else
+			{
 				Console.Error(fmt::format("GameDB: Invalid EE division round mode '{}', specified for serial: '{}'.", eeVal, serial));
+			}
 		}
 		if (node["roundModes"].has_child("vuRoundMode"))
 		{
@@ -147,18 +175,26 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 			int vuVal = -1;
 			node["roundModes"]["vu0RoundMode"] >> vuVal;
 			if (vuVal >= 0 && vuVal < static_cast<int>(FPRoundMode::MaxCount))
+			{
 				gameEntry.vu0RoundMode = static_cast<FPRoundMode>(vuVal);
+			}
 			else
+			{
 				Console.Error(fmt::format("GameDB: Invalid VU0 round mode '{}', specified for serial: '{}'.", vuVal, serial));
+			}
 		}
 		if (node["roundModes"].has_child("vu1RoundMode"))
 		{
 			int vuVal = -1;
 			node["roundModes"]["vu1RoundMode"] >> vuVal;
 			if (vuVal >= 0 && vuVal < static_cast<int>(FPRoundMode::MaxCount))
+			{
 				gameEntry.vu1RoundMode = static_cast<FPRoundMode>(vuVal);
+			}
 			else
+			{
 				Console.Error(fmt::format("GameDB: Invalid VU1 round mode '{}', specified for serial: '{}'.", vuVal, serial));
+			}
 		}
 	}
 	if (node.has_child("clampModes"))
@@ -193,10 +229,10 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 	// Validate game fixes, invalid ones will be dropped!
 	if (node.has_child("gameFixes") && node["gameFixes"].has_children())
 	{
-		for (const auto& n : node["gameFixes"].children())
+		for (const ryml::ConstNodeRef& n : node["gameFixes"].children())
 		{
 			bool fixValidated = false;
-			auto fix = std::string(n.val().str, n.val().len);
+			std::string fix(n.val().str, n.val().len);
 
 			// Enum values don't end with Hack, but gamedb does, so remove it before comparing.
 			if (fix.ends_with("Hack"))
@@ -223,7 +259,7 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 
 	if (node.has_child("speedHacks") && node["speedHacks"].has_children())
 	{
-		for (const auto& n : node["speedHacks"].children())
+		for (const ryml::ConstNodeRef& n : node["speedHacks"].children())
 		{
 			const std::string_view id_view = std::string_view(n.key().str, n.key().len);
 			const std::string_view value_view = std::string_view(n.val().str, n.val().len);
@@ -232,7 +268,7 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 
 			if (id.has_value() && value.has_value() &&
 				std::none_of(gameEntry.speedHacks.begin(), gameEntry.speedHacks.end(),
-					[&id](const auto& it) { return it.first == id.value(); }))
+					[&id](const std::pair<SpeedHack, int>& it) { return it.first == id.value(); }))
 			{
 				gameEntry.speedHacks.emplace_back(id.value(), value.value());
 			}
@@ -246,34 +282,60 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 
 	if (node.has_child("gsHWFixes"))
 	{
-		for (const auto& n : node["gsHWFixes"].children())
+		for (const ryml::ConstNodeRef& n : node["gsHWFixes"].children())
 		{
 			const std::string_view id_name(n.key().data(), n.key().size());
 			std::optional<GameDatabaseSchema::GSHWFixId> id = GameDatabaseSchema::parseHWFixName(id_name);
 			std::optional<s32> value;
-			if (id.has_value() && (id.value() == GameDatabaseSchema::GSHWFixId::GetSkipCount ||
-									  id.value() == GameDatabaseSchema::GSHWFixId::BeforeDraw ||
-									  id.value() == GameDatabaseSchema::GSHWFixId::MoveHandler))
+			if (!id.has_value())
 			{
-				const std::string_view str_value(n.has_val() ? std::string_view(n.val().data(), n.val().size()) : std::string_view());
-				if (id.value() == GameDatabaseSchema::GSHWFixId::GetSkipCount)
-					value = GSLookupGetSkipCountFunctionId(str_value);
-				else if (id.value() == GameDatabaseSchema::GSHWFixId::BeforeDraw)
-					value = GSLookupBeforeDrawFunctionId(str_value);
-				else if (id.value() == GameDatabaseSchema::GSHWFixId::MoveHandler)
-					value = GSLookupMoveHandlerFunctionId(str_value);
-
-				if (value.value_or(-1) < 0)
+				Console.Error(fmt::format("GameDB: Invalid GS HW Fix: '{}' specified for serial '{}'. Dropping!", id_name, serial));
+				continue;
+			}
+			switch (id.value())
+			{
+				case GameDatabaseSchema::GSHWFixId::GetSkipCount:
+				case GameDatabaseSchema::GSHWFixId::BeforeDraw:
+				case GameDatabaseSchema::GSHWFixId::MoveHandler:
 				{
-					Console.Error(fmt::format("GameDB: Invalid GS HW Fix Value for '{}' in '{}': '{}'", id_name, serial, str_value));
-					continue;
+					const std::string_view str_value(n.has_val() ? std::string_view(n.val().data(), n.val().size()) : std::string_view());
+					switch (id.value())
+					{
+						case GameDatabaseSchema::GSHWFixId::GetSkipCount:
+						{
+							value = GSLookupGetSkipCountFunctionId(str_value);
+							break;
+						}
+						case GameDatabaseSchema::GSHWFixId::BeforeDraw:
+						{
+							value = GSLookupBeforeDrawFunctionId(str_value);
+							break;
+						}
+						case GameDatabaseSchema::GSHWFixId::MoveHandler:
+						{
+							value = GSLookupMoveHandlerFunctionId(str_value);
+							break;
+						}
+						default:
+						{
+							break;
+						}
+					}
+
+					if (value.value_or(-1) < 0)
+					{
+						Console.Error(fmt::format("GameDB: Invalid GS HW Fix Value for '{}' in '{}': '{}'", id_name, serial, str_value));
+						continue;
+					}
+					break;
+				}
+				default:
+				{
+					value = n.has_val() ? StringUtil::FromChars<s32>(std::string_view(n.val().data(), n.val().size())) : 1;
+					break;
 				}
 			}
-			else
-			{
-				value = n.has_val() ? StringUtil::FromChars<s32>(std::string_view(n.val().data(), n.val().size())) : 1;
-			}
-			if (!id.has_value() || !value.has_value())
+			if (!value.has_value())
 			{
 				Console.Error(fmt::format("GameDB: Invalid GS HW Fix: '{}' specified for serial '{}'. Dropping!", id_name, serial));
 				continue;
@@ -287,9 +349,9 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 	// - currently they are used as a '\n' delimited string in the app
 	if (node.has_child("memcardFilters") && node["memcardFilters"].has_children())
 	{
-		for (const auto& n : node["memcardFilters"].children())
+		for (const ryml::ConstNodeRef& n : node["memcardFilters"].children())
 		{
-			auto memcardFilter = std::string(n.val().str, n.val().len);
+			std::string memcardFilter(n.val().str, n.val().len);
 			gameEntry.memcardFilters.emplace_back(std::move(memcardFilter));
 		}
 	}
@@ -297,7 +359,7 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 	// Game Patches
 	if (node.has_child("patches") && node["patches"].has_children())
 	{
-		for (const auto& n : node["patches"].children())
+		for (const ryml::ConstNodeRef& n : node["patches"].children())
 		{
 			// use a crc of 0 for default patches
 			const std::string_view crc_str(n.key().str, n.key().len);
@@ -315,20 +377,22 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 
 			std::string patch;
 			if (n.has_child("content"))
+			{
 				n["content"] >> patch;
+			}
 			gameEntry.patches.emplace(crc.value(), std::move(patch));
 		}
 	}
 
 	if (node.has_child("dynaPatches") && node["dynaPatches"].has_children())
 	{
-		for (const auto& n : node["dynaPatches"].children())
+		for (const ryml::ConstNodeRef& n : node["dynaPatches"].children())
 		{
 			Patch::DynamicPatch patch;
 
 			if (n.has_child("pattern") && n["pattern"].has_children())
 			{
-				for (const auto& db_pattern : n["pattern"].children())
+				for (const ryml::ConstNodeRef& db_pattern : n["pattern"].children())
 				{
 					Patch::DynamicPatchEntry entry;
 					db_pattern["offset"] >> entry.offset;
@@ -336,7 +400,7 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 
 					patch.pattern.push_back(entry);
 				}
-				for (const auto& db_replacement : n["replacement"].children())
+				for (const ryml::ConstNodeRef& db_replacement : n["replacement"].children())
 				{
 					Patch::DynamicPatchEntry entry;
 					db_replacement["offset"] >> entry.offset;
@@ -349,7 +413,7 @@ void GameDatabase::parseAndInsert(const std::string_view serial, const ryml::Nod
 		}
 	}
 
-	s_game_db.emplace(std::move(serial), std::move(gameEntry));
+	s_game_db.emplace(serial, std::move(gameEntry));
 }
 
 static const char* s_round_modes[static_cast<u32>(FPRoundMode::MaxCount)] = {
@@ -414,7 +478,9 @@ static std::optional<GameDatabaseSchema::GSHWFixId> GameDatabaseSchema::parseHWF
 	for (u32 i = 0; i < std::size(s_gs_hw_fix_names); i++)
 	{
 		if (name.compare(s_gs_hw_fix_names[i]) == 0)
+		{
 			return static_cast<GameDatabaseSchema::GSHWFixId>(i);
+		}
 	}
 
 	return std::nullopt;
@@ -436,9 +502,13 @@ bool GameDatabaseSchema::isUserHackHWFix(GSHWFixId id)
 		case GSHWFixId::GetSkipCount:
 		case GSHWFixId::BeforeDraw:
 		case GSHWFixId::MoveHandler:
+		{
 			return false;
+		}
 		default:
+		{
 			return true;
+		}
 	}
 }
 
@@ -446,7 +516,9 @@ void GameDatabaseSchema::GameEntry::applyGameFixes(Pcsx2Config& config, bool app
 {
 	// Only apply core game fixes if the user has enabled them.
 	if (!applyAuto)
+	{
 		Console.Warning("GameDB: Game Fixes are disabled");
+	}
 
 	if (eeRoundMode < FPRoundMode::MaxCount)
 	{
@@ -500,50 +572,80 @@ void GameDatabaseSchema::GameEntry::applyGameFixes(Pcsx2Config& config, bool app
 		}
 	}
 
-	if (eeClampMode != GameDatabaseSchema::ClampMode::Undefined)
+	switch (eeClampMode)
 	{
-		const int clampMode = enum_cast(eeClampMode);
-		if (applyAuto)
+		case GameDatabaseSchema::ClampMode::Undefined:
 		{
-			Console.WriteLn("GameDB: Changing EE/FPU clamp mode [mode=%d]", clampMode);
-			config.Cpu.Recompiler.fpuOverflow = (clampMode >= 1);
-			config.Cpu.Recompiler.fpuExtraOverflow = (clampMode >= 2);
-			config.Cpu.Recompiler.fpuFullMode = (clampMode >= 3);
+			break;
 		}
-		else
-			Console.Warning("GameDB: Skipping changing EE/FPU clamp mode [mode=%d]", clampMode);
+		default:
+		{
+			const int clampMode = enum_cast(eeClampMode);
+			if (applyAuto)
+			{
+				Console.WriteLn("GameDB: Changing EE/FPU clamp mode [mode=%d]", clampMode);
+				config.Cpu.Recompiler.fpuOverflow = (clampMode >= 1);
+				config.Cpu.Recompiler.fpuExtraOverflow = (clampMode >= 2);
+				config.Cpu.Recompiler.fpuFullMode = (clampMode >= 3);
+			}
+			else
+			{
+				Console.Warning("GameDB: Skipping changing EE/FPU clamp mode [mode=%d]", clampMode);
+			}
+			break;
+		}
 	}
 
-	if (vu0ClampMode != GameDatabaseSchema::ClampMode::Undefined)
+	switch (vu0ClampMode)
 	{
-		const int clampMode = enum_cast(vu0ClampMode);
-		if (applyAuto)
+		case GameDatabaseSchema::ClampMode::Undefined:
 		{
-			Console.WriteLn("GameDB: Changing VU0 clamp mode [mode=%d]", clampMode);
-			config.Cpu.Recompiler.vu0Overflow = (clampMode >= 1);
-			config.Cpu.Recompiler.vu0ExtraOverflow = (clampMode >= 2);
-			config.Cpu.Recompiler.vu0SignOverflow = (clampMode >= 3);
+			break;
 		}
-		else
-			Console.Warning("GameDB: Skipping changing VU0 clamp mode [mode=%d]", clampMode);
+		default:
+		{
+			const int clampMode = enum_cast(vu0ClampMode);
+			if (applyAuto)
+			{
+				Console.WriteLn("GameDB: Changing VU0 clamp mode [mode=%d]", clampMode);
+				config.Cpu.Recompiler.vu0Overflow = (clampMode >= 1);
+				config.Cpu.Recompiler.vu0ExtraOverflow = (clampMode >= 2);
+				config.Cpu.Recompiler.vu0SignOverflow = (clampMode >= 3);
+			}
+			else
+			{
+				Console.Warning("GameDB: Skipping changing VU0 clamp mode [mode=%d]", clampMode);
+			}
+			break;
+		}
 	}
 
-	if (vu1ClampMode != GameDatabaseSchema::ClampMode::Undefined)
+	switch (vu1ClampMode)
 	{
-		const int clampMode = enum_cast(vu1ClampMode);
-		if (applyAuto)
+		case GameDatabaseSchema::ClampMode::Undefined:
 		{
-			Console.WriteLn("GameDB: Changing VU1 clamp mode [mode=%d]", clampMode);
-			config.Cpu.Recompiler.vu1Overflow = (clampMode >= 1);
-			config.Cpu.Recompiler.vu1ExtraOverflow = (clampMode >= 2);
-			config.Cpu.Recompiler.vu1SignOverflow = (clampMode >= 3);
+			break;
 		}
-		else
-			Console.Warning("GameDB: Skipping changing VU1 clamp mode [mode=%d]", clampMode);
+		default:
+		{
+			const int clampMode = enum_cast(vu1ClampMode);
+			if (applyAuto)
+			{
+				Console.WriteLn("GameDB: Changing VU1 clamp mode [mode=%d]", clampMode);
+				config.Cpu.Recompiler.vu1Overflow = (clampMode >= 1);
+				config.Cpu.Recompiler.vu1ExtraOverflow = (clampMode >= 2);
+				config.Cpu.Recompiler.vu1SignOverflow = (clampMode >= 3);
+			}
+			else
+			{
+				Console.Warning("GameDB: Skipping changing VU1 clamp mode [mode=%d]", clampMode);
+			}
+			break;
+		}
 	}
 
 	// TODO - config - this could be simplified with maps instead of bitfields and enums
-	for (const auto& it : speedHacks)
+	for (const std::pair<SpeedHack, int>& it : speedHacks)
 	{
 		if (!applyAuto)
 		{
@@ -571,8 +673,18 @@ void GameDatabaseSchema::GameEntry::applyGameFixes(Pcsx2Config& config, bool app
 		Console.WriteLn("GameDB: Enabled Gamefix: %s", Pcsx2Config::GamefixOptions::GetGameFixName(id));
 
 		// The LUT is only used for 1 game so we allocate it only when the gamefix is enabled (save 4MB)
-		if (id == Fix_GoemonTlbMiss && true)
-			vtlb_Alloc_Ppmap();
+		switch (id)
+		{
+			case Fix_GoemonTlbMiss:
+			{
+				vtlb_Alloc_Ppmap();
+				break;
+			}
+			default:
+			{
+				break;
+			}
+		}
 	}
 }
 
@@ -581,127 +693,203 @@ bool GameDatabaseSchema::GameEntry::configMatchesHWFix(const Pcsx2Config::GSOpti
 	switch (id)
 	{
 		case GSHWFixId::AutoFlush:
+		{
 			return (static_cast<int>(config.UserHacks_AutoFlush) == value);
-
+		}
 		case GSHWFixId::CPUFramebufferConversion:
+		{
 			return (static_cast<int>(config.UserHacks_CPUFBConversion) == value);
-
+		}
 		case GSHWFixId::FlushTCOnClose:
+		{
 			return (static_cast<int>(config.UserHacks_ReadTCOnClose) == value);
-
+		}
 		case GSHWFixId::DisableDepthSupport:
+		{
 			return (static_cast<int>(config.UserHacks_DisableDepthSupport) == value);
-
+		}
 		case GSHWFixId::PreloadFrameData:
+		{
 			return (static_cast<int>(config.PreloadFrameWithGSData) == value);
-
+		}
 		case GSHWFixId::DisablePartialInvalidation:
+		{
 			return (static_cast<int>(config.UserHacks_DisablePartialInvalidation) == value);
-
+		}
 		case GSHWFixId::TextureInsideRT:
+		{
 			return (static_cast<int>(config.UserHacks_TextureInsideRt) == value);
-
+		}
 		case GSHWFixId::Limit24BitDepth:
+		{
 			return (static_cast<int>(config.UserHacks_Limit24BitDepth) == value);
-
+		}
 		case GSHWFixId::AlignSprite:
+		{
 			return (config.UpscaleMultiplier <= 1.0f || static_cast<int>(config.UserHacks_AlignSpriteX) == value);
-
+		}
 		case GSHWFixId::MergeSprite:
+		{
 			return (config.UpscaleMultiplier <= 1.0f || static_cast<int>(config.UserHacks_MergePPSprite) == value);
-
+		}
 		case GSHWFixId::ForceEvenSpritePosition:
+		{
 			return (config.UpscaleMultiplier <= 1.0f || static_cast<int>(config.UserHacks_ForceEvenSpritePosition) == value);
-
+		}
 		case GSHWFixId::BilinearUpscale:
+		{
 			return (config.UpscaleMultiplier <= 1.0f || static_cast<int>(config.UserHacks_BilinearHack) == value);
-
+		}
 		case GSHWFixId::NativePaletteDraw:
+		{
 			return (config.UpscaleMultiplier <= 1.0f || static_cast<int>(config.UserHacks_NativePaletteDraw) == value);
-
+		}
 		case GSHWFixId::EstimateTextureRegion:
+		{
 			return (static_cast<int>(config.UserHacks_EstimateTextureRegion) == value);
-
+		}
 		case GSHWFixId::DrawBuffering:
+		{
 			return (static_cast<int>(config.UserHacks_DrawBuffering) == value);
-		
+		}
 		case GSHWFixId::RewriteLargeSTCoords:
+		{
 			return (static_cast<int>(config.UserHacks_RewriteLargeSTCoords) == value);
-
+		}
 		case GSHWFixId::TargetPageRearranging:
+		{
 			return (static_cast<int>(config.UserHacks_TargetPageRearranging) == value);
-
+		}
 		case GSHWFixId::PCRTCOffsets:
+		{
 			return (static_cast<int>(config.PCRTCOffsets) == value);
-
+		}
 		case GSHWFixId::PCRTCOverscan:
+		{
 			return (static_cast<int>(config.PCRTCOverscan) == value);
-
+		}
 		case GSHWFixId::Mipmap:
+		{
 			return (static_cast<int>(config.HWMipmap) == value);
-
+		}
 		case GSHWFixId::AccurateAlphaTest:
+		{
 			return (static_cast<int>(config.HWAccurateAlphaTest) == value);
-
+		}
 		case GSHWFixId::TrilinearFiltering:
-			return (config.TriFilter == TriFiltering::Automatic || static_cast<int>(config.TriFilter) == value);
-
+		{
+			switch (config.TriFilter)
+			{
+				case TriFiltering::Automatic:
+				{
+					return true;
+				}
+				default:
+				{
+					return (static_cast<int>(config.TriFilter) == value);
+				}
+			}
+		}
 		case GSHWFixId::SkipDrawStart:
+		{
 			return (config.SkipDrawStart == value);
-
+		}
 		case GSHWFixId::SkipDrawEnd:
+		{
 			return (config.SkipDrawEnd == value);
-
+		}
 		case GSHWFixId::HalfPixelOffset:
+		{
 			return (config.UpscaleMultiplier <= 1.0f || config.UserHacks_HalfPixelOffset == static_cast<GSHalfPixelOffset>(value));
-
+		}
 		case GSHWFixId::RoundSprite:
+		{
 			return (config.UpscaleMultiplier <= 1.0f || config.UserHacks_RoundSprite == value);
-
+		}
 		case GSHWFixId::NativeScaling:
+		{
 			return (config.UpscaleMultiplier <= 1.0f || static_cast<int>(config.UserHacks_NativeScaling) == value);
-
+		}
 		case GSHWFixId::TexturePreloading:
+		{
 			return (static_cast<int>(config.TexturePreloading) <= value);
-
+		}
 		case GSHWFixId::Deinterlace:
-			return (config.InterlaceMode == GSInterlaceMode::Automatic || static_cast<int>(config.InterlaceMode) == value);
-
+		{
+			switch (config.InterlaceMode)
+			{
+				case GSInterlaceMode::Automatic:
+				{
+					return true;
+				}
+				default:
+				{
+					return (static_cast<int>(config.InterlaceMode) == value);
+				}
+			}
+		}
 		case GSHWFixId::CPUSpriteRenderBW:
+		{
 			return (config.UserHacks_CPUSpriteRenderBW == value);
-
+		}
 		case GSHWFixId::CPUSpriteRenderLevel:
+		{
 			return (config.UserHacks_CPUSpriteRenderLevel == value);
-
+		}
 		case GSHWFixId::CPUCLUTRender:
+		{
 			return (config.UserHacks_CPUCLUTRender == value);
-
+		}
 		case GSHWFixId::GPUTargetCLUT:
+		{
 			return (static_cast<int>(config.UserHacks_GPUTargetCLUTMode) == value);
-
+		}
 		case GSHWFixId::GPUPaletteConversion:
-			return (config.GPUPaletteConversion == ((value > 1) ? (config.TexturePreloading == TexturePreloadingLevel::Full) : (value != 0)));
-
+		{
+			if (value <= 1)
+			{
+				return (config.GPUPaletteConversion == (value != 0));
+			}
+			switch (config.TexturePreloading)
+			{
+				case TexturePreloadingLevel::Full:
+				{
+					return config.GPUPaletteConversion;
+				}
+				default:
+				{
+					return !config.GPUPaletteConversion;
+				}
+			}
+		}
 		case GSHWFixId::MinimumBlendingLevel:
+		{
 			return (static_cast<int>(config.AccurateBlendingUnit) >= value);
-
+		}
 		case GSHWFixId::MaximumBlendingLevel:
+		{
 			return (static_cast<int>(config.AccurateBlendingUnit) <= value);
-
+		}
 		case GSHWFixId::RecommendedBlendingLevel:
+		{
 			return true;
-
+		}
 		case GSHWFixId::GetSkipCount:
+		{
 			return (static_cast<int>(config.GetSkipCountFunctionId) == value);
-
+		}
 		case GSHWFixId::BeforeDraw:
+		{
 			return (static_cast<int>(config.BeforeDrawFunctionId) == value);
-
+		}
 		case GSHWFixId::MoveHandler:
+		{
 			return (static_cast<int>(config.MoveHandlerFunctionId) == value);
-
+		}
 		default:
+		{
 			return false;
+		}
 	}
 }
 
@@ -711,16 +899,34 @@ void GameDatabaseSchema::GameEntry::applyGSHardwareFixes(Pcsx2Config::GSOptions&
 
 	// Only apply GS HW fixes if the user hasn't manually enabled HW fixes.
 	const bool apply_auto_fixes = !config.ManualUserHacks;
-	const bool is_sw_renderer = EmuConfig.GS.Renderer == GSRendererType::SW;
+	const bool is_sw_renderer = []() -> bool {
+		switch (EmuConfig.GS.Renderer)
+		{
+			case GSRendererType::SW:
+			{
+				return true;
+			}
+			default:
+			{
+				return false;
+			}
+		}
+	}();
 	if (!apply_auto_fixes)
-		Console.Warning("GameDB: Manual GS hardware renderer fixes are enabled, not using automatic hardware renderer fixes from GameDB.");
-
-	for (const auto& [id, value] : gsHWFixes)
 	{
+		Console.Warning("GameDB: Manual GS hardware renderer fixes are enabled, not using automatic hardware renderer fixes from GameDB.");
+	}
+
+	for (const std::pair<GSHWFixId, s32>& fix : gsHWFixes)
+	{
+		const GSHWFixId id = fix.first;
+		const s32 value = fix.second;
 		if (isUserHackHWFix(id) && !apply_auto_fixes)
 		{
 			if (configMatchesHWFix(config, id, value))
+			{
 				continue;
+			}
 
 			Console.Warning("GameDB: Skipping GS Hardware Fix: %s to [mode=%d]", getHWFixName(id), value);
 			fmt::format_to(std::back_inserter(disabled_fixes), "{} {} = {}", disabled_fixes.empty() ? "  " : "\n  ", getHWFixName(id), value);
@@ -731,284 +937,478 @@ void GameDatabaseSchema::GameEntry::applyGSHardwareFixes(Pcsx2Config::GSOptions&
 		{
 			case GSHWFixId::AutoFlush:
 			{
-				if (value >= 0 && value <= static_cast<int>(GSHWAutoFlushLevel::Enabled))
-					config.UserHacks_AutoFlush = static_cast<GSHWAutoFlushLevel>(value);
+				if (value < 0)
+				{
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				if (value > static_cast<int>(GSHWAutoFlushLevel::Enabled))
+				{
+					Console.Error("GameDB: Invalid %s value %d above maximum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(GSHWAutoFlushLevel::Enabled));
+					continue;
+				}
+				config.UserHacks_AutoFlush = static_cast<GSHWAutoFlushLevel>(value);
+				break;
 			}
-			break;
-
 			case GSHWFixId::CPUFramebufferConversion:
+			{
 				config.UserHacks_CPUFBConversion = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::FlushTCOnClose:
+			{
 				config.UserHacks_ReadTCOnClose = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::DisableDepthSupport:
+			{
 				config.UserHacks_DisableDepthSupport = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::PreloadFrameData:
+			{
 				config.PreloadFrameWithGSData = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::DisablePartialInvalidation:
+			{
 				config.UserHacks_DisablePartialInvalidation = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::TextureInsideRT:
 			{
-				if (value >= 0 && value <= static_cast<int>(GSTextureInRtMode::MergeTargets))
-					config.UserHacks_TextureInsideRt = static_cast<GSTextureInRtMode>(value);
+				if (value < 0)
+				{
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				if (value > static_cast<int>(GSTextureInRtMode::MergeTargets))
+				{
+					Console.Error("GameDB: Invalid %s value %d above maximum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(GSTextureInRtMode::MergeTargets));
+					continue;
+				}
+				config.UserHacks_TextureInsideRt = static_cast<GSTextureInRtMode>(value);
+				break;
 			}
-			break;
-
 			case GSHWFixId::Limit24BitDepth:
 			{
-				if (value >= 0 && value <= static_cast<int>(GSLimit24BitDepth::PrioritizeLower))
-					config.UserHacks_Limit24BitDepth = static_cast<GSLimit24BitDepth>(value);
+				if (value < 0)
+				{
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				if (value > static_cast<int>(GSLimit24BitDepth::PrioritizeLower))
+				{
+					Console.Error("GameDB: Invalid %s value %d above maximum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(GSLimit24BitDepth::PrioritizeLower));
+					continue;
+				}
+				config.UserHacks_Limit24BitDepth = static_cast<GSLimit24BitDepth>(value);
+				break;
 			}
-			break;
-
 			case GSHWFixId::AlignSprite:
+			{
 				config.UserHacks_AlignSpriteX = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::MergeSprite:
+			{
 				config.UserHacks_MergePPSprite = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::ForceEvenSpritePosition:
+			{
 				config.UserHacks_ForceEvenSpritePosition = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::BilinearUpscale:
 			{
-				if (value >= 0 && value < static_cast<int>(GSBilinearDirtyMode::MaxCount))
-					config.UserHacks_BilinearHack = static_cast<GSBilinearDirtyMode>(value);
+				if (value < 0)
+				{
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				if (value >= static_cast<int>(GSBilinearDirtyMode::MaxCount))
+				{
+					Console.Error("GameDB: Invalid %s value %d at or above limit %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(GSBilinearDirtyMode::MaxCount));
+					continue;
+				}
+				config.UserHacks_BilinearHack = static_cast<GSBilinearDirtyMode>(value);
+				break;
 			}
-			break;
-
 			case GSHWFixId::NativePaletteDraw:
+			{
 				config.UserHacks_NativePaletteDraw = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::EstimateTextureRegion:
+			{
 				config.UserHacks_EstimateTextureRegion = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::DrawBuffering:
+			{
 				config.UserHacks_DrawBuffering = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::RewriteLargeSTCoords:
+			{
 				config.UserHacks_RewriteLargeSTCoords = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::TargetPageRearranging:
+			{
 				config.UserHacks_TargetPageRearranging = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::PCRTCOffsets:
+			{
 				config.PCRTCOffsets = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::PCRTCOverscan:
+			{
 				config.PCRTCOverscan = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::Mipmap:
+			{
 				config.HWMipmap = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::AccurateAlphaTest:
+			{
 				config.HWAccurateAlphaTest = (value > 0);
 				break;
-
+			}
 			case GSHWFixId::TrilinearFiltering:
 			{
-				if (value >= 0 && value <= static_cast<int>(TriFiltering::Forced))
+				if (value < 0)
 				{
-					if (config.TriFilter == TriFiltering::Automatic)
-						config.TriFilter = static_cast<TriFiltering>(value);
-					else if (config.TriFilter > TriFiltering::Off)
-						Console.Warning("GameDB: Game requires trilinear filtering to be disabled.");
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
 				}
+				if (value > static_cast<int>(TriFiltering::Forced))
+				{
+					Console.Error("GameDB: Invalid %s value %d above maximum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(TriFiltering::Forced));
+					continue;
+				}
+				switch (config.TriFilter)
+				{
+					case TriFiltering::Automatic:
+					{
+						config.TriFilter = static_cast<TriFiltering>(value);
+						break;
+					}
+					default:
+					{
+						if (config.TriFilter > TriFiltering::Off)
+						{
+							Console.Warning("GameDB: Game requires trilinear filtering to be disabled.");
+						}
+						break;
+					}
+				}
+				break;
 			}
-			break;
-
 			case GSHWFixId::SkipDrawStart:
+			{
 				config.SkipDrawStart = value;
 				break;
-
+			}
 			case GSHWFixId::SkipDrawEnd:
+			{
 				config.SkipDrawEnd = value;
 				break;
-
+			}
 			case GSHWFixId::HalfPixelOffset:
 			{
-				if (value >= 0 && value < static_cast<int>(GSHalfPixelOffset::MaxCount))
-					config.UserHacks_HalfPixelOffset = static_cast<GSHalfPixelOffset>(value);
-			}
-			break;
-
-			case GSHWFixId::RoundSprite:
-				config.UserHacks_RoundSprite = value;
+				if (value < 0)
+				{
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				if (value >= static_cast<int>(GSHalfPixelOffset::MaxCount))
+				{
+					Console.Error("GameDB: Invalid %s value %d at or above limit %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(GSHalfPixelOffset::MaxCount));
+					continue;
+				}
+				config.UserHacks_HalfPixelOffset = static_cast<GSHalfPixelOffset>(value);
 				break;
-
+			}
+			case GSHWFixId::RoundSprite:
+			{
+				if (!std::in_range<s8>(value))
+				{
+					Console.Error("GameDB: Invalid roundSprite value %d outside signed 8-bit range. Skipping GS Hardware Fix.", value);
+					continue;
+				}
+				config.UserHacks_RoundSprite = static_cast<s8>(value);
+				break;
+			}
 			case GSHWFixId::NativeScaling:
+			{
 				config.UserHacks_NativeScaling = static_cast<GSNativeScaling>(value);
 				break;
-
+			}
 			case GSHWFixId::TexturePreloading:
 			{
-				if (value >= 0 && value <= static_cast<int>(TexturePreloadingLevel::Full))
-					config.TexturePreloading = std::min(config.TexturePreloading, static_cast<TexturePreloadingLevel>(value));
+				if (value < 0)
+				{
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				if (value > static_cast<int>(TexturePreloadingLevel::Full))
+				{
+					Console.Error("GameDB: Invalid %s value %d above maximum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(TexturePreloadingLevel::Full));
+					continue;
+				}
+				config.TexturePreloading = std::min(config.TexturePreloading, static_cast<TexturePreloadingLevel>(value));
+				break;
 			}
-			break;
-
 			case GSHWFixId::Deinterlace:
 			{
-				if (value >= static_cast<int>(GSInterlaceMode::Automatic) && value < static_cast<int>(GSInterlaceMode::Count))
+				if (value < static_cast<int>(GSInterlaceMode::Automatic))
 				{
-					if (config.InterlaceMode == GSInterlaceMode::Automatic)
-						config.InterlaceMode = static_cast<GSInterlaceMode>(value);
-					else
-						Console.Warning("GameDB: Game requires different deinterlace mode but it has been overridden by user setting.");
+					Console.Error("GameDB: Invalid %s value %d below minimum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(GSInterlaceMode::Automatic));
+					continue;
 				}
+				if (value >= static_cast<int>(GSInterlaceMode::Count))
+				{
+					Console.Error("GameDB: Invalid %s value %d at or above limit %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(GSInterlaceMode::Count));
+					continue;
+				}
+				switch (config.InterlaceMode)
+				{
+					case GSInterlaceMode::Automatic:
+					{
+						config.InterlaceMode = static_cast<GSInterlaceMode>(value);
+						break;
+					}
+					default:
+					{
+						Console.Warning("GameDB: Game requires different deinterlace mode but it has been overridden by user setting.");
+						break;
+					}
+				}
+				break;
 			}
-			break;
-
 			case GSHWFixId::CPUSpriteRenderBW:
+			{
 				config.UserHacks_CPUSpriteRenderBW = value;
 				break;
-
+			}
 			case GSHWFixId::CPUSpriteRenderLevel:
+			{
 				config.UserHacks_CPUSpriteRenderLevel = value;
 				break;
-
+			}
 			case GSHWFixId::CPUCLUTRender:
+			{
 				config.UserHacks_CPUCLUTRender = value;
 				break;
-
+			}
 			case GSHWFixId::GPUTargetCLUT:
 			{
-				if (value >= 0 && value <= static_cast<int>(GSGPUTargetCLUTMode::InsideTarget))
-					config.UserHacks_GPUTargetCLUTMode = static_cast<GSGPUTargetCLUTMode>(value);
+				if (value < 0)
+				{
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				if (value > static_cast<int>(GSGPUTargetCLUTMode::InsideTarget))
+				{
+					Console.Error("GameDB: Invalid %s value %d above maximum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(GSGPUTargetCLUTMode::InsideTarget));
+					continue;
+				}
+				config.UserHacks_GPUTargetCLUTMode = static_cast<GSGPUTargetCLUTMode>(value);
+				break;
 			}
-			break;
-
 			case GSHWFixId::GPUPaletteConversion:
 			{
-				// if 2, enable paltex when preloading is full, otherwise leave as-is
-				if (value > 1)
-					config.GPUPaletteConversion = (config.TexturePreloading == TexturePreloadingLevel::Full) ? true : config.GPUPaletteConversion;
-				else
-					config.GPUPaletteConversion = (value != 0);
+				{
+					// if 2, enable paltex when preloading is full, otherwise leave as-is
+					if (value > 1)
+					{
+						switch (config.TexturePreloading)
+						{
+							case TexturePreloadingLevel::Full:
+							{
+								config.GPUPaletteConversion = true;
+								break;
+							}
+							default:
+							{
+								break;
+							}
+						}
+					}
+					else
+					{
+						config.GPUPaletteConversion = (value != 0);
+					}
+				}
+				break;
 			}
-			break;
-
 			case GSHWFixId::MinimumBlendingLevel:
 			{
-				if (value >= 0 && value <= static_cast<int>(AccBlendLevel::Maximum))
-					config.AccurateBlendingUnit = std::max(config.AccurateBlendingUnit, static_cast<AccBlendLevel>(value));
+				if (value < 0)
+				{
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				if (value > static_cast<int>(AccBlendLevel::Maximum))
+				{
+					Console.Error("GameDB: Invalid %s value %d above maximum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(AccBlendLevel::Maximum));
+					continue;
+				}
+				config.AccurateBlendingUnit = std::max(config.AccurateBlendingUnit, static_cast<AccBlendLevel>(value));
+				break;
 			}
-			break;
-
 			case GSHWFixId::MaximumBlendingLevel:
 			{
-				if (value >= 0 && value <= static_cast<int>(AccBlendLevel::Maximum))
-					config.AccurateBlendingUnit = std::min(config.AccurateBlendingUnit, static_cast<AccBlendLevel>(value));
+				if (value < 0)
+				{
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				if (value > static_cast<int>(AccBlendLevel::Maximum))
+				{
+					Console.Error("GameDB: Invalid %s value %d above maximum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(AccBlendLevel::Maximum));
+					continue;
+				}
+				config.AccurateBlendingUnit = std::min(config.AccurateBlendingUnit, static_cast<AccBlendLevel>(value));
+				break;
 			}
-			break;
-
 			case GSHWFixId::RecommendedBlendingLevel:
 			{
-				if (!is_sw_renderer && value >= 0 && value <= static_cast<int>(AccBlendLevel::Maximum) && static_cast<int>(EmuConfig.GS.AccurateBlendingUnit) < value)
-				{
-					static constexpr std::array<const char*, static_cast<u8>(AccBlendLevel::MaxCount)> s_blending_option_names = {{
-						TRANSLATE_NOOP("GameDatabase", "Minimum"),
-						TRANSLATE_NOOP("GameDatabase", "Basic"),
-						TRANSLATE_NOOP("GameDatabase", "Medium"),
-						TRANSLATE_NOOP("GameDatabase", "High"),
-						TRANSLATE_NOOP("GameDatabase", "Full"),
-						TRANSLATE_NOOP("GameDatabase", "Maximum"),
-					}};
-
-					Host::AddKeyedOSDMessage("HWBlendingWarning",
-						fmt::format(TRANSLATE_FS("GameDatabase",
-										"{0} Current Blending Accuracy is {1}.\n"
-										"Recommended Blending Accuracy for this game is {2}.\n"
-										"You can adjust the blending level in Game Properties to improve\n"
-										"graphical quality, but this will increase system requirements."),
-							ICON_FA_PAINTBRUSH,
-							s_blending_option_names[static_cast<u8>(EmuConfig.GS.AccurateBlendingUnit)],
-							s_blending_option_names[static_cast<u8>(value)]),
-						Host::OSD_WARNING_DURATION);
-				}
-				else
+				if (value < 0)
 				{
 					Host::RemoveKeyedOSDMessage("HWBlendingWarning");
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
 				}
-			}
-			break;
+				if (value > static_cast<int>(AccBlendLevel::Maximum))
+				{
+					Host::RemoveKeyedOSDMessage("HWBlendingWarning");
+					Console.Error("GameDB: Invalid %s value %d above maximum %d. Skipping GS Hardware Fix.", getHWFixName(id), value, static_cast<int>(AccBlendLevel::Maximum));
+					continue;
+				}
+				{
+					if (!is_sw_renderer && static_cast<int>(EmuConfig.GS.AccurateBlendingUnit) < value)
+					{
+						static constexpr std::array<const char*, static_cast<u8>(AccBlendLevel::MaxCount)> s_blending_option_names = {{
+							TRANSLATE_NOOP("GameDatabase", "Minimum"),
+							TRANSLATE_NOOP("GameDatabase", "Basic"),
+							TRANSLATE_NOOP("GameDatabase", "Medium"),
+							TRANSLATE_NOOP("GameDatabase", "High"),
+							TRANSLATE_NOOP("GameDatabase", "Full"),
+							TRANSLATE_NOOP("GameDatabase", "Maximum"),
+						}};
 
+						Host::AddKeyedOSDMessage("HWBlendingWarning",
+							fmt::format(TRANSLATE_FS("GameDatabase",
+											"{0} Current Blending Accuracy is {1}.\n"
+											"Recommended Blending Accuracy for this game is {2}.\n"
+											"You can adjust the blending level in Game Properties to improve\n"
+											"graphical quality, but this will increase system requirements."),
+								ICON_FA_PAINTBRUSH,
+								s_blending_option_names[static_cast<u8>(EmuConfig.GS.AccurateBlendingUnit)],
+								s_blending_option_names[static_cast<u8>(value)]),
+							Host::OSD_WARNING_DURATION);
+					}
+					else
+					{
+						Host::RemoveKeyedOSDMessage("HWBlendingWarning");
+					}
+				}
+				break;
+			}
 			case GSHWFixId::RecommendedAccurateAlphaTest:
 			{
-				if (!is_sw_renderer && value >= 0 && value <= 1 &&
-					static_cast<int>(config.HWAccurateAlphaTest) < value)
-				{
-					Host::AddKeyedOSDMessage("HWAlphaTestWarning",
-						fmt::format(TRANSLATE_FS("GameDatabase",
-										"{0} Accurate Alpha Test is currently disabled.\n"
-										"This game recommends enabling Accurate Alpha Test.\n"
-										"You can enable it in Game Properties to improve graphical\n"
-										"accuracy, but this may increase system requirements."),
-							ICON_FA_PAINTBRUSH),
-						Host::OSD_WARNING_DURATION);
-				}
-				else
+				if (value < 0)
 				{
 					Host::RemoveKeyedOSDMessage("HWAlphaTestWarning");
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
 				}
+				if (value > 1)
+				{
+					Host::RemoveKeyedOSDMessage("HWAlphaTestWarning");
+					Console.Error("GameDB: Invalid %s value %d above maximum 1. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				{
+					if (!is_sw_renderer &&
+						static_cast<int>(config.HWAccurateAlphaTest) < value)
+					{
+						Host::AddKeyedOSDMessage("HWAlphaTestWarning",
+							fmt::format(TRANSLATE_FS("GameDatabase",
+											"{0} Accurate Alpha Test is currently disabled.\n"
+											"This game recommends enabling Accurate Alpha Test.\n"
+											"You can enable it in Game Properties to improve graphical\n"
+											"accuracy, but this may increase system requirements."),
+								ICON_FA_PAINTBRUSH),
+							Host::OSD_WARNING_DURATION);
+					}
+					else
+					{
+						Host::RemoveKeyedOSDMessage("HWAlphaTestWarning");
+					}
+				}
+				break;
 			}
-			break;
-
 			case GSHWFixId::RecommendedHWAA1:
 			{
-				if (!is_sw_renderer && value >= 0 && value <= 1 &&
-					static_cast<int>(config.HWAA1) < value)
-				{
-					Host::AddKeyedOSDMessage("HWAA1Warning",
-						fmt::format(TRANSLATE_FS("GameDatabase",
-										"{0} AA1 is currently disabled.\n"
-										"This game recommends enabling AA1.\n"
-										"You can enable it in Game Properties to improve graphical\n"
-										"accuracy, but this may increase system requirements."),
-							ICON_FA_PAINTBRUSH),
-						Host::OSD_WARNING_DURATION);
-				}
-				else
+				if (value < 0)
 				{
 					Host::RemoveKeyedOSDMessage("HWAA1Warning");
+					Console.Error("GameDB: Invalid %s value %d below zero. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
 				}
+				if (value > 1)
+				{
+					Host::RemoveKeyedOSDMessage("HWAA1Warning");
+					Console.Error("GameDB: Invalid %s value %d above maximum 1. Skipping GS Hardware Fix.", getHWFixName(id), value);
+					continue;
+				}
+				{
+					if (!is_sw_renderer &&
+						static_cast<int>(config.HWAA1) < value)
+					{
+						Host::AddKeyedOSDMessage("HWAA1Warning",
+							fmt::format(TRANSLATE_FS("GameDatabase",
+											"{0} AA1 is currently disabled.\n"
+											"This game recommends enabling AA1.\n"
+											"You can enable it in Game Properties to improve graphical\n"
+											"accuracy, but this may increase system requirements."),
+								ICON_FA_PAINTBRUSH),
+							Host::OSD_WARNING_DURATION);
+					}
+					else
+					{
+						Host::RemoveKeyedOSDMessage("HWAA1Warning");
+					}
+				}
+				break;
 			}
-			break;
-
 			case GSHWFixId::GetSkipCount:
+			{
 				config.GetSkipCountFunctionId = static_cast<s16>(value);
 				break;
-
+			}
 			case GSHWFixId::BeforeDraw:
+			{
 				config.BeforeDrawFunctionId = static_cast<s16>(value);
 				break;
-
+			}
 			case GSHWFixId::MoveHandler:
+			{
 				config.MoveHandlerFunctionId = static_cast<s16>(value);
 				break;
-
+			}
 			default:
+			{
 				break;
+			}
 		}
 
 		Console.WriteLn("GameDB: Enabled GS Hardware Fix: %s to [mode=%d]", getHWFixName(id), value);
@@ -1058,7 +1458,7 @@ void GameDatabase::initDatabase()
 
 	for (const ryml::NodeRef& n : root.children())
 	{
-		auto serial = StringUtil::toLower(std::string(n.key().str, n.key().len));
+		std::string serial = StringUtil::toLower(std::string(n.key().str, n.key().len));
 
 		// Serials and CRCs must be inserted as lower-case, as that is how they are retrieved
 		// this is because the application may pass a lowercase CRC or serial along
@@ -1080,7 +1480,7 @@ void GameDatabase::initDatabase()
 void GameDatabase::ensureLoaded()
 {
 	std::call_once(s_load_once_flag, []() {
-		Common::Timer timer;
+		const Common::Timer timer;
 		Console.WriteLn(fmt::format("GameDB: Has not been initialized yet, initializing..."));
 		initDatabase();
 		Console.WriteLn("GameDB: %zu games on record (loaded in %.2fms)", s_game_db.size(), timer.GetTimeMilliseconds());
@@ -1091,7 +1491,7 @@ const GameDatabaseSchema::GameEntry* GameDatabase::findGame(const std::string_vi
 {
 	GameDatabase::ensureLoaded();
 
-	auto iter = s_game_db.find(StringUtil::toLower(serial));
+	const GameMap::iterator iter = s_game_db.find(StringUtil::toLower(serial));
 	return (iter != s_game_db.end()) ? &iter->second : nullptr;
 }
 
@@ -1099,7 +1499,9 @@ bool GameDatabase::TrackHash::parseHash(const std::string_view str)
 {
 	constexpr u32 expected_length = SIZE * 2;
 	if (str.length() != expected_length)
+	{
 		return false;
+	}
 
 	std::memset(data, 0, sizeof(data));
 	for (u32 i = 0; i < SIZE * 2; i++)
@@ -1107,15 +1509,25 @@ bool GameDatabase::TrackHash::parseHash(const std::string_view str)
 		const char ch = str[i];
 		u8 b;
 		if (ch >= '0' && ch <= '9')
+		{
 			b = static_cast<u8>(ch - '0');
+		}
 		else if (ch >= 'a' && ch <= 'f')
+		{
 			b = static_cast<u8>(ch - 'a') + 0xa;
+		}
 		else if (ch >= 'A' && ch <= 'F')
+		{
 			b = static_cast<u8>(ch - 'A') + 0xa;
+		}
 		else
+		{
 			return false;
+		}
 
-		data[i / 2] |= ((i % 2) == 0) ? (b << 4) : b;
+		const unsigned int nibble = b;
+		const unsigned int packed = ((i % 2) == 0) ? (nibble << 4u) : nibble;
+		data[i / 2] = static_cast<u8>(static_cast<unsigned int>(data[i / 2]) | packed);
 	}
 
 	return true;
@@ -1139,7 +1551,8 @@ struct TrackHashHasher
 };
 
 static constexpr char HASHDB_YAML_FILE_NAME[] = "RedumpDatabase.yaml";
-std::unordered_map<GameDatabase::TrackHash, u32, TrackHashHasher> s_track_hash_to_entry_map;
+using TrackHashMap = std::unordered_map<GameDatabase::TrackHash, u32, TrackHashHasher>;
+TrackHashMap s_track_hash_to_entry_map;
 std::vector<GameDatabase::HashDatabaseEntry> s_hash_database;
 
 static bool parseHashDatabaseEntry(const ryml::NodeRef& node)
@@ -1153,9 +1566,13 @@ static bool parseHashDatabaseEntry(const ryml::NodeRef& node)
 	GameDatabase::HashDatabaseEntry entry;
 	node["name"] >> entry.name;
 	if (node.has_child("version"))
+	{
 		node["version"] >> entry.version;
+	}
 	if (node.has_child("serial"))
+	{
 		node["serial"] >> entry.serial;
+	}
 
 	const u32 index = static_cast<u32>(s_hash_database.size());
 	for (const ryml::ConstNodeRef& n : node["hashes"].children())
@@ -1178,7 +1595,9 @@ static bool parseHashDatabaseEntry(const ryml::NodeRef& node)
 		}
 
 		if (entry.tracks.empty() && s_track_hash_to_entry_map.find(th) != s_track_hash_to_entry_map.end())
+		{
 			Console.WarningFmt("[HashDatabase] Duplicate first track hash in {}", entry.name);
+		}
 
 		entry.tracks.push_back(th);
 		s_track_hash_to_entry_map.emplace(th, index);
@@ -1191,9 +1610,11 @@ static bool parseHashDatabaseEntry(const ryml::NodeRef& node)
 bool GameDatabase::loadHashDatabase()
 {
 	if (!s_hash_database.empty())
+	{
 		return true;
+	}
 
-	Common::Timer load_timer;
+	const Common::Timer load_timer;
 
 	const std::string path(Path::Combine(EmuFolders::Resources, HASHDB_YAML_FILE_NAME));
 	const std::string name(HASHDB_YAML_FILE_NAME);
@@ -1205,7 +1626,7 @@ bool GameDatabase::loadHashDatabase()
 		return false;
 	}
 
-	ryml::csubstr yaml = ryml::to_csubstr(*buffer);
+	const ryml::csubstr yaml = ryml::to_csubstr(*buffer);
 
 	Error error;
 	std::optional<ryml::Tree> tree = ParseYAMLFromString(yaml, ryml::to_csubstr(name), &error);
@@ -1250,7 +1671,9 @@ static size_t getTrackIndex(const GameDatabase::TrackHash* tracks, size_t num_tr
 	for (size_t i = 0; i < num_tracks; i++)
 	{
 		if (tracks[i] == track)
+		{
 			return i;
+		}
 	}
 	return num_tracks;
 }
@@ -1268,7 +1691,7 @@ const GameDatabase::HashDatabaseEntry* GameDatabase::lookupHash(
 	}
 
 	// match the first track, for DVDs this will be all there is anyway
-	const auto data_iter = s_track_hash_to_entry_map.find(tracks[0]);
+	const TrackHashMap::iterator data_iter = s_track_hash_to_entry_map.find(tracks[0]);
 	if (data_iter == s_track_hash_to_entry_map.end())
 	{
 		*match_error = fmt::format(TRANSLATE_FS("GameDatabase", "Hash {} is not in database."), tracks[0].toString());
@@ -1293,8 +1716,8 @@ const GameDatabase::HashDatabaseEntry* GameDatabase::lookupHash(
 	bool all_okay = true;
 	for (size_t track = 1; track < num_tracks; track++)
 	{
-		const auto audio_iter = s_track_hash_to_entry_map.find(tracks[track]);
-		if (audio_iter != s_track_hash_to_entry_map.end())
+		const TrackHashMap::iterator audio_iter = s_track_hash_to_entry_map.find(tracks[track]);
+		if (audio_iter == s_track_hash_to_entry_map.end())
 		{
 			fmt::format_to(std::back_inserter(*match_error),
 				TRANSLATE_FS("GameDatabase", "Track {0} with hash {1} is not found in database.\n"), track + 1,
@@ -1330,7 +1753,9 @@ const GameDatabase::HashDatabaseEntry* GameDatabase::lookupHash(
 	}
 
 	if (!match_error->empty() && match_error->back() == '\n')
+	{
 		match_error->pop_back();
+	}
 
 	return all_okay ? candidate : nullptr;
 }

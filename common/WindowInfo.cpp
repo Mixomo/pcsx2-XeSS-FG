@@ -6,24 +6,28 @@
 #include "Error.h"
 #include "HeapArray.h"
 
+#include <optional>
+
 #if defined(_WIN32)
 
-#include "RedtapeWindows.h"
+// Configures the Windows 10 SDK boundary, lean headers and NOMINMAX.
+#include "RedtapeWindows.h" // IWYU pragma: keep
+#include <cwchar>
 #include <dwmapi.h>
 
-static std::optional<float> GetRefreshRateFromDisplayConfig(HWND hwnd)
+[[nodiscard]] static std::optional<float> GetRefreshRateFromDisplayConfig(const HWND window)
 {
 	// Partially based on Chromium ui/display/win/display_config_helper.cc.
-	const HMONITOR monitor = MonitorFromWindow(hwnd, 0);
-	if (!monitor) [[unlikely]]
+	const HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONULL);
+	if (!monitor)
 	{
 		ERROR_LOG("{}() failed: {}", "MonitorFromWindow", Error::CreateWin32(GetLastError()).GetDescription());
 		return std::nullopt;
 	}
 
-	MONITORINFOEXW mi = {};
-	mi.cbSize = sizeof(mi);
-	if (!GetMonitorInfoW(monitor, &mi))
+	MONITORINFOEXW monitor_info = {};
+	monitor_info.cbSize = sizeof(monitor_info);
+	if (!GetMonitorInfoW(monitor, &monitor_info))
 	{
 		ERROR_LOG("{}() failed: {}", "GetMonitorInfoW", Error::CreateWin32(GetLastError()).GetDescription());
 		return std::nullopt;
@@ -31,227 +35,257 @@ static std::optional<float> GetRefreshRateFromDisplayConfig(HWND hwnd)
 
 	DynamicHeapArray<DISPLAYCONFIG_PATH_INFO> path_info;
 	DynamicHeapArray<DISPLAYCONFIG_MODE_INFO> mode_info;
-
-	// I guess this could fail if it changes inbetween two calls... unlikely.
+	UINT32 path_size = 0;
+	UINT32 mode_size = 0;
 	for (;;)
 	{
-		UINT32 path_size = 0, mode_size = 0;
-		LONG res = GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &path_size, &mode_size);
-		if (res != ERROR_SUCCESS)
+		LONG status = GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &path_size, &mode_size);
+		if (status != ERROR_SUCCESS)
 		{
-			ERROR_LOG("{}() failed: {}", "GetDisplayConfigBufferSizes", Error::CreateWin32(res).GetDescription());
+			ERROR_LOG("{}() failed: {}", "GetDisplayConfigBufferSizes",
+				Error::CreateWin32(static_cast<DWORD>(status)).GetDescription());
 			return std::nullopt;
 		}
+		if (path_size == 0)
+			return std::nullopt;
+		if (mode_size == 0)
+			return std::nullopt;
 
 		path_info.resize(path_size);
 		mode_info.resize(mode_size);
-		res =
-			QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &path_size, path_info.data(), &mode_size, mode_info.data(), nullptr);
-		if (res == ERROR_SUCCESS)
+		status = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &path_size, path_info.data(),
+			&mode_size, mode_info.data(), nullptr);
+		if (status == ERROR_SUCCESS)
 			break;
-		if (res != ERROR_INSUFFICIENT_BUFFER)
+		if (status != ERROR_INSUFFICIENT_BUFFER)
 		{
-			ERROR_LOG("{}() failed: {}", "QueryDisplayConfig", Error::CreateWin32(res).GetDescription());
+			ERROR_LOG("{}() failed: {}", "QueryDisplayConfig",
+				Error::CreateWin32(static_cast<DWORD>(status)).GetDescription());
 			return std::nullopt;
 		}
 	}
 
-	for (const DISPLAYCONFIG_PATH_INFO& pi : path_info)
+	for (UINT32 path_index = 0; path_index < path_size; path_index++)
 	{
-		DISPLAYCONFIG_SOURCE_DEVICE_NAME sdn = {.header = {.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
-													.size = sizeof(DISPLAYCONFIG_SOURCE_DEVICE_NAME),
-													.adapterId = pi.sourceInfo.adapterId,
-													.id = pi.sourceInfo.id}};
-		LONG res = DisplayConfigGetDeviceInfo(&sdn.header);
-		if (res != ERROR_SUCCESS)
+		const DISPLAYCONFIG_PATH_INFO& path = path_info[path_index];
+		DISPLAYCONFIG_SOURCE_DEVICE_NAME source_name = {
+			.header = {.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
+				.size = sizeof(DISPLAYCONFIG_SOURCE_DEVICE_NAME),
+				.adapterId = path.sourceInfo.adapterId,
+				.id = path.sourceInfo.id}};
+		const LONG status = DisplayConfigGetDeviceInfo(&source_name.header);
+		if (status != ERROR_SUCCESS)
 		{
-			ERROR_LOG("{}() failed: {}", "DisplayConfigGetDeviceInfo", Error::CreateWin32(res).GetDescription());
+			ERROR_LOG("{}() failed: {}", "DisplayConfigGetDeviceInfo",
+				Error::CreateWin32(static_cast<DWORD>(status)).GetDescription());
 			continue;
 		}
-
-		if (std::wcscmp(sdn.viewGdiDeviceName, mi.szDevice) == 0)
-		{
-			// Found the monitor!
-			return static_cast<float>(static_cast<double>(pi.targetInfo.refreshRate.Numerator) /
-									  static_cast<double>(pi.targetInfo.refreshRate.Denominator));
-		}
+		if (std::wcscmp(source_name.viewGdiDeviceName, monitor_info.szDevice) != 0)
+			continue;
+		if (path.targetInfo.refreshRate.Numerator == 0)
+			return std::nullopt;
+		if (path.targetInfo.refreshRate.Denominator == 0)
+			return std::nullopt;
+		return static_cast<float>(static_cast<double>(path.targetInfo.refreshRate.Numerator) /
+								  static_cast<double>(path.targetInfo.refreshRate.Denominator));
 	}
-
 	return std::nullopt;
 }
 
-static std::optional<float> GetRefreshRateFromDWM(HWND hwnd)
+[[nodiscard]] static std::optional<float> GetRefreshRateFromDWM()
 {
-	BOOL composition_enabled;
+	BOOL composition_enabled = FALSE;
 	if (FAILED(DwmIsCompositionEnabled(&composition_enabled)))
 		return std::nullopt;
-
-	DWM_TIMING_INFO ti = {};
-	ti.cbSize = sizeof(ti);
-	HRESULT hr = DwmGetCompositionTimingInfo(nullptr, &ti);
-	if (SUCCEEDED(hr))
-	{
-		if (ti.rateRefresh.uiNumerator == 0 || ti.rateRefresh.uiDenominator == 0)
-			return std::nullopt;
-
-		return static_cast<float>(ti.rateRefresh.uiNumerator) / static_cast<float>(ti.rateRefresh.uiDenominator);
-	}
-
-	return std::nullopt;
-}
-
-static std::optional<float> GetRefreshRateFromMonitor(HWND hwnd)
-{
-	HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-	if (!mon)
+	if (!composition_enabled)
 		return std::nullopt;
 
-	MONITORINFOEXW mi = {};
-	mi.cbSize = sizeof(mi);
-	if (GetMonitorInfoW(mon, &mi))
-	{
-		DEVMODEW dm = {};
-		dm.dmSize = sizeof(dm);
-
-		// 0/1 are reserved for "defaults".
-		if (EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1)
-			return static_cast<float>(dm.dmDisplayFrequency);
-	}
-
-	return std::nullopt;
+	DWM_TIMING_INFO timing_info = {};
+	timing_info.cbSize = sizeof(timing_info);
+	const HRESULT result = DwmGetCompositionTimingInfo(nullptr, &timing_info);
+	if (FAILED(result))
+		return std::nullopt;
+	if (timing_info.rateRefresh.uiNumerator == 0)
+		return std::nullopt;
+	if (timing_info.rateRefresh.uiDenominator == 0)
+		return std::nullopt;
+	return static_cast<float>(timing_info.rateRefresh.uiNumerator) /
+	       static_cast<float>(timing_info.rateRefresh.uiDenominator);
 }
 
-std::optional<float> WindowInfo::QueryRefreshRateForWindow(const WindowInfo& wi)
+[[nodiscard]] static std::optional<float> GetRefreshRateFromMonitor(const HWND window)
 {
-	std::optional<float> ret;
-	if (wi.type != Type::Win32 || !wi.window_handle)
-		return ret;
+	static constexpr DWORD MaximumDefaultDisplayFrequency = 1;
+	const HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+	if (!monitor)
+		return std::nullopt;
 
-	// Try DWM first, then fall back to integer values.
-	const HWND hwnd = static_cast<HWND>(wi.window_handle);
-	ret = GetRefreshRateFromDisplayConfig(hwnd);
-	if (!ret.has_value())
-	{
-		ret = GetRefreshRateFromDWM(hwnd);
-		if (!ret.has_value())
-			ret = GetRefreshRateFromMonitor(hwnd);
-	}
+	MONITORINFOEXW monitor_info = {};
+	monitor_info.cbSize = sizeof(monitor_info);
+	if (!GetMonitorInfoW(monitor, &monitor_info))
+		return std::nullopt;
 
-	return ret;
+	DEVMODEW display_mode = {};
+	display_mode.dmSize = sizeof(display_mode);
+	if (!EnumDisplaySettingsW(monitor_info.szDevice, ENUM_CURRENT_SETTINGS, &display_mode))
+		return std::nullopt;
+	// 0/1 denote the system default rather than a measured refresh rate.
+	if (display_mode.dmDisplayFrequency <= MaximumDefaultDisplayFrequency)
+		return std::nullopt;
+	return static_cast<float>(display_mode.dmDisplayFrequency);
+}
+
+std::optional<float> WindowInfo::QueryRefreshRateForWindow(const WindowInfo& window_info)
+{
+	if (window_info.type != Type::Win32)
+		return std::nullopt;
+	if (!window_info.window_handle)
+		return std::nullopt;
+
+	const HWND window = static_cast<HWND>(window_info.window_handle);
+	std::optional<float> refresh_rate = GetRefreshRateFromDisplayConfig(window);
+	if (!refresh_rate.has_value())
+		refresh_rate = GetRefreshRateFromDWM();
+	if (!refresh_rate.has_value())
+		refresh_rate = GetRefreshRateFromMonitor(window);
+	return refresh_rate;
 }
 
 #elif defined(__APPLE__)
 
 #include "common/CocoaTools.h"
 
-std::optional<float> WindowInfo::QueryRefreshRateForWindow(const WindowInfo& wi)
+std::optional<float> WindowInfo::QueryRefreshRateForWindow(const WindowInfo& window_info)
 {
-	if (wi.type == WindowInfo::Type::MacOS)
-		return CocoaTools::GetViewRefreshRate(wi);
-
-	return std::nullopt;
+	if (window_info.type != WindowInfo::Type::MacOS)
+		return std::nullopt;
+	return CocoaTools::GetViewRefreshRate(window_info);
 }
 
 #else
 
 #if defined(X11_API)
 
-#include "common/ScopedGuard.h"
 #include <X11/extensions/Xrandr.h>
 #include <X11/Xlib.h>
+#include <memory>
 
-static std::optional<float> GetRefreshRateFromXRandR(const WindowInfo& wi)
+using ScreenResourcesOwner = std::unique_ptr<XRRScreenResources, decltype(&XRRFreeScreenResources)>;
+using MonitorInfoOwner = std::unique_ptr<XRRMonitorInfo, decltype(&XRRFreeMonitors)>;
+using OutputInfoOwner = std::unique_ptr<XRROutputInfo, decltype(&XRRFreeOutputInfo)>;
+using CrtcInfoOwner = std::unique_ptr<XRRCrtcInfo, decltype(&XRRFreeCrtcInfo)>;
+
+[[nodiscard]] static std::optional<float> GetRefreshRateFromXRandR(const WindowInfo& window_info)
 {
-	Display* display = static_cast<Display*>(wi.display_connection);
-	Window window = static_cast<Window>(reinterpret_cast<uintptr_t>(wi.window_handle));
-	if (!display || !window)
+	Display* const display = static_cast<Display*>(window_info.display_connection);
+	const Window window = static_cast<Window>(reinterpret_cast<uintptr_t>(window_info.window_handle));
+	if (!display)
+		return std::nullopt;
+	if (!window)
 		return std::nullopt;
 
-	XRRScreenResources* res = XRRGetScreenResources(display, window);
-	if (!res)
+	const ScreenResourcesOwner resources(XRRGetScreenResources(display, window), &XRRFreeScreenResources);
+	if (!resources)
 	{
 		Console.Error("(GetRefreshRateFromXRandR) XRRGetScreenResources() failed");
 		return std::nullopt;
 	}
 
-	ScopedGuard res_guard([res]() { XRRFreeScreenResources(res); });
-
-	int num_monitors;
-	XRRMonitorInfo* mi = XRRGetMonitors(display, window, True, &num_monitors);
+	int num_monitors = 0;
+	const MonitorInfoOwner monitors(XRRGetMonitors(display, window, True, &num_monitors), &XRRFreeMonitors);
+	if (num_monitors == 0)
+		return std::nullopt;
 	if (num_monitors < 0)
 	{
-		Console.Error("(GetRefreshRateFromXRandR) XRRGetMonitors() failed");
+		Console.Error("(GetRefreshRateFromXRandR) XRRGetMonitors() returned a negative count");
 		return std::nullopt;
 	}
-	else if (num_monitors > 1)
+	if (!monitors)
 	{
-		Console.Warning("(GetRefreshRateFromXRandR) XRRGetMonitors() returned %d monitors, using first", num_monitors);
+		Console.Error("(GetRefreshRateFromXRandR) XRRGetMonitors() returned no monitor data");
+		return std::nullopt;
 	}
+	if (num_monitors > 1)
+		Console.Warning("(GetRefreshRateFromXRandR) XRRGetMonitors() returned %d monitors, using first", num_monitors);
 
-	ScopedGuard mi_guard([mi]() { XRRFreeMonitors(mi); });
-	if (mi->noutput <= 0)
+	const XRRMonitorInfo& monitor = *monitors;
+	if (monitor.noutput <= 0)
 	{
 		Console.Error("(GetRefreshRateFromXRandR) Monitor has no outputs");
 		return std::nullopt;
 	}
-	else if (mi->noutput > 1)
+	if (!monitor.outputs)
 	{
-		Console.Warning("(GetRefreshRateFromXRandR) Monitor has %d outputs, using first", mi->noutput);
+		Console.Error("(GetRefreshRateFromXRandR) Monitor has no output data");
+		return std::nullopt;
 	}
 
-	XRROutputInfo* oi = XRRGetOutputInfo(display, res, mi->outputs[0]);
-	if (!oi)
+	const OutputInfoOwner output(XRRGetOutputInfo(display, resources.get(), monitor.outputs[0]), &XRRFreeOutputInfo);
+	if (!output)
 	{
 		Console.Error("(GetRefreshRateFromXRandR) XRRGetOutputInfo() failed");
 		return std::nullopt;
 	}
-
-	ScopedGuard oi_guard([oi]() { XRRFreeOutputInfo(oi); });
-
-	XRRCrtcInfo* ci = XRRGetCrtcInfo(display, res, oi->crtc);
-	if (!ci)
+	const XRROutputInfo& output_info = *output;
+	const CrtcInfoOwner crtc(XRRGetCrtcInfo(display, resources.get(), output_info.crtc), &XRRFreeCrtcInfo);
+	if (!crtc)
 	{
 		Console.Error("(GetRefreshRateFromXRandR) XRRGetCrtcInfo() failed");
 		return std::nullopt;
 	}
-
-	ScopedGuard ci_guard([ci]() { XRRFreeCrtcInfo(ci); });
-
-	XRRModeInfo* mode = nullptr;
-	for (int i = 0; i < res->nmode; i++)
+	const XRRCrtcInfo& crtc_info = *crtc;
+	if (!resources->modes)
 	{
-		if (res->modes[i].id == ci->mode)
-		{
-			mode = &res->modes[i];
-			break;
-		}
+		Console.Error("(GetRefreshRateFromXRandR) Screen resources contain no mode data");
+		return std::nullopt;
+	}
+
+	const XRRModeInfo* mode = nullptr;
+	for (int mode_index = 0; mode_index < resources->nmode; mode_index++)
+	{
+		const XRRModeInfo& candidate = resources->modes[mode_index];
+		if (candidate.id != crtc_info.mode)
+			continue;
+		mode = &candidate;
+		break;
 	}
 	if (!mode)
 	{
-		Console.Error("(GetRefreshRateFromXRandR) Failed to look up mode %d (of %d)", static_cast<int>(ci->mode), res->nmode);
+		Console.Error("(GetRefreshRateFromXRandR) Failed to look up mode %lu (of %d)",
+			static_cast<unsigned long>(crtc_info.mode), resources->nmode);
 		return std::nullopt;
 	}
-
-	if (mode->dotClock == 0 || mode->hTotal == 0 || mode->vTotal == 0)
+	if (mode->dotClock == 0)
 	{
-		Console.Error("(GetRefreshRateFromXRandR) Modeline is invalid: %ld/%d/%d", mode->dotClock, mode->hTotal, mode->vTotal);
+		Console.Error("(GetRefreshRateFromXRandR) Modeline has a zero dot clock");
 		return std::nullopt;
 	}
-
-	return static_cast<float>(
-		static_cast<double>(mode->dotClock) / (static_cast<double>(mode->hTotal) * static_cast<double>(mode->vTotal)));
+	if (mode->hTotal == 0)
+	{
+		Console.Error("(GetRefreshRateFromXRandR) Modeline has a zero horizontal total");
+		return std::nullopt;
+	}
+	if (mode->vTotal == 0)
+	{
+		Console.Error("(GetRefreshRateFromXRandR) Modeline has a zero vertical total");
+		return std::nullopt;
+	}
+	return static_cast<float>(static_cast<double>(mode->dotClock) /
+							  (static_cast<double>(mode->hTotal) * static_cast<double>(mode->vTotal)));
 }
 
 #endif // X11_API
 
-std::optional<float> WindowInfo::QueryRefreshRateForWindow(const WindowInfo& wi)
+std::optional<float> WindowInfo::QueryRefreshRateForWindow(const WindowInfo& window_info)
 {
 #if defined(X11_API)
-	if (wi.type == WindowInfo::Type::X11)
-		return GetRefreshRateFromXRandR(wi);
-#endif
-
+	if (window_info.type != WindowInfo::Type::X11)
+		return std::nullopt;
+	return GetRefreshRateFromXRandR(window_info);
+#else
+	static_cast<void>(window_info);
 	return std::nullopt;
+#endif
 }
 
 #endif

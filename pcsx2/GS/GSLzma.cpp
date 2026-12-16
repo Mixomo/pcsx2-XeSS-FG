@@ -133,7 +133,7 @@ bool GSDumpFile::ReadFile(Error* error)
 	for (;;)
 	{
 		const size_t packet_data_size = m_packet_data.size();
-		m_packet_data.resize(std::max<size_t>(packet_data_size * 2, 8 * _1mb));
+		m_packet_data.resize(std::max<size_t>(packet_data_size * 2, 8 * Size1MiB));
 
 		const size_t read_size = m_packet_data.size() - packet_data_size;
 		const size_t read = Read(m_packet_data.data() + packet_data_size, read_size);
@@ -281,7 +281,7 @@ namespace
 		size_t m_block_pos = 0;
 
 		DynamicHeapArray<u8, 64> m_block_read_buffer;
-		alignas(__cachelinesize) CXzUnpacker m_unpacker = {};
+		alignas(HostCacheLineSize) CXzUnpacker m_unpacker = {};
 	};
 
 	GSDumpLzma::GSDumpLzma() = default;
@@ -400,7 +400,7 @@ namespace
 		const Block& block = m_blocks[m_block_index];
 
 		if (block.compressed_size > m_block_read_buffer.size())
-			m_block_read_buffer.resize(Common::AlignUpPow2(block.compressed_size, _128kb));
+			m_block_read_buffer.resize(Common::AlignUpPow2(block.compressed_size, Size128KiB));
 
 		if (FileSystem::FSeek64(m_fp.get(), static_cast<s64>(block.file_offset), SEEK_SET) != 0 ||
 			std::fread(m_block_read_buffer.data(), block.compressed_size, 1, m_fp.get()) != 1)
@@ -410,7 +410,7 @@ namespace
 		}
 
 		if (block.uncompressed_size > m_block_buffer.size())
-			m_block_buffer.resize(Common::AlignUpPow2(block.uncompressed_size, _128kb));
+			m_block_buffer.resize(Common::AlignUpPow2(block.uncompressed_size, Size128KiB));
 
 		XzUnpacker_Init(&m_unpacker);
 		m_unpacker.streamFlags = block.stream_flags;
@@ -470,8 +470,8 @@ namespace
 
 	class GSDumpDecompressZst final : public GSDumpFile
 	{
-		static constexpr u32 INPUT_BUFFER_SIZE = 512 * _1kb;
-		static constexpr u32 OUTPUT_BUFFER_SIZE = 2 * _1mb;
+		static constexpr u32 INPUT_BUFFER_SIZE = 512 * Size1KiB;
+		static constexpr u32 OUTPUT_BUFFER_SIZE = 2 * Size1MiB;
 
 		ZSTD_DStream* m_strm = nullptr;
 		ZSTD_inBuffer m_inbuf = {};

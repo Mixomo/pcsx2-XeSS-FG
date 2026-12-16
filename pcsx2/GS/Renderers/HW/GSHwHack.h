@@ -27,12 +27,12 @@ public:
 	static bool GSC_MetalGearSolid3(GSRendererHW& r, int& skip);
 	static bool GSC_Turok(GSRendererHW& r, int& skip);
 
-	static bool OI_PointListPalette(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t);
-	static bool OI_DBZBTGames(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t);
-	static bool OI_RozenMaidenGebetGarden(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t);
-	static bool OI_SonicUnleashed(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t);
-	static bool OI_ArTonelico2(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t);
-	static bool OI_BurnoutGames(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t);
+	static bool OI_PointListPalette(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs);
+	static bool OI_DBZBTGames(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs);
+	static bool OI_RozenMaidenGebetGarden(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs);
+	static bool OI_SonicUnleashed(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs);
+	static bool OI_ArTonelico2(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs);
+	static bool OI_BurnoutGames(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs);
 
 	static bool MV_Growlanser(GSRendererHW& r);
 	static bool MV_Ico(GSRendererHW& r);

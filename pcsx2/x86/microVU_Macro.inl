@@ -3,7 +3,7 @@
 
 #pragma once
 extern void _vu0WaitMicro();
-extern void _vu0FinishMicro();
+extern void vu0FinishMicro();
 
 static VURegs& vu0Regs = vuRegs[0];
 
@@ -302,7 +302,7 @@ INTERPRETATE_COP2_FUNC(CALLMSR);
 static void _setupBranchTest(u32*(jmpType)(u32), bool isLikely)
 {
 	printCOP2("COP2 Branch");
-	const u32 branchTo = ((s32)_Imm_ * 4) + pc;
+	const u32 branchTo = ((s32)MIPS_Imm * 4) + pc;
 	const bool swap = isLikely ? false : TrySwapDelaySlot(0, 0, 0, false);
 	_eeFlushAllDirty();
 	//xTEST(ptr32[&vif1Regs.stat._u32], 0x4);
@@ -356,7 +356,7 @@ static void COP2_Interlock(bool mBitSync)
 				xFastCall((void*)_vu0WaitMicro);
 			}
 			else
-				xFastCall((void*)_vu0FinishMicro);
+				xFastCall((void*)vu0FinishMicro);
 			skipvuidle.SetTarget();
 		}
 	}
@@ -389,7 +389,7 @@ static void mVUFinishVU0()
 	iFlushCall(FLUSH_FOR_POSSIBLE_MICRO_EXEC);
 	xTEST(ptr32[&VU0.VI[REG_VPU_STAT].UL], 0x1);
 	xForwardJZ32 skipvuidle;
-	xFastCall((void*)_vu0FinishMicro);
+	xFastCall((void*)vu0FinishMicro);
 	skipvuidle.SetTarget();
 }
 
@@ -407,7 +407,7 @@ static void recCFC2()
 
 	COP2_Interlock(false);
 
-	if (!_Rt_)
+	if (!MIPS_Rt)
 		return;
 
 	if (!(cpuRegs.code & 1))
@@ -418,14 +418,14 @@ static void recCFC2()
 			mVUFinishVU0();
 	}
 
-	const int regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE);
-	pxAssert(!GPR_IS_CONST1(_Rt_));
+	const int regt = _allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_WRITE);
+	pxAssert(!GPR_IS_CONST1(MIPS_Rt));
 
-	if (_Rd_ == 0) // why would you read vi00?
+	if (MIPS_Rd == 0) // why would you read vi00?
 	{
 		xXOR(xRegister32(regt), xRegister32(regt));
 	}
-	else if (_Rd_ == REG_I)
+	else if (MIPS_Rd == REG_I)
 	{
 		const int xmmreg = _checkXMMreg(XMMTYPE_VFREG, 33, MODE_READ);
 		if (xmmreg >= 0)
@@ -435,25 +435,25 @@ static void recCFC2()
 		}
 		else
 		{
-			xMOVSX(xRegister64(regt), ptr32[&vu0Regs.VI[_Rd_].UL]);
+			xMOVSX(xRegister64(regt), ptr32[&vu0Regs.VI[MIPS_Rd].UL]);
 		}
 	}
-	else if (_Rd_ == REG_R)
+	else if (MIPS_Rd == REG_R)
 	{
 		xMOVSX(xRegister64(regt), ptr32[&vu0Regs.VI[REG_R].UL]);
 		xAND(xRegister64(regt), 0x7FFFFF);
 	}
-	else if (_Rd_ >= REG_STATUS_FLAG) // FixMe: Should R-Reg have upper 9 bits 0?
+	else if (MIPS_Rd >= REG_STATUS_FLAG) // FixMe: Should R-Reg have upper 9 bits 0?
 	{
-		xMOVSX(xRegister64(regt), ptr32[&vu0Regs.VI[_Rd_].UL]);
+		xMOVSX(xRegister64(regt), ptr32[&vu0Regs.VI[MIPS_Rd].UL]);
 	}
 	else
 	{
-		const int vireg = _allocIfUsedVItoX86(_Rd_, MODE_READ);
+		const int vireg = _allocIfUsedVItoX86(MIPS_Rd, MODE_READ);
 		if (vireg >= 0)
 			xMOVZX(xRegister32(regt), xRegister16(vireg));
 		else
-			xMOVZX(xRegister32(regt), ptr16[&vu0Regs.VI[_Rd_].UL]);
+			xMOVZX(xRegister32(regt), ptr16[&vu0Regs.VI[MIPS_Rd].UL]);
 	}
 }
 
@@ -463,7 +463,7 @@ static void recCTC2()
 
 	COP2_Interlock(1);
 
-	if (!_Rd_)
+	if (!MIPS_Rd)
 		return;
 
 	if (!(cpuRegs.code & 1))
@@ -474,23 +474,23 @@ static void recCTC2()
 			mVUFinishVU0();
 	}
 
-	switch (_Rd_)
+	switch (MIPS_Rd)
 	{
 		case REG_MAC_FLAG:
 		case REG_TPC:
 		case REG_VPU_STAT:
 			break; // Read Only Regs
 		case REG_R:
-			_eeMoveGPRtoR(eax, _Rt_);
+			_eeMoveGPRtoR(eax, MIPS_Rt);
 			xAND(eax, 0x7FFFFF);
 			xOR(eax, 0x3f800000);
 			xMOV(ptr32[&vu0Regs.VI[REG_R].UL], eax);
 			break;
 		case REG_STATUS_FLAG:
 		{
-			if (_Rt_)
+			if (MIPS_Rt)
 			{
-				_eeMoveGPRtoR(eax, _Rt_);
+				_eeMoveGPRtoR(eax, MIPS_Rt);
 				xAND(eax, 0xFC0);
 				xAND(ptr32[&vu0Regs.VI[REG_STATUS_FLAG].UL], 0x3F);
 				xOR(ptr32[&vu0Regs.VI[REG_STATUS_FLAG].UL], eax);
@@ -513,20 +513,20 @@ static void recCTC2()
 			iFlushCall(FLUSH_NONE);
 			xMOV(arg1regd, 1);
 			xFastCall((void*)vu1Finish);
-			_eeMoveGPRtoR(arg1regd, _Rt_);
+			_eeMoveGPRtoR(arg1regd, MIPS_Rt);
 			iFlushCall(FLUSH_NONE);
 			xFastCall((void*)vu1ExecMicro);
 			break;
 		case REG_FBRST:
 			{
-				if (!_Rt_)
+				if (!MIPS_Rt)
 				{
 					xMOV(ptr32[&vu0Regs.VI[REG_FBRST].UL], 0);
 					return;
 				}
 
 				const int flagreg = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-				_eeMoveGPRtoR(xRegister32(flagreg), _Rt_);
+				_eeMoveGPRtoR(xRegister32(flagreg), MIPS_Rt);
 
 				iFlushCall(FLUSH_FREE_VU0);
 				TEST_FBRST_RESET(flagreg, vu0ResetRegs, 0);
@@ -543,11 +543,11 @@ static void recCTC2()
 		default:
 			// Executing vu0 block here fixes the intro of Ratchet and Clank
 			// sVU's COP2 has a comment that "Donald Duck" needs this too...
-			if (_Rd_ < REG_STATUS_FLAG)
+			if (MIPS_Rd < REG_STATUS_FLAG)
 			{
 				// Little bit nasty, but optimal codegen.
-				const int gprreg = _allocIfUsedGPRtoX86(_Rt_, MODE_READ);
-				const int vireg = _allocIfUsedVItoX86(_Rd_, MODE_WRITE);
+				const int gprreg = _allocIfUsedGPRtoX86(MIPS_Rt, MODE_READ);
+				const int vireg = _allocIfUsedVItoX86(MIPS_Rd, MODE_WRITE);
 				if (vireg >= 0)
 				{
 					if (gprreg >= 0)
@@ -557,22 +557,22 @@ static void recCTC2()
 					else
 					{
 						// it could be in an xmm..
-						const int gprxmmreg = _checkXMMreg(XMMTYPE_GPRREG, _Rt_, MODE_READ);
+						const int gprxmmreg = _checkXMMreg(XMMTYPE_GPRREG, MIPS_Rt, MODE_READ);
 						if (gprxmmreg >= 0)
 						{
 							xMOVD(xRegister32(vireg), xRegisterSSE(gprxmmreg));
 							xMOVZX(xRegister32(vireg), xRegister16(vireg));
 						}
-						else if (GPR_IS_CONST1(_Rt_))
+						else if (GPR_IS_CONST1(MIPS_Rt))
 						{
-							if (_Rt_ != 0)
-								xMOV(xRegister32(vireg), (g_cpuConstRegs[_Rt_].UL[0] & 0xFFFFu));
+							if (MIPS_Rt != 0)
+								xMOV(xRegister32(vireg), (g_cpuConstRegs[MIPS_Rt].UL[0] & 0xFFFFu));
 							else
 								xXOR(xRegister32(vireg), xRegister32(vireg));
 						}
 						else
 						{
-							xMOVZX(xRegister32(vireg), ptr16[&cpuRegs.GPR.r[_Rt_].US[0]]);
+							xMOVZX(xRegister32(vireg), ptr16[&cpuRegs.GPR.r[MIPS_Rt].US[0]]);
 						}
 					}
 				}
@@ -580,24 +580,24 @@ static void recCTC2()
 				{
 					if (gprreg >= 0)
 					{
-						xMOV(ptr16[&vu0Regs.VI[_Rd_].US[0]], xRegister16(gprreg));
+						xMOV(ptr16[&vu0Regs.VI[MIPS_Rd].US[0]], xRegister16(gprreg));
 					}
 					else
 					{
-						const int gprxmmreg = _checkXMMreg(XMMTYPE_GPRREG, _Rt_, MODE_READ);
+						const int gprxmmreg = _checkXMMreg(XMMTYPE_GPRREG, MIPS_Rt, MODE_READ);
 						if (gprxmmreg >= 0)
 						{
 							xMOVD(eax, xRegisterSSE(gprxmmreg));
-							xMOV(ptr16[&vu0Regs.VI[_Rd_].US[0]], ax);
+							xMOV(ptr16[&vu0Regs.VI[MIPS_Rd].US[0]], ax);
 						}
-						else if (GPR_IS_CONST1(_Rt_))
+						else if (GPR_IS_CONST1(MIPS_Rt))
 						{
-							xMOV(ptr16[&vu0Regs.VI[_Rd_].US[0]], (g_cpuConstRegs[_Rt_].UL[0] & 0xFFFFu));
+							xMOV(ptr16[&vu0Regs.VI[MIPS_Rd].US[0]], (g_cpuConstRegs[MIPS_Rt].UL[0] & 0xFFFFu));
 						}
 						else
 						{
-							_eeMoveGPRtoR(eax, _Rt_);
-							xMOV(ptr16[&vu0Regs.VI[_Rd_].US[0]], ax);
+							_eeMoveGPRtoR(eax, MIPS_Rt);
+							xMOV(ptr16[&vu0Regs.VI[MIPS_Rd].US[0]], ax);
 						}
 					}
 				}
@@ -605,34 +605,34 @@ static void recCTC2()
 			else
 			{
 				// Move I direct to FPR if used.
-				if (_Rd_ == REG_I)
+				if (MIPS_Rd == REG_I)
 				{
 					const int xmmreg = _allocVFtoXMMreg(33, MODE_WRITE);
-					if (_Rt_ == 0)
+					if (MIPS_Rt == 0)
 					{
 						xPXOR(xRegisterSSE(xmmreg), xRegisterSSE(xmmreg));
 					}
 					else
 					{
-						const int xmmgpr = _checkXMMreg(XMMTYPE_GPRREG, _Rt_, MODE_READ);
+						const int xmmgpr = _checkXMMreg(XMMTYPE_GPRREG, MIPS_Rt, MODE_READ);
 						if (xmmgpr >= 0)
 						{
 							xPSHUF.D(xRegisterSSE(xmmreg), xRegisterSSE(xmmgpr), 0);
 						}
 						else
 						{
-							const int gprreg = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+							const int gprreg = _allocX86reg(X86TYPE_GPR, MIPS_Rt, MODE_READ);
 							if (gprreg >= 0)
 								xMOVDZX(xRegisterSSE(xmmreg), xRegister32(gprreg));
 							else
-								xMOVSSZX(xRegisterSSE(xmmreg), ptr32[&cpuRegs.GPR.r[_Rt_].SD[0]]);
+								xMOVSSZX(xRegisterSSE(xmmreg), ptr32[&cpuRegs.GPR.r[MIPS_Rt].SD[0]]);
 							xSHUF.PS(xRegisterSSE(xmmreg), xRegisterSSE(xmmreg), 0);
 						}
 					}
 				}
 				else
 				{
-					_eeMoveGPRtoM((uptr)&vu0Regs.VI[_Rd_].UL, _Rt_);
+					_eeMoveGPRtoM((uptr)&vu0Regs.VI[MIPS_Rd].UL, MIPS_Rt);
 				}
 			}
 			break;
@@ -646,7 +646,7 @@ static void recQMFC2()
 
 	COP2_Interlock(false);
 
-	if (!_Rt_)
+	if (!MIPS_Rt)
 		return;
 	
 	if (!(cpuRegs.code & 1))
@@ -657,29 +657,29 @@ static void recQMFC2()
 			mVUFinishVU0();
 	}
 
-	const bool vf_used = EEINST_VFUSEDTEST(_Rd_);
-	const int ftreg = _allocVFtoXMMreg(_Rd_, MODE_READ);
-	_deleteEEreg128(_Rt_);
+	const bool vf_used = EEINST_VFUSEDTEST(MIPS_Rd);
+	const int ftreg = _allocVFtoXMMreg(MIPS_Rd, MODE_READ);
+	_deleteEEreg128(MIPS_Rt);
 
 	// const flag should've been cleared, but sanity check..
-	pxAssert(!GPR_IS_CONST1(_Rt_));
+	pxAssert(!GPR_IS_CONST1(MIPS_Rt));
 
 	if (vf_used)
 	{
 		// store direct to state if rt is not used
-		const int rtreg = _allocIfUsedGPRtoXMM(_Rt_, MODE_WRITE);
+		const int rtreg = _allocIfUsedGPRtoXMM(MIPS_Rt, MODE_WRITE);
 		if (rtreg >= 0)
 			xMOVAPS(xRegisterSSE(rtreg), xRegisterSSE(ftreg));
 		else
-			xMOVAPS(ptr128[&cpuRegs.GPR.r[_Rt_].UQ], xRegisterSSE(ftreg));
+			xMOVAPS(ptr128[&cpuRegs.GPR.r[MIPS_Rt].UQ], xRegisterSSE(ftreg));
 
 		// don't cache vf00, microvu doesn't like it
-		if (_Rd_ == 0)
+		if (MIPS_Rd == 0)
 			_freeXMMreg(ftreg);
 	}
 	else
 	{
-		_reallocateXMMreg(ftreg, XMMTYPE_GPRREG, _Rt_, MODE_WRITE, true);
+		_reallocateXMMreg(ftreg, XMMTYPE_GPRREG, MIPS_Rt, MODE_WRITE, true);
 	}
 }
 
@@ -688,7 +688,7 @@ static void recQMTC2()
 	printCOP2("QMTC2");
 	COP2_Interlock(true);
 
-	if (!_Rd_)
+	if (!MIPS_Rd)
 		return;
 	
 	if (!(cpuRegs.code & 1))
@@ -699,38 +699,38 @@ static void recQMTC2()
 			mVUFinishVU0();
 	}
 
-	if (_Rt_)
+	if (MIPS_Rt)
 	{
 		// if we have to flush to memory anyway (has a constant or is x86), force load.
-		[[maybe_unused]] const bool vf_used = EEINST_VFUSEDTEST(_Rd_);
-		const bool can_rename = EEINST_RENAMETEST(_Rt_);
-		const int rtreg = (GPR_IS_DIRTY_CONST(_Rt_) || _hasX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE)) ?
-							  _allocGPRtoXMMreg(_Rt_, MODE_READ) :
-                              _checkXMMreg(XMMTYPE_GPRREG, _Rt_, MODE_READ);
+		[[maybe_unused]] const bool vf_used = EEINST_VFUSEDTEST(MIPS_Rd);
+		const bool can_rename = EEINST_RENAMETEST(MIPS_Rt);
+		const int rtreg = (GPR_IS_DIRTY_CONST(MIPS_Rt) || _hasX86reg(X86TYPE_GPR, MIPS_Rt, MODE_WRITE)) ?
+							  _allocGPRtoXMMreg(MIPS_Rt, MODE_READ) :
+                              _checkXMMreg(XMMTYPE_GPRREG, MIPS_Rt, MODE_READ);
 		
 		// NOTE: can't transfer xmm15 to VF, it's reserved for PQ.
-		int vfreg = _checkXMMreg(XMMTYPE_VFREG, _Rd_, MODE_WRITE);
+		int vfreg = _checkXMMreg(XMMTYPE_VFREG, MIPS_Rd, MODE_WRITE);
 		if (can_rename && rtreg >= 0 && rtreg != xmmPQ.GetId())
 		{
 			// rt is no longer needed, so transfer to VF.
 			if (vfreg >= 0)
 				_freeXMMregWithoutWriteback(vfreg);
-			_reallocateXMMreg(rtreg, XMMTYPE_VFREG, _Rd_, MODE_WRITE, true);
+			_reallocateXMMreg(rtreg, XMMTYPE_VFREG, MIPS_Rd, MODE_WRITE, true);
 		}
 		else
 		{
 			// copy to VF.
 			if (vfreg < 0)
-				vfreg = _allocVFtoXMMreg(_Rd_, MODE_WRITE);
+				vfreg = _allocVFtoXMMreg(MIPS_Rd, MODE_WRITE);
 			if (rtreg >= 0)
 				xMOVAPS(xRegisterSSE(vfreg), xRegisterSSE(rtreg));
 			else
-				xMOVAPS(xRegisterSSE(vfreg), ptr128[&cpuRegs.GPR.r[_Rt_].UQ]);
+				xMOVAPS(xRegisterSSE(vfreg), ptr128[&cpuRegs.GPR.r[MIPS_Rt].UQ]);
 		}
 	}
 	else
 	{
-		const int vfreg = _allocVFtoXMMreg(_Rd_, MODE_WRITE);
+		const int vfreg = _allocVFtoXMMreg(MIPS_Rd, MODE_WRITE);
 		xPXOR(xRegisterSSE(vfreg), xRegisterSSE(vfreg));
 	}
 }
@@ -796,7 +796,7 @@ void (*recCOP2SPECIAL2t[128])() = {
 namespace R5900 {
 namespace Dynarec {
 namespace OpcodeImpl {
-void recCOP2() { recCOP2t[_Rs_](); }
+void recCOP2() { recCOP2t[MIPS_Rs](); }
 
 #if defined(LOADSTORE_RECOMPILE) && defined(CP2_RECOMPILE)
 
@@ -813,30 +813,30 @@ void recLQC2()
 		mVUFinishVU0();
 
 	vtlb_ReadRegAllocCallback alloc_cb = nullptr;
-	if (_Rt_)
+	if (MIPS_Rt)
 	{
 		// init regalloc after flush
-		alloc_cb = []() { return _allocVFtoXMMreg(_Rt_, MODE_WRITE); };
+		alloc_cb = []() { return _allocVFtoXMMreg(MIPS_Rt, MODE_WRITE); };
 	}
 
 	int xmmreg;
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		const u32 addr = (g_cpuConstRegs[_Rs_].UL[0] + _Imm_) & ~0xFu;
+		const u32 addr = (g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm) & ~0xFu;
 		xmmreg = vtlb_DynGenReadQuad_Const(128, addr, alloc_cb);
 	}
 	else
 	{
-		_eeMoveGPRtoR(arg1regd, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+		if (MIPS_Imm != 0)
+			xADD(arg1regd, MIPS_Imm);
 		xAND(arg1regd, ~0xF);
 
 		xmmreg = vtlb_DynGenReadQuad(128, arg1regd.GetId(), alloc_cb);
 	}
 
 	// toss away if loading to vf00
-	if (!_Rt_)
+	if (!MIPS_Rt)
 		_freeXMMreg(xmmreg);
 
 	EE::Profiler.EmitOp(eeOpcode::LQC2);
@@ -852,26 +852,26 @@ void recSQC2()
 		mVUFinishVU0();
 
 	// vf00 has to be special cased here, because of the microvu temps...
-	const int ftreg = _Rt_ ? _allocVFtoXMMreg(_Rt_, MODE_READ) : _allocTempXMMreg(XMMT_FPS);
-	if (!_Rt_)
+	const int ftreg = MIPS_Rt ? _allocVFtoXMMreg(MIPS_Rt, MODE_READ) : _allocTempXMMreg(XMMT_FPS);
+	if (!MIPS_Rt)
 		xMOVAPS(xRegisterSSE(ftreg), ptr128[&vu0Regs.VF[0].F]);
 
-	if (GPR_IS_CONST1(_Rs_))
+	if (GPR_IS_CONST1(MIPS_Rs))
 	{
-		const u32 addr = (g_cpuConstRegs[_Rs_].UL[0] + _Imm_) & ~0xFu;
+		const u32 addr = (g_cpuConstRegs[MIPS_Rs].UL[0] + MIPS_Imm) & ~0xFu;
 		vtlb_DynGenWrite_Const(128, true, addr, ftreg);
 	}
 	else
 	{
-		_eeMoveGPRtoR(arg1regd, _Rs_);
-		if (_Imm_ != 0)
-			xADD(arg1regd, _Imm_);
+		_eeMoveGPRtoR(arg1regd, MIPS_Rs);
+		if (MIPS_Imm != 0)
+			xADD(arg1regd, MIPS_Imm);
 		xAND(arg1regd, ~0xF);
 
 		vtlb_DynGenWrite(128, true, arg1regd.GetId(), ftreg);
 	}
 
-	if (!_Rt_)
+	if (!MIPS_Rt)
 		_freeXMMreg(ftreg);
 
 	EE::Profiler.EmitOp(eeOpcode::SQC2);
@@ -888,13 +888,13 @@ REC_FUNC(SQC2);
 } // namespace OpcodeImpl
 } // namespace Dynarec
 } // namespace R5900
-void recCOP2_BC2() { recCOP2_BC2t[_Rt_](); }
+void recCOP2_BC2() { recCOP2_BC2t[MIPS_Rt](); }
 void recCOP2_SPEC1()
 {
 	if (g_pCurInstInfo->info & (EEINST_COP2_SYNC_VU0 | EEINST_COP2_FINISH_VU0))
 		mVUFinishVU0();
 
-	recCOP2SPECIAL1t[_Funct_]();
+	recCOP2SPECIAL1t[MIPS_Funct]();
 
 }
 void recCOP2_SPEC2() { recCOP2SPECIAL2t[(cpuRegs.code & 3) | ((cpuRegs.code >> 4) & 0x7c)](); }

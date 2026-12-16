@@ -9,39 +9,42 @@
 #include "Vif_Dma.h"
 #include "Vif_Dynarec.h"
 
-#define vifOp(vifCodeName) _vifT int vifCodeName(int pass, const u32* data)
-#define pass1 if (pass == 0)
-#define pass2 if (pass == 1)
-#define pass3 if (pass == 2)
-#define pass1or2 if (pass == 0 || pass == 1)
-#define vif1Only() \
-	{ \
-		if (!idx) \
-			return vifCode_Null<idx>(pass, (u32*)data); \
-	}
-vifOp(vifCode_Null);
+template <int idx>
+int vifCode_Null(int pass, const u32* data);
 
 //------------------------------------------------------------------
 // Vif0/Vif1 Misc Functions
 //------------------------------------------------------------------
 
-__ri void vifExecQueue(int idx)
+PCSX2_RELEASE_INLINE void vifExecQueue(int idx)
 {
-	if (!GetVifX.queued_program || (VU0.VI[REG_VPU_STAT].UL & 1 << (idx * 8)))
+	if (!GetVifX.queued_program)
+	{
 		return;
+	}
+	if (VU0.VI[REG_VPU_STAT].UL & (1u << (static_cast<u32>(idx) * 8u)))
+	{
+		return;
+	}
 
 	if (GetVifX.queued_gif_wait)
 	{
 		if (gifUnit.checkPaths(1, 1, 0))
+		{
 			return;
+		}
 	}
 
 	GetVifX.queued_program = false;
 
 	if (!idx)
+	{
 		vu0ExecMicro(vif0.queued_pc);
+	}
 	else
+	{
 		vu1ExecMicro(vif1.queued_pc);
+	}
 
 	// Hack for Wakeboarding Unleashed, game runs a VU program in parallel with a VIF unpack list.
 	// The start of the VU program clears the VU memory, while VIF populates it from behind, so we need to get the clear out of the way.
@@ -52,24 +55,28 @@ __ri void vifExecQueue(int idx)
 	}*/
 }
 
-static __fi EE_EventType vif1InternalIrq()
+static PCSX2_FORCE_INLINE EE_EventType vif1InternalIrq()
 {
 	return dmacRegs.ctrl.is_mfifo(true) ? DMAC_MFIFO_VIF : DMAC_VIF1;
 }
 
-static __fi void vifFlush(int idx)
+static PCSX2_FORCE_INLINE void vifFlush(int idx)
 {
 	vifExecQueue(idx);
 
 	if (!idx)
+	{
 		vif0FLUSH();
+	}
 	else
+	{
 		vif1FLUSH();
+	}
 
 	vifExecQueue(idx);
 }
 
-static __fi void vuExecMicro(int idx, u32 addr, bool requires_wait)
+static PCSX2_FORCE_INLINE void vuExecMicro(int idx, u32 addr, bool requires_wait)
 {
 	VIFregisters& vifRegs = vifXRegs;
 
@@ -91,7 +98,7 @@ static __fi void vuExecMicro(int idx, u32 addr, bool requires_wait)
 	if (idx)
 	{
 		// in case we're handling a VIF1 execMicro, set the top with the tops value
-		vifRegs.top = vifRegs.tops & 0x3ff;
+		vifRegs.top = vifRegs.tops & 0x3ffu;
 
 		// is DBF flag set in VIF_STAT?
 		if (vifRegs.stat.DBF)
@@ -110,59 +117,79 @@ static __fi void vuExecMicro(int idx, u32 addr, bool requires_wait)
 
 	GetVifX.queued_program = true;
 	if (static_cast<s32>(addr) == -1)
+	{
 		GetVifX.queued_pc = addr;
+	}
 	else
+	{
 		GetVifX.queued_pc = addr & (idx ? 0x7ffu : 0x1ffu);
+	}
 	GetVifX.unpackcalls = 0;
 
 	GetVifX.queued_gif_wait = requires_wait;
 
 	if (!idx || (!THREAD_VU1 && !INSTANT_VU1))
+	{
 		vifExecQueue(idx);
+	}
 }
 
 //------------------------------------------------------------------
 // Vif0/Vif1 Code Implementations
 //------------------------------------------------------------------
 
-vifOp(vifCode_Base)
+template <int idx>
+int vifCode_Base(int pass, const u32* data)
 {
-	vif1Only();
-	pass1
+	if (!idx)
 	{
-		vif1Regs.base = vif1Regs.code & 0x3ff;
+		return vifCode_Null<idx>(pass, data);
+	}
+	if (pass == 0)
+	{
+		vif1Regs.base = vif1Regs.code & 0x3ffu;
 		vif1.cmd = 0;
 		vif1.pass = 0;
 	}
-	pass3 { VifCodeLog("Base"); }
+	if (pass == 2)
+	{
+		VifCodeLog("Base");
+	}
 	return 1;
 }
 
 template <int idx>
-__fi int _vifCode_Direct(int pass, const u8* data, bool isDirectHL)
+PCSX2_FORCE_INLINE int vifCode_DirectImpl(int pass, const u8* data, bool isDirectHL)
 {
-	vif1Only();
-	pass1
+	if (!idx)
+	{
+		return vifCode_Null<idx>(pass, reinterpret_cast<const u32*>(data));
+	}
+	if (pass == 0)
 	{
 		const int vifImm = static_cast<u16>(vif1Regs.code);
 		vif1.tag.size = vifImm ? (vifImm * 4) : (65536 * 4);
 		vif1.pass = 1;
 		return 1;
 	}
-	pass2
+	if (pass == 1)
 	{
 		const char* name = isDirectHL ? "DirectHL" : "Direct";
 		const GIF_TRANSFER_TYPE tranType = isDirectHL ? GIF_TRANS_DIRECTHL : GIF_TRANS_DIRECT;
 		const uint size = std::min(vif1.vifpacketsize, vif1.tag.size) * 4; // Get size in bytes
-		const uint ret = gifUnit.TransferGSPacketData(tranType, (u8*)data, size);
+		const uint ret = gifUnit.TransferGSPacketData(tranType, const_cast<u8*>(data), size);
 
 		vif1.tag.size -= ret / 4; // Convert to u32's
 		vif1Regs.stat.VGW = false;
 
-		if (ret & 3)
+		if (ret & 3u)
+		{
 			DevCon.Warning("Vif %s: Ret wasn't a multiple of 4!", name); // Shouldn't happen
+		}
 		if (size == 0)
+		{
 			DevCon.Warning("Vif %s: No Data Transfer?", name); // Can this happen?
+		}
 		if (size != ret)
 		{ // Stall if gif didn't process all the data (path2 queued)
 			GUNIT_WARN("Vif %s: Stall! [size=%d][ret=%d]", name, size, ret);
@@ -179,28 +206,40 @@ __fi int _vifCode_Direct(int pass, const u8* data, bool isDirectHL)
 			vif1.vifstalled.enabled = VifStallEnable(vif1ch);
 			vif1.vifstalled.value = VIF_TIMING_BREAK;
 		}
-		return ret / 4;
+		return static_cast<int>(ret / 4u);
 	}
 	return 0;
 }
 
-vifOp(vifCode_Direct)
+template <int idx>
+int vifCode_Direct(int pass, const u32* data)
 {
-	pass3 { VifCodeLog("Direct"); }
-	return _vifCode_Direct<idx>(pass, (u8*)data, 0);
+	if (pass == 2)
+	{
+		VifCodeLog("Direct");
+	}
+	return vifCode_DirectImpl<idx>(pass, reinterpret_cast<const u8*>(data), 0);
 }
 
-vifOp(vifCode_DirectHL)
+template <int idx>
+int vifCode_DirectHL(int pass, const u32* data)
 {
-	pass3 { VifCodeLog("DirectHL"); }
-	return _vifCode_Direct<idx>(pass, (u8*)data, 1);
+	if (pass == 2)
+	{
+		VifCodeLog("DirectHL");
+	}
+	return vifCode_DirectImpl<idx>(pass, reinterpret_cast<const u8*>(data), 1);
 }
 
-vifOp(vifCode_Flush)
+template <int idx>
+int vifCode_Flush(int pass, const u32* data)
 {
-	vif1Only();
+	if (!idx)
+	{
+		return vifCode_Null<idx>(pass, data);
+	}
 	//vifStruct& vifX = GetVifX;
-	pass1or2
+	if (pass == 0 || pass == 1)
 	{
 		const bool p1or2 = (gifRegs.stat.APATH != 0 && gifRegs.stat.APATH != 3);
 		vif1Regs.stat.VGW = false;
@@ -214,7 +253,12 @@ vifOp(vifCode_Flush)
 			vif1.vifstalled.value = VIF_TIMING_BREAK;
 		}
 
-		if (vif1.waitforvu || vif1Regs.stat.VGW)
+		if (vif1.waitforvu)
+		{
+			CPU_SET_DMASTALL(vif1InternalIrq(), true);
+			return 0;
+		}
+		if (vif1Regs.stat.VGW)
 		{
 			CPU_SET_DMASTALL(vif1InternalIrq(), true);
 			return 0;
@@ -223,15 +267,22 @@ vifOp(vifCode_Flush)
 		vif1.cmd = 0;
 		vif1.pass = 0;
 	}
-	pass3 { VifCodeLog("Flush"); }
+	if (pass == 2)
+	{
+		VifCodeLog("Flush");
+	}
 	return 1;
 }
 
-vifOp(vifCode_FlushA)
+template <int idx>
+int vifCode_FlushA(int pass, const u32* data)
 {
-	vif1Only();
+	if (!idx)
+	{
+		return vifCode_Null<idx>(pass, data);
+	}
 	//vifStruct& vifX = GetVifX;
-	pass1or2
+	if (pass == 0 || pass == 1)
 	{
 		//Gif_Path& p3      = gifUnit.gifPath[GIF_PATH_3];
 		const u32 gifBusy = gifUnit.checkPaths(1, 1, 1) || (gifRegs.stat.APATH != 0);
@@ -247,7 +298,12 @@ vifOp(vifCode_FlushA)
 			vif1.vifstalled.value = VIF_TIMING_BREAK;
 		}
 
-		if (vif1.waitforvu || vif1Regs.stat.VGW)
+		if (vif1.waitforvu)
+		{
+			CPU_SET_DMASTALL(vif1InternalIrq(), true);
+			return 0;
+		}
+		if (vif1Regs.stat.VGW)
 		{
 			CPU_SET_DMASTALL(vif1InternalIrq(), true);
 			return 0;
@@ -256,15 +312,19 @@ vifOp(vifCode_FlushA)
 		vif1.cmd = 0;
 		vif1.pass = 0;
 	}
-	pass3 { VifCodeLog("FlushA"); }
+	if (pass == 2)
+	{
+		VifCodeLog("FlushA");
+	}
 	return 1;
 }
 
 // ToDo: FixMe
-vifOp(vifCode_FlushE)
+template <int idx>
+int vifCode_FlushE(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
 		vifFlush(idx);
 
@@ -277,61 +337,82 @@ vifOp(vifCode_FlushE)
 		vifX.cmd = 0;
 		vifX.pass = 0;
 	}
-	pass3 { VifCodeLog("FlushE"); }
+	if (pass == 2)
+	{
+		VifCodeLog("FlushE");
+	}
 	return 1;
 }
 
-vifOp(vifCode_ITop)
+template <int idx>
+int vifCode_ITop(int pass, const u32* data)
 {
-	pass1
+	if (pass == 0)
 	{
-		vifXRegs.itops = vifXRegs.code & 0x3ff;
+		vifXRegs.itops = vifXRegs.code & 0x3ffu;
 		GetVifX.cmd = 0;
 		GetVifX.pass = 0;
 	}
-	pass3 { VifCodeLog("ITop"); }
+	if (pass == 2)
+	{
+		VifCodeLog("ITop");
+	}
 	return 1;
 }
 
-vifOp(vifCode_Mark)
+template <int idx>
+int vifCode_Mark(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
 		vifXRegs.mark = static_cast<u16>(vifXRegs.code);
 		vifXRegs.stat.MRK = true;
 		vifX.cmd = 0;
 		vifX.pass = 0;
 	}
-	pass3 { VifCodeLog("Mark"); }
+	if (pass == 2)
+	{
+		VifCodeLog("Mark");
+	}
 	return 1;
 }
 
-static __fi void _vifCode_MPG(int idx, u32 addr, const u32* data, int size)
+static PCSX2_FORCE_INLINE void vifCode_MPGThreaded(u32 addr, const u32* data, u32 size)
 {
-	VURegs& VUx = idx ? VU1 : VU0;
+	constexpr u32 vuMemSize = 0x4000;
+	if ((addr + size * 4) > vuMemSize)
+	{
+		vu1Thread.WriteMicroMem(addr, data, vuMemSize - addr);
+		size -= (vuMemSize - addr) / 4;
+		data += (vuMemSize - addr) / 4;
+		vu1Thread.WriteMicroMem(0, data, size * 4);
+		vif1.tag.addr = size * 4;
+	}
+	else
+	{
+		vu1Thread.WriteMicroMem(addr, data, size * 4);
+		vif1.tag.addr += size * 4;
+	}
+}
+
+template <int idx>
+static PCSX2_FORCE_INLINE void vifCode_MPGImpl(u32 addr, const u32* data, u32 size)
+{
+	const VURegs& VUx = idx ? VU1 : VU0;
 	vifStruct& vifX = GetVifX;
 	const u16 vuMemSize = idx ? 0x4000 : 0x1000;
 	pxAssert(VUx.Micro);
 
 	vifExecQueue(idx);
 
-	if (idx && THREAD_VU1)
+	if (idx)
 	{
-		if ((addr + size * 4) > vuMemSize)
+		if (THREAD_VU1)
 		{
-			vu1Thread.WriteMicroMem(addr, (u8*)data, vuMemSize - addr);
-			size -= (vuMemSize - addr) / 4;
-			data += (vuMemSize - addr) / 4;
-			vu1Thread.WriteMicroMem(0, (u8*)data, size * 4);
-			vifX.tag.addr = size * 4;
+			vifCode_MPGThreaded(addr, data, size);
+			return;
 		}
-		else
-		{
-			vu1Thread.WriteMicroMem(addr, (u8*)data, size * 4);
-			vifX.tag.addr += size * 4;
-		}
-		return;
 	}
 
 	// Don't forget the Unsigned designator for these checks
@@ -339,14 +420,18 @@ static __fi void _vifCode_MPG(int idx, u32 addr, const u32* data, int size)
 	{
 		//DevCon.Warning("Handling split MPG");
 		if (!idx)
+		{
 			CpuVU0->Clear(addr, vuMemSize - addr);
+		}
 		else
+		{
 			CpuVU1->Clear(addr, vuMemSize - addr);
+		}
 
 		memcpy(VUx.Micro + addr, data, vuMemSize - addr);
 		size -= (vuMemSize - addr) / 4;
 		data += (vuMemSize - addr) / 4;
-		memcpy(VUx.Micro, data, size * 4);
+		memcpy(VUx.Micro, data, static_cast<size_t>(size) * 4);
 
 		vifX.tag.addr = size * 4;
 	}
@@ -357,22 +442,27 @@ static __fi void _vifCode_MPG(int idx, u32 addr, const u32* data, int size)
 		//if (memcmp(VUx.Micro + addr, data, size*4)) {
 		// Clear VU memory before writing!
 		if (!idx)
+		{
 			CpuVU0->Clear(addr, size * 4);
+		}
 		else
+		{
 			CpuVU1->Clear(addr, size * 4);
-		memcpy(VUx.Micro + addr, data, size * 4); //from tests, memcpy is 1fps faster on Grandia 3 than memcpy
+		}
+		memcpy(VUx.Micro + addr, data, static_cast<size_t>(size) * 4); //from tests, memcpy is 1fps faster on Grandia 3 than memcpy
 
 		vifX.tag.addr += size * 4;
 	}
 }
 
-vifOp(vifCode_MPG)
+template <int idx>
+int vifCode_MPG(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
-		const int vifNum = static_cast<u8>(vifXRegs.code >> 16);
-		vifX.tag.addr = static_cast<u16>(vifXRegs.code << 3) & (idx ? 0x3fff : 0xfff);
+		const int vifNum = static_cast<u8>(vifXRegs.code >> 16u);
+		vifX.tag.addr = static_cast<u32>(static_cast<u16>(vifXRegs.code << 3u)) & (idx ? 0x3fffu : 0xfffu);
 		vifX.tag.size = vifNum ? (vifNum * 2) : 512;
 		vifFlush(idx);
 
@@ -387,7 +477,7 @@ vifOp(vifCode_MPG)
 			return 1;
 		}
 	}
-	pass2
+	if (pass == 1)
 	{
 		if (vifX.vifpacketsize < vifX.tag.size)
 		{ // Partial Transfer
@@ -395,7 +485,7 @@ vifOp(vifCode_MPG)
 			{
 				//DevCon.Warning("Vif%d MPG Split Overflow", idx);
 			}
-			_vifCode_MPG(idx, vifX.tag.addr, data, vifX.vifpacketsize);
+			vifCode_MPGImpl<idx>(vifX.tag.addr, data, vifX.vifpacketsize);
 			vifX.tag.size -= vifX.vifpacketsize; //We can do this first as its passed as a pointer
 			return vifX.vifpacketsize;
 		}
@@ -405,7 +495,7 @@ vifOp(vifCode_MPG)
 			{
 				//DevCon.Warning("Vif%d MPG Split Overflow full %x", idx, vifX.tag.addr + vifX.tag.size*4);
 			}
-			_vifCode_MPG(idx, vifX.tag.addr, data, vifX.tag.size);
+			vifCode_MPGImpl<idx>(vifX.tag.addr, data, vifX.tag.size);
 			const int ret = vifX.tag.size;
 			vifX.tag.size = 0;
 			vifX.cmd = 0;
@@ -413,14 +503,18 @@ vifOp(vifCode_MPG)
 			return ret;
 		}
 	}
-	pass3 { VifCodeLog("MPG"); }
+	if (pass == 2)
+	{
+		VifCodeLog("MPG");
+	}
 	return 0;
 }
 
-vifOp(vifCode_MSCAL)
+template <int idx>
+int vifCode_MSCAL(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
 		vifFlush(idx);
 
@@ -437,21 +531,25 @@ vifOp(vifCode_MSCAL)
 		if (GetVifX.vifpacketsize > 1)
 		{
 			//Warship Gunner 2 has a rather big dislike for the delays
-			if (((data[1] >> 24) & 0x60) == 0x60) // Immediate following Unpack
+			if (((data[1] >> 24u) & 0x60u) == 0x60) // Immediate following Unpack
 			{
 				//Snowblind games only use MSCAL, so other MS kicks force the program directly.
 				vifExecQueue(idx);
 			}
 		}
 	}
-	pass3 { VifCodeLog("MSCAL"); }
+	if (pass == 2)
+	{
+		VifCodeLog("MSCAL");
+	}
 	return 1;
 }
 
-vifOp(vifCode_MSCALF)
+template <int idx>
+int vifCode_MSCALF(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1or2
+	if (pass == 0 || pass == 1)
 	{
 		vifXRegs.stat.VGW = false;
 		vifFlush(idx);
@@ -463,7 +561,12 @@ vifOp(vifCode_MSCALF)
 			vifX.vifstalled.value = VIF_TIMING_BREAK;
 		}
 
-		if (vifX.waitforvu || vif1Regs.stat.VGW)
+		if (vifX.waitforvu)
+		{
+			CPU_SET_DMASTALL(idx ? vif1InternalIrq() : DMAC_VIF0, true);
+			return 0;
+		}
+		if (vif1Regs.stat.VGW)
 		{
 			CPU_SET_DMASTALL(idx ? vif1InternalIrq() : DMAC_VIF0, true);
 			return 0;
@@ -474,14 +577,18 @@ vifOp(vifCode_MSCALF)
 		vifX.pass = 0;
 		vifExecQueue(idx);
 	}
-	pass3 { VifCodeLog("MSCALF"); }
+	if (pass == 2)
+	{
+		VifCodeLog("MSCALF");
+	}
 	return 1;
 }
 
-vifOp(vifCode_MSCNT)
+template <int idx>
+int vifCode_MSCNT(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
 		vifFlush(idx);
 
@@ -496,24 +603,31 @@ vifOp(vifCode_MSCNT)
 		vifX.pass = 0;
 		if (GetVifX.vifpacketsize > 1)
 		{
-			if (((data[1] >> 24) & 0x60) == 0x60) // Immediate following Unpack
+			if (((data[1] >> 24u) & 0x60u) == 0x60) // Immediate following Unpack
 			{
 				vifExecQueue(idx);
 			}
 		}
 	}
-	pass3 { VifCodeLog("MSCNT"); }
+	if (pass == 2)
+	{
+		VifCodeLog("MSCNT");
+	}
 	return 1;
 }
 
 // ToDo: FixMe
-vifOp(vifCode_MskPath3)
+template <int idx>
+int vifCode_MskPath3(int pass, const u32* data)
 {
-	vif1Only();
-	pass1
+	if (!idx)
 	{
-		vif1Regs.mskpath3 = (vif1Regs.code >> 15) & 0x1;
-		gifRegs.stat.M3P = (vif1Regs.code >> 15) & 0x1;
+		return vifCode_Null<idx>(pass, data);
+	}
+	if (pass == 0)
+	{
+		vif1Regs.mskpath3 = (vif1Regs.code >> 15u) & 0x1u;
+		gifRegs.stat.M3P = (vif1Regs.code >> 15u) & 0x1u;
 		GUNIT_LOG("Vif1 - MskPath3 [p3 = %s]", vif1Regs.mskpath3 ? "masked" : "enabled");
 		if (!vif1Regs.mskpath3)
 		{
@@ -523,13 +637,17 @@ vifOp(vifCode_MskPath3)
 		vif1.cmd = 0;
 		vif1.pass = 0;
 	}
-	pass3 { VifCodeLog("MskPath3"); }
+	if (pass == 2)
+	{
+		VifCodeLog("MskPath3");
+	}
 	return 1;
 }
 
-vifOp(vifCode_Nop)
+template <int idx>
+int vifCode_Nop(int pass, const u32* data)
 {
-	pass1
+	if (pass == 0)
 	{
 		GetVifX.cmd = 0;
 		GetVifX.pass = 0;
@@ -537,22 +655,26 @@ vifOp(vifCode_Nop)
 
 		if (GetVifX.vifpacketsize > 1)
 		{
-			if (((data[1] >> 24) & 0x7f) == 0x6 && (data[1] & 0x1)) //is mskpath3 next
+			if (((data[1] >> 24u) & 0x7fu) == 0x6 && (data[1] & 0x1u)) //is mskpath3 next
 			{
 				GetVifX.vifstalled.enabled = VifStallEnable(vifXch);
 				GetVifX.vifstalled.value = VIF_TIMING_BREAK;
 			}
 		}
 	}
-	pass3 { VifCodeLog("Nop"); }
+	if (pass == 2)
+	{
+		VifCodeLog("Nop");
+	}
 	return 1;
 }
 
 // ToDo: Review Flags
-vifOp(vifCode_Null)
+template <int idx>
+int vifCode_Null(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
 		// if ME1, then force the vif to interrupt
 		if (!(vifXRegs.err.ME1))
@@ -568,30 +690,45 @@ vifOp(vifCode_Null)
 
 		//If the top bit was set to interrupt, we don't want it to take commands from a bad code
 		if (vifXRegs.code & 0x80000000)
+		{
 			vifX.irq = 0;
+		}
 	}
-	pass2 { Console.Error("Vif%d bad vifcode! [CMD = %x]", idx, vifX.cmd); }
-	pass3 { VifCodeLog("Null"); }
-	return 1;
-}
-
-vifOp(vifCode_Offset)
-{
-	vif1Only();
-	pass1
+	if (pass == 1)
 	{
-		vif1Regs.stat.DBF = false;
-		vif1Regs.ofst = vif1Regs.code & 0x3ff;
-		vif1Regs.tops = vif1Regs.base;
-		vif1.cmd = 0;
-		vif1.pass = 0;
+		Console.Error("Vif%d bad vifcode! [CMD = %x]", idx, vifX.cmd);
 	}
-	pass3 { VifCodeLog("Offset"); }
+	if (pass == 2)
+	{
+		VifCodeLog("Null");
+	}
 	return 1;
 }
 
 template <int idx>
-static __fi int _vifCode_STColRow(const u32* data, u32* pmem2)
+int vifCode_Offset(int pass, const u32* data)
+{
+	if (!idx)
+	{
+		return vifCode_Null<idx>(pass, data);
+	}
+	if (pass == 0)
+	{
+		vif1Regs.stat.DBF = false;
+		vif1Regs.ofst = vif1Regs.code & 0x3ffu;
+		vif1Regs.tops = vif1Regs.base;
+		vif1.cmd = 0;
+		vif1.pass = 0;
+	}
+	if (pass == 2)
+	{
+		VifCodeLog("Offset");
+	}
+	return 1;
+}
+
+template <int idx>
+static PCSX2_FORCE_INLINE int vifCode_STColRowImpl(const u32* data, u32* pmem2)
 {
 	vifStruct& vifX = GetVifX;
 
@@ -629,131 +766,168 @@ static __fi int _vifCode_STColRow(const u32* data, u32* pmem2)
 	return ret;
 }
 
-vifOp(vifCode_STCol)
+template <int idx>
+int vifCode_STCol(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
 		vifX.tag.addr = 0;
 		vifX.tag.size = 4;
 		vifX.pass = 1;
 		return 1;
 	}
-	pass2
+	if (pass == 1)
 	{
-		const u32 ret = _vifCode_STColRow<idx>(data, &vifX.MaskCol._u32[vifX.tag.addr]);
+		const u32 ret = vifCode_STColRowImpl<idx>(data, &vifX.MaskCol._u32[vifX.tag.addr]);
 		if (idx && vifX.tag.size == 0)
+		{
 			vu1Thread.WriteCol(vifX);
+		}
 		return ret;
 	}
-	pass3 { VifCodeLog("STCol"); }
+	if (pass == 2)
+	{
+		VifCodeLog("STCol");
+	}
 	return 0;
 }
 
-vifOp(vifCode_STRow)
+template <int idx>
+int vifCode_STRow(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
 		vifX.tag.addr = 0;
 		vifX.tag.size = 4;
 		vifX.pass = 1;
 		return 1;
 	}
-	pass2
+	if (pass == 1)
 	{
-		const u32 ret = _vifCode_STColRow<idx>(data, &vifX.MaskRow._u32[vifX.tag.addr]);
+		const u32 ret = vifCode_STColRowImpl<idx>(data, &vifX.MaskRow._u32[vifX.tag.addr]);
 		if (idx && vifX.tag.size == 0)
+		{
 			vu1Thread.WriteRow(vifX);
+		}
 		return ret;
 	}
-	pass3 { VifCodeLog("STRow"); }
+	if (pass == 2)
+	{
+		VifCodeLog("STRow");
+	}
 	return 1;
 }
 
-vifOp(vifCode_STCycl)
+template <int idx>
+int vifCode_STCycl(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
 		vifXRegs.cycle.cl = static_cast<u8>(vifXRegs.code);
-		vifXRegs.cycle.wl = static_cast<u8>(vifXRegs.code >> 8);
+		vifXRegs.cycle.wl = static_cast<u8>(vifXRegs.code >> 8u);
 		vifX.cmd = 0;
 		vifX.pass = 0;
 	}
-	pass3 { VifCodeLog("STCycl"); }
+	if (pass == 2)
+	{
+		VifCodeLog("STCycl");
+	}
 	return 1;
 }
 
-vifOp(vifCode_STMask)
+template <int idx>
+int vifCode_STMask(int pass, const u32* data)
 {
 	vifStruct& vifX = GetVifX;
-	pass1
+	if (pass == 0)
 	{
 		vifX.tag.size = 1;
 		vifX.pass = 1;
 		return 1;
 	}
-	pass2
+	if (pass == 1)
 	{
 		vifXRegs.mask = data[0];
 		vifX.tag.size = 0;
 		vifX.cmd = 0;
 		vifX.pass = 0;
 	}
-	pass3 { VifCodeLog("STMask"); }
+	if (pass == 2)
+	{
+		VifCodeLog("STMask");
+	}
 	return 1;
 }
 
-vifOp(vifCode_STMod)
+template <int idx>
+int vifCode_STMod(int pass, const u32* data)
 {
-	pass1
+	if (pass == 0)
 	{
-		vifXRegs.mode = vifXRegs.code & 0x3;
+		vifXRegs.mode = vifXRegs.code & 0x3u;
 		GetVifX.cmd = 0;
 		GetVifX.pass = 0;
 	}
-	pass3 { VifCodeLog("STMod"); }
+	if (pass == 2)
+	{
+		VifCodeLog("STMod");
+	}
 	return 1;
 }
 
 template <uint idx>
 static uint calc_addr(bool flg)
 {
-	VIFregisters& vifRegs = vifXRegs;
+	const VIFregisters& vifRegs = vifXRegs;
 
 	uint retval = vifRegs.code;
 	if (idx && flg)
+	{
 		retval += vifRegs.tops;
-	return retval & (idx ? 0x3ff : 0xff);
+	}
+	return retval & (idx ? 0x3ffu : 0xffu);
 }
 
-vifOp(vifCode_Unpack)
+template <int idx>
+int vifCode_Unpack(int pass, const u32* data)
 {
-	pass1
+	if (pass == 0)
 	{
 		vifUnpackSetup<idx>(data);
+		const vifStruct& vif = GetVifX;
+		if (vif.vifpacketsize <= 1)
+		{
+			return 1;
+		}
+		if (vif.vifstalled.enabled)
+		{
+			return 1;
+		}
 
-		return 1;
+		// The first word is the command. Alignment was computed with that word still present.
+		return 1 + nVifUnpack<idx>(reinterpret_cast<const u8*>(data + 1), vif.vifpacketsize - 1u);
 	}
-	pass2
+	if (pass == 1)
 	{
-		return nVifUnpack<idx>((u8*)data);
+		return nVifUnpack<idx>(reinterpret_cast<const u8*>(data), GetVifX.vifpacketsize);
 	}
-	pass3
+	if (pass == 2)
 	{
-		vifStruct& vifX = GetVifX;
-		VIFregisters& vifRegs = vifXRegs;
-		const uint vl = vifX.cmd & 0x03;
-		const uint vn = (vifX.cmd >> 2) & 0x3;
-		const bool flg = (vifRegs.code >> 15) & 1;
+		const vifStruct& vifX = GetVifX;
+		const VIFregisters& vifRegs = vifXRegs;
+		const uint vl = static_cast<u32>(vifX.cmd) & 0x03u;
+		const uint vn = (static_cast<u32>(vifX.cmd) >> 2u) & 0x3u;
+		const bool flg = (vifRegs.code >> 15u) & 1u;
 		static const char* const vntbl[] = {"S", "V2", "V3", "V4"};
 		static const uint vltbl[] = {32, 16, 8, 5};
 
 		VifCodeLog("Unpack %s_%u (%s) @ 0x%04X%s (cl=%u  wl=%u  num=0x%02X)",
-			vntbl[vn], vltbl[vl], (vifX.cmd & 0x10) ? "masked" : "unmasked",
+			vntbl[vn], vltbl[vl], (static_cast<u32>(vifX.cmd) & 0x10u) ? "masked" : "unmasked",
 			calc_addr<idx>(flg), flg ? "(FLG)" : "",
-			vifRegs.cycle.cl, vifRegs.cycle.wl, (vifXRegs.code >> 16) & 0xff);
+			vifRegs.cycle.cl, vifRegs.cycle.wl, (vifXRegs.code >> 16u) & 0xffu);
 	}
 	return 0;
 }
@@ -763,41 +937,40 @@ vifOp(vifCode_Unpack)
 //------------------------------------------------------------------
 
 alignas(16) FnType_VifCmdHandler* const vifCmdHandler[2][128] =
-{
 	{
-		vifCode_Nop<0>     , vifCode_STCycl<0>  , vifCode_Offset<0>	, vifCode_Base<0>   , vifCode_ITop<0>   , vifCode_STMod<0>  , vifCode_MskPath3<0>, vifCode_Mark<0>,   /*0x00*/
-		vifCode_Null<0>    , vifCode_Null<0>    , vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>    , vifCode_Null<0>,   /*0x08*/
-		vifCode_FlushE<0>  , vifCode_Flush<0>   , vifCode_Null<0>	, vifCode_FlushA<0> , vifCode_MSCAL<0>  , vifCode_MSCALF<0> , vifCode_Null<0>	 , vifCode_MSCNT<0>,  /*0x10*/
-		vifCode_Null<0>    , vifCode_Null<0>    , vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>    , vifCode_Null<0>,   /*0x18*/
-		vifCode_STMask<0>  , vifCode_Null<0>    , vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>	 , vifCode_Null<0>,   /*0x20*/
-		vifCode_Null<0>    , vifCode_Null<0>    , vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>	 , vifCode_Null<0>,   /*0x28*/
-		vifCode_STRow<0>   , vifCode_STCol<0>	, vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>	 , vifCode_Null<0>,   /*0x30*/
-		vifCode_Null<0>    , vifCode_Null<0>    , vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>    , vifCode_Null<0>,   /*0x38*/
-		vifCode_Null<0>    , vifCode_Null<0>    , vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>    , vifCode_Null<0>,   /*0x40*/
-		vifCode_Null<0>    , vifCode_Null<0>    , vifCode_MPG<0>	, vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>    , vifCode_Null<0>,   /*0x48*/
-		vifCode_Direct<0>  , vifCode_DirectHL<0>, vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>    , vifCode_Null<0>,   /*0x50*/
-		vifCode_Null<0>	   , vifCode_Null<0>	, vifCode_Null<0>	, vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>   , vifCode_Null<0>    , vifCode_Null<0>,   /*0x58*/
-		vifCode_Unpack<0>  , vifCode_Unpack<0>  , vifCode_Unpack<0>	, vifCode_Unpack<0> , vifCode_Unpack<0> , vifCode_Unpack<0> , vifCode_Unpack<0>  , vifCode_Null<0>,   /*0x60*/
-		vifCode_Unpack<0>  , vifCode_Unpack<0>  , vifCode_Unpack<0>	, vifCode_Unpack<0> , vifCode_Unpack<0> , vifCode_Unpack<0> , vifCode_Unpack<0>  , vifCode_Unpack<0>, /*0x68*/
-		vifCode_Unpack<0>  , vifCode_Unpack<0>  , vifCode_Unpack<0>	, vifCode_Unpack<0> , vifCode_Unpack<0> , vifCode_Unpack<0> , vifCode_Unpack<0>  , vifCode_Null<0>,   /*0x70*/
-		vifCode_Unpack<0>  , vifCode_Unpack<0>  , vifCode_Unpack<0>	, vifCode_Null<0>   , vifCode_Unpack<0> , vifCode_Unpack<0> , vifCode_Unpack<0>  , vifCode_Unpack<0>  /*0x78*/
-	},
-	{
-		vifCode_Nop<1>     , vifCode_STCycl<1>  , vifCode_Offset<1>	, vifCode_Base<1>   , vifCode_ITop<1>   , vifCode_STMod<1>  , vifCode_MskPath3<1>, vifCode_Mark<1>,   /*0x00*/
-		vifCode_Null<1>    , vifCode_Null<1>    , vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>    , vifCode_Null<1>,   /*0x08*/
-		vifCode_FlushE<1>  , vifCode_Flush<1>   , vifCode_Null<1>	, vifCode_FlushA<1> , vifCode_MSCAL<1>  , vifCode_MSCALF<1> , vifCode_Null<1>	 , vifCode_MSCNT<1>,  /*0x10*/
-		vifCode_Null<1>    , vifCode_Null<1>    , vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>    , vifCode_Null<1>,   /*0x18*/
-		vifCode_STMask<1>  , vifCode_Null<1>    , vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>	 , vifCode_Null<1>,   /*0x20*/
-		vifCode_Null<1>    , vifCode_Null<1>    , vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>	 , vifCode_Null<1>,   /*0x28*/
-		vifCode_STRow<1>   , vifCode_STCol<1>	, vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>	 , vifCode_Null<1>,   /*0x30*/
-		vifCode_Null<1>    , vifCode_Null<1>    , vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>    , vifCode_Null<1>,   /*0x38*/
-		vifCode_Null<1>    , vifCode_Null<1>    , vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>    , vifCode_Null<1>,   /*0x40*/
-		vifCode_Null<1>    , vifCode_Null<1>    , vifCode_MPG<1>	, vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>    , vifCode_Null<1>,   /*0x48*/
-		vifCode_Direct<1>  , vifCode_DirectHL<1>, vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>    , vifCode_Null<1>,   /*0x50*/
-		vifCode_Null<1>	   , vifCode_Null<1>	, vifCode_Null<1>	, vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>   , vifCode_Null<1>    , vifCode_Null<1>,   /*0x58*/
-		vifCode_Unpack<1>  , vifCode_Unpack<1>  , vifCode_Unpack<1>	, vifCode_Unpack<1> , vifCode_Unpack<1> , vifCode_Unpack<1> , vifCode_Unpack<1>  , vifCode_Null<1>,   /*0x60*/
-		vifCode_Unpack<1>  , vifCode_Unpack<1>  , vifCode_Unpack<1>	, vifCode_Unpack<1> , vifCode_Unpack<1> , vifCode_Unpack<1> , vifCode_Unpack<1>  , vifCode_Unpack<1>, /*0x68*/
-		vifCode_Unpack<1>  , vifCode_Unpack<1>  , vifCode_Unpack<1>	, vifCode_Unpack<1> , vifCode_Unpack<1> , vifCode_Unpack<1> , vifCode_Unpack<1>  , vifCode_Null<1>,   /*0x70*/
-		vifCode_Unpack<1>  , vifCode_Unpack<1>  , vifCode_Unpack<1>	, vifCode_Null<1>   , vifCode_Unpack<1> , vifCode_Unpack<1> , vifCode_Unpack<1>  , vifCode_Unpack<1>  /*0x78*/
-	}
-};
+		{
+			vifCode_Nop<0>, vifCode_STCycl<0>, vifCode_Offset<0>, vifCode_Base<0>, vifCode_ITop<0>, vifCode_STMod<0>, vifCode_MskPath3<0>, vifCode_Mark<0>, /*0x00*/
+			vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x08*/
+			vifCode_FlushE<0>, vifCode_Flush<0>, vifCode_Null<0>, vifCode_FlushA<0>, vifCode_MSCAL<0>, vifCode_MSCALF<0>, vifCode_Null<0>, vifCode_MSCNT<0>, /*0x10*/
+			vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x18*/
+			vifCode_STMask<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x20*/
+			vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x28*/
+			vifCode_STRow<0>, vifCode_STCol<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x30*/
+			vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x38*/
+			vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x40*/
+			vifCode_Null<0>, vifCode_Null<0>, vifCode_MPG<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x48*/
+			vifCode_Direct<0>, vifCode_DirectHL<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x50*/
+			vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, vifCode_Null<0>, /*0x58*/
+			vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Null<0>, /*0x60*/
+			vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, /*0x68*/
+			vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Null<0>, /*0x70*/
+			vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Null<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0>, vifCode_Unpack<0> /*0x78*/
+		},
+		{
+			vifCode_Nop<1>, vifCode_STCycl<1>, vifCode_Offset<1>, vifCode_Base<1>, vifCode_ITop<1>, vifCode_STMod<1>, vifCode_MskPath3<1>, vifCode_Mark<1>, /*0x00*/
+			vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x08*/
+			vifCode_FlushE<1>, vifCode_Flush<1>, vifCode_Null<1>, vifCode_FlushA<1>, vifCode_MSCAL<1>, vifCode_MSCALF<1>, vifCode_Null<1>, vifCode_MSCNT<1>, /*0x10*/
+			vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x18*/
+			vifCode_STMask<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x20*/
+			vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x28*/
+			vifCode_STRow<1>, vifCode_STCol<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x30*/
+			vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x38*/
+			vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x40*/
+			vifCode_Null<1>, vifCode_Null<1>, vifCode_MPG<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x48*/
+			vifCode_Direct<1>, vifCode_DirectHL<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x50*/
+			vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, vifCode_Null<1>, /*0x58*/
+			vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Null<1>, /*0x60*/
+			vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, /*0x68*/
+			vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Null<1>, /*0x70*/
+			vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Null<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1>, vifCode_Unpack<1> /*0x78*/
+		}};

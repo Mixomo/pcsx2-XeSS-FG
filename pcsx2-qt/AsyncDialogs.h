@@ -21,17 +21,6 @@ namespace AsyncDialogs
 		const QString& text,
 		std::function<void(QString)> value_callback);
 
-	/// Replacement for QInputDialog::getText.
-	void getText(
-		QWidget* parent,
-		const QString& title,
-		const QString& label,
-		QLineEdit::EchoMode echo,
-		const QString& text,
-		Qt::WindowFlags flags,
-		Qt::InputMethodHints input_method_hints,
-		std::function<void(std::optional<QString>)> callback);
-
 	/// Replacement for QInputDialog::getMultiLineText.
 	void getMultiLineText(
 		QWidget* parent,
@@ -39,16 +28,6 @@ namespace AsyncDialogs
 		const QString& label,
 		const QString& text,
 		std::function<void(QString)> value_callback);
-
-	/// Replacement for QInputDialog::getMultiLineText.
-	void getMultiLineText(
-		QWidget* parent,
-		const QString& title,
-		const QString& label,
-		const QString& text,
-		Qt::WindowFlags flags,
-		Qt::InputMethodHints input_method_hints,
-		std::function<void(std::optional<QString>)> callback);
 
 	/// Replacement for QInputDialog::getItem.
 	void getItem(
@@ -58,18 +37,6 @@ namespace AsyncDialogs
 		const QStringList& items,
 		int current,
 		std::function<void(QString)> value_callback);
-
-	/// Replacement for QInputDialog::getItem.
-	void getItem(
-		QWidget* parent,
-		const QString& title,
-		const QString& label,
-		const QStringList& items,
-		int current,
-		bool editable,
-		Qt::WindowFlags flags,
-		Qt::InputMethodHints input_method_hints,
-		std::function<void(std::optional<QString>)> callback);
 
 	/// Replacement for QInputDialog::getInt.
 	void getInt(
@@ -79,18 +46,6 @@ namespace AsyncDialogs
 		int value,
 		std::function<void(int)> value_callback);
 
-	/// Replacement for QInputDialog::getInt.
-	void getInt(
-		QWidget* parent,
-		const QString& title,
-		const QString& label,
-		int value,
-		int min_value,
-		int max_value,
-		int step,
-		Qt::WindowFlags flags,
-		std::function<void(std::optional<int>)> callback);
-
 	/// Replacement for QInputDialog::getDouble.
 	void getDouble(
 		QWidget* parent,
@@ -98,19 +53,6 @@ namespace AsyncDialogs
 		const QString& label,
 		double value,
 		std::function<void(double)> value_callback);
-
-	/// Replacement for QInputDialog::getDouble.
-	void getDouble(
-		QWidget* parent,
-		const QString& title,
-		const QString& label,
-		double value,
-		double min_value,
-		double max_value,
-		int decimals,
-		Qt::WindowFlags flags,
-		double step,
-		std::function<void(std::optional<double>)> callback);
 
 	/// Replacement for QMessageBox::information.
 	void information(

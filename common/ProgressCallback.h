@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #pragma once
-#include "Pcsx2Defs.h"
+#include "Pcsx2Types.h"
 
 #include <memory>
 #include <string>
+#include <vector>
 
 /**
  * Progress callbacks, abstracts a blocking operation and allows it to report progress
@@ -15,7 +16,7 @@
 class ProgressCallback
 {
 public:
-	enum class ProgressState
+	enum class ProgressState : u8
 	{
 		Normal,
 		Indeterminate,
@@ -28,8 +29,8 @@ public:
 	virtual void PushState() = 0;
 	virtual void PopState() = 0;
 
-	virtual bool IsCancelled() const = 0;
-	virtual bool IsCancellable() const = 0;
+	[[nodiscard]] virtual bool IsCancelled() const = 0;
+	[[nodiscard]] virtual bool IsCancellable() const = 0;
 
 	virtual void SetCancellable(bool cancellable) = 0;
 
@@ -48,7 +49,7 @@ public:
 	virtual void DisplayDebugMessage(const char* message) = 0;
 
 	virtual void ModalError(const char* message) = 0;
-	virtual bool ModalConfirmation(const char* message) = 0;
+	[[nodiscard]] virtual bool ModalConfirmation(const char* message) = 0;
 	virtual void ModalInformation(const char* message) = 0;
 
 	void DisplayFormattedError(const char* format, ...);
@@ -56,43 +57,43 @@ public:
 	void DisplayFormattedInformation(const char* format, ...);
 	void DisplayFormattedDebugMessage(const char* format, ...);
 	void DisplayFormattedModalError(const char* format, ...);
-	bool DisplayFormattedModalConfirmation(const char* format, ...);
+	[[nodiscard]] bool DisplayFormattedModalConfirmation(const char* format, ...);
 	void DisplayFormattedModalInformation(const char* format, ...);
 
 public:
-	static ProgressCallback* NullProgressCallback;
+	static ProgressCallback* const NullProgressCallback;
 
-	static std::unique_ptr<ProgressCallback> CreateNullProgressCallback();
+	[[nodiscard]] static std::unique_ptr<ProgressCallback> CreateNullProgressCallback();
 };
 
 class BaseProgressCallback : public ProgressCallback
 {
 public:
 	BaseProgressCallback();
-	virtual ~BaseProgressCallback();
+	~BaseProgressCallback() override;
 
-	virtual void PushState() override;
-	virtual void PopState() override;
+	void PushState() override;
+	void PopState() override;
 
-	virtual bool IsCancelled() const override;
-	virtual bool IsCancellable() const override;
+	[[nodiscard]] bool IsCancelled() const override;
+	[[nodiscard]] bool IsCancellable() const override;
 
-	virtual void SetCancellable(bool cancellable) override;
-	virtual void SetStatusText(const char* text) override;
-	virtual void SetProgressRange(u32 range) override;
-	virtual void SetProgressValue(u32 value) override;
-	virtual void IncrementProgressValue() override;
-	virtual void SetProgressState(ProgressState state) override;
+	void SetCancellable(bool cancellable) override;
+	void SetStatusText(const char* text) override;
+	void SetProgressRange(u32 range) override;
+	void SetProgressValue(u32 value) override;
+	void IncrementProgressValue() override;
+	void SetProgressState(ProgressState state) override;
 
 protected:
 	struct State
 	{
-		State* next_saved_state;
 		std::string status_text;
 		u32 progress_range;
 		u32 progress_value;
 		u32 base_progress_value;
 		bool cancellable;
+		ProgressState progress_state;
 	};
 
 	bool m_cancellable = false;
@@ -104,5 +105,5 @@ protected:
 
 	u32 m_base_progress_value = 0;
 
-	State* m_saved_state = nullptr;
+	std::vector<State> m_saved_states;
 };

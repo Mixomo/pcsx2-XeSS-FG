@@ -64,7 +64,7 @@ static constexpr std::array<s16, 48> make_up_coefs()
 
 static constexpr std::array<s16, 48> filter_up_coefs alignas(32) = make_up_coefs();
 
-s32 __forceinline ReverbDownsample_reference(V_Core& core, bool right)
+s32 PCSX2_FORCE_INLINE ReverbDownsample_reference(V_Core& core, bool right)
 {
 	int index = (core.RevbSampleBufPos - NUM_TAPS) & 63;
 	s32 out = 0;
@@ -80,7 +80,7 @@ s32 __forceinline ReverbDownsample_reference(V_Core& core, bool right)
 }
 
 #if _M_SSE >= 0x501
-s32 __forceinline ReverbDownsample_avx(V_Core& core, bool right)
+s32 PCSX2_FORCE_INLINE ReverbDownsample_avx(V_Core& core, bool right)
 {
 	int index = (core.RevbSampleBufPos - NUM_TAPS) & 63;
 
@@ -106,7 +106,7 @@ s32 __forceinline ReverbDownsample_avx(V_Core& core, bool right)
 }
 #endif
 
-s32 __forceinline ReverbDownsample_sse(V_Core& core, bool right)
+s32 PCSX2_FORCE_INLINE ReverbDownsample_sse(V_Core& core, bool right)
 {
 	int index = (core.RevbSampleBufPos - NUM_TAPS) & 63;
 
@@ -146,7 +146,7 @@ s32 ReverbDownsample(V_Core& core, bool right)
 #endif
 }
 
-StereoOut32 __forceinline ReverbUpsample_reference(V_Core& core)
+StereoOut32 PCSX2_FORCE_INLINE ReverbUpsample_reference(V_Core& core)
 {
 	int index = (core.RevbSampleBufPos - NUM_TAPS) & 63;
 	s32 l = 0, r = 0;
@@ -164,7 +164,7 @@ StereoOut32 __forceinline ReverbUpsample_reference(V_Core& core)
 }
 
 #if _M_SSE >= 0x501
-StereoOut32 __forceinline ReverbUpsample_avx(V_Core& core)
+StereoOut32 PCSX2_FORCE_INLINE ReverbUpsample_avx(V_Core& core)
 {
 	int index = (core.RevbSampleBufPos - NUM_TAPS) & 63;
 
@@ -202,7 +202,7 @@ StereoOut32 __forceinline ReverbUpsample_avx(V_Core& core)
 }
 #endif
 
-StereoOut32 __forceinline ReverbUpsample_sse(V_Core& core)
+StereoOut32 PCSX2_FORCE_INLINE ReverbUpsample_sse(V_Core& core)
 {
 	int index = (core.RevbSampleBufPos - NUM_TAPS) & 63;
 

@@ -1,13 +1,17 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
+#include <bit>
+
 #include "Common.h"
+
+#include <bit>
 #include "COP0.h"
 
 // Updates the CPU's mode of operation (either, Kernel, Supervisor, or User modes).
 // Currently the different modes are not implemented.
 // Given this function is called so much, it's commented out for now. (rama)
-__ri void cpuUpdateOperationMode()
+PCSX2_RELEASE_INLINE void cpuUpdateOperationMode()
 {
 
 	//u32 value = cpuRegs.CP0.n.Status.val;
@@ -54,7 +58,7 @@ void WriteCP0Config(u32 value)
 // count.  But only mode 1 (instruction counter) has been found to be used by games thus far.
 //
 
-static __fi bool PERF_ShouldCountEvent(uint evt)
+static PCSX2_FORCE_INLINE bool PERF_ShouldCountEvent(uint evt)
 {
 	switch (evt)
 	{
@@ -72,14 +76,10 @@ static __fi bool PERF_ShouldCountEvent(uint evt)
 		case 4: // BTAC/TLB miss
 		case 5: // ITLB/DTLB miss
 		case 6: // Data/Instruction cache miss
-			return false;
-
 		case 7: // Access to DTLB / WBB single request fail
 		case 8: // Non-blocking load / WBB burst request fail
 		case 9:
 		case 10:
-			return false;
-
 		case 11: // CPU address bus busy / CPU data bus busy
 			return false;
 
@@ -88,9 +88,9 @@ static __fi bool PERF_ShouldCountEvent(uint evt)
 		case 14: // COP2/COP1 instruction complete
 		case 15: // Load/Store completed
 			return true;
+		default:
+			return false;
 	}
-
-	return false;
 }
 
 // Diagnostics for event modes that we just ignore for now.  Using these perf units could
@@ -99,13 +99,17 @@ static __fi bool PERF_ShouldCountEvent(uint evt)
 void COP0_DiagnosticPCCR()
 {
 	if (cpuRegs.PERF.n.pccr.b.Event0 >= 7 && cpuRegs.PERF.n.pccr.b.Event0 <= 10)
+	{
 		Console.Warning("PERF/PCR0 Unsupported Update Event Mode = 0x%x", cpuRegs.PERF.n.pccr.b.Event0);
+	}
 
 	if (cpuRegs.PERF.n.pccr.b.Event1 >= 7 && cpuRegs.PERF.n.pccr.b.Event1 <= 10)
+	{
 		Console.Warning("PERF/PCR1 Unsupported Update Event Mode = 0x%x", cpuRegs.PERF.n.pccr.b.Event1);
+	}
 }
 extern int branch;
-__fi void COP0_UpdatePCCR()
+PCSX2_FORCE_INLINE void COP0_UpdatePCCR()
 {
 	// Counting and counter exceptions are not performed if we are currently executing a Level 2 exception (ERL)
 	// or the counting function is not enabled (CTE)
@@ -128,7 +132,9 @@ __fi void COP0_UpdatePCCR()
 		{
 			u32 incr = cpuRegs.cycle - cpuRegs.lastPERFCycle[0];
 			if (incr == 0)
+			{
 				incr++;
+			}
 
 			// use prev/XOR method for one-time exceptions (but likely less correct)
 			//u32 prev = cpuRegs.PERF.n.pcr0;
@@ -179,7 +185,9 @@ __fi void COP0_UpdatePCCR()
 		{
 			u32 incr = cpuRegs.cycle - cpuRegs.lastPERFCycle[1];
 			if (incr == 0)
+			{
 				incr++;
+			}
 
 			cpuRegs.PERF.n.pcr1 += incr;
 
@@ -240,7 +248,9 @@ void MapTLB(const tlbs& t, int i)
 	if (t.isSPR())
 	{
 		if (t.VPN2() != 0x70000000)
+		{
 			Console.Warning("COP0: Mapping Scratchpad to non-default address 0x%08X", t.VPN2());
+		}
 
 		vtlb_VMapBuffer(t.VPN2(), eeMem->Scratch, Ps2MemSize::Scratch);
 	}
@@ -369,9 +379,13 @@ void WriteTLB(int i)
 	else
 	{
 		if (!tlb[i].EntryLo0.isValidCacheMode())
+		{
 			tlb[i].EntryLo0.C = 2;
+		}
 		if (!tlb[i].EntryLo1.isValidCacheMode())
+		{
 			tlb[i].EntryLo1.C = 2;
+		}
 	}
 
 	if (!tlb[i].isSPR() && ((tlb[i].EntryLo0.V && tlb[i].EntryLo0.isCached()) || (tlb[i].EntryLo1.V && tlb[i].EntryLo1.isCached())))
@@ -389,303 +403,329 @@ void WriteTLB(int i)
 	MapTLB(tlb[i], i);
 }
 
-namespace R5900 {
-namespace Interpreter {
-namespace OpcodeImpl {
-namespace COP0 {
-
-	void TLBR()
+namespace R5900
+{
+	namespace Interpreter
 	{
-		COP0_LOG("COP0_TLBR %d:%x,%x,%x,%x",
-			cpuRegs.CP0.n.Index, cpuRegs.CP0.n.PageMask, cpuRegs.CP0.n.EntryHi,
-			cpuRegs.CP0.n.EntryLo0, cpuRegs.CP0.n.EntryLo1);
-
-		const u8 i = cpuRegs.CP0.n.Index & 0x3f;
-
-		if (i > 47)
+		namespace OpcodeImpl
 		{
-			Console.Warning("TLBR with index > 47! (%d)", i);
-			return;
-		}
-
-		cpuRegs.CP0.n.PageMask = tlb[i].PageMask.Mask << 13;
-		cpuRegs.CP0.n.EntryHi = tlb[i].EntryHi.UL & ~((tlb[i].PageMask.Mask << 13) | 0x1f00);
-		cpuRegs.CP0.n.EntryLo0 = tlb[i].EntryLo0.UL & ~(0xFC000000) & ~1;
-		cpuRegs.CP0.n.EntryLo1 = tlb[i].EntryLo1.UL & ~(0x7C000000) & ~1;
-		// "If both the Global bit of EntryLo0 and EntryLo1 are set to 1, the processor ignores the ASID during TLB lookup."
-		// This is reflected during TLBR, where G is only set if both EntryLo0 and EntryLo1 are global.
-		cpuRegs.CP0.n.EntryLo0 |= (tlb[i].EntryLo0.UL & 1) & (tlb[i].EntryLo1.UL & 1);
-		cpuRegs.CP0.n.EntryLo1 |= (tlb[i].EntryLo0.UL & 1) & (tlb[i].EntryLo1.UL & 1);
-	}
-
-	void TLBWI()
-	{
-		const u8 j = cpuRegs.CP0.n.Index & 0x3f;
-
-		if (j > 47)
-		{
-			Console.Warning("TLBWI with index > 47! (%d)", j);
-			return;
-		}
-
-		COP0_LOG("COP0_TLBWI %d:%x,%x,%x,%x",
-			cpuRegs.CP0.n.Index, cpuRegs.CP0.n.PageMask, cpuRegs.CP0.n.EntryHi,
-			cpuRegs.CP0.n.EntryLo0, cpuRegs.CP0.n.EntryLo1);
-
-		UnmapTLB(tlb[j], j);
-		WriteTLB(j);
-	}
-
-	void TLBWR()
-	{
-		const u8 j = cpuRegs.CP0.n.Random & 0x3f;
-
-		if (j > 47)
-		{
-			Console.Warning("TLBWR with random > 47! (%d)", j);
-			return;
-		}
-
-		DevCon.Warning("COP0_TLBWR %d:%x,%x,%x,%x\n",
-			cpuRegs.CP0.n.Random, cpuRegs.CP0.n.PageMask, cpuRegs.CP0.n.EntryHi,
-			cpuRegs.CP0.n.EntryLo0, cpuRegs.CP0.n.EntryLo1);
-
-		UnmapTLB(tlb[j], j);
-		WriteTLB(j);
-	}
-
-	void TLBP()
-	{
-		int i;
-
-		union
-		{
-			struct
+			namespace COP0
 			{
-				u32 VPN2 : 19;
-				u32 VPN2X : 2;
-				u32 G : 3;
-				u32 ASID : 8;
-			} s;
-			u32 u;
-		} EntryHi32;
 
-		EntryHi32.u = cpuRegs.CP0.n.EntryHi;
-
-		cpuRegs.CP0.n.Index = 0xFFFFFFFF;
-		for (i = 0; i < 48; i++)
-		{
-			if (tlb[i].VPN2() == ((~tlb[i].Mask()) & (EntryHi32.s.VPN2)) && ((tlb[i].isGlobal()) || ((tlb[i].EntryHi.ASID & 0xff) == EntryHi32.s.ASID)))
-			{
-				cpuRegs.CP0.n.Index = i;
-				break;
-			}
-		}
-		if (cpuRegs.CP0.n.Index == 0xFFFFFFFF)
-			cpuRegs.CP0.n.Index = 0x80000000;
-	}
-
-	void MFC0()
-	{
-		// Note on _Rd_ Condition 9: CP0.Count should be updated even if _Rt_ is 0.
-		if ((_Rd_ != 9) && !_Rt_)
-			return;
-
-		//if(bExecBIOS == FALSE && _Rd_ == 25) Console.WriteLn("MFC0 _Rd_ %x = %x", _Rd_, cpuRegs.CP0.r[_Rd_]);
-		switch (_Rd_)
-		{
-			case 12:
-				cpuRegs.GPR.r[_Rt_].SD[0] = (s32)(cpuRegs.CP0.r[_Rd_] & 0xf0c79c1f);
-				break;
-
-			case 25:
-				if (0 == (_Imm_ & 1)) // MFPS, register value ignored
+				void TLBR()
 				{
-					cpuRegs.GPR.r[_Rt_].SD[0] = (s32)cpuRegs.PERF.n.pccr.val;
+					COP0_LOG("COP0_TLBR %d:%x,%x,%x,%x",
+						cpuRegs.CP0.n.Index, cpuRegs.CP0.n.PageMask, cpuRegs.CP0.n.EntryHi,
+						cpuRegs.CP0.n.EntryLo0, cpuRegs.CP0.n.EntryLo1);
+
+					const u8 i = cpuRegs.CP0.n.Index & 0x3f;
+
+					if (i > 47)
+					{
+						Console.Warning("TLBR with index > 47! (%d)", i);
+						return;
+					}
+
+					cpuRegs.CP0.n.PageMask = tlb[i].PageMask.Mask << 13;
+					cpuRegs.CP0.n.EntryHi = tlb[i].EntryHi.UL & ~((tlb[i].PageMask.Mask << 13) | 0x1f00);
+					cpuRegs.CP0.n.EntryLo0 = tlb[i].EntryLo0.UL & ~(0xFC000000) & ~1;
+					cpuRegs.CP0.n.EntryLo1 = tlb[i].EntryLo1.UL & ~(0x7C000000) & ~1;
+					// "If both the Global bit of EntryLo0 and EntryLo1 are set to 1, the processor ignores the ASID during TLB lookup."
+					// This is reflected during TLBR, where G is only set if both EntryLo0 and EntryLo1 are global.
+					cpuRegs.CP0.n.EntryLo0 |= (tlb[i].EntryLo0.UL & 1) & (tlb[i].EntryLo1.UL & 1);
+					cpuRegs.CP0.n.EntryLo1 |= (tlb[i].EntryLo0.UL & 1) & (tlb[i].EntryLo1.UL & 1);
 				}
-				else if (0 == (_Imm_ & 2)) // MFPC 0, only LSB of register matters
+
+				void TLBWI()
 				{
-					COP0_UpdatePCCR();
-					cpuRegs.GPR.r[_Rt_].SD[0] = (s32)cpuRegs.PERF.n.pcr0;
+					const u8 j = cpuRegs.CP0.n.Index & 0x3f;
+
+					if (j > 47)
+					{
+						Console.Warning("TLBWI with index > 47! (%d)", j);
+						return;
+					}
+
+					COP0_LOG("COP0_TLBWI %d:%x,%x,%x,%x",
+						cpuRegs.CP0.n.Index, cpuRegs.CP0.n.PageMask, cpuRegs.CP0.n.EntryHi,
+						cpuRegs.CP0.n.EntryLo0, cpuRegs.CP0.n.EntryLo1);
+
+					UnmapTLB(tlb[j], j);
+					WriteTLB(j);
 				}
-				else // MFPC 1
+
+				void TLBWR()
 				{
-					COP0_UpdatePCCR();
-					cpuRegs.GPR.r[_Rt_].SD[0] = (s32)cpuRegs.PERF.n.pcr1;
+					const u8 j = cpuRegs.CP0.n.Random & 0x3f;
+
+					if (j > 47)
+					{
+						Console.Warning("TLBWR with random > 47! (%d)", j);
+						return;
+					}
+
+					DevCon.Warning("COP0_TLBWR %d:%x,%x,%x,%x\n",
+						cpuRegs.CP0.n.Random, cpuRegs.CP0.n.PageMask, cpuRegs.CP0.n.EntryHi,
+						cpuRegs.CP0.n.EntryLo0, cpuRegs.CP0.n.EntryLo1);
+
+					UnmapTLB(tlb[j], j);
+					WriteTLB(j);
 				}
-				/*Console.WriteLn("MFC0 PCCR = %x PCR0 = %x PCR1 = %x IMM= %x",  params
+
+				void TLBP()
+				{
+					int i;
+
+					union
+					{
+						struct
+						{
+							u32 VPN2 : 19;
+							u32 VPN2X : 2;
+							u32 G : 3;
+							u32 ASID : 8;
+						} s;
+						u32 u;
+					} EntryHi32;
+
+					EntryHi32.u = cpuRegs.CP0.n.EntryHi;
+
+					cpuRegs.CP0.n.Index = 0xFFFFFFFF;
+					for (i = 0; i < 48; i++)
+					{
+						if (tlb[i].VPN2() == ((~tlb[i].Mask()) & (EntryHi32.s.VPN2)) && ((tlb[i].isGlobal()) || ((tlb[i].EntryHi.ASID & 0xff) == EntryHi32.s.ASID)))
+						{
+							cpuRegs.CP0.n.Index = i;
+							break;
+						}
+					}
+					if (cpuRegs.CP0.n.Index == 0xFFFFFFFF)
+					{
+						cpuRegs.CP0.n.Index = 0x80000000;
+					}
+				}
+
+				void MFC0()
+				{
+					// Note on _Rd_ Condition 9: CP0.Count should be updated even if _Rt_ is 0.
+					if ((MIPS_Rd != 9) && !MIPS_Rt)
+					{
+						return;
+					}
+
+					//if(bExecBIOS == FALSE && _Rd_ == 25) Console.WriteLn("MFC0 _Rd_ %x = %x", _Rd_, cpuRegs.CP0.r[_Rd_]);
+					switch (MIPS_Rd)
+					{
+						case 12:
+							cpuRegs.GPR.r[MIPS_Rt].SD[0] = (s32)(cpuRegs.CP0.r[MIPS_Rd] & 0xf0c79c1f);
+							break;
+
+						case 25:
+							if (0 == (MIPS_Imm & 1)) // MFPS, register value ignored
+							{
+								cpuRegs.GPR.r[MIPS_Rt].SD[0] = (s32)cpuRegs.PERF.n.pccr.val;
+							}
+							else if (0 == (MIPS_Imm & 2)) // MFPC 0, only LSB of register matters
+							{
+								COP0_UpdatePCCR();
+								cpuRegs.GPR.r[MIPS_Rt].SD[0] = (s32)cpuRegs.PERF.n.pcr0;
+							}
+							else // MFPC 1
+							{
+								COP0_UpdatePCCR();
+								cpuRegs.GPR.r[MIPS_Rt].SD[0] = (s32)cpuRegs.PERF.n.pcr1;
+							}
+							/*Console.WriteLn("MFC0 PCCR = %x PCR0 = %x PCR1 = %x IMM= %x",  params
 cpuRegs.PERF.n.pccr, cpuRegs.PERF.n.pcr0, cpuRegs.PERF.n.pcr1, _Imm_ & 0x3F);*/
-				break;
+							break;
 
-			case 24:
-				COP0_LOG("MFC0 Breakpoint debug Registers code = %x", cpuRegs.code & 0x3FF);
-				break;
+						case 24:
+							COP0_LOG("MFC0 Breakpoint debug Registers code = %x", cpuRegs.code & 0x3FF);
+							break;
 
-			case 9:
-			{
-				s64 incr = cpuRegs.cycle - cpuRegs.lastCOP0Cycle;
-				if (incr == 0)
-					incr++;
-				cpuRegs.CP0.n.Count += incr;
-				cpuRegs.lastCOP0Cycle = cpuRegs.cycle;
-				if (!_Rt_)
-					break;
-			}
-				[[fallthrough]];
+						case 9:
+						{
+							s64 incr = std::bit_cast<s64>(cpuRegs.cycle - cpuRegs.lastCOP0Cycle);
+							if (incr == 0)
+							{
+								incr++;
+							}
+							cpuRegs.CP0.n.Count += incr;
+							cpuRegs.lastCOP0Cycle = cpuRegs.cycle;
+							if (!MIPS_Rt)
+							{
+								break;
+							}
+						}
+							[[fallthrough]];
 
-			default:
-				cpuRegs.GPR.r[_Rt_].SD[0] = (s32)cpuRegs.CP0.r[_Rd_];
-		}
-	}
+						default:
+							cpuRegs.GPR.r[MIPS_Rt].SD[0] = (s32)cpuRegs.CP0.r[MIPS_Rd];
+					}
+				}
 
-	void MTC0()
-	{
-		//if(bExecBIOS == FALSE && _Rd_ == 25) Console.WriteLn("MTC0 _Rd_ %x = %x", _Rd_, cpuRegs.CP0.r[_Rd_]);
-		switch (_Rd_)
-		{
-			case 9:
-				cpuRegs.lastCOP0Cycle = cpuRegs.cycle;
-				cpuRegs.CP0.r[9] = cpuRegs.GPR.r[_Rt_].UL[0];
-				break;
+				void MTC0()
+				{
+					//if(bExecBIOS == FALSE && _Rd_ == 25) Console.WriteLn("MTC0 _Rd_ %x = %x", _Rd_, cpuRegs.CP0.r[_Rd_]);
+					switch (MIPS_Rd)
+					{
+						case 9:
+							cpuRegs.lastCOP0Cycle = cpuRegs.cycle;
+							cpuRegs.CP0.r[9] = cpuRegs.GPR.r[MIPS_Rt].UL[0];
+							break;
 
-			case 12:
-				WriteCP0Status(cpuRegs.GPR.r[_Rt_].UL[0]);
-				break;
+						case 12:
+							WriteCP0Status(cpuRegs.GPR.r[MIPS_Rt].UL[0]);
+							break;
 
-			case 16:
-				WriteCP0Config(cpuRegs.GPR.r[_Rt_].UL[0]);
-				break;
+						case 16:
+							WriteCP0Config(cpuRegs.GPR.r[MIPS_Rt].UL[0]);
+							break;
 
-			case 24:
-				COP0_LOG("MTC0 Breakpoint debug Registers code = %x", cpuRegs.code & 0x3FF);
-				break;
+						case 24:
+							COP0_LOG("MTC0 Breakpoint debug Registers code = %x", cpuRegs.code & 0x3FF);
+							break;
 
-			case 25:
-				/*if(bExecBIOS == FALSE && _Rd_ == 25) Console.WriteLn("MTC0 PCCR = %x PCR0 = %x PCR1 = %x IMM= %x", params
+						case 25:
+							/*if(bExecBIOS == FALSE && _Rd_ == 25) Console.WriteLn("MTC0 PCCR = %x PCR0 = %x PCR1 = %x IMM= %x", params
 	cpuRegs.PERF.n.pccr, cpuRegs.PERF.n.pcr0, cpuRegs.PERF.n.pcr1, _Imm_ & 0x3F);*/
-				if (0 == (_Imm_ & 1)) // MTPS
-				{
-					if (0 != (_Imm_ & 0x3E)) // only effective when the register is 0
-						break;
-					// Updates PCRs and sets the PCCR.
-					COP0_UpdatePCCR();
-					cpuRegs.PERF.n.pccr.val = cpuRegs.GPR.r[_Rt_].UL[0];
-					COP0_DiagnosticPCCR();
+							if (0 == (MIPS_Imm & 1)) // MTPS
+							{
+								if (0 != (MIPS_Imm & 0x3E))
+								{ // only effective when the register is 0
+									break;
+								}
+								// Updates PCRs and sets the PCCR.
+								COP0_UpdatePCCR();
+								cpuRegs.PERF.n.pccr.val = cpuRegs.GPR.r[MIPS_Rt].UL[0];
+								COP0_DiagnosticPCCR();
+							}
+							else if (0 == (MIPS_Imm & 2)) // MTPC 0, only LSB of register matters
+							{
+								cpuRegs.PERF.n.pcr0 = cpuRegs.GPR.r[MIPS_Rt].UL[0];
+								cpuRegs.lastPERFCycle[0] = cpuRegs.cycle;
+							}
+							else // MTPC 1
+							{
+								cpuRegs.PERF.n.pcr1 = cpuRegs.GPR.r[MIPS_Rt].UL[0];
+								cpuRegs.lastPERFCycle[1] = cpuRegs.cycle;
+							}
+							break;
+
+						default:
+							cpuRegs.CP0.r[MIPS_Rd] = cpuRegs.GPR.r[MIPS_Rt].UL[0];
+							break;
+					}
 				}
-				else if (0 == (_Imm_ & 2)) // MTPC 0, only LSB of register matters
+
+				int CPCOND0()
 				{
-					cpuRegs.PERF.n.pcr0 = cpuRegs.GPR.r[_Rt_].UL[0];
-					cpuRegs.lastPERFCycle[0] = cpuRegs.cycle;
+					return (((dmacRegs.stat.CIS | ~dmacRegs.pcr.CPC) & 0x3FF) == 0x3ff);
 				}
-				else // MTPC 1
+
+				//#define CPCOND0	1
+
+				void BC0F()
 				{
-					cpuRegs.PERF.n.pcr1 = cpuRegs.GPR.r[_Rt_].UL[0];
-					cpuRegs.lastPERFCycle[1] = cpuRegs.cycle;
+					if (CPCOND0() == 0)
+					{
+						intDoBranch(MIPS_BranchTarget);
+					}
 				}
-				break;
 
-			default:
-				cpuRegs.CP0.r[_Rd_] = cpuRegs.GPR.r[_Rt_].UL[0];
-				break;
-		}
-	}
+				void BC0T()
+				{
+					if (CPCOND0() == 1)
+					{
+						intDoBranch(MIPS_BranchTarget);
+					}
+				}
 
-	int CPCOND0()
-	{
-		return (((dmacRegs.stat.CIS | ~dmacRegs.pcr.CPC) & 0x3FF) == 0x3ff);
-	}
+				void BC0FL()
+				{
+					if (CPCOND0() == 0)
+					{
+						intDoBranch(MIPS_BranchTarget);
+					}
+					else
+					{
+						cpuRegs.pc += 4;
+					}
+				}
 
-	//#define CPCOND0	1
+				void BC0TL()
+				{
+					if (CPCOND0() == 1)
+					{
+						intDoBranch(MIPS_BranchTarget);
+					}
+					else
+					{
+						cpuRegs.pc += 4;
+					}
+				}
 
-	void BC0F()
-	{
-		if (CPCOND0() == 0)
-			intDoBranch(_BranchTarget_);
-	}
-
-	void BC0T()
-	{
-		if (CPCOND0() == 1)
-			intDoBranch(_BranchTarget_);
-	}
-
-	void BC0FL()
-	{
-		if (CPCOND0() == 0)
-			intDoBranch(_BranchTarget_);
-		else
-			cpuRegs.pc += 4;
-	}
-
-	void BC0TL()
-	{
-		if (CPCOND0() == 1)
-			intDoBranch(_BranchTarget_);
-		else
-			cpuRegs.pc += 4;
-	}
-
-	void ERET()
-	{
+				void ERET()
+				{
 #ifdef ENABLE_VTUNE
-		// Allow to stop vtune in a predictable way to compare runs
-		// Of course, the limit will depend on the game.
-		const u32 million = 1000 * 1000;
-		static u32 vtune = 0;
-		vtune++;
+					// Allow to stop vtune in a predictable way to compare runs
+					// Of course, the limit will depend on the game.
+					const u32 million = 1000 * 1000;
+					static u32 vtune = 0;
+					vtune++;
 
-		// quick_exit vs exit: quick_exit won't call static storage destructor (OS will manage). It helps
-		// avoiding the race condition between threads destruction.
-		if (vtune > 30 * million)
-		{
-			Console.WriteLn("VTUNE: quick_exit");
-			std::quick_exit(EXIT_SUCCESS);
-		}
-		else if (!(vtune % million))
-		{
-			Console.WriteLn("VTUNE: ERET was called %uM times", vtune / million);
-		}
+					// quick_exit vs exit: quick_exit won't call static storage destructor (OS will manage). It helps
+					// avoiding the race condition between threads destruction.
+					if (vtune > 30 * million)
+					{
+						Console.WriteLn("VTUNE: quick_exit");
+						std::quick_exit(EXIT_SUCCESS);
+					}
+					else if (!(vtune % million))
+					{
+						Console.WriteLn("VTUNE: ERET was called %uM times", vtune / million);
+					}
 
 #endif
 
-		if (cpuRegs.CP0.n.Status.b.ERL)
-		{
-			cpuRegs.pc = cpuRegs.CP0.n.ErrorEPC;
-			cpuRegs.CP0.n.Status.b.ERL = 0;
-		}
-		else
-		{
-			cpuRegs.pc = cpuRegs.CP0.n.EPC;
-			cpuRegs.CP0.n.Status.b.EXL = 0;
-		}
-		cpuUpdateOperationMode();
-		cpuSetNextEventDelta(4);
-		intSetBranch();
-	}
+					if (cpuRegs.CP0.n.Status.b.ERL)
+					{
+						cpuRegs.pc = cpuRegs.CP0.n.ErrorEPC;
+						cpuRegs.CP0.n.Status.b.ERL = 0;
+					}
+					else
+					{
+						cpuRegs.pc = cpuRegs.CP0.n.EPC;
+						cpuRegs.CP0.n.Status.b.EXL = 0;
+					}
+					cpuUpdateOperationMode();
+					cpuSetNextEventDelta(4);
+					intSetBranch();
+				}
 
-	void DI()
-	{
-		if (cpuRegs.CP0.n.Status.b._EDI || cpuRegs.CP0.n.Status.b.EXL ||
-			cpuRegs.CP0.n.Status.b.ERL || (cpuRegs.CP0.n.Status.b.KSU == 0))
-		{
-			cpuRegs.CP0.n.Status.b.EIE = 0;
-			// IRQs are disabled so no need to do a cpu exception/event test...
-			//cpuSetNextEventDelta();
-		}
-	}
+				void DI()
+				{
+					if (cpuRegs.CP0.n.Status.b.EDI || cpuRegs.CP0.n.Status.b.EXL ||
+						cpuRegs.CP0.n.Status.b.ERL || (cpuRegs.CP0.n.Status.b.KSU == 0))
+					{
+						cpuRegs.CP0.n.Status.b.EIE = 0;
+						// IRQs are disabled so no need to do a cpu exception/event test...
+						//cpuSetNextEventDelta();
+					}
+				}
 
-	void EI()
-	{
-		if (cpuRegs.CP0.n.Status.b._EDI || cpuRegs.CP0.n.Status.b.EXL ||
-			cpuRegs.CP0.n.Status.b.ERL || (cpuRegs.CP0.n.Status.b.KSU == 0))
-		{
-			cpuRegs.CP0.n.Status.b.EIE = 1;
-			// schedule an event test, which will check for and raise pending IRQs.
-			cpuSetNextEventDelta(4);
-		}
-	}
+				void EI()
+				{
+					if (cpuRegs.CP0.n.Status.b.EDI || cpuRegs.CP0.n.Status.b.EXL ||
+						cpuRegs.CP0.n.Status.b.ERL || (cpuRegs.CP0.n.Status.b.KSU == 0))
+					{
+						cpuRegs.CP0.n.Status.b.EIE = 1;
+						// schedule an event test, which will check for and raise pending IRQs.
+						cpuSetNextEventDelta(4);
+					}
+				}
 
-} // namespace COP0
-} // namespace OpcodeImpl
-} // namespace Interpreter
+			} // namespace COP0
+		} // namespace OpcodeImpl
+	} // namespace Interpreter
 } // namespace R5900

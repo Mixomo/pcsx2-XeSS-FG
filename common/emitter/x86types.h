@@ -42,7 +42,7 @@ namespace x86Emitter
 	//------------------------------------------------------------------
 	// templated version of is_s8 is required, so that u16's get correct sign extension treatment.
 	template <typename T>
-	static __fi bool is_s8(T imm)
+	static PCSX2_FORCE_INLINE bool is_s8(T imm)
 	{
 		return (s8)imm == (std::make_signed_t<T>)imm;
 	}
@@ -63,14 +63,14 @@ namespace x86Emitter
 //
 // In the case of (Reg, Imm) forms, the inlining is up to the discreation of the compiler.
 //
-// Note: I *intentionally* use __fi directly for most single-line class members,
+// Note: I *intentionally* use PCSX2_FORCE_INLINE directly for most single-line class members,
 // when needed.  There's no point in using __emitline in these cases since the debugger
 // can't trace into single-line functions anyway.
 //
 #ifdef PCSX2_DEVBUILD
 #define __emitinline
 #else
-#define __emitinline __fi
+#define __emitinline PCSX2_FORCE_INLINE
 #endif
 
 	// ModRM 'mod' field enumeration.   Provided mostly for reference:
@@ -261,7 +261,7 @@ namespace x86Emitter
 		// IsSIMD: returns true if the register is a valid XMM register.
 		bool IsSIMD() const { return GetOperandSize() == 16; }
 
-// IsWide: return true if the register is 64 bits (requires a wide op on the rex prefix)
+		// IsWide: return true if the register is 64 bits (requires a wide op on the rex prefix)
 		bool IsWide() const
 		{
 			return GetOperandSize() == 8;
@@ -417,7 +417,9 @@ namespace x86Emitter
 	// This register type is provided to allow legal syntax for instructions that accept
 	// an XMM register as a parameter, but do not allow for a GPR.
 
-	struct xRegisterYMMTag {};
+	struct xRegisterYMMTag
+	{
+	};
 
 	class xRegisterSSE : public xRegisterBase
 	{
@@ -655,11 +657,23 @@ static constexpr const xAddressReg& RTEXTPTR = rbx;
 	const xRegister32& xRegister32::GetInstance(uint id)
 	{
 		static const xRegister32* const m_tbl_x86Regs[] =
-		{
-				&eax, &ecx, &edx, &ebx,
-				&esp, &ebp, &esi, &edi,
-				&r8d, &r9d, &r10d, &r11d,
-				&r12d, &r13d, &r14d, &r15d,
+			{
+				&eax,
+				&ecx,
+				&edx,
+				&ebx,
+				&esp,
+				&ebp,
+				&esi,
+				&edi,
+				&r8d,
+				&r9d,
+				&r10d,
+				&r11d,
+				&r12d,
+				&r13d,
+				&r14d,
+				&r15d,
 		};
 
 		pxAssert(id < iREGCNT_GPR);
@@ -669,12 +683,11 @@ static constexpr const xAddressReg& RTEXTPTR = rbx;
 	const xRegister64& xRegister64::GetInstance(uint id)
 	{
 		static const xRegister64* const m_tbl_x86Regs[] =
-		{
+			{
 				&rax, &rcx, &rdx, &rbx,
 				&rsp, &rbp, &rsi, &rdi,
 				&r8, &r9, &r10, &r11,
-				&r12, &r13, &r14, &r15
-		};
+				&r12, &r13, &r14, &r15};
 
 		pxAssert(id < iREGCNT_GPR);
 		return *m_tbl_x86Regs[id];
@@ -773,23 +786,23 @@ static constexpr const xAddressReg& RTEXTPTR = rbx;
 		xAddressVoid& Add(const xAddressReg& src);
 		xAddressVoid& Add(const xAddressVoid& src);
 
-		__fi xAddressVoid operator+(const xAddressReg& right) const { return xAddressVoid(*this).Add(right); }
-		__fi xAddressVoid operator+(const xAddressVoid& right) const { return xAddressVoid(*this).Add(right); }
-		__fi xAddressVoid operator+(sptr imm) const { return xAddressVoid(*this).Add(imm); }
-		__fi xAddressVoid operator-(sptr imm) const { return xAddressVoid(*this).Add(-imm); }
-		__fi xAddressVoid operator+(const void* addr) const { return xAddressVoid(*this).Add((uptr)addr); }
+		PCSX2_FORCE_INLINE xAddressVoid operator+(const xAddressReg& right) const { return xAddressVoid(*this).Add(right); }
+		PCSX2_FORCE_INLINE xAddressVoid operator+(const xAddressVoid& right) const { return xAddressVoid(*this).Add(right); }
+		PCSX2_FORCE_INLINE xAddressVoid operator+(sptr imm) const { return xAddressVoid(*this).Add(imm); }
+		PCSX2_FORCE_INLINE xAddressVoid operator-(sptr imm) const { return xAddressVoid(*this).Add(-imm); }
+		PCSX2_FORCE_INLINE xAddressVoid operator+(const void* addr) const { return xAddressVoid(*this).Add((uptr)addr); }
 
-		__fi void operator+=(const xAddressReg& right) { Add(right); }
-		__fi void operator+=(sptr imm) { Add(imm); }
-		__fi void operator-=(sptr imm) { Add(-imm); }
+		PCSX2_FORCE_INLINE void operator+=(const xAddressReg& right) { Add(right); }
+		PCSX2_FORCE_INLINE void operator+=(sptr imm) { Add(imm); }
+		PCSX2_FORCE_INLINE void operator-=(sptr imm) { Add(-imm); }
 	};
 
-	static __fi xAddressVoid operator+(const void* addr, const xAddressVoid& right)
+	static PCSX2_FORCE_INLINE xAddressVoid operator+(const void* addr, const xAddressVoid& right)
 	{
 		return right + addr;
 	}
 
-	static __fi xAddressVoid operator+(sptr addr, const xAddressVoid& right)
+	static PCSX2_FORCE_INLINE xAddressVoid operator+(sptr addr, const xAddressVoid& right)
 	{
 		return right + addr;
 	}
@@ -848,8 +861,8 @@ static constexpr const xAddressReg& RTEXTPTR = rbx;
 		xAddressReg Index; // index reg gets multiplied by the scale
 		uint Scale; // scale applied to the index register, in scale/shift form
 		sptr Displacement; // offset applied to the Base/Index registers.
-			// Displacement is 8/32 bits even on x86_64
-			// However we need the whole pointer to calculate rip-relative offsets
+		// Displacement is 8/32 bits even on x86_64
+		// However we need the whole pointer to calculate rip-relative offsets
 
 	public:
 		explicit xIndirectVoid(sptr disp);
@@ -868,8 +881,8 @@ static constexpr const xAddressReg& RTEXTPTR = rbx;
 			return xAddressVoid(Base, Index, Scale, Displacement);
 		}
 
-		__fi xIndirectVoid operator+(const sptr imm) const { return xIndirectVoid(*this).Add(imm); }
-		__fi xIndirectVoid operator-(const sptr imm) const { return xIndirectVoid(*this).Add(-imm); }
+		PCSX2_FORCE_INLINE xIndirectVoid operator+(const sptr imm) const { return xIndirectVoid(*this).Add(imm); }
+		PCSX2_FORCE_INLINE xIndirectVoid operator-(const sptr imm) const { return xIndirectVoid(*this).Add(-imm); }
 
 	protected:
 		void Reduce();
@@ -902,13 +915,13 @@ static constexpr const xAddressReg& RTEXTPTR = rbx;
 			return *this;
 		}
 
-		__fi xIndirect<OperandType> operator+(const sptr imm) const { return xIndirect(*this).Add(imm); }
-		__fi xIndirect<OperandType> operator-(const sptr imm) const { return xIndirect(*this).Add(-imm); }
+		PCSX2_FORCE_INLINE xIndirect<OperandType> operator+(const sptr imm) const { return xIndirect(*this).Add(imm); }
+		PCSX2_FORCE_INLINE xIndirect<OperandType> operator-(const sptr imm) const { return xIndirect(*this).Add(-imm); }
 
 		bool operator==(const xIndirect<OperandType>& src) const
 		{
 			return (Base == src.Base) && (Index == src.Index) &&
-				   (Scale == src.Scale) && (Displacement == src.Displacement);
+			       (Scale == src.Scale) && (Displacement == src.Displacement);
 		}
 
 		bool operator!=(const xIndirect<OperandType>& src) const
@@ -1036,12 +1049,12 @@ static constexpr const xAddressReg& RTEXTPTR = rbx;
 		}
 	};
 
-	static __fi xAddressVoid operator+(const void* addr, const xAddressReg& reg)
+	static PCSX2_FORCE_INLINE xAddressVoid operator+(const void* addr, const xAddressReg& reg)
 	{
 		return reg + (sptr)addr;
 	}
 
-	static __fi xAddressVoid operator+(sptr addr, const xAddressReg& reg)
+	static PCSX2_FORCE_INLINE xAddressVoid operator+(sptr addr, const xAddressReg& reg)
 	{
 		return reg + (sptr)addr;
 	}

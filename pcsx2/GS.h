@@ -13,7 +13,7 @@
 extern double GetVerticalFrequency();
 alignas(16) extern u8 g_RealGSMem[Ps2MemSize::GSregs];
 
-enum CSR_FifoState
+enum CSR_FifoState : u8
 {
 	CSR_FIFO_NORMAL = 0, // Somwhere in between (Neither empty or almost full).
 	CSR_FIFO_EMPTY, // Empty
@@ -129,12 +129,12 @@ union tGS_CSR
 
 	void SwapField()
 	{
-		_u32 ^= 0x2000;
+		_u32 ^= 0x2000u;
 	}
 
 	void SetField()
 	{
-		_u32 |= 0x2000;
+		_u32 |= 0x2000u;
 	}
 
 	void Reset()
@@ -148,7 +148,7 @@ union tGS_CSR
 
 	u32 GetInterruptMask() const
 	{
-		return _u32 & 0x1f;
+		return _u32 & 0x1fu;
 	}
 
 	void SetAllInterrupts(bool value = true)
@@ -187,7 +187,7 @@ union tGS_IMR
 	}
 	void set(u32 value)
 	{
-		_u32 = (value & 0x1f00); // Set only the interrupt mask fields.
+		_u32 = (value & 0x1f00u); // Set only the interrupt mask fields.
 		_undefined = 0x3; // These should always be set.
 	}
 
@@ -204,7 +204,7 @@ struct GSRegSIGBLID
 };
 
 #define PS2MEM_GS g_RealGSMem
-#define PS2GS_BASE(mem) (PS2MEM_GS + (mem & 0x13ff))
+#define PS2GS_BASE(mem) (PS2MEM_GS + ((mem) & 0x13ffu))
 
 #define CSRreg ((tGS_CSR&)*(PS2MEM_GS + 0x1000))
 #define GSSMODE1reg ((GSRegSMODE1&)*(PS2MEM_GS + 0x0010))
@@ -212,23 +212,27 @@ struct GSRegSIGBLID
 #define GSIMR ((tGS_IMR&)*(PS2MEM_GS + 0x1010))
 #define GSSIGLBLID ((GSRegSIGBLID&)*(PS2MEM_GS + 0x1080))
 
-enum class GS_VideoMode : int
+namespace GS_VideoMode
 {
-	Uninitialized,
-	Unknown,
-	NTSC,
-	PAL,
-	VESA,
-	SDTV_480P,
-	SDTV_576P,
-	HDTV_720P,
-	HDTV_1080I,
-	HDTV_1080P,
-	DVD_NTSC,
-	DVD_PAL
-};
+	enum Value : u8
+	{
+		Uninitialized,
+		Unknown,
+		NTSC,
+		PAL,
+		VESA,
+		SDTV_480P,
+		SDTV_576P,
+		HDTV_720P,
+		HDTV_1080I,
+		HDTV_1080P,
+		DVD_NTSC,
+		DVD_PAL
+	};
+} // namespace GS_VideoMode
 
-extern GS_VideoMode gsVideoMode;
+// Save states store the raw video mode as a signed 32-bit value.
+extern s32 gsVideoMode;
 extern u32 lastCSRFlag;
 extern bool gsIsInterlaced;
 
@@ -236,7 +240,7 @@ extern bool gsIsInterlaced;
 // Generalized GS Functions and Stuff
 
 extern void gsReset();
-extern void gsSetVideoMode(GS_VideoMode mode);
+extern void gsSetVideoMode(GS_VideoMode::Value mode);
 extern void gsPostVsyncStart();
 
 extern void gsWrite8(u32 mem, u8 value);

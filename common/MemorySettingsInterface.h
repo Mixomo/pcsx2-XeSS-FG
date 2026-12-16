@@ -5,6 +5,8 @@
 #include "HeterogeneousContainers.h"
 #include "SettingsInterface.h"
 #include <string>
+#include <utility>
+#include <vector>
 
 class MemorySettingsInterface final : public SettingsInterface
 {
@@ -12,19 +14,19 @@ public:
 	MemorySettingsInterface();
 	~MemorySettingsInterface();
 
-	bool Save(Error* error = nullptr) override;
+	[[nodiscard]] bool Save(Error* error = nullptr) override;
 
 	void Clear() override;
 
-	bool IsEmpty() override;
+	[[nodiscard]] bool IsEmpty() override;
 
-	bool GetIntValue(const char* section, const char* key, s32* value) const override;
-	bool GetUIntValue(const char* section, const char* key, u32* value) const override;
-	bool GetFloatValue(const char* section, const char* key, float* value) const override;
-	bool GetDoubleValue(const char* section, const char* key, double* value) const override;
-	bool GetBoolValue(const char* section, const char* key, bool* value) const override;
-	bool GetStringValue(const char* section, const char* key, std::string* value) const override;
-	bool GetStringValue(const char* section, const char* key, SmallStringBase* value) const override;
+	[[nodiscard]] bool GetIntValue(const char* section, const char* key, s32* value) const override;
+	[[nodiscard]] bool GetUIntValue(const char* section, const char* key, u32* value) const override;
+	[[nodiscard]] bool GetFloatValue(const char* section, const char* key, float* value) const override;
+	[[nodiscard]] bool GetDoubleValue(const char* section, const char* key, double* value) const override;
+	[[nodiscard]] bool GetBoolValue(const char* section, const char* key, bool* value) const override;
+	[[nodiscard]] bool GetStringValue(const char* section, const char* key, std::string* value) const override;
+	[[nodiscard]] bool GetStringValue(const char* section, const char* key, SmallStringBase* value) const override;
 
 	void SetIntValue(const char* section, const char* key, s32 value) override;
 	void SetUIntValue(const char* section, const char* key, u32 value) override;
@@ -33,19 +35,19 @@ public:
 	void SetBoolValue(const char* section, const char* key, bool value) override;
 	void SetStringValue(const char* section, const char* key, const char* value) override;
 
-	std::vector<std::pair<std::string, std::string>> GetKeyValueList(const char* section) const override;
+	[[nodiscard]] std::vector<std::pair<std::string, std::string>> GetKeyValueList(const char* section) const override;
 	void SetKeyValueList(const char* section, const std::vector<std::pair<std::string, std::string>>& items) override;
 
-	bool ContainsValue(const char* section, const char* key) const override;
+	[[nodiscard]] bool ContainsValue(const char* section, const char* key) const override;
 	void DeleteValue(const char* section, const char* key) override;
 	void ClearSection(const char* section) override;
 	void RemoveSection(const char* section) override;
 	void RemoveEmptySections() override;
 
-	std::vector<std::string> GetStringList(const char* section, const char* key) const override;
+	[[nodiscard]] std::vector<std::string> GetStringList(const char* section, const char* key) const override;
 	void SetStringList(const char* section, const char* key, const std::vector<std::string>& items) override;
-	bool RemoveFromStringList(const char* section, const char* key, const char* item) override;
-	bool AddToStringList(const char* section, const char* key, const char* item) override;
+	[[nodiscard]] bool RemoveFromStringList(const char* section, const char* key, const char* item) override;
+	[[nodiscard]] bool AddToStringList(const char* section, const char* key, const char* item) override;
 
 	// default parameter overloads
 	using SettingsInterface::GetBoolValue;
@@ -56,10 +58,34 @@ public:
 	using SettingsInterface::GetUIntValue;
 
 private:
+	struct SettingLocation
+	{
+		const char* const section;
+		const char* const key;
+	};
+
+	struct SettingListMutation
+	{
+		const SettingLocation location;
+		const char* const item;
+	};
+
 	using KeyMap = UnorderedStringMultimap<std::string>;
 	using SectionMap = UnorderedStringMap<KeyMap>;
 
-	void SetValue(const char* section, const char* key, std::string value);
+	using KeyRange = std::pair<KeyMap::iterator, KeyMap::iterator>;
+	using ConstKeyRange = std::pair<KeyMap::const_iterator, KeyMap::const_iterator>;
+
+	static void ReportInvalidInput(const char* message);
+	[[nodiscard]] static bool ValidateLocation(const SettingLocation& location);
+	[[nodiscard]] const KeyMap* FindSection(const char* section) const;
+	[[nodiscard]] KeyMap* GetOrCreateSection(const char* section);
+	[[nodiscard]] const std::string* FindValue(const SettingLocation& location) const;
+	template <typename Value>
+	[[nodiscard]] bool GetValue(const SettingLocation& location, Value* value) const;
+	void SetValue(const SettingLocation& location, std::string value);
+	[[nodiscard]] bool RemoveStringListItem(const SettingListMutation& mutation);
+	[[nodiscard]] bool AddStringListItem(const SettingListMutation& mutation);
 
 	SectionMap m_sections;
 };

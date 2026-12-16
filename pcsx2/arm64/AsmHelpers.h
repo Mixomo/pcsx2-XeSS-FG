@@ -66,17 +66,17 @@ extern thread_local u8* armAsmPtr;
 extern thread_local size_t armAsmCapacity;
 extern thread_local ArmConstantPool* armConstantPool;
 
-static __fi bool armHasBlock()
+static PCSX2_FORCE_INLINE bool armHasBlock()
 {
 	return (armAsm != nullptr);
 }
 
-static __fi u8* armGetCurrentCodePointer()
+static PCSX2_FORCE_INLINE u8* armGetCurrentCodePointer()
 {
 	return static_cast<u8*>(armAsmPtr) + armAsm->GetCursorOffset();
 }
 
-__fi static u8* armGetAsmPtr()
+PCSX2_FORCE_INLINE static u8* armGetAsmPtr()
 {
 	return armAsmPtr;
 }
@@ -125,7 +125,7 @@ public:
 	void EmitLoadLiteral(const vixl::aarch64::CPURegister& reg, const u8* literal) const;
 
 private:
-	__fi u32 GetRemainingCapacity() const { return m_capacity - m_used; }
+	PCSX2_FORCE_INLINE u32 GetRemainingCapacity() const { return m_capacity - m_used; }
 
 	struct u128_hash
 	{

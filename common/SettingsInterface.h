@@ -6,6 +6,7 @@
 #include "Pcsx2Defs.h"
 #include "SmallString.h"
 
+#include <cstdio>
 #include <string>
 #include <optional>
 #include <vector>
@@ -50,149 +51,140 @@ public:
 	virtual void RemoveSection(const char* section) = 0;
 	virtual void RemoveEmptySections() = 0;
 
-	__fi int GetIntValue(const char* section, const char* key, int default_value = 0) const
+	PCSX2_FORCE_INLINE int GetIntValue(const char* section, const char* key, int default_value = 0) const
 	{
 		int value;
 		return GetIntValue(section, key, &value) ? value : default_value;
 	}
 
-	__fi uint GetUIntValue(const char* section, const char* key, uint default_value = 0) const
+	PCSX2_FORCE_INLINE uint GetUIntValue(const char* section, const char* key, uint default_value = 0) const
 	{
 		uint value;
 		return GetUIntValue(section, key, &value) ? value : default_value;
 	}
 
-	__fi float GetFloatValue(const char* section, const char* key, float default_value = 0.0f) const
+	PCSX2_FORCE_INLINE float GetFloatValue(const char* section, const char* key, float default_value = 0.0f) const
 	{
 		float value;
 		return GetFloatValue(section, key, &value) ? value : default_value;
 	}
 
-	__fi float GetDoubleValue(const char* section, const char* key, double default_value = 0.0) const
+	PCSX2_FORCE_INLINE double GetDoubleValue(const char* section, const char* key, double default_value = 0.0) const
 	{
 		double value;
 		return GetDoubleValue(section, key, &value) ? value : default_value;
 	}
 
-	__fi bool GetBoolValue(const char* section, const char* key, bool default_value = false) const
+	PCSX2_FORCE_INLINE bool GetBoolValue(const char* section, const char* key, bool default_value = false) const
 	{
 		bool value;
 		return GetBoolValue(section, key, &value) ? value : default_value;
 	}
 
-	__fi std::string GetStringValue(const char* section, const char* key, const char* default_value = "") const
+	PCSX2_FORCE_INLINE std::string GetStringValue(const char* section, const char* key, const char* default_value = "") const
 	{
-		std::string value;
-		if (!GetStringValue(section, key, &value))
-			value.assign(default_value);
-		return value;
+		return GetStringValueOrDefault<std::string>({.section = section, .key = key, .default_value = default_value});
 	}
 
-	__fi SmallString GetSmallStringValue(const char* section, const char* key, const char* default_value = "") const
+	PCSX2_FORCE_INLINE SmallString GetSmallStringValue(const char* section, const char* key, const char* default_value = "") const
 	{
-		SmallString value;
-		if (!GetStringValue(section, key, &value))
-			value.assign(default_value);
-		return value;
+		return GetStringValueOrDefault<SmallString>({.section = section, .key = key, .default_value = default_value});
 	}
 
-	__fi TinyString GetTinyStringValue(const char* section, const char* key, const char* default_value = "") const
+	PCSX2_FORCE_INLINE TinyString GetTinyStringValue(const char* section, const char* key, const char* default_value = "") const
 	{
-		TinyString value;
-		if (!GetStringValue(section, key, &value))
-			value.assign(default_value);
-		return value;
+		return GetStringValueOrDefault<TinyString>({.section = section, .key = key, .default_value = default_value});
 	}
 
-	__fi std::optional<int> GetOptionalIntValue(const char* section, const char* key, std::optional<int> default_value = std::nullopt) const
+	PCSX2_FORCE_INLINE std::optional<int> GetOptionalIntValue(const char* section, const char* key, std::optional<int> default_value = std::nullopt) const
 	{
 		int ret;
 		return GetIntValue(section, key, &ret) ? std::optional<int>(ret) : default_value;
 	}
 
-	__fi std::optional<uint> GetOptionalUIntValue(const char* section, const char* key, std::optional<uint> default_value = std::nullopt) const
+	PCSX2_FORCE_INLINE std::optional<uint> GetOptionalUIntValue(const char* section, const char* key, std::optional<uint> default_value = std::nullopt) const
 	{
 		uint ret;
 		return GetUIntValue(section, key, &ret) ? std::optional<uint>(ret) : default_value;
 	}
 
-	__fi std::optional<float> GetOptionalFloatValue(const char* section, const char* key, std::optional<float> default_value = std::nullopt) const
+	PCSX2_FORCE_INLINE std::optional<float> GetOptionalFloatValue(const char* section, const char* key, std::optional<float> default_value = std::nullopt) const
 	{
 		float ret;
 		return GetFloatValue(section, key, &ret) ? std::optional<float>(ret) : default_value;
 	}
 
-	__fi std::optional<double> GetOptionalDoubleValue(const char* section, const char* key, std::optional<double> default_value = std::nullopt) const
+	PCSX2_FORCE_INLINE std::optional<double> GetOptionalDoubleValue(const char* section, const char* key, std::optional<double> default_value = std::nullopt) const
 	{
 		double ret;
 		return GetDoubleValue(section, key, &ret) ? std::optional<double>(ret) : default_value;
 	}
 
-	__fi std::optional<bool> GetOptionalBoolValue(const char* section, const char* key, std::optional<bool> default_value = std::nullopt) const
+	PCSX2_FORCE_INLINE std::optional<bool> GetOptionalBoolValue(const char* section, const char* key, std::optional<bool> default_value = std::nullopt) const
 	{
 		bool ret;
 		return GetBoolValue(section, key, &ret) ? std::optional<bool>(ret) : default_value;
 	}
 
-	__fi std::optional<std::string> GetOptionalStringValue(const char* section, const char* key, std::optional<const char*> default_value = std::nullopt) const
+	PCSX2_FORCE_INLINE std::optional<std::string> GetOptionalStringValue(const char* section, const char* key, std::optional<const char*> default_value = std::nullopt) const
 	{
 		std::string ret;
 		return GetStringValue(section, key, &ret) ? std::optional<std::string>(ret) :
-													(default_value.has_value() ? std::optional<std::string>(default_value.value()) :
+		                                            (default_value.has_value() ? std::optional<std::string>(default_value.value()) :
 																				 std::optional<std::string>());
 	}
 
-	__fi std::optional<SmallString> GetOptionalSmallStringValue(const char* section, const char* key,
+	PCSX2_FORCE_INLINE std::optional<SmallString> GetOptionalSmallStringValue(const char* section, const char* key,
 		std::optional<const char*> default_value = std::nullopt) const
 	{
 		SmallString ret;
 		return GetStringValue(section, key, &ret) ?
-				   std::optional<SmallString>(ret) :
-				   (default_value.has_value() ? std::optional<SmallString>(default_value.value()) :
+		           std::optional<SmallString>(ret) :
+		           (default_value.has_value() ? std::optional<SmallString>(default_value.value()) :
 												std::optional<SmallString>());
 	}
 
-	__fi std::optional<TinyString> GetOptionalTinyStringValue(const char* section, const char* key,
+	PCSX2_FORCE_INLINE std::optional<TinyString> GetOptionalTinyStringValue(const char* section, const char* key,
 		std::optional<const char*> default_value = std::nullopt) const
 	{
 		TinyString ret;
 		return GetStringValue(section, key, &ret) ?
-				   std::optional<TinyString>(ret) :
-				   (default_value.has_value() ? std::optional<TinyString>(default_value.value()) :
+		           std::optional<TinyString>(ret) :
+		           (default_value.has_value() ? std::optional<TinyString>(default_value.value()) :
 												std::optional<TinyString>());
 	}
 
-	__fi void SetOptionalIntValue(const char* section, const char* key, const std::optional<int>& value)
+	PCSX2_FORCE_INLINE void SetOptionalIntValue(const char* section, const char* key, const std::optional<int>& value)
 	{
 		value.has_value() ? SetIntValue(section, key, value.value()) : DeleteValue(section, key);
 	}
 
-	__fi void SetOptionalUIntValue(const char* section, const char* key, const std::optional<uint>& value)
+	PCSX2_FORCE_INLINE void SetOptionalUIntValue(const char* section, const char* key, const std::optional<uint>& value)
 	{
 		value.has_value() ? SetUIntValue(section, key, value.value()) : DeleteValue(section, key);
 	}
 
-	__fi void SetOptionalFloatValue(const char* section, const char* key, const std::optional<float>& value)
+	PCSX2_FORCE_INLINE void SetOptionalFloatValue(const char* section, const char* key, const std::optional<float>& value)
 	{
 		value.has_value() ? SetFloatValue(section, key, value.value()) : DeleteValue(section, key);
 	}
 
-	__fi void SetOptionalDoubleValue(const char* section, const char* key, const std::optional<double>& value)
+	PCSX2_FORCE_INLINE void SetOptionalDoubleValue(const char* section, const char* key, const std::optional<double>& value)
 	{
 		value.has_value() ? SetDoubleValue(section, key, value.value()) : DeleteValue(section, key);
 	}
 
-	__fi void SetOptionalBoolValue(const char* section, const char* key, const std::optional<bool>& value)
+	PCSX2_FORCE_INLINE void SetOptionalBoolValue(const char* section, const char* key, const std::optional<bool>& value)
 	{
 		value.has_value() ? SetBoolValue(section, key, value.value()) : DeleteValue(section, key);
 	}
 
-	__fi void SetOptionalStringValue(const char* section, const char* key, const std::optional<const char*>& value)
+	PCSX2_FORCE_INLINE void SetOptionalStringValue(const char* section, const char* key, const std::optional<const char*>& value)
 	{
 		value.has_value() ? SetStringValue(section, key, value.value()) : DeleteValue(section, key);
 	}
 
-	__fi void CopyBoolValue(const SettingsInterface& si, const char* section, const char* key)
+	PCSX2_FORCE_INLINE void CopyBoolValue(const SettingsInterface& si, const char* section, const char* key)
 	{
 		bool value;
 		if (si.GetBoolValue(section, key, &value))
@@ -201,7 +193,7 @@ public:
 			DeleteValue(section, key);
 	}
 
-	__fi void CopyIntValue(const SettingsInterface& si, const char* section, const char* key)
+	PCSX2_FORCE_INLINE void CopyIntValue(const SettingsInterface& si, const char* section, const char* key)
 	{
 		int value;
 		if (si.GetIntValue(section, key, &value))
@@ -210,7 +202,7 @@ public:
 			DeleteValue(section, key);
 	}
 
-	__fi void CopyUIntValue(const SettingsInterface& si, const char* section, const char* key)
+	PCSX2_FORCE_INLINE void CopyUIntValue(const SettingsInterface& si, const char* section, const char* key)
 	{
 		uint value;
 		if (si.GetUIntValue(section, key, &value))
@@ -219,7 +211,7 @@ public:
 			DeleteValue(section, key);
 	}
 
-	__fi void CopyFloatValue(const SettingsInterface& si, const char* section, const char* key)
+	PCSX2_FORCE_INLINE void CopyFloatValue(const SettingsInterface& si, const char* section, const char* key)
 	{
 		float value;
 		if (si.GetFloatValue(section, key, &value))
@@ -228,7 +220,7 @@ public:
 			DeleteValue(section, key);
 	}
 
-	__fi void CopyDoubleValue(const SettingsInterface& si, const char* section, const char* key)
+	PCSX2_FORCE_INLINE void CopyDoubleValue(const SettingsInterface& si, const char* section, const char* key)
 	{
 		double value;
 		if (si.GetDoubleValue(section, key, &value))
@@ -237,7 +229,7 @@ public:
 			DeleteValue(section, key);
 	}
 
-	__fi void CopyStringValue(const SettingsInterface& si, const char* section, const char* key)
+	PCSX2_FORCE_INLINE void CopyStringValue(const SettingsInterface& si, const char* section, const char* key)
 	{
 		std::string value;
 		if (si.GetStringValue(section, key, &value))
@@ -246,17 +238,42 @@ public:
 			DeleteValue(section, key);
 	}
 
-	__fi void CopyStringListValue(const SettingsInterface& si, const char* section, const char* key)
+	PCSX2_FORCE_INLINE void CopyStringListValue(const SettingsInterface& si, const char* section, const char* key)
 	{
-		std::vector<std::string> value(si.GetStringList(section, key));
+		const std::vector<std::string> value(si.GetStringList(section, key));
 		if (!value.empty())
 			SetStringList(section, key, value);
 		else
 			DeleteValue(section, key);
 	}
 
-	__fi void CopyKeysAndValues(const SettingsInterface& si, const char* section)
+	PCSX2_FORCE_INLINE void CopyKeysAndValues(const SettingsInterface& si, const char* section)
 	{
 		SetKeyValueList(section, si.GetKeyValueList(section));
+	}
+
+private:
+	struct StringLookup
+	{
+		const char* const section;
+		const char* const key;
+		const char* const default_value;
+	};
+
+	template <typename Value>
+	[[nodiscard]] PCSX2_FORCE_INLINE Value GetStringValueOrDefault(const StringLookup& lookup) const
+	{
+		Value value;
+		if (GetStringValue(lookup.section, lookup.key, &value))
+			return value;
+		if (lookup.default_value == nullptr)
+		{
+			// Avoid settings-dependent log callbacks while a caller may hold its settings lock.
+			std::fputs("Settings string default is null. Returning an empty value.\n", stderr);
+			std::fflush(stderr);
+			return {};
+		}
+		value.assign(lookup.default_value);
+		return value;
 	}
 };

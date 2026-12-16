@@ -28,17 +28,19 @@ void mVUdispatcherAB(mV)
 		xScopedStackFrame frame(false, true);
 
 		// = The caller has already put the needed parameters in ecx/edx:
-		if (!isVU1) xFastCall((void*)mVUexecuteVU0, arg1reg, arg2reg);
-		else        xFastCall((void*)mVUexecuteVU1, arg1reg, arg2reg);
+		if (!isVU1)
+			xFastCall((void*)mVUexecuteVU0, arg1reg, arg2reg);
+		else
+			xFastCall((void*)mVUexecuteVU1, arg1reg, arg2reg);
 
 		// Load VU's MXCSR state
 		if (mvuNeedsFPCRUpdate(mVU))
 			xLDMXCSR(ptr32[isVU0 ? &EmuConfig.Cpu.VU0FPCR.bitmask : &EmuConfig.Cpu.VU1FPCR.bitmask]);
 
 		// Load Regs
-		xMOVAPS (xmmT1, ptr128[&mVU.regs().VI[REG_P].UL]);
-		xMOVAPS (xmmPQ, ptr128[&mVU.regs().VI[REG_Q].UL]);
-		xMOVDZX (xmmT2, ptr32[&mVU.regs().pending_q]);
+		xMOVAPS(xmmT1, ptr128[&mVU.regs().VI[REG_P].UL]);
+		xMOVAPS(xmmPQ, ptr128[&mVU.regs().VI[REG_Q].UL]);
+		xMOVDZX(xmmT2, ptr32[&mVU.regs().pending_q]);
 		xSHUF.PS(xmmPQ, xmmT1, 0); // wzyx = PPQQ
 		//Load in other Q instance
 		xPSHUF.D(xmmPQ, xmmPQ, 0xe1);
@@ -77,13 +79,15 @@ void mVUdispatcherAB(mV)
 
 		// = The first two DWORD or smaller arguments are passed in ECX and EDX registers;
 		//              all other arguments are passed right to left.
-		if (!isVU1) xFastCall((void*)mVUcleanUpVU0);
-		else        xFastCall((void*)mVUcleanUpVU1);
+		if (!isVU1)
+			xFastCall((void*)mVUcleanUpVU0);
+		else
+			xFastCall((void*)mVUcleanUpVU1);
 	}
 
 	xRET();
 
-	Perf::any.Register(mVU.startFunct, static_cast<u32>(xGetPtr() - mVU.startFunct),
+	Perf::any.Register(Perf::CodeRegion{.data = mVU.startFunct, .size = static_cast<u32>(xGetPtr() - mVU.startFunct)},
 		mVU.index ? "VU1StartFunc" : "VU0StartFunc");
 }
 
@@ -123,7 +127,7 @@ void mVUdispatcherCD(mV)
 
 	xRET();
 
-	Perf::any.Register(mVU.startFunctXG, static_cast<u32>(xGetPtr() - mVU.startFunctXG),
+	Perf::any.Register(Perf::CodeRegion{.data = mVU.startFunctXG, .size = static_cast<u32>(xGetPtr() - mVU.startFunctXG)},
 		mVU.index ? "VU1StartFuncXG" : "VU0StartFuncXG");
 }
 
@@ -199,7 +203,7 @@ static void mVUGenerateWaitMTVU(mV)
 
 	xRET();
 
-	Perf::any.Register(mVU.waitMTVU, static_cast<u32>(xGetPtr() - mVU.waitMTVU),
+	Perf::any.Register(Perf::CodeRegion{.data = mVU.waitMTVU, .size = static_cast<u32>(xGetPtr() - mVU.waitMTVU)},
 		mVU.index ? "VU1WaitMTVU" : "VU0WaitMTVU");
 }
 
@@ -240,7 +244,7 @@ static void mVUGenerateCopyPipelineState(mV)
 
 	xRET();
 
-	Perf::any.Register(mVU.copyPLState, static_cast<u32>(xGetPtr() - mVU.copyPLState),
+	Perf::any.Register(Perf::CodeRegion{.data = mVU.copyPLState, .size = static_cast<u32>(xGetPtr() - mVU.copyPLState)},
 		mVU.index ? "VU1CopyPLState" : "VU0CopyPLState");
 }
 
@@ -256,28 +260,28 @@ static void mVUGenerateCompareState(mV)
 
 	if (g_cpu.vectorISA < ProcessorFeatures::VectorISA::AVX2)
 	{
-		xMOVAPS  (xmm0, ptr32[arg1reg]);
+		xMOVAPS(xmm0, ptr32[arg1reg]);
 		xPCMP.EQD(xmm0, ptr32[arg2reg]);
-		xMOVAPS  (xmm1, ptr32[arg1reg + 0x10]);
+		xMOVAPS(xmm1, ptr32[arg1reg + 0x10]);
 		xPCMP.EQD(xmm1, ptr32[arg2reg + 0x10]);
-		xPAND    (xmm0, xmm1);
+		xPAND(xmm0, xmm1);
 
 		xMOVMSKPS(eax, xmm0);
-		xXOR     (eax, 0xf);
+		xXOR(eax, 0xf);
 		xForwardJNZ8 exitPoint;
 
-		xMOVAPS  (xmm0, ptr32[arg1reg + 0x20]);
+		xMOVAPS(xmm0, ptr32[arg1reg + 0x20]);
 		xPCMP.EQD(xmm0, ptr32[arg2reg + 0x20]);
-		xMOVAPS  (xmm1, ptr32[arg1reg + 0x30]);
+		xMOVAPS(xmm1, ptr32[arg1reg + 0x30]);
 		xPCMP.EQD(xmm1, ptr32[arg2reg + 0x30]);
-		xPAND    (xmm0, xmm1);
+		xPAND(xmm0, xmm1);
 
-		xMOVAPS  (xmm1, ptr32[arg1reg + 0x40]);
+		xMOVAPS(xmm1, ptr32[arg1reg + 0x40]);
 		xPCMP.EQD(xmm1, ptr32[arg2reg + 0x40]);
-		xMOVAPS  (xmm2, ptr32[arg1reg + 0x50]);
+		xMOVAPS(xmm2, ptr32[arg1reg + 0x50]);
 		xPCMP.EQD(xmm2, ptr32[arg2reg + 0x50]);
-		xPAND    (xmm1, xmm2);
-		xPAND    (xmm0, xmm1);
+		xPAND(xmm1, xmm2);
+		xPAND(xmm0, xmm1);
 
 		xMOVMSKPS(eax, xmm0);
 		xXOR(eax, 0xf);
@@ -325,6 +329,18 @@ _mVUt void* mVUexecute(u32 startPC, u32 cycles)
 		DevCon.Warning("microVU%x Warning: startPC = 0x%x, cycles = 0x%x", vuIndex, startPC, cycles);
 	}
 
+	const auto& clocks = EmuConfig.Speedhacks;
+	mVU.clock_multiplier = 1;
+	// Sync and XGKICK fixes use event-clock timestamps inside generated code.
+	if (!EmuConfig.Gamefixes.VUSyncHack && !EmuConfig.Gamefixes.FullVU0SyncHack)
+	{
+		if (!vuIndex && clocks.VU0ClockRate)
+			mVU.clock_multiplier = Pcsx2Config::SpeedhackOptions::ProcessorClockMultiplier(clocks.VU0ClockRate - 1);
+		else if (vuIndex && !CHECK_XGKICKHACK)
+			mVU.clock_multiplier = Pcsx2Config::SpeedhackOptions::ProcessorClockMultiplier(clocks.VU1ClockRate);
+	}
+	if (mVU.clock_multiplier > 1 && cycles != vu1RunCycles)
+		cycles = static_cast<u32>(std::min<u64>(static_cast<u64>(cycles) * mVU.clock_multiplier, INT32_MAX));
 	mVU.cycles = cycles;
 	mVU.totalCycles = cycles;
 
@@ -350,6 +366,12 @@ _mVUt void mVUcleanUp()
 	}
 
 	mVU.cycles = mVU.totalCycles - std::max(0, mVU.cycles);
+	if (mVU.clock_multiplier > 1)
+	{
+		// Pipelines retire raw cycles. The EE, MTVU and cycle stealing see elapsed ticks.
+		const u32 retired = static_cast<u32>(mVU.cycles);
+		mVU.cycles = static_cast<s32>(retired / mVU.clock_multiplier + (retired % mVU.clock_multiplier != 0));
+	}
 	mVU.regs().cycle += mVU.cycles;
 
 	if (!vuIndex || !THREAD_VU1)

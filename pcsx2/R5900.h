@@ -10,60 +10,65 @@
 // --------------------------------------------------------------------------------------
 //  EE Bios function name tables.
 // --------------------------------------------------------------------------------------
-namespace R5900 {
-extern const char* const bios[256];
+namespace R5900
+{
+	extern const char* const bios[256];
 }
 
 extern s32 EEsCycle;
 extern u64 EEoCycle;
 
-union GPR_reg {   // Declare union type GPR register
+union GPR_reg
+{ // Declare union type GPR register
 	u128 UQ;
 	s128 SQ;
-	u64 UD[2];      //128 bits
+	u64 UD[2]; //128 bits
 	s64 SD[2];
 	u32 UL[4];
 	s32 SL[4];
 	u16 US[8];
 	s16 SS[8];
-	u8  UC[16];
-	s8  SC[16];
+	u8 UC[16];
+	s8 SC[16];
 };
 
-union GPRregs {
-	struct {
+union GPRregs
+{
+	struct
+	{
 		GPR_reg r0, at, v0, v1, a0, a1, a2, a3,
-				t0, t1, t2, t3, t4, t5, t6, t7,
-				s0, s1, s2, s3, s4, s5, s6, s7,
-				t8, t9, k0, k1, gp, sp, s8, ra;
+			t0, t1, t2, t3, t4, t5, t6, t7,
+			s0, s1, s2, s3, s4, s5, s6, s7,
+			t8, t9, k0, k1, gp, sp, s8, ra;
 	} n;
 	GPR_reg r[32];
 };
 
-union PERFregs {
+union PERFregs
+{
 	struct
 	{
 		union
 		{
 			struct
 			{
-				u32 pad0:1;			// LSB should always be zero (or undefined)
-				u32 EXL0:1;			// enable PCR0 during Level 1 exception handling
-				u32 K0:1;			// enable PCR0 during Kernel Mode execution
-				u32 S0:1;			// enable PCR0 during Supervisor mode execution
-				u32 U0:1;			// enable PCR0 during User-mode execution
-				u32 Event0:5;		// PCR0 event counter (all values except 1 ignored at this time)
+				u32 pad0 : 1; // LSB should always be zero (or undefined)
+				u32 EXL0 : 1; // enable PCR0 during Level 1 exception handling
+				u32 K0 : 1; // enable PCR0 during Kernel Mode execution
+				u32 S0 : 1; // enable PCR0 during Supervisor mode execution
+				u32 U0 : 1; // enable PCR0 during User-mode execution
+				u32 Event0 : 5; // PCR0 event counter (all values except 1 ignored at this time)
 
-				u32 pad1:1;			// more zero/undefined padding [bit 10]
+				u32 pad1 : 1; // more zero/undefined padding [bit 10]
 
-				u32 EXL1:1;			// enable PCR1 during Level 1 exception handling
-				u32 K1:1;			// enable PCR1 during Kernel Mode execution
-				u32 S1:1;			// enable PCR1 during Supervisor mode execution
-				u32 U1:1;			// enable PCR1 during User-mode execution
-				u32 Event1:5;		// PCR1 event counter (all values except 1 ignored at this time)
+				u32 EXL1 : 1; // enable PCR1 during Level 1 exception handling
+				u32 K1 : 1; // enable PCR1 during Kernel Mode execution
+				u32 S1 : 1; // enable PCR1 during Supervisor mode execution
+				u32 U1 : 1; // enable PCR1 during User-mode execution
+				u32 Event1 : 5; // PCR1 event counter (all values except 1 ignored at this time)
 
-				u32 Reserved:11;
-				u32 CTE:1;			// Counter enable bit, no counting if set to zero.
+				u32 Reserved : 11;
+				u32 CTE : 1; // Counter enable bit, no counting if set to zero.
 			} b;
 
 			u32 val;
@@ -74,58 +79,63 @@ union PERFregs {
 	u32 r[4];
 };
 
-union CP0regs {
-	struct {
-		u32	Index,    Random,    EntryLo0,  EntryLo1,
-			Context,  PageMask,  Wired,     Reserved0,
-			BadVAddr, Count,     EntryHi,   Compare;
-		union {
-			struct {
-				u32 IE:1;		// Bit 0: Interrupt Enable flag.
-				u32 EXL:1;		// Bit 1: Exception Level, set on any exception not covered by ERL.
-				u32 ERL:1;		// Bit 2: Error level, set on Resetm NMI, perf/debug exceptions.
-				u32 KSU:2;		// Bits 3-4: Kernel [clear] / Supervisor [set] mode
-				u32 unused0:3;
-				u32 IM:8;		// Bits 10-15: Interrupt mask (bits 12,13,14 are unused)
-				u32 EIE:1;		// Bit 16: IE bit enabler.  When cleared, ints are disabled regardless of IE status.
-				u32 _EDI:1;		// Bit 17: Interrupt Enable (set enables ints in all modes, clear enables ints in kernel mode only)
-				u32 CH:1;		// Bit 18: Status of most recent cache instruction (set for hit, clear for miss)
-				u32 unused1:3;
-				u32 BEV:1;		// Bit 22: if set, use bootstrap for TLB/general exceptions
-				u32 DEV:1;		// Bit 23: if set, use bootstrap for perf/debug exceptions
-				u32 unused2:2;
-				u32 FR:1;		// (?)
-				u32 unused3:1;
-				u32 CU:4;		// Bits 28-31: Co-processor Usable flag
+union CP0regs
+{
+	struct
+	{
+		u32 Index, Random, EntryLo0, EntryLo1,
+			Context, PageMask, Wired, Reserved0,
+			BadVAddr, Count, EntryHi, Compare;
+		union
+		{
+			struct
+			{
+				u32 IE : 1; // Bit 0: Interrupt Enable flag.
+				u32 EXL : 1; // Bit 1: Exception Level, set on any exception not covered by ERL.
+				u32 ERL : 1; // Bit 2: Error level, set on Resetm NMI, perf/debug exceptions.
+				u32 KSU : 2; // Bits 3-4: Kernel [clear] / Supervisor [set] mode
+				u32 unused0 : 3;
+				u32 IM : 8; // Bits 10-15: Interrupt mask (bits 12,13,14 are unused)
+				u32 EIE : 1; // Bit 16: IE bit enabler.  When cleared, ints are disabled regardless of IE status.
+				u32 EDI : 1; // Bit 17: Interrupt Enable (set enables ints in all modes, clear enables ints in kernel mode only)
+				u32 CH : 1; // Bit 18: Status of most recent cache instruction (set for hit, clear for miss)
+				u32 unused1 : 3;
+				u32 BEV : 1; // Bit 22: if set, use bootstrap for TLB/general exceptions
+				u32 DEV : 1; // Bit 23: if set, use bootstrap for perf/debug exceptions
+				u32 unused2 : 2;
+				u32 FR : 1; // (?)
+				u32 unused3 : 1;
+				u32 CU : 4; // Bits 28-31: Co-processor Usable flag
 			} b;
 			u32 val;
 		} Status;
-		u32   Cause,    EPC,       PRid,
-			Config,   LLAddr,    WatchLO,   WatchHI,
+		u32 Cause, EPC, PRid,
+			Config, LLAddr, WatchLO, WatchHI,
 			XContext, Reserved1, Reserved2, Debug,
-			DEPC,     PerfCnt,   ErrCtl,    CacheErr,
-			TagLo,    TagHi,     ErrorEPC,  DESAVE;
+			DEPC, PerfCnt, ErrCtl, CacheErr,
+			TagLo, TagHi, ErrorEPC, DESAVE;
 	} n;
 	u32 r[32];
 };
 
-struct cpuRegisters {
-	GPRregs GPR;		// GPR regs
+struct cpuRegisters
+{
+	GPRregs GPR; // GPR regs
 	// NOTE: don't change order since recompiler uses it
 	GPR_reg HI;
-	GPR_reg LO;			// hi & log 128bit wide
-	CP0regs CP0;		// is COP0 32bit?
-	u32 sa;				// shift amount (32bit), needs to be 16 byte aligned
-	u32 IsDelaySlot;	// set true when the current instruction is a delay slot.
-	u32 pc;				// Program counter, when changing offset in struct, check iR5900-X.S to make sure offset is correct
-	u32 code;			// current instruction
+	GPR_reg LO; // hi & log 128bit wide
+	CP0regs CP0; // is COP0 32bit?
+	u32 sa; // shift amount (32bit), needs to be 16 byte aligned
+	u32 IsDelaySlot; // set true when the current instruction is a delay slot.
+	u32 pc; // Program counter, when changing offset in struct, check iR5900-X.S to make sure offset is correct
+	u32 code; // current instruction
 	PERFregs PERF;
 	u32 eCycle[32];
-	u64 sCycle[32];		// for internal counters
-	u64 cycle;			// calculate cpucycles..
+	u64 sCycle[32]; // for internal counters
+	u64 cycle; // calculate cpucycles..
 	u32 interrupt;
 	int branch;
-	int opmode;			// operating mode
+	int opmode; // operating mode
 	u32 tempcycles;
 	u32 dmastall;
 	u32 pcWriteback;
@@ -138,21 +148,23 @@ struct cpuRegisters {
 };
 
 // used for optimization
-union GPR_reg64 {
-	u64 UD[1];      //64 bits
+union GPR_reg64
+{
+	u64 UD[1]; //64 bits
 	s64 SD[1];
 	u32 UL[2];
 	s32 SL[2];
 	u16 US[4];
 	s16 SS[4];
-	u8  UC[8];
-	s8  SC[8];
+	u8 UC[8];
+	s8 SC[8];
 };
 
-union FPRreg {
+union FPRreg
+{
 	float f;
 	u32 UL;
-	s32 SL;				// signed 32bit used for sign extension in interpreters.
+	s32 SL; // signed 32bit used for sign extension in interpreters.
 };
 
 static constexpr u32 FPU_REVISION = 0x2e30;
@@ -179,9 +191,9 @@ union EntryHi_t
 {
 	struct
 	{
-		u32 ASID:8;
+		u32 ASID : 8;
 		u32 : 5;
-		u32 VPN2:19;
+		u32 VPN2 : 19;
 	};
 	u32 UL;
 };
@@ -190,11 +202,11 @@ union EntryLo_t
 {
 	struct
 	{
-		u32 G:1;
-		u32 V:1;
-		u32 D:1;
-		u32 C:3;
-		u32 PFN:20;
+		u32 G : 1;
+		u32 V : 1;
+		u32 D : 1;
+		u32 C : 3;
+		u32 PFN : 20;
 		u32 : 5;
 		u32 S : 1; // Only used in EntryLo0
 	};
@@ -212,9 +224,9 @@ struct tlbs
 	EntryLo_t EntryLo1;
 
 	// (((cpuRegs.CP0.n.EntryLo0 >> 6) & 0xFFFFF) & (~tlb[i].Mask())) << 12;
-	constexpr u32 PFN0() const { return (EntryLo0.PFN & ~Mask()) << 12; }
-	constexpr u32 PFN1() const { return (EntryLo1.PFN & ~Mask()) << 12; }
-	constexpr u32 VPN2() const {return ((EntryHi.VPN2) & (~Mask())) << 13; }
+	constexpr u32 PFN0() const { return (static_cast<u32>(EntryLo0.PFN) & ~Mask()) << 12u; }
+	constexpr u32 PFN1() const { return (static_cast<u32>(EntryLo1.PFN) & ~Mask()) << 12u; }
+	constexpr u32 VPN2() const { return (static_cast<u32>(EntryHi.VPN2) & (~Mask())) << 13u; }
 	constexpr u32 Mask() const { return PageMask.Mask; }
 	constexpr bool isGlobal() const { return EntryLo0.G && EntryLo1.G; }
 	constexpr bool isSPR() const { return EntryLo0.S; }
@@ -222,38 +234,60 @@ struct tlbs
 	constexpr bool operator==(const tlbs& other) const
 	{
 		return PageMask.UL == other.PageMask.UL &&
-			   EntryHi.UL == other.EntryHi.UL &&
-			   EntryLo0.UL == other.EntryLo0.UL &&
-			   EntryLo1.UL == other.EntryLo1.UL;
+		       EntryHi.UL == other.EntryHi.UL &&
+		       EntryLo0.UL == other.EntryLo0.UL &&
+		       EntryLo1.UL == other.EntryLo1.UL;
 	}
 };
 
-#ifndef _PC_
+#ifndef MIPS_PC
 
 ////////////////////////////////////////////////////////////////////
 // R5900 Instruction Macros
 
-#define _PC_       cpuRegs.pc       // The next PC to be executed - only used in this header and R3000A.h
+#define MIPS_PC cpuRegs.pc // The next PC to be executed - only used in this header and R3000A.h
 
-#define _Funct_          ((cpuRegs.code      ) & 0x3F)  // The funct part of the instruction register
-#define _Rd_             ((cpuRegs.code >> 11) & 0x1F)  // The rd part of the instruction register
-#define _Rt_             ((cpuRegs.code >> 16) & 0x1F)  // The rt part of the instruction register
-#define _Rs_             ((cpuRegs.code >> 21) & 0x1F)  // The rs part of the instruction register
-#define _Sa_             ((cpuRegs.code >>  6) & 0x1F)  // The sa part of the instruction register
-#define _Im_             ((u16)cpuRegs.code) // The immediate part of the instruction register
-#define _InstrucTarget_  (cpuRegs.code & 0x03ffffff)    // The target part of the instruction register
+#define MIPS_Funct ((cpuRegs.code) & 0x3Fu) // The funct part of the instruction register
+#define MIPS_Rd ((cpuRegs.code >> 11u) & 0x1Fu) // The rd part of the instruction register
+#define MIPS_Rt ((cpuRegs.code >> 16u) & 0x1Fu) // The rt part of the instruction register
+#define MIPS_Rs ((cpuRegs.code >> 21u) & 0x1Fu) // The rs part of the instruction register
+#define MIPS_Sa ((cpuRegs.code >> 6u) & 0x1Fu) // The sa part of the instruction register
+#define MIPS_Im ((u16)cpuRegs.code) // The immediate part of the instruction register
+#define MIPS_InstrucTarget (cpuRegs.code & 0x03ffffffu) // The target part of the instruction register
 
-#define _Imm_	((s16)cpuRegs.code) // sign-extended immediate
-#define _ImmU_	(cpuRegs.code&0xffff) // zero-extended immediate
-#define _ImmSB_	(cpuRegs.code&0x8000) // gets the sign-bit of the immediate value
+#define MIPS_Imm ((s16)cpuRegs.code) // sign-extended immediate
+#define MIPS_ImmU (cpuRegs.code & 0xffffu) // zero-extended immediate
+#define MIPS_ImmSB (cpuRegs.code & 0x8000) // gets the sign-bit of the immediate value
 
-#define _Opcode_ (cpuRegs.code >> 26 )
+#define MIPS_Opcode (cpuRegs.code >> 26u)
 
-#define _JumpTarget_     ((_InstrucTarget_ << 2) + (_PC_ & 0xf0000000))   // Calculates the target during a jump instruction
-#define _BranchTarget_   (((s32)(s16)_Im_ * 4) + _PC_)                 // Calculates the target during a branch instruction
-#define _TrapCode_       ((u16)cpuRegs.code >> 6)	// error code for non-immediate trap instructions.
+#define MIPS_JumpTarget ((MIPS_InstrucTarget << 2u) + (MIPS_PC & 0xf0000000u)) // Calculates the target during a jump instruction
+#define MIPS_BranchTarget (((s32)(s16)MIPS_Im * 4) + MIPS_PC) // Calculates the target during a branch instruction
+#define MIPS_TrapCode ((u16)cpuRegs.code >> 6u) // error code for non-immediate trap instructions.
 
-#define _SetLink(x)     (cpuRegs.GPR.r[x].UD[0] = _PC_ + 4)       // Sets the return address in the link register
+#define MIPS_SetLink(x) (cpuRegs.GPR.r[x].UD[0] = MIPS_PC + 4) // Sets the return address in the link register
+
+// fg-exp: old names for the instruction fields, used by the upstream code kept next to the performance fork's renames.
+#ifndef _Rs_
+#define _PC_ MIPS_PC
+#define _Funct_ MIPS_Funct
+#define _Rd_ MIPS_Rd
+#define _Rt_ MIPS_Rt
+#define _Rs_ MIPS_Rs
+#define _Sa_ MIPS_Sa
+#define _Im_ MIPS_Im
+#define _InstrucTarget_ MIPS_InstrucTarget
+#define _Imm_ MIPS_Imm
+#define _ImmU_ MIPS_ImmU
+#define _JumpTarget_ MIPS_JumpTarget
+#define _BranchTarget_ MIPS_BranchTarget
+#define _SetLink(x) MIPS_SetLink(x)
+#endif
+#ifndef _Opcode_
+#define _Opcode_ MIPS_Opcode
+#define _ImmSB_ MIPS_ImmSB
+#define _TrapCode_ MIPS_TrapCode
+#endif
 
 #endif
 
@@ -263,7 +297,7 @@ struct cpuRegistersPack
 	alignas(16) fpuRegisters fpuRegs;
 };
 
-alignas(16) extern cpuRegistersPack _cpuRegistersPack;
+alignas(16) extern cpuRegistersPack cpuRegistersPackInstance;
 alignas(16) extern tlbs tlb[48];
 
 struct cachedTlbs_t
@@ -279,11 +313,18 @@ struct cachedTlbs_t
 
 extern cachedTlbs_t cachedTlbs;
 
-static cpuRegisters& cpuRegs = _cpuRegistersPack.cpuRegs;
-static fpuRegisters& fpuRegs = _cpuRegistersPack.fpuRegs;
+static cpuRegisters& cpuRegs = cpuRegistersPackInstance.cpuRegs;
+static fpuRegisters& fpuRegs = cpuRegistersPackInstance.fpuRegs;
 
 extern bool eeEventTestIsActive;
 
+struct EEBlockTiming
+{
+	u32 elapsed;
+	u32 remainder;
+};
+
+EEBlockTiming ScaleEEBlockCycles(u32 fixed_cycles, s8 rate);
 void intUpdateCPUCycles();
 void intEventTest();
 void intSetBranch();
@@ -293,10 +334,10 @@ void intSetBranch();
 void intDoBranch(u32 target);
 
 // modules loaded at hardcoded addresses by the kernel
-const u32 EEKERNEL_START	= 0;
-const u32 EENULL_START		= 0x81FC0;
-const u32 EELOAD_START		= 0x82000;
-const u32 EELOAD_SIZE		= 0x20000; // overestimate for searching
+const u32 EEKERNEL_START = 0;
+const u32 EENULL_START = 0x81FC0;
+const u32 EELOAD_START = 0x82000;
+const u32 EELOAD_SIZE = 0x20000; // overestimate for searching
 extern u32 g_eeloadMain, g_eeloadExec;
 
 extern void eeloadHook();
@@ -354,20 +395,20 @@ struct R5900cpu
 	void (*Clear)(u32 Addr, u32 Size);
 };
 
-extern R5900cpu *Cpu;
+extern R5900cpu* Cpu;
 extern R5900cpu intCpu;
 extern R5900cpu recCpu;
 
-enum EE_intProcessStatus
+enum EE_intProcessStatus : u8
 {
 	INT_NOT_RUNNING = 0,
 	INT_RUNNING,
 	INT_REQ_LOOP
 };
 
-enum EE_EventType
+enum EE_EventType : u8
 {
-	DMAC_VIF0	= 0,
+	DMAC_VIF0 = 0,
 	DMAC_VIF1,
 	DMAC_GIF,
 	DMAC_FROM_IPU,
@@ -382,9 +423,9 @@ enum EE_EventType
 	DMAC_MFIFO_GIF,
 
 	// We're setting error conditions through hwDmacIrq, so these correspond to the conditions above.
-	DMAC_STALL_SIS		= 13, // SIS
-	DMAC_MFIFO_EMPTY	= 14, // MEIS
-	DMAC_BUS_ERROR	= 15,      // BEIS
+	DMAC_STALL_SIS = 13, // SIS
+	DMAC_MFIFO_EMPTY = 14, // MEIS
+	DMAC_BUS_ERROR = 15, // BEIS
 
 	DMAC_GIF_UNIT,
 	VIF_VU0_FINISH,
@@ -393,7 +434,7 @@ enum EE_EventType
 	VU_MTVU_BUSY
 };
 
-extern void CPU_INT( EE_EventType n, s32 ecycle );
+extern void CPU_INT(EE_EventType n, s32 ecycle);
 extern void CPU_SET_DMASTALL(EE_EventType n, bool set);
 extern uint intcInterrupt();
 extern uint dmacInterrupt();
@@ -407,13 +448,13 @@ extern void cpuClearInt(uint n);
 extern void GoemonPreloadTlb();
 extern void GoemonUnloadTlb(u32 key);
 
-extern void cpuSetNextEvent( u64 startCycle, s32 delta );
-extern void cpuSetNextEventDelta( s32 delta );
-extern int  cpuTestCycle( u64 startCycle, s32 delta );
+extern void cpuSetNextEvent(u64 startCycle, s32 delta);
+extern void cpuSetNextEventDelta(s32 delta);
+extern int cpuTestCycle(u64 startCycle, s32 delta);
 extern void cpuSetEvent();
 extern int cpuGetCycles(int interrupt);
 
-extern void _cpuEventTest_Shared();		// for internal use by the Dynarecs and Ints inside R5900:
+extern void cpuEventTest_Shared(); // for internal use by the Dynarecs and Ints inside R5900:
 
 extern void cpuTestINTCInts();
 extern void cpuTestDMACInts();
@@ -426,23 +467,23 @@ int isBreakpointNeeded(u32 addr);
 ////////////////////////////////////////////////////////////////////
 // Exception Codes
 
-#define EXC_CODE(x)     ((x)<<2)
+#define EXC_CODE(x) ((x) << 2u)
 
-#define EXC_CODE_Int    EXC_CODE(0)
-#define EXC_CODE_Mod    EXC_CODE(1)     /* TLB Modification exception */
-#define EXC_CODE_TLBL   EXC_CODE(2)     /* TLB Miss exception (load or instruction fetch) */
-#define EXC_CODE_TLBS   EXC_CODE(3)     /* TLB Miss exception (store) */
-#define EXC_CODE_AdEL   EXC_CODE(4)
-#define EXC_CODE_AdES   EXC_CODE(5)
-#define EXC_CODE_IBE    EXC_CODE(6)
-#define EXC_CODE_DBE    EXC_CODE(7)
-#define EXC_CODE_Sys    EXC_CODE(8)
-#define EXC_CODE_Bp     EXC_CODE(9)
-#define EXC_CODE_Ri     EXC_CODE(10)
-#define EXC_CODE_CpU    EXC_CODE(11)
-#define EXC_CODE_Ov     EXC_CODE(12)
-#define EXC_CODE_Tr     EXC_CODE(13)
-#define EXC_CODE_FPE    EXC_CODE(15)
-#define EXC_CODE_WATCH  EXC_CODE(23)
-#define EXC_CODE__MASK  0x0000007c
-#define EXC_CODE__SHIFT 2
+#define EXC_CODE_Int EXC_CODE(0u)
+#define EXC_CODE_Mod EXC_CODE(1u) /* TLB Modification exception */
+#define EXC_CODE_TLBL EXC_CODE(2u) /* TLB Miss exception (load or instruction fetch) */
+#define EXC_CODE_TLBS EXC_CODE(3u) /* TLB Miss exception (store) */
+#define EXC_CODE_AdEL EXC_CODE(4u)
+#define EXC_CODE_AdES EXC_CODE(5u)
+#define EXC_CODE_IBE EXC_CODE(6u)
+#define EXC_CODE_DBE EXC_CODE(7u)
+#define EXC_CODE_Sys EXC_CODE(8u)
+#define EXC_CODE_Bp EXC_CODE(9u)
+#define EXC_CODE_Ri EXC_CODE(10u)
+#define EXC_CODE_CpU EXC_CODE(11u)
+#define EXC_CODE_Ov EXC_CODE(12u)
+#define EXC_CODE_Tr EXC_CODE(13u)
+#define EXC_CODE_FPE EXC_CODE(15u)
+#define EXC_CODE_WATCH EXC_CODE(23u)
+#define EXC_CODE_MASK 0x0000007cu
+#define EXC_CODE_SHIFT 2u

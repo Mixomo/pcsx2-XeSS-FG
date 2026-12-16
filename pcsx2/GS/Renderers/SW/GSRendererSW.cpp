@@ -6,7 +6,11 @@
 #include "GS/GSPng.h"
 #include "GS/GSUtil.h"
 
+#include "common/HostSys.h"
 #include "common/StringUtil.h"
+
+#include <atomic>
+#include <span>
 
 MULTI_ISA_UNSHARED_IMPL;
 
@@ -22,7 +26,8 @@ GSRenderer* CURRENT_ISA::makeGSRendererSW(int threads)
 static constexpr GSVector4 s_pos_scale = GSVector4::cxpr(1.0f / 16, 1.0f / 16, 1.0f, 128.0f);
 
 GSRendererSW::GSRendererSW(int threads)
-	: GSRenderer(), m_fzb(NULL)
+	: GSRenderer()
+	, m_fzb(NULL)
 {
 	m_nativeres = true; // ignore ini, sw is always native
 
@@ -118,9 +123,9 @@ GSTexture* GSRendererSW::GetOutput(int i, float& scale, int& y_offset)
 		const GSLocalMemory::psm_t& psm = GSLocalMemory::m_psm[curFramebuffer.PSM];
 		constexpr int pitch = 1024 * 4;
 		// Should really be framebufferOffsets rather than framebufferRect but this might be compensated with anti-blur in some games.
-		const int off_x = (framebufferRect.x & 0x7ff) & ~(psm.bs.x-1);
+		const int off_x = (framebufferRect.x & 0x7ff) & ~(psm.bs.x - 1);
 		const int off_x_end = ((framebufferRect.x & 0x7ff) + (psm.bs.x - 1)) & ~(psm.bs.x - 1);
-		const int off_y = (framebufferRect.y & 0x7ff) & ~(psm.bs.y-1);
+		const int off_y = (framebufferRect.y & 0x7ff) & ~(psm.bs.y - 1);
 		const int off_y_end = ((framebufferRect.y & 0x7ff) + (psm.bs.y - 1)) & ~(psm.bs.y - 1);
 		const GSVector4i out_r(0, 0, w, h);
 		GSVector4i r(off_x, off_y, w + off_x_end, h + off_y_end);
@@ -294,9 +299,9 @@ void GSVertexSWInitStatic()
 #define InitCVB2(P, T) InitCVB3(P, T, 0) InitCVB3(P, T, 1)
 #define InitCVB1(P) InitCVB2(P, 0) InitCVB2(P, 1)
 	InitCVB1(GS_POINT_CLASS)
-	InitCVB1(GS_LINE_CLASS)
-	InitCVB1(GS_TRIANGLE_CLASS)
-	InitCVB1(GS_SPRITE_CLASS)
+		InitCVB1(GS_LINE_CLASS)
+			InitCVB1(GS_TRIANGLE_CLASS)
+				InitCVB1(GS_SPRITE_CLASS)
 #undef InitCVB1
 #undef InitCVB2
 #undef InitCVB3
@@ -328,15 +333,17 @@ void GSRendererSW::Draw()
 		// The performance cost will also be higher.
 		RewriteVerticesIfLargeST(GSVector4::cxpr(16.0f), false);
 	}
-	
+
 	auto data = m_vertex_heap.make_shared<SharedData>().cast<GSRasterizerData>();
 	SharedData* sd = static_cast<SharedData*>(data.get());
 
 	sd->primclass = m_vt.m_primclass;
-	sd->buff = (u8*)m_vertex_heap.alloc(sizeof(GSVertexSW) * ((m_vertex->next + 1) & ~1) + sizeof(u32) * m_index->tail, 64);
-	sd->vertex = (GSVertexSW*)sd->buff;
+	sd->buff = static_cast<u8*>(m_vertex_heap.alloc(sizeof(GSVertexSW) * ((m_vertex->next + 1) & ~1) + sizeof(u32) * m_index->tail, 64));
+	GSVertexSW* const mutable_vertices = reinterpret_cast<GSVertexSW*>(sd->buff);
+	sd->vertex = mutable_vertices;
 	sd->vertex_count = m_vertex->next;
-	sd->index = (u16*)(sd->buff + sizeof(GSVertexSW) * ((m_vertex->next + 1) & ~1));
+	u16* const mutable_indices = reinterpret_cast<u16*>(sd->buff + sizeof(GSVertexSW) * ((m_vertex->next + 1) & ~1));
+	sd->index = mutable_indices;
 	sd->index_count = m_index->tail;
 	sd->scanmsk_value = m_draw_env->SCANMSK.MSK;
 
@@ -345,13 +352,13 @@ void GSRendererSW::Draw()
 	// If you have both GS_SPRITE_CLASS && m_vt.m_eq.q, it will depends on the first part of the 'OR'
 	u32 q_div = !IsMipMapActive() && ((m_vt.m_eq.q && m_vt.m_min.t.z != 1.0f) || (!m_vt.m_eq.q && m_vt.m_primclass == GS_SPRITE_CLASS));
 
-	GSVertexSW::s_cvb[m_vt.m_primclass][PRIM->TME][PRIM->FST][q_div](m_context, sd->vertex, m_vertex->buff, m_vertex->next);
+	GSVertexSW::s_cvb[m_vt.m_primclass][PRIM->TME][PRIM->FST][q_div](m_context, mutable_vertices, m_vertex->buff, m_vertex->next);
 
-	std::memcpy(sd->index, m_index->buff, sizeof(u16) * m_index->tail);
+	std::memcpy(mutable_indices, m_index->buff, sizeof(u16) * m_index->tail);
 
 	GSVector4i scissor = context->scissor.in;
 	GSVector4i bbox;
-	
+
 	if (m_vt.m_primclass == GS_LINE_CLASS || m_vt.m_primclass == GS_POINT_CLASS)
 	{
 		// min: round, max: round
@@ -376,7 +383,7 @@ void GSRendererSW::Draw()
 	sd->bbox = bbox;
 	sd->frame = g_perfmon.GetFrame();
 
-	if (!GetScanlineGlobalData(sd))
+	if (!GetScanlineGlobalData(sd, std::span<GSVertexSW>(mutable_vertices, m_vertex->next)))
 	{
 		return;
 	}
@@ -548,7 +555,7 @@ void GSRendererSW::Queue(GSRingHeap::SharedPtr<GSRasterizerData>& item)
 	{
 		GSScanlineGlobalData& gd = ((SharedData*)item.get())->global;
 
-		fprintf(s_fp, "[%d] queue %05x %d (%d) %05x %d (%d) %05x %d %dx%d (%d %d %d) | %u %d %d\n",
+		fprintf(s_fp, "[%u] queue %05x %d (%d) %05x %d (%d) %05x %d %dx%d (%d %d %d) | %u %d %d\n",
 			sd->counter,
 			m_context->FRAME.Block(), m_context->FRAME.PSM, gd.sel.fwrite,
 			m_context->ZBUF.Block(), m_context->ZBUF.PSM, gd.sel.zwrite,
@@ -628,8 +635,7 @@ void GSRendererSW::InvalidateVideoMem(const GIFRegBITBLTBUF& BITBLTBUF, const GS
 
 	if (!m_rl->IsSynced())
 	{
-		pages.loopPagesWithBreak([this](u32 page)
-		{
+		pages.loopPagesWithBreak([this](u32 page) {
 			if (m_fzb_pages[page] | m_tex_pages[page])
 			{
 				Sync(6);
@@ -655,8 +661,7 @@ void GSRendererSW::InvalidateLocalMem(const GIFRegBITBLTBUF& BITBLTBUF, const GS
 		GSOffset off = m_mem.GetOffset(BITBLTBUF.SBP, BITBLTBUF.SBW, BITBLTBUF.SPSM);
 		GSOffset::PageLooper pages = off.pageLooperForRect(r);
 
-		pages.loopPagesWithBreak([this](u32 page)
-		{
+		pages.loopPagesWithBreak([this](u32 page) {
 			if (m_fzb_pages[page])
 			{
 				Sync(7);
@@ -669,8 +674,7 @@ void GSRendererSW::InvalidateLocalMem(const GIFRegBITBLTBUF& BITBLTBUF, const GS
 
 void GSRendererSW::UsePages(const GSOffset::PageLooper& pages, const int type)
 {
-	pages.loopPages([this, type](u32 page)
-	{
+	pages.loopPages([this, type](u32 page) {
 		switch (type)
 		{
 			case 0:
@@ -693,8 +697,7 @@ void GSRendererSW::UsePages(const GSOffset::PageLooper& pages, const int type)
 
 void GSRendererSW::ReleasePages(const GSOffset::PageLooper& pages, const int type)
 {
-	pages.loopPages([this, type](u32 page)
-	{
+	pages.loopPages([this, type](u32 page) {
 		switch (type)
 		{
 			case 0:
@@ -723,8 +726,7 @@ bool GSRendererSW::CheckTargetPages(const GSOffset::PageLooper* fb_pages, const 
 	const bool zb = (zb_pages != nullptr);
 
 	GSOffset::PageLooper _fb_pages, _zb_pages;
-	const auto requirePages = [this, &fb_pages, &zb_pages, &r, &_fb_pages, &_zb_pages]
-	{
+	const auto requirePages = [this, &fb_pages, &zb_pages, &r, &_fb_pages, &_zb_pages] {
 		if (!fb_pages)
 		{
 			_fb_pages = m_context->offset.fb.pageLooperForRect(r);
@@ -752,8 +754,7 @@ bool GSRendererSW::CheckTargetPages(const GSOffset::PageLooper* fb_pages, const 
 
 		requirePages();
 
-		fb_pages->loopPages([this, &used](u32 i)
-		{
+		fb_pages->loopPages([this, &used](u32 i) {
 			const u32 row = i >> 5;
 			const u32 col = 1 << (i & 31);
 
@@ -763,8 +764,7 @@ bool GSRendererSW::CheckTargetPages(const GSOffset::PageLooper* fb_pages, const 
 			used |= m_tex_pages[i];
 		});
 
-		zb_pages->loopPages([this, &used](u32 i)
-		{
+		zb_pages->loopPages([this, &used](u32 i) {
 			const u32 row = i >> 5;
 			const u32 col = 1 << (i & 31);
 
@@ -808,8 +808,7 @@ bool GSRendererSW::CheckTargetPages(const GSOffset::PageLooper* fb_pages, const 
 
 			u32 used = 0;
 
-			fb_pages->loopPages([this, &used](u32 i)
-			{
+			fb_pages->loopPages([this, &used](u32 i) {
 				u32 row = i >> 5;
 				u32 col = 1 << (i & 31);
 
@@ -821,8 +820,7 @@ bool GSRendererSW::CheckTargetPages(const GSOffset::PageLooper* fb_pages, const 
 				}
 			});
 
-			zb_pages->loopPages([this, &used](u32 i)
-			{
+			zb_pages->loopPages([this, &used](u32 i) {
 				u32 row = i >> 5;
 				u32 col = 1 << (i & 31);
 
@@ -856,8 +854,7 @@ bool GSRendererSW::CheckTargetPages(const GSOffset::PageLooper* fb_pages, const 
 
 			if (fb && !res)
 			{
-				fb_pages->loopPagesWithBreak([this, &res](u32 page)
-				{
+				fb_pages->loopPagesWithBreak([this, &res](u32 page) {
 					if (m_fzb_pages[page] & 0xffff0000)
 					{
 						if constexpr (LOG)
@@ -876,8 +873,7 @@ bool GSRendererSW::CheckTargetPages(const GSOffset::PageLooper* fb_pages, const 
 
 			if (zb && !res)
 			{
-				zb_pages->loopPagesWithBreak([this, &res](u32 page)
-				{
+				zb_pages->loopPagesWithBreak([this, &res](u32 page) {
 					if (m_fzb_pages[page] & 0x0000ffff)
 					{
 						if constexpr (LOG)
@@ -908,8 +904,7 @@ bool GSRendererSW::CheckSourcePages(SharedData* sd)
 			GSOffset::PageLooper pages = sd->m_tex[i].t->m_offset.pageLooperForRect(sd->m_tex[i].r);
 
 			bool ret = false;
-			pages.loopPagesWithBreak([this, &ret](u32 pages)
-			{
+			pages.loopPagesWithBreak([this, &ret](u32 pages) {
 				// TODO: 8H 4HL 4HH texture at the same place as the render target (24 bit, or 32-bit where the alpha channel is masked, Valkyrie Profile 2)
 
 				if (m_fzb_pages[pages]) // currently being drawn to? => sync
@@ -927,7 +922,7 @@ bool GSRendererSW::CheckSourcePages(SharedData* sd)
 	return false;
 }
 
-bool GSRendererSW::GetScanlineGlobalData(SharedData* data)
+bool GSRendererSW::GetScanlineGlobalData(SharedData* const data, const std::span<GSVertexSW> mutable_vertices)
 {
 	GSScanlineGlobalData& gd = data->global;
 
@@ -1061,17 +1056,23 @@ bool GSRendererSW::GetScanlineGlobalData(SharedData* data)
 
 			GSVector4i r = GetTextureMinMax(TEX0, context->CLAMP, gd.sel.ltf, true).coverage;
 
-			GSTextureCacheSW::Texture* t = m_tc->Lookup(TEX0, env.TEXA);
-
-			if (t == NULL)
+			data->m_private_atlas = GetBoundPrivateTexture(context->TEX0);
+			if (data->m_private_atlas)
 			{
-				pxAssert(0);
-				return false;
+				g_perfmon.Put(GSPerfMon::PrivateTextureBinds, 1);
+				TEX0 = context->TEX0;
+				gd.tex[0] = data->m_private_atlas->indices.data();
+				gd.sel.tw = TEX0.TW - 3;
+				mipmap = false;
 			}
-
-			data->SetSource(t, r, 0);
-
-			gd.sel.tw = t->m_tw - 3;
+			else
+			{
+				GSTextureCacheSW::Texture* t = m_tc->Lookup(TEX0, env.TEXA);
+				if (!t)
+					return false;
+				data->SetSource(t, r, 0);
+				gd.sel.tw = t->m_tw - 3;
+			}
 
 			if (mipmap)
 			{
@@ -1102,7 +1103,7 @@ bool GSRendererSW::GetScanlineGlobalData(SharedData* data)
 				{
 					k = (int)m_vt.m_lod.x << 16; // set lod to max level
 
-					gd.sel.lcm = 1;  // lod is constant
+					gd.sel.lcm = 1; // lod is constant
 					gd.sel.mmin = 1; // tri-linear is meaningless
 				}
 
@@ -1186,7 +1187,7 @@ bool GSRendererSW::GetScanlineGlobalData(SharedData* data)
 
 					GSVector4 half(0x8000, 0x8000);
 
-					GSVertexSW* RESTRICT v = data->vertex;
+					GSVertexSW* const RESTRICT v = mutable_vertices.data();
 
 					for (int i = 0, j = data->vertex_count; i < j; i++)
 					{
@@ -1302,12 +1303,7 @@ bool GSRendererSW::GetScanlineGlobalData(SharedData* data)
 		}
 
 		const u32 masked_fm = fm & fm_mask;
-		if (gd.sel.date
-		 || gd.sel.aba == 1 || gd.sel.abb == 1 || gd.sel.abc == 1 || gd.sel.abd == 1
-		 || (gd.sel.atst != ATST_ALWAYS && gd.sel.afail == AFAIL_RGB_ONLY)
-		 || (gd.sel.fpsm == 0 && masked_fm != 0 && masked_fm != fm_mask)
-		 || (gd.sel.fpsm == 1 && masked_fm != 0 && masked_fm != fm_mask)
-		 || (gd.sel.fpsm == 2 && masked_fm != 0 && masked_fm != fm_mask))
+		if (gd.sel.date || gd.sel.aba == 1 || gd.sel.abb == 1 || gd.sel.abc == 1 || gd.sel.abd == 1 || (gd.sel.atst != ATST_ALWAYS && gd.sel.afail == AFAIL_RGB_ONLY) || (gd.sel.fpsm == 0 && masked_fm != 0 && masked_fm != fm_mask) || (gd.sel.fpsm == 1 && masked_fm != 0 && masked_fm != fm_mask) || (gd.sel.fpsm == 2 && masked_fm != 0 && masked_fm != fm_mask))
 		{
 			gd.sel.rfb = 1;
 		}
@@ -1440,6 +1436,9 @@ GSRendererSW::SharedData::SharedData()
 
 	global.clut = NULL;
 	global.dimx = NULL;
+
+	if constexpr (LOG)
+		start = GetCPUTicks();
 }
 
 GSRendererSW::SharedData::~SharedData()
@@ -1453,9 +1452,9 @@ GSRendererSW::SharedData::~SharedData()
 
 	if constexpr (LOG)
 	{
-		fprintf(s_fp, "[%d] done t=%" PRId64 " p=%d | %d %d %d | %08x_%08x\n",
+		fprintf(s_fp, "[%u] done t=%" PRId64 " p=%d | %d %d %d | %08x_%08x\n",
 			counter,
-			GetCPUTicks() - start, pixels,
+			GetCPUTicks() - start, pixels.load(std::memory_order_relaxed),
 			primclass, vertex_count, index_count,
 			global.sel.hi, global.sel.lo);
 		fflush(s_fp);

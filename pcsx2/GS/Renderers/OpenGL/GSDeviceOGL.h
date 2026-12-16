@@ -130,15 +130,15 @@ public:
 		VSSelector vs;
 		u8 pad[15];
 
-		__fi bool operator==(const ProgramSelector& p) const { return BitEqual(*this, p); }
-		__fi bool operator!=(const ProgramSelector& p) const { return !BitEqual(*this, p); }
+		PCSX2_FORCE_INLINE bool operator==(const ProgramSelector& p) const { return BitEqual(*this, p); }
+		PCSX2_FORCE_INLINE bool operator!=(const ProgramSelector& p) const { return !BitEqual(*this, p); }
 	};
 	static_assert(sizeof(ProgramSelector) == 32, "Program selector is 32 bytes");
 	static_assert(offsetof(ProgramSelector, pad) + sizeof(ProgramSelector::pad) == sizeof(ProgramSelector));
 
 	struct ProgramSelectorHash
 	{
-		__fi std::size_t operator()(const ProgramSelector& p) const noexcept
+		PCSX2_FORCE_INLINE std::size_t operator()(const ProgramSelector& p) const noexcept
 		{
 			std::size_t h = 0;
 			HashCombine(h, p.vs.key, p.ps.key_hi, p.ps.key_lo);
@@ -154,7 +154,7 @@ private:
 
 	struct
 	{
-		bool buggy_pbo              : 1; ///< Avoid PBOs and just use glTextureSubImage2D with immediate data
+		bool buggy_pbo : 1; ///< Avoid PBOs and just use glTextureSubImage2D with immediate data
 		bool broken_blend_coherency : 1; ///< Issue on Nvidia GPUs where some blend modes don't seem to be properly coherent, see comment in RenderHW
 	} m_bugs;
 
@@ -163,7 +163,7 @@ private:
 
 	GLuint m_fbo = 0; // frame buffer container
 	GLuint m_fbo_read = 0; // frame buffer container only for reading
-	GLuint m_fbo_write = 0;	// frame buffer container only for writing
+	GLuint m_fbo_write = 0; // frame buffer container only for writing
 
 	std::unique_ptr<GLStreamBuffer> m_texture_upload_buffer;
 
@@ -318,20 +318,21 @@ protected:
 	using GSDevice::DoStretchRect; // Suppress overloaded virtual function warning
 	virtual void DoStretchRect(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
 		ShaderConvertSelector shader, Filter filter) override;
+
 public:
 	GSDeviceOGL();
 	virtual ~GSDeviceOGL();
 	static std::vector<GSAdapterInfo> GetAdapterInfo();
 
-	__fi static GSDeviceOGL* GetInstance() { return static_cast<GSDeviceOGL*>(g_gs_device.get()); }
+	PCSX2_FORCE_INLINE static GSDeviceOGL* GetInstance() { return static_cast<GSDeviceOGL*>(g_gs_device.get()); }
 
 	// Used by OpenGL, so the same calling convention is required.
 	static void GLAPIENTRY DebugMessageCallback(GLenum gl_source, GLenum gl_type, GLuint id, GLenum gl_severity, GLsizei gl_length, const GLchar* gl_message, const void* userParam);
 
-	__fi bool IsDownloadPBODisabled() const { return m_disable_download_pbo; }
-	__fi u32 GetFBORead() const { return m_fbo_read; }
-	__fi u32 GetFBOWrite() const { return m_fbo_write; }
-	__fi GLStreamBuffer* GetTextureUploadBuffer() const { return m_texture_upload_buffer.get(); }
+	PCSX2_FORCE_INLINE bool IsDownloadPBODisabled() const { return m_disable_download_pbo; }
+	PCSX2_FORCE_INLINE u32 GetFBORead() const { return m_fbo_read; }
+	PCSX2_FORCE_INLINE u32 GetFBOWrite() const { return m_fbo_write; }
+	PCSX2_FORCE_INLINE GLStreamBuffer* GetTextureUploadBuffer() const { return m_texture_upload_buffer.get(); }
 	void CommitClear(GSTexture* t, bool use_write_fbo);
 
 	RenderAPI GetRenderAPI() const override;

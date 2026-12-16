@@ -26,6 +26,7 @@
 
 #include <bit>
 #include <limits>
+#include <cmath>
 #include <mutex>
 #include <sstream>
 
@@ -59,14 +60,16 @@ namespace ReplaceVK
 		VkPipelineStageFlags flags = static_cast<VkPipelineStageFlags>(flags2);
 		static constexpr VkPipelineStageFlags2 transfer = VK_PIPELINE_STAGE_2_COPY_BIT | VK_PIPELINE_STAGE_2_RESOLVE_BIT | VK_PIPELINE_STAGE_2_BLIT_BIT | VK_PIPELINE_STAGE_2_CLEAR_BIT;
 		if (flags2 & transfer)
+		{
 			flags |= VK_PIPELINE_STAGE_TRANSFER_BIT;
+		}
 		assert(!(flags2 & ~transfer & ~static_cast<VkPipelineStageFlags2>(VK_PIPELINE_STAGE_FLAG_BITS_MAX_ENUM)));
 		return flags;
 	}
 
 	static VkAccessFlags TranslateAccessFlags(VkAccessFlags2 flags2)
 	{
-		VkAccessFlags flags = static_cast<VkAccessFlags>(flags2);
+		const VkAccessFlags flags = static_cast<VkAccessFlags>(flags2);
 		assert(!(flags2 & ~static_cast<VkAccessFlags2>(VK_ACCESS_FLAG_BITS_MAX_ENUM)));
 		return flags;
 	}
@@ -74,14 +77,14 @@ namespace ReplaceVK
 	static void VKAPI_CALL CmdPipelineBarrier2(VkCommandBuffer commandBuffer, const VkDependencyInfo* RESTRICT pDependencyInfo)
 	{
 		assert(!pDependencyInfo->pNext);
-		VkDependencyFlags dependencyFlags = pDependencyInfo->dependencyFlags;
+		const VkDependencyFlags dependencyFlags = pDependencyInfo->dependencyFlags;
 		for (const VkMemoryBarrier2& barrier2 : std::span(pDependencyInfo->pMemoryBarriers, pDependencyInfo->memoryBarrierCount))
 		{
 			VkMemoryBarrier barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
 			barrier.srcAccessMask = TranslateAccessFlags(barrier2.srcAccessMask);
 			barrier.dstAccessMask = TranslateAccessFlags(barrier2.dstAccessMask);
 			vkCmdPipelineBarrier(commandBuffer, TranslateStageFlags(barrier2.srcStageMask), TranslateStageFlags(barrier2.dstStageMask),
-			                     dependencyFlags, 1, &barrier, 0, nullptr, 0, nullptr);
+				dependencyFlags, 1, &barrier, 0, nullptr, 0, nullptr);
 		}
 		for (const VkBufferMemoryBarrier2& barrier2 : std::span(pDependencyInfo->pBufferMemoryBarriers, pDependencyInfo->bufferMemoryBarrierCount))
 		{
@@ -90,25 +93,25 @@ namespace ReplaceVK
 			barrier.dstAccessMask = TranslateAccessFlags(barrier2.dstAccessMask);
 			barrier.srcQueueFamilyIndex = barrier2.srcQueueFamilyIndex;
 			barrier.dstQueueFamilyIndex = barrier2.dstQueueFamilyIndex;
-			barrier.buffer              = barrier2.buffer;
-			barrier.offset              = barrier2.offset;
-			barrier.size                = barrier2.size;
+			barrier.buffer = barrier2.buffer;
+			barrier.offset = barrier2.offset;
+			barrier.size = barrier2.size;
 			vkCmdPipelineBarrier(commandBuffer, TranslateStageFlags(barrier2.srcStageMask), TranslateStageFlags(barrier2.dstStageMask),
-			                     dependencyFlags, 0, nullptr, 1, &barrier, 0, nullptr);
+				dependencyFlags, 0, nullptr, 1, &barrier, 0, nullptr);
 		}
 		for (const VkImageMemoryBarrier2& barrier2 : std::span(pDependencyInfo->pImageMemoryBarriers, pDependencyInfo->imageMemoryBarrierCount))
 		{
 			VkImageMemoryBarrier barrier = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
 			barrier.srcAccessMask = TranslateAccessFlags(barrier2.srcAccessMask);
 			barrier.dstAccessMask = TranslateAccessFlags(barrier2.dstAccessMask);
-			barrier.oldLayout           = barrier2.oldLayout;
-			barrier.newLayout           = barrier2.newLayout;
+			barrier.oldLayout = barrier2.oldLayout;
+			barrier.newLayout = barrier2.newLayout;
 			barrier.srcQueueFamilyIndex = barrier2.srcQueueFamilyIndex;
 			barrier.dstQueueFamilyIndex = barrier2.dstQueueFamilyIndex;
-			barrier.image               = barrier2.image;
-			barrier.subresourceRange    = barrier2.subresourceRange;
+			barrier.image = barrier2.image;
+			barrier.subresourceRange = barrier2.subresourceRange;
 			vkCmdPipelineBarrier(commandBuffer, TranslateStageFlags(barrier2.srcStageMask), TranslateStageFlags(barrier2.dstStageMask),
-			                     dependencyFlags, 0, nullptr, 0, nullptr, 1, &barrier);
+				dependencyFlags, 0, nullptr, 0, nullptr, 1, &barrier);
 		}
 	}
 } // namespace ReplaceVK
@@ -121,7 +124,9 @@ static bool IsDATEModePrimIDInit(u32 flag)
 static VkAttachmentLoadOp GetLoadOpForTexture(GSTextureVK* tex)
 {
 	if (!tex)
+	{
 		return VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+	}
 
 	// clang-format off
 	switch (tex->GetState())
@@ -145,12 +150,9 @@ static constexpr const char* s_required_device_extensions[] = {
 };
 
 static constexpr VkPipelineStageFlags2 s_color_feedback_src_stage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-static constexpr VkPipelineStageFlags2 s_color_feedback_src_access = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT
-                                                                   | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-static constexpr VkPipelineStageFlags2 s_depth_feedback_src_stage = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
-                                                                  | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
-static constexpr VkPipelineStageFlags2 s_depth_feedback_src_access = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT
-                                                                   | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+static constexpr VkPipelineStageFlags2 s_color_feedback_src_access = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+static constexpr VkPipelineStageFlags2 s_depth_feedback_src_stage = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+static constexpr VkPipelineStageFlags2 s_depth_feedback_src_access = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 GSDeviceVK::GSDeviceVK()
 {
 #ifdef ENABLE_OGL_DEBUG
@@ -167,9 +169,11 @@ VkInstance GSDeviceVK::CreateVulkanInstance(const WindowInfo& wi, OptionalExtens
 {
 	ExtensionList enabled_extensions;
 	if (!SelectInstanceExtensions(&enabled_extensions, wi, oe, enable_debug_utils))
+	{
 		return VK_NULL_HANDLE;
+	}
 
-	uint32_t version = VK_MAKE_VERSION(BuildVersion::GitTagHi, BuildVersion::GitTagMid, BuildVersion::GitTagLo);
+	const uint32_t version = VK_MAKE_VERSION(BuildVersion::GitTagHi, BuildVersion::GitTagMid, BuildVersion::GitTagLo);
 	VkApplicationInfo app_info = {VK_STRUCTURE_TYPE_APPLICATION_INFO};
 	app_info.pApplicationName = "PCSX2";
 	app_info.applicationVersion = version;
@@ -191,7 +195,7 @@ VkInstance GSDeviceVK::CreateVulkanInstance(const WindowInfo& wi, OptionalExtens
 	}
 
 	VkInstance instance;
-	VkResult res = vkCreateInstance(&instance_create_info, nullptr, &instance);
+	VkResult const res = vkCreateInstance(&instance_create_info, nullptr, &instance);
 	if (res != VK_SUCCESS)
 	{
 		LOG_VULKAN_ERROR(res, "vkCreateInstance failed: ");
@@ -226,42 +230,58 @@ bool GSDeviceVK::SelectInstanceExtensions(ExtensionList* extension_list, const W
 		for (const VkExtensionProperties& properties : available_extension_list)
 		{
 			if (0 != strcmp(name, properties.extensionName))
+			{
 				continue;
+			}
 			DevCon.WriteLn("VK: Enabling extension: %s", name);
 			extension_list->push_back(name);
 			return true;
 		}
 
 		if (required)
+		{
 			Console.Error("VK: Missing required extension %s.", name);
+		}
 
 		return false;
 	};
 
 	// Common extensions
 	if (wi.type != WindowInfo::Type::Surfaceless && !SupportsExtension(VK_KHR_SURFACE_EXTENSION_NAME, true))
+	{
 		return false;
+	}
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
 	if (wi.type == WindowInfo::Type::Win32 && !SupportsExtension(VK_KHR_WIN32_SURFACE_EXTENSION_NAME, true))
+	{
 		return false;
+	}
 #endif
 #if defined(VK_USE_PLATFORM_XLIB_KHR)
 	if (wi.type == WindowInfo::Type::X11 && !SupportsExtension(VK_KHR_XLIB_SURFACE_EXTENSION_NAME, true))
+	{
 		return false;
+	}
 #endif
 #if defined(VK_USE_PLATFORM_WAYLAND_KHR)
 	if (wi.type == WindowInfo::Type::Wayland && !SupportsExtension(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME, true))
+	{
 		return false;
+	}
 #endif
 #if defined(VK_USE_PLATFORM_METAL_EXT)
 	if (wi.type == WindowInfo::Type::MacOS && !SupportsExtension(VK_EXT_METAL_SURFACE_EXTENSION_NAME, true))
+	{
 		return false;
+	}
 #endif
 
 	// VK_EXT_debug_utils
 	if (enable_debug_utils && !SupportsExtension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME, false))
+	{
 		Console.Warning("VK: Debug report requested, but extension is not available.");
+	}
 
 	oe->vk_swapchain_maintenance1 = wi.type != WindowInfo::Type::Surfaceless;
 	if (wi.type != WindowInfo::Type::Surfaceless)
@@ -271,13 +291,15 @@ bool GSDeviceVK::SelectInstanceExtensions(ExtensionList* extension_list, const W
 		// VK_KHR_swapchain_maintenance1 might require VK_KHR_surface_maintenance1 (It does on Nvidia).
 		// If either VK_KHR_surface_maintenance1 is supported, or VK_EXT_swapchain_maintenance1 is unsupported, don't try VK_EXT_swapchain_maintenance1.
 		oe->vk_swapchain_maintenance1_is_khr = SupportsExtension(VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME, false) ||
-			!SupportsExtension(VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME, false);
+		                                       !SupportsExtension(VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME, false);
 	}
 	else
+	{
 		oe->vk_swapchain_maintenance1 = false;
+	}
 
 	// Needed for exclusive fullscreen control.
-	SupportsExtension(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME, false);
+	oe->vk_present_timing = SupportsExtension(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME, false);
 
 	return true;
 }
@@ -309,7 +331,9 @@ GSDeviceVK::GPUList GSDeviceVK::EnumerateGPUs(VkInstance instance)
 
 	// Maybe we lost a GPU?
 	if (gpu_count < physical_devices.size())
+	{
 		physical_devices.resize(gpu_count);
+	}
 
 	gpus.reserve(physical_devices.size());
 	for (VkPhysicalDevice device : physical_devices)
@@ -355,7 +379,9 @@ GSDeviceVK::GPUList GSDeviceVK::EnumerateGPUs(VkInstance instance)
 			}
 		}
 		if (has_missing_extension)
+		{
 			continue;
+		}
 
 		GSAdapterInfo ai;
 		ai.name = props.deviceName;
@@ -383,7 +409,7 @@ GSDeviceVK::GPUList GSDeviceVK::EnumerateGPUs(VkInstance instance)
 
 GSDeviceVK::GPUList GSDeviceVK::EnumerateGPUs()
 {
-	std::unique_lock lock(s_instance_mutex);
+	const std::unique_lock lock(s_instance_mutex);
 
 	// Device shouldn't be torn down since we have the lock.
 	GPUList gpus;
@@ -400,7 +426,9 @@ GSDeviceVK::GPUList GSDeviceVK::EnumerateGPUs()
 			if (instance != VK_NULL_HANDLE)
 			{
 				if (Vulkan::LoadVulkanInstanceFunctions(instance))
+				{
 					gpus = EnumerateGPUs(instance);
+				}
 
 				vkDestroyInstance(instance, nullptr);
 			}
@@ -437,7 +465,9 @@ bool GSDeviceVK::SelectDeviceExtensions(ExtensionList* extension_list, bool enab
 		for (const VkExtensionProperties& properties : available_extension_list)
 		{
 			if (0 != strcmp(name, properties.extensionName))
+			{
 				continue;
+			}
 			if (std::none_of(extension_list->begin(), extension_list->end(),
 					[name](const char* existing_name) { return (std::strcmp(existing_name, name) == 0); }))
 			{
@@ -449,19 +479,32 @@ bool GSDeviceVK::SelectDeviceExtensions(ExtensionList* extension_list, bool enab
 		}
 
 		if (required)
+		{
 			Console.Error("VK: Missing required extension %s.", name);
+		}
 
 		return false;
 	};
 
 	if (enable_surface && !SupportsExtension(VK_KHR_SWAPCHAIN_EXTENSION_NAME, true))
+	{
 		return false;
+	}
+
+	const char* timing = std::getenv("PCSX2_VK_PRESENT_TIMING");
+	m_optional_extensions.vk_present_timing = enable_surface && m_optional_extensions.vk_present_timing &&
+	                                          timing && StringUtil::FromChars<bool>(timing).value_or(false) &&
+	                                          SupportsExtension(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME, false) &&
+	                                          SupportsExtension(VK_KHR_PRESENT_ID_2_EXTENSION_NAME, false) &&
+	                                          SupportsExtension(VK_EXT_PRESENT_TIMING_EXTENSION_NAME, false);
 
 	// Required extensions.
 	for (const char* extension_name : s_required_device_extensions)
 	{
 		if (!SupportsExtension(extension_name, true))
+		{
 			return false;
+		}
 	}
 
 #ifdef _WIN32
@@ -490,7 +533,7 @@ bool GSDeviceVK::SelectDeviceExtensions(ExtensionList* extension_list, bool enab
 		// This will happen if either the VK_EXT_surface_maintenance1 was unsupported, or we instead found the KHR version.
 		// As the EXT version depends on the surface maintenance1 extension, we need to check that as well.
 		m_optional_extensions.vk_swapchain_maintenance1 = khr_swapchain_maintenance1 ? khr_swapchain_maintenance1 :
-			(!m_optional_extensions.vk_swapchain_maintenance1_is_khr && SupportsExtension(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME, false));
+		                                                                               (!m_optional_extensions.vk_swapchain_maintenance1_is_khr && SupportsExtension(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME, false));
 
 		m_optional_extensions.vk_swapchain_maintenance1_is_khr = khr_swapchain_maintenance1;
 	}
@@ -547,7 +590,7 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 	u32 spin_queue_index = 0;
 	for (uint32_t i = 0; i < queue_family_count; i++)
 	{
-		VkBool32 graphics_supported = queue_family_properties[i].queueFlags & VK_QUEUE_GRAPHICS_BIT;
+		VkBool32 const graphics_supported = queue_family_properties[i].queueFlags & VK_QUEUE_GRAPHICS_BIT;
 		if (graphics_supported)
 		{
 			m_graphics_queue_family_index = i;
@@ -561,7 +604,7 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 		if (surface)
 		{
 			VkBool32 present_supported;
-			VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(m_physical_device, i, surface, &present_supported);
+			VkResult const res = vkGetPhysicalDeviceSurfaceSupportKHR(m_physical_device, i, surface, &present_supported);
 			if (res != VK_SUCCESS)
 			{
 				LOG_VULKAN_ERROR(res, "vkGetPhysicalDeviceSurfaceSupportKHR failed: ");
@@ -584,18 +627,28 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 	{
 		// Pick a queue for spinning
 		if (!(queue_family_properties[i].queueFlags & VK_QUEUE_COMPUTE_BIT))
+		{
 			continue; // We need compute
+		}
 		if (queue_family_properties[i].timestampValidBits == 0)
+		{
 			continue; // We need timing
+		}
 		const bool queue_is_used = i == m_graphics_queue_family_index || i == m_present_queue_family_index;
 		if (queue_is_used && m_spin_queue_family_index != queue_family_count)
+		{
 			continue; // Found a non-graphics queue to use
+		}
 		spin_queue_index = 0;
 		m_spin_queue_family_index = i;
 		if (queue_is_used && queue_family_properties[i].queueCount > 1)
+		{
 			spin_queue_index = 1;
+		}
 		if (!(queue_family_properties[i].queueFlags & VK_QUEUE_GRAPHICS_BIT))
+		{
 			break; // Async compute queue, definitely pick this one
+		}
 	}
 	if (m_graphics_queue_family_index == queue_family_count)
 	{
@@ -628,12 +681,16 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 	if (m_spin_queue_family_index == m_graphics_queue_family_index)
 	{
 		if (spin_queue_index != 0)
+		{
 			graphics_queue_info.queueCount = 2;
+		}
 	}
 	else if (m_spin_queue_family_index == m_present_queue_family_index)
 	{
 		if (spin_queue_index != 0)
+		{
 			queue_infos[1].queueCount = 2; // present queue
+		}
 	}
 	else if (m_spin_queue_family_index != queue_family_count)
 	{
@@ -647,16 +704,37 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 
 	ExtensionList enabled_extensions;
 	if (!SelectDeviceExtensions(&enabled_extensions, surface != VK_NULL_HANDLE))
+	{
 		return false;
+	}
 
 	device_info.enabledExtensionCount = static_cast<uint32_t>(enabled_extensions.size());
 	device_info.ppEnabledExtensionNames = enabled_extensions.data();
 
 	// Check for required features before creating.
 	if (!SelectDeviceFeatures())
+	{
 		return false;
+	}
 
 	device_info.pEnabledFeatures = &m_device_features;
+
+	VkPhysicalDevicePresentId2FeaturesKHR id_features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_2_FEATURES_KHR};
+	VkPhysicalDevicePresentTimingFeaturesEXT timing_features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_TIMING_FEATURES_EXT};
+	if (m_optional_extensions.vk_present_timing)
+	{
+		VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+		query.pNext = &id_features;
+		id_features.pNext = &timing_features;
+		vkGetPhysicalDeviceFeatures2(m_physical_device, &query);
+		m_optional_extensions.vk_present_timing = id_features.presentId2 && timing_features.presentTiming;
+		if (m_optional_extensions.vk_present_timing)
+		{
+			timing_features.presentAtAbsoluteTime = VK_FALSE;
+			timing_features.presentAtRelativeTime = VK_FALSE;
+			Vulkan::AddPointerToChain(&device_info, &id_features);
+		}
+	}
 
 	VkPhysicalDeviceSynchronization2Features sync2_features = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES};
 	// provoking vertex
@@ -708,7 +786,7 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 		Vulkan::AddPointerToChain(&device_info, &fragment_shader_interlock_ext_feature);
 	}
 
-	VkResult res = vkCreateDevice(m_physical_device, &device_info, nullptr, &m_device);
+	VkResult const res = vkCreateDevice(m_physical_device, &device_info, nullptr, &m_device);
 	if (res != VK_SUCCESS)
 	{
 		LOG_VULKAN_ERROR(res, "vkCreateDevice failed: ");
@@ -717,7 +795,9 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 
 	// With the device created, we can fill the remaining entry points.
 	if (!Vulkan::LoadVulkanDeviceFunctions(m_device))
+	{
 		return false;
+	}
 
 	// Grab the graphics and present queues.
 	vkGetDeviceQueue(m_device, m_graphics_queue_family_index, 0, &m_graphics_queue);
@@ -744,7 +824,9 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 	DevCon.WriteLn("GPU pipeline statistics is %s", m_gpu_pipeline_statistics_supported ? "supported" : "not supported");
 
 	if (!ProcessDeviceExtensions())
+	{
 		return false;
+	}
 
 	// Add replacements for unsupported functions
 	if (!m_optional_extensions.vk_khr_synchronization2)
@@ -786,20 +868,34 @@ bool GSDeviceVK::ProcessDeviceExtensions()
 
 	// add in optional feature structs
 	if (m_optional_extensions.vk_khr_synchronization2)
+	{
 		Vulkan::AddPointerToChain(&features2, &sync2_features);
+	}
 	if (m_optional_extensions.vk_ext_provoking_vertex)
+	{
 		Vulkan::AddPointerToChain(&features2, &provoking_vertex_features);
+	}
 	if (m_optional_extensions.vk_ext_line_rasterization)
+	{
 		Vulkan::AddPointerToChain(&features2, &line_rasterization_feature);
+	}
 	if (m_optional_extensions.vk_ext_rasterization_order_attachment_access ||
 			m_optional_extensions.vk_ext_rasterization_order_attachment_access_depth)
+	{
 		Vulkan::AddPointerToChain(&features2, &rasterization_order_access_feature);
+	}
 	if (m_optional_extensions.vk_ext_attachment_feedback_loop_layout)
+	{
 		Vulkan::AddPointerToChain(&features2, &attachment_feedback_loop_feature);
+	}
 	if (m_optional_extensions.vk_swapchain_maintenance1)
+	{
 		Vulkan::AddPointerToChain(&features2, &swapchain_maintenance1_feature);
+	}
 	if (m_optional_extensions.vk_ext_fragment_shader_interlock)
+	{
 		Vulkan::AddPointerToChain(&features2, &fragment_shader_interlock_ext_feature);
+	}
 
 	// query
 	vkGetPhysicalDeviceFeatures2(m_physical_device, &features2);
@@ -849,7 +945,9 @@ bool GSDeviceVK::ProcessDeviceExtensions()
 		const VkTimeDomainEXT* begin = &time_domains[0];
 		const VkTimeDomainEXT* end = &time_domains[count];
 		if (std::find(begin, end, VK_TIME_DOMAIN_DEVICE_EXT) == end)
+		{
 			m_optional_extensions.vk_ext_calibrated_timestamps = false;
+		}
 		VkTimeDomainEXT preferred_types[] = {
 #ifdef _WIN32
 			VK_TIME_DOMAIN_QUERY_PERFORMANCE_COUNTER_EXT,
@@ -861,7 +959,7 @@ bool GSDeviceVK::ProcessDeviceExtensions()
 #endif
 		};
 		m_calibrated_timestamp_type = VK_TIME_DOMAIN_DEVICE_EXT;
-		for (VkTimeDomainEXT type : preferred_types)
+		for (VkTimeDomainEXT const type : preferred_types)
 		{
 			if (std::find(begin, end, type) != end)
 			{
@@ -870,7 +968,9 @@ bool GSDeviceVK::ProcessDeviceExtensions()
 			}
 		}
 		if (m_calibrated_timestamp_type == VK_TIME_DOMAIN_DEVICE_EXT)
+		{
 			m_optional_extensions.vk_ext_calibrated_timestamps = false;
+		}
 	}
 
 	m_optional_extensions.vk_swapchain_maintenance1 &= !!swapchain_maintenance1_feature.swapchainMaintenance1;
@@ -915,7 +1015,9 @@ bool GSDeviceVK::CreateAllocator()
 	ci.instance = m_instance;
 
 	if (m_optional_extensions.vk_ext_memory_budget)
+	{
 		ci.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;
+	}
 
 	// Limit usage of the DEVICE_LOCAL upload heap when we're using a debug device.
 	// On NVIDIA drivers, it results in frequently running out of device memory when trying to
@@ -936,11 +1038,15 @@ bool GSDeviceVK::CreateAllocator()
 			// Look for any memory types which are upload-like.
 			const VkMemoryType& type = memory_properties.memoryTypes[i];
 			if ((type.propertyFlags & UPLOAD_HEAP_PROPERTIES) != UPLOAD_HEAP_PROPERTIES)
+			{
 				continue;
+			}
 
 			const VkMemoryHeap& heap = memory_properties.memoryHeaps[type.heapIndex];
 			if (heap.size >= UPLOAD_HEAP_SIZE_THRESHOLD)
+			{
 				continue;
+			}
 
 			if (heap_size_limits[type.heapIndex] == VK_WHOLE_SIZE)
 			{
@@ -952,10 +1058,12 @@ bool GSDeviceVK::CreateAllocator()
 		}
 
 		if (has_upload_heap)
+		{
 			ci.pHeapSizeLimit = heap_size_limits.data();
+		}
 	}
 
-	VkResult res = vmaCreateAllocator(&ci, &m_allocator);
+	VkResult const res = vmaCreateAllocator(&ci, &m_allocator);
 	if (res != VK_SUCCESS)
 	{
 		LOG_VULKAN_ERROR(res, "vmaCreateAllocator failed: ");
@@ -986,7 +1094,7 @@ bool GSDeviceVK::CreateCommandBuffers()
 
 		VkCommandBufferAllocateInfo buffer_info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
 		buffer_info.commandPool = resources.command_pool;
-		buffer_info.level       = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		buffer_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 		buffer_info.commandBufferCount = static_cast<u32>(resources.command_buffers.size());
 
 		res = vkAllocateCommandBuffers(m_device, &buffer_info, resources.command_buffers.data());
@@ -1022,14 +1130,14 @@ bool GSDeviceVK::CreateGlobalDescriptorPool()
 {
 	static constexpr const VkDescriptorPoolSize pool_sizes[] = {
 		{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 2},
-		{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,         3},
+		{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3},
 	};
 
 	VkDescriptorPoolCreateInfo pool_create_info = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-	pool_create_info.flags   = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
+	pool_create_info.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
 	pool_create_info.maxSets = 1024; // TODO: tweak this
 	pool_create_info.poolSizeCount = std::size(pool_sizes);
-	pool_create_info.pPoolSizes    = pool_sizes;
+	pool_create_info.pPoolSizes = pool_sizes;
 
 	VkResult res = vkCreateDescriptorPool(m_device, &pool_create_info, nullptr, &m_global_descriptor_pool);
 	if (res != VK_SUCCESS)
@@ -1042,7 +1150,7 @@ bool GSDeviceVK::CreateGlobalDescriptorPool()
 	if (m_gpu_timing_supported)
 	{
 		VkQueryPoolCreateInfo query_create_info = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
-		query_create_info.queryType  = VK_QUERY_TYPE_TIMESTAMP;
+		query_create_info.queryType = VK_QUERY_TYPE_TIMESTAMP;
 		query_create_info.queryCount = NUM_COMMAND_BUFFERS * 4;
 		res = vkCreateQueryPool(m_device, &query_create_info, nullptr, &m_timestamp_query_pool);
 		if (res != VK_SUCCESS)
@@ -1056,10 +1164,9 @@ bool GSDeviceVK::CreateGlobalDescriptorPool()
 	if (m_gpu_pipeline_statistics_supported)
 	{
 		VkQueryPoolCreateInfo query_create_info = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
-		query_create_info.queryType  = VK_QUERY_TYPE_PIPELINE_STATISTICS;
+		query_create_info.queryType = VK_QUERY_TYPE_PIPELINE_STATISTICS;
 		query_create_info.queryCount = NUM_COMMAND_BUFFERS;
-		query_create_info.pipelineStatistics = VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT
-		                                     | VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT;
+		query_create_info.pipelineStatistics = VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT | VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT;
 		res = vkCreateQueryPool(m_device, &query_create_info, nullptr, &m_pipeline_statistics_query_pool);
 		if (res != VK_SUCCESS)
 		{
@@ -1097,7 +1204,9 @@ VkRenderPass GSDeviceVK::GetRenderPass(
 
 	auto it = m_render_pass_cache.find(key.key);
 	if (it != m_render_pass_cache.end())
+	{
 		return it->second;
+	}
 
 	return CreateCachedRenderPass(key);
 }
@@ -1107,23 +1216,35 @@ VkRenderPass GSDeviceVK::GetRenderPassForRestarting(VkRenderPass pass)
 	for (const auto& it : m_render_pass_cache)
 	{
 		if (it.second != pass)
+		{
 			continue;
+		}
 
 		RenderPassCacheKey modified_key;
 		modified_key.key = it.first;
 		if (modified_key.color_load_op == VK_ATTACHMENT_LOAD_OP_CLEAR)
+		{
 			modified_key.color_load_op = VK_ATTACHMENT_LOAD_OP_LOAD;
+		}
 		if (modified_key.depth_load_op == VK_ATTACHMENT_LOAD_OP_CLEAR)
+		{
 			modified_key.depth_load_op = VK_ATTACHMENT_LOAD_OP_LOAD;
+		}
 		if (modified_key.stencil_load_op == VK_ATTACHMENT_LOAD_OP_CLEAR)
+		{
 			modified_key.stencil_load_op = VK_ATTACHMENT_LOAD_OP_LOAD;
+		}
 
 		if (modified_key.key == it.first)
+		{
 			return pass;
+		}
 
 		auto fit = m_render_pass_cache.find(modified_key.key);
 		if (fit != m_render_pass_cache.end())
+		{
 			return fit->second;
+		}
 
 		return CreateCachedRenderPass(modified_key);
 	}
@@ -1169,7 +1290,9 @@ VkCommandBuffer GSDeviceVK::GetCurrentInitCommandBuffer()
 	FrameResources& res = m_frame_resources[m_current_frame];
 	VkCommandBuffer buf = res.command_buffers[0];
 	if (res.init_buffer_used)
+	{
 		return buf;
+	}
 
 	VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
 	bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -1186,9 +1309,11 @@ VkDescriptorSet GSDeviceVK::AllocatePersistentDescriptorSet(VkDescriptorSetLayou
 	allocate_info.pSetLayouts = &set_layout;
 
 	VkDescriptorSet descriptor_set;
-	VkResult res = vkAllocateDescriptorSets(m_device, &allocate_info, &descriptor_set);
+	VkResult const res = vkAllocateDescriptorSets(m_device, &allocate_info, &descriptor_set);
 	if (res != VK_SUCCESS)
+	{
 		return VK_NULL_HANDLE;
+	}
 
 	return descriptor_set;
 }
@@ -1201,14 +1326,18 @@ void GSDeviceVK::FreePersistentDescriptorSet(VkDescriptorSet set)
 void GSDeviceVK::WaitForFenceCounter(u64 fence_counter)
 {
 	if (m_completed_fence_counter >= fence_counter)
+	{
 		return;
+	}
 
 	// Find the first command buffer which covers this counter value.
 	u32 index = (m_current_frame + 1) % NUM_COMMAND_BUFFERS;
 	while (index != m_current_frame)
 	{
 		if (m_frame_resources[index].fence_counter >= fence_counter)
+		{
 			break;
+		}
 
 		index = (index + 1) % NUM_COMMAND_BUFFERS;
 	}
@@ -1278,7 +1407,7 @@ void GSDeviceVK::ReadGPUTiming(u32 index)
 {
 	FrameResources& resources = m_frame_resources[index];
 
-	const bool wants_timestamps = m_gpu_timing_enabled || resources.spin_id >= 0;
+	const bool wants_timestamps = m_gpu_timing_enabled || resources.spin_id.has_value();
 
 	if (wants_timestamps && resources.timestamp_query_state == QueryState::Ready)
 	{
@@ -1295,18 +1424,18 @@ void GSDeviceVK::ReadGPUTiming(u32 index)
 					(timestamps[1] - timestamps[0]) * static_cast<double>(m_device_properties.limits.timestampPeriod);
 				m_accumulated_gpu_time += ns_diff / 1000000.0;
 			}
-			if (resources.spin_id >= 0)
+			if (resources.spin_id.has_value())
 			{
 				if (m_optional_extensions.vk_ext_calibrated_timestamps && timestamps[1] > 0)
 				{
 					const u64 end = timestamps[1] * m_spin_timestamp_scale + m_spin_timestamp_offset;
-					m_spin_manager.DrawCompleted(resources.spin_id, resources.submit_timestamp, end);
+					m_spin_manager.DrawCompleted(resources.spin_id, ReadbackSpinManager::Timing{.begin = static_cast<u32>(resources.submit_timestamp), .end = static_cast<u32>(end)});
 				}
 				else if (!m_optional_extensions.vk_ext_calibrated_timestamps && timestamps[0] > 0)
 				{
 					const u64 begin = timestamps[0] * m_spin_timestamp_scale;
 					const u64 end = timestamps[1] * m_spin_timestamp_scale;
-					m_spin_manager.DrawCompleted(resources.spin_id, begin, end);
+					m_spin_manager.DrawCompleted(resources.spin_id, ReadbackSpinManager::Timing{.begin = static_cast<u32>(begin), .end = static_cast<u32>(end)});
 				}
 			}
 		}
@@ -1322,22 +1451,30 @@ void GSDeviceVK::ReadGPUTiming(u32 index)
 void GSDeviceVK::ScanForCommandBufferCompletion()
 {
 	for (u32 check_index = (m_current_frame + 1) % NUM_COMMAND_BUFFERS; check_index != m_current_frame;
-	     check_index = (check_index + 1) % NUM_COMMAND_BUFFERS)
+		check_index = (check_index + 1) % NUM_COMMAND_BUFFERS)
 	{
 		FrameResources& resources = m_frame_resources[check_index];
 		if (resources.fence_counter <= m_completed_fence_counter)
+		{
 			continue; // Already completed
+		}
 		if (vkGetFenceStatus(m_device, resources.fence) != VK_SUCCESS)
+		{
 			break; // Fence not signaled, later fences won't be either
+		}
 		CommandBufferCompleted(check_index);
 		m_completed_fence_counter = resources.fence_counter;
 	}
 	for (SpinResources& resources : m_spin_resources)
 	{
 		if (!resources.in_progress)
+		{
 			continue;
+		}
 		if (vkGetFenceStatus(m_device, resources.fence) != VK_SUCCESS)
+		{
 			continue;
+		}
 		SpinCommandCompleted(static_cast<u32>(&resources - &m_spin_resources[0]));
 	}
 }
@@ -1361,10 +1498,14 @@ void GSDeviceVK::WaitForCommandBufferCompletion(u32 index)
 	{
 		FrameResources& resources = m_frame_resources[cleanup_index];
 		if (resources.fence_counter > now_completed_counter)
+		{
 			break;
+		}
 
 		if (resources.fence_counter > m_completed_fence_counter)
+		{
 			CommandBufferCompleted(cleanup_index);
+		}
 
 		cleanup_index = (cleanup_index + 1) % NUM_COMMAND_BUFFERS;
 	}
@@ -1412,21 +1553,21 @@ void GSDeviceVK::SubmitCommandBuffer(VKSwapChain* present_swap_chain)
 	if (spin_enabled)
 	{
 		ScanForCommandBufferCompletion();
-		auto draw = m_spin_manager.DrawSubmitted(m_command_buffer_render_passes);
-		u32 constant_offset =
-			400000 * m_spin_manager.SpinsPerUnitTime(); // 400us, just to be safe since going over gets really bad
-		if (m_optional_extensions.vk_ext_calibrated_timestamps)
-			constant_offset /=
-				2; // Safety factor isn't as important here, going over just hurts this one submission a bit
-		u32 minimum_spin = 200000 * m_spin_manager.SpinsPerUnitTime();
-		u32 maximum_spin = std::max<u32>(1024, 16000000 * m_spin_manager.SpinsPerUnitTime()); // 16ms
-		if (draw.recommended_spin > minimum_spin + constant_offset)
+		const ReadbackSpinManager::DrawSubmittedReturn draw = m_spin_manager.DrawSubmitted(m_command_buffer_render_passes);
+		// 400us, just to be safe since going over gets really bad; half with calibrated timestamps.
+		const u32 offset_time = m_optional_extensions.vk_ext_calibrated_timestamps ? 200000u : 400000u;
+		const u32 constant_offset = m_spin_manager.SpinCyclesForTime(offset_time);
+		const u32 minimum_spin = m_spin_manager.SpinCyclesForTime(200000);
+		const u32 maximum_spin = std::max<u32>(1024, m_spin_manager.SpinCyclesForTime(16000000)); // 16ms
+		if (draw.recommended_spin > static_cast<u64>(minimum_spin) + constant_offset)
+		{
 			spin_cycles = std::min(draw.recommended_spin - constant_offset, maximum_spin);
+		}
 		resources.spin_id = draw.id;
 	}
 	else
 	{
-		resources.spin_id = -1;
+		resources.spin_id.reset();
 	}
 	m_command_buffer_render_passes = 0;
 
@@ -1434,18 +1575,24 @@ void GSDeviceVK::SubmitCommandBuffer(VKSwapChain* present_swap_chain)
 	{
 		m_spin_manager.NextFrame();
 		if (m_spin_timer)
+		{
 			m_spin_timer--;
+		}
 		// Calibrate a max of once per frame
 		m_wants_new_timestamp_calibration = m_optional_extensions.vk_ext_calibrated_timestamps;
 	}
 
 	if (spin_cycles != 0)
+	{
 		WaitForSpinCompletion(m_current_frame);
+	}
 
 	if (spin_enabled && m_optional_extensions.vk_ext_calibrated_timestamps)
+	{
 		resources.submit_timestamp = GetCPUTimestamp();
+	}
 
-	uint32_t wait_bits = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+	uint32_t const wait_bits = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
 	VkSemaphore semas[2];
 	VkSubmitInfo submit_info = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
 	submit_info.commandBufferCount = resources.init_buffer_used ? 2u : 1u;
@@ -1486,28 +1633,34 @@ void GSDeviceVK::SubmitCommandBuffer(VKSwapChain* present_swap_chain)
 	}
 
 	if (spin_cycles != 0)
+	{
 		SubmitSpinCommand(m_current_frame, spin_cycles);
+	}
 
 	if (present_swap_chain)
 	{
 		VkPresentInfoKHR present_info = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
 		present_info.waitSemaphoreCount = 1;
 		present_info.pWaitSemaphores = present_swap_chain->GetRenderingFinishedSemaphorePtr();
-		present_info.swapchainCount  = 1;
-		present_info.pSwapchains     = present_swap_chain->GetSwapChainPtr();
-		present_info.pImageIndices   = present_swap_chain->GetCurrentImageIndexPtr();
+		present_info.swapchainCount = 1;
+		present_info.pSwapchains = present_swap_chain->GetSwapChainPtr();
+		present_info.pImageIndices = present_swap_chain->GetCurrentImageIndexPtr();
 
 		present_swap_chain->ResetImageAcquireResult();
 
-		res = vkQueuePresentKHR(m_present_queue, &present_info);
+		res = present_swap_chain->Present(m_present_queue, present_info);
 		if (res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR)
 		{
 			// VK_ERROR_OUT_OF_DATE_KHR is not fatal, just means we need to recreate our swap chain.
 			if (res == VK_ERROR_OUT_OF_DATE_KHR)
+			{
 				// Defer until next frame, otherwise resizing would invalidate swapchain before next present.
 				m_resize_requested = true;
+			}
 			else
+			{
 				LOG_VULKAN_ERROR(res, "vkQueuePresentKHR failed: ");
+			}
 
 			return;
 		}
@@ -1524,7 +1677,9 @@ void GSDeviceVK::CommandBufferCompleted(u32 index)
 	FrameResources& resources = m_frame_resources[index];
 
 	for (auto& it : resources.cleanup_resources)
+	{
 		it();
+	}
 	resources.cleanup_resources.clear();
 
 	ReadGPUTiming(index);
@@ -1543,24 +1698,32 @@ void GSDeviceVK::ActivateCommandBuffer(u32 index)
 
 	// Wait for the GPU to finish with all resources for this command buffer.
 	if (resources.fence_counter > m_completed_fence_counter)
+	{
 		WaitForCommandBufferCompletion(index);
+	}
 
 	// Reset fence to unsignaled before starting.
 	VkResult res = vkResetFences(m_device, 1, &resources.fence);
 	if (res != VK_SUCCESS)
+	{
 		LOG_VULKAN_ERROR(res, "vkResetFences failed: ");
+	}
 
 	// Reset command pools to beginning since we can re-use the memory now
 	res = vkResetCommandPool(m_device, resources.command_pool, 0);
 	if (res != VK_SUCCESS)
+	{
 		LOG_VULKAN_ERROR(res, "vkResetCommandPool failed: ");
+	}
 
 	// Enable commands to be recorded to the two buffers again.
 	VkCommandBufferBeginInfo begin_info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
 	begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 	res = vkBeginCommandBuffer(resources.command_buffers[1], &begin_info);
 	if (res != VK_SUCCESS)
+	{
 		LOG_VULKAN_ERROR(res, "vkBeginCommandBuffer failed: ");
+	}
 
 	StartGPUTiming(index);
 
@@ -1569,7 +1732,7 @@ void GSDeviceVK::ActivateCommandBuffer(u32 index)
 		// Collect the pipeline statistics from the last time this cmdbuffer was used.
 		resources.pipeline_statistics_query = QueryState::None;
 		GPUPipelineStatistics stats{};
-		VkResult res =
+		VkResult const res =
 			vkGetQueryPoolResults(m_device, m_pipeline_statistics_query_pool, index, 1,
 				sizeof(stats), &stats, sizeof(u64), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
 		if (res == VK_SUCCESS)
@@ -1604,7 +1767,9 @@ void GSDeviceVK::ActivateCommandBuffer(u32 index)
 void GSDeviceVK::ExecuteCommandBuffer(WaitType wait_for_completion)
 {
 	if (m_last_submit_failed)
+	{
 		return;
+	}
 
 	const u32 current_frame = m_current_frame;
 	SubmitCommandBuffer(nullptr);
@@ -1614,11 +1779,15 @@ void GSDeviceVK::ExecuteCommandBuffer(WaitType wait_for_completion)
 	{
 		// Calibrate while we wait
 		if (m_wants_new_timestamp_calibration)
+		{
 			CalibrateSpinTimestamp();
+		}
 		if (wait_for_completion == WaitType::Spin)
 		{
 			while (vkGetFenceStatus(m_device, m_frame_resources[current_frame].fence) == VK_NOT_READY)
+			{
 				ShortSpin();
+			}
 		}
 		WaitForCommandBufferCompletion(current_frame);
 	}
@@ -1685,7 +1854,9 @@ bool GSDeviceVK::EnableDebugUtils()
 {
 	// Already enabled?
 	if (m_debug_messenger_callback != VK_NULL_HANDLE)
+	{
 		return true;
+	}
 
 	// Check for presence of the functions before calling
 	if (!vkCreateDebugUtilsMessengerEXT || !vkDestroyDebugUtilsMessengerEXT || !vkSubmitDebugUtilsMessageEXT)
@@ -1694,12 +1865,8 @@ bool GSDeviceVK::EnableDebugUtils()
 	}
 
 	VkDebugUtilsMessengerCreateInfoEXT messenger_info = {VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT};
-	messenger_info.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT
-	                               | VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT
-	                               | VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT;
-	messenger_info.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT
-	                           | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT
-	                           | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT;
+	messenger_info.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT;
+	messenger_info.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT;
 	messenger_info.pfnUserCallback = DebugMessengerCallback;
 
 	const VkResult res =
@@ -1748,7 +1915,9 @@ VkRenderPass GSDeviceVK::CreateCachedRenderPass(RenderPassCacheKey key)
 			VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, static_cast<VkAccessFlags>(GetFeedbackLoopInputAccessFlags()),
 			feedback_dependency);
 		if (m_features.framebuffer_fetch)
+		{
 			rpb.AddSubpassFlags(VK_SUBPASS_DESCRIPTION_RASTERIZATION_ORDER_ATTACHMENT_COLOR_ACCESS_BIT_EXT);
+		}
 	}
 
 	if (sampling_real_depth)
@@ -1826,7 +1995,9 @@ void main()
 bool GSDeviceVK::InitSpinResources()
 {
 	if (!m_spinning_supported)
+	{
 		return true;
+	}
 
 	// TODO: Move to safe destroy functions, use scoped guard.
 
@@ -1853,7 +2024,7 @@ bool GSDeviceVK::InitSpinResources()
 
 	VkPushConstantRange push_constant_range = {};
 	push_constant_range.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
-	push_constant_range.offset =  0;
+	push_constant_range.offset = 0;
 	push_constant_range.size = sizeof(u32);
 	VkPipelineLayoutCreateInfo pl_layout_create = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
 	pl_layout_create.setLayoutCount = 1;
@@ -1864,7 +2035,9 @@ bool GSDeviceVK::InitSpinResources()
 
 	VkShaderModule shader_module = g_vulkan_shader_cache->GetComputeShader(SPIN_SHADER);
 	if (shader_module == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 
 	Vulkan::SetObjectName(m_device, shader_module, "Spin Shader");
 
@@ -1915,7 +2088,7 @@ bool GSDeviceVK::InitSpinResources()
 
 	for (SpinResources& resources : m_spin_resources)
 	{
-		u32 index = &resources - &m_spin_resources[0];
+		u32 const index = &resources - &m_spin_resources[0];
 		VkCommandPoolCreateInfo pool_info = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
 		pool_info.queueFamilyIndex = m_spin_queue_family_index;
 		CHECKED_CREATE(vkCreateCommandPool, &pool_info, &resources.command_pool);
@@ -1955,10 +2128,10 @@ void GSDeviceVK::DestroySpinResources()
 #define CHECKED_DESTROY(destructor, obj) \
 	do \
 	{ \
-		if (obj != VK_NULL_HANDLE) \
+		if ((obj) != VK_NULL_HANDLE) \
 		{ \
 			destructor(m_device, obj, nullptr); \
-			obj = VK_NULL_HANDLE; \
+			(obj) = VK_NULL_HANDLE; \
 		} \
 	} while (0)
 
@@ -1994,7 +2167,9 @@ void GSDeviceVK::WaitForSpinCompletion(u32 index)
 {
 	SpinResources& resources = m_spin_resources[index];
 	if (!resources.in_progress)
+	{
 		return;
+	}
 
 	const VkResult res = vkWaitForFences(m_device, 1, &resources.fence, VK_TRUE, UINT64_MAX);
 	if (res != VK_SUCCESS)
@@ -2028,7 +2203,7 @@ void GSDeviceVK::SpinCommandCompleted(u32 index)
 			begin = timestamps[0] * m_spin_timestamp_scale;
 			end = timestamps[1] * m_spin_timestamp_scale;
 		}
-		m_spin_manager.SpinCompleted(resources.cycles, begin, end);
+		m_spin_manager.SpinCompleted(resources.cycles, ReadbackSpinManager::Timing{.begin = static_cast<u32>(begin), .end = static_cast<u32>(end)});
 	}
 	else
 	{
@@ -2043,17 +2218,23 @@ void GSDeviceVK::SubmitSpinCommand(u32 index, u32 cycles)
 
 	// Reset fence to unsignaled before starting.
 	if ((res = vkResetFences(m_device, 1, &resources.fence)) != VK_SUCCESS)
+	{
 		LOG_VULKAN_ERROR(res, "vkResetFences failed: ");
+	}
 
 	// Reset command pools to beginning since we can re-use the memory now
 	if ((res = vkResetCommandPool(m_device, resources.command_pool, 0)) != VK_SUCCESS)
+	{
 		LOG_VULKAN_ERROR(res, "vkResetCommandPool failed: ");
+	}
 
 	// Enable commands to be recorded to the two buffers again.
 	VkCommandBufferBeginInfo begin_info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
 	begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 	if ((res = vkBeginCommandBuffer(resources.command_buffer, &begin_info)) != VK_SUCCESS)
+	{
 		LOG_VULKAN_ERROR(res, "vkBeginCommandBuffer failed: ");
+	}
 
 	if (!m_spin_buffer_initialized)
 	{
@@ -2096,7 +2277,9 @@ void GSDeviceVK::SubmitSpinCommand(u32 index, u32 cycles)
 	vkCmdWriteTimestamp(resources.command_buffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, m_timestamp_query_pool, timestamp_base + 1);
 
 	if ((res = vkEndCommandBuffer(resources.command_buffer)) != VK_SUCCESS)
+	{
 		LOG_VULKAN_ERROR(res, "vkEndCommandBuffer failed: ");
+	}
 
 	VkSubmitInfo submit_info = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
 	submit_info.commandBufferCount = 1;
@@ -2116,7 +2299,9 @@ void GSDeviceVK::SubmitSpinCommand(u32 index, u32 cycles)
 void GSDeviceVK::CalibrateSpinTimestamp()
 {
 	if (!m_optional_extensions.vk_ext_calibrated_timestamps)
+	{
 		return;
+	}
 	VkCalibratedTimestampInfoEXT infos[2] = {
 		{VK_STRUCTURE_TYPE_CALIBRATED_TIMESTAMP_INFO_EXT},
 		{VK_STRUCTURE_TYPE_CALIBRATED_TIMESTAMP_INFO_EXT},
@@ -2135,10 +2320,14 @@ void GSDeviceVK::CalibrateSpinTimestamp()
 			return;
 		}
 		if (maxDeviation < MAX_MAX_DEVIATION)
+		{
 			break;
+		}
 	}
 	if (maxDeviation >= MAX_MAX_DEVIATION)
+	{
 		Console.Warning("vkGetCalibratedTimestampsEXT returned high max deviation of %lluus", maxDeviation / 1000);
+	}
 	const double gpu_time = timestamps[0] * m_spin_timestamp_scale;
 #ifdef _WIN32
 	const double cpu_time = timestamps[1] * m_queryperfcounter_to_ns;
@@ -2174,7 +2363,7 @@ bool GSDeviceVK::AllocatePreinitializedGPUBuffer(u32 size, VkBuffer* gpu_buffer,
 	// Use the staging buffer to copy into it.
 
 	VkBufferCreateInfo cpu_bci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-	cpu_bci.size  = size;
+	cpu_bci.size = size;
 	cpu_bci.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
 	cpu_bci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	VmaAllocationCreateInfo cpu_aci = {};
@@ -2191,7 +2380,7 @@ bool GSDeviceVK::AllocatePreinitializedGPUBuffer(u32 size, VkBuffer* gpu_buffer,
 	}
 
 	VkBufferCreateInfo gpu_bci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-	gpu_bci.size  = size;
+	gpu_bci.size = size;
 	gpu_bci.usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 	gpu_bci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	VmaAllocationCreateInfo gpu_aci = {};
@@ -2222,7 +2411,9 @@ std::vector<GSAdapterInfo> GSDeviceVK::GetAdapterInfo()
 	std::vector<GSAdapterInfo> ret;
 	ret.reserve(gpus.size());
 	for (auto& [physical_device, ai] : gpus)
+	{
 		ret.push_back(std::move(ai));
+	}
 	return ret;
 }
 
@@ -2271,10 +2462,14 @@ bool GSDeviceVK::HasSurface() const
 bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 {
 	if (!GSDevice::Create(vsync_mode, allow_present_throttle))
+	{
 		return false;
+	}
 
 	if (!CreateDeviceAndSwapChain())
+	{
 		return false;
+	}
 
 	if (!CheckFeatures())
 	{
@@ -2318,7 +2513,9 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	}
 
 	if (!CreateBuffers())
+	{
 		return false;
+	}
 
 	if (!CompileConvertPipelines() || !CompilePresentPipelines() || !CompileInterlacePipelines() ||
 		!CompileMergePipelines() || !CompilePostProcessingPipelines() || !InitSpinResources())
@@ -2334,10 +2531,14 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	}
 
 	if (!CompileCASPipelines())
+	{
 		return false;
+	}
 
 	if (!CompileImGuiPipeline())
+	{
 		return false;
+	}
 
 	InitializeState();
 	return true;
@@ -2345,7 +2546,7 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 
 void GSDeviceVK::Destroy()
 {
-	std::unique_lock lock(s_instance_mutex);
+	const std::unique_lock lock(s_instance_mutex);
 
 	GSDevice::Destroy();
 
@@ -2367,13 +2568,19 @@ void GSDeviceVK::Destroy()
 	VKShaderCache::Destroy();
 
 	if (m_device != VK_NULL_HANDLE)
+	{
 		vkDestroyDevice(m_device, nullptr);
+	}
 
 	if (m_debug_messenger_callback != VK_NULL_HANDLE)
+	{
 		DisableDebugUtils();
+	}
 
 	if (m_instance != VK_NULL_HANDLE)
+	{
 		vkDestroyInstance(m_instance, nullptr);
+	}
 
 	Vulkan::UnloadVulkanLibrary();
 }
@@ -2383,10 +2590,14 @@ bool GSDeviceVK::UpdateWindow()
 	DestroySurface();
 
 	if (!AcquireWindow(false))
+	{
 		return false;
+	}
 
 	if (m_window_info.type == WindowInfo::Type::Surfaceless)
+	{
 		return true;
+	}
 
 	// make sure previous frames are presented
 	ExecuteCommandBuffer(false);
@@ -2414,7 +2625,7 @@ bool GSDeviceVK::UpdateWindow()
 	VkPresentModeKHR present_mode;
 	if (!VKSwapChain::SelectPresentMode(surface, &m_vsync_mode, &present_mode) ||
 		!(m_swap_chain = VKSwapChain::Create(m_window_info, surface, present_mode,
-			Pcsx2Config::GSOptions::TriStateToOptionalBoolean(GSConfig.ExclusiveFullscreenControl))))
+			  Pcsx2Config::GSOptions::TriStateToOptionalBoolean(GSConfig.ExclusiveFullscreenControl))))
 	{
 		Console.Error("VK: Failed to create swap chain");
 		VKSwapChain::DestroyVulkanSurface(m_instance, &m_window_info, surface);
@@ -2433,7 +2644,7 @@ void GSDeviceVK::ResizeWindow(u32 new_window_width, u32 new_window_height, float
 	m_resize_requested = false;
 
 	if (!m_swap_chain || (m_swap_chain->GetWidth() == new_window_width &&
-	                      m_swap_chain->GetHeight() == new_window_height))
+							 m_swap_chain->GetHeight() == new_window_height))
 	{
 		// skip unnecessary resizes
 		m_window_info.surface_scale = new_window_scale;
@@ -2464,6 +2675,32 @@ void GSDeviceVK::DestroySurface()
 	m_swap_chain.reset();
 }
 
+std::optional<GSDevice::LocalMemoryBudget> GSDeviceVK::GetLocalMemoryBudget() const
+{
+	if (!m_optional_extensions.vk_ext_memory_budget || !m_null_texture || !m_null_texture->GetAllocation())
+	{
+		return std::nullopt;
+	}
+
+	// Use the heap backing a device texture. Summing heaps can include system RAM.
+	VmaAllocationInfo allocation;
+	vmaGetAllocationInfo(m_allocator, m_null_texture->GetAllocation(), &allocation);
+	const VkPhysicalDeviceMemoryProperties* properties;
+	vmaGetMemoryProperties(m_allocator, &properties);
+	const u32 heap = properties->memoryTypes[allocation.memoryType].heapIndex;
+	if (!(properties->memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT))
+	{
+		return std::nullopt;
+	}
+	VmaBudget heaps[VK_MAX_MEMORY_HEAPS];
+	vmaGetHeapBudgets(m_allocator, heaps);
+	if (!heaps[heap].budget)
+	{
+		return std::nullopt;
+	}
+	return LocalMemoryBudget{heaps[heap].usage, heaps[heap].budget};
+}
+
 std::string GSDeviceVK::GetDriverInfo() const
 {
 	std::string ret;
@@ -2474,7 +2711,7 @@ std::string GSDeviceVK::GetDriverInfo() const
 		const VkPhysicalDeviceDriverProperties& props = m_device_driver_properties;
 		ret = StringUtil::StdStringFromFormat(
 			"Driver %u.%u.%u\nVulkan %u.%u.%u\nConformance Version %u.%u.%u.%u\n%s\n%s\n%s",
-			VK_VERSION_MAJOR(driver_version),  VK_VERSION_MINOR(driver_version),  VK_VERSION_PATCH(driver_version),
+			VK_VERSION_MAJOR(driver_version), VK_VERSION_MINOR(driver_version), VK_VERSION_PATCH(driver_version),
 			VK_API_VERSION_MAJOR(api_version), VK_API_VERSION_MINOR(api_version), VK_API_VERSION_PATCH(api_version),
 			props.conformanceVersion.major, props.conformanceVersion.minor, props.conformanceVersion.subminor,
 			props.conformanceVersion.patch, props.driverInfo, props.driverName, m_device_properties.deviceName);
@@ -2482,7 +2719,7 @@ std::string GSDeviceVK::GetDriverInfo() const
 	else
 	{
 		ret = StringUtil::StdStringFromFormat("Driver %u.%u.%u\nVulkan %u.%u.%u\n%s",
-			VK_VERSION_MAJOR(driver_version),  VK_VERSION_MINOR(driver_version),  VK_VERSION_PATCH(driver_version),
+			VK_VERSION_MAJOR(driver_version), VK_VERSION_MINOR(driver_version), VK_VERSION_PATCH(driver_version),
 			VK_API_VERSION_MAJOR(api_version), VK_API_VERSION_MINOR(api_version), VK_API_VERSION_PATCH(api_version),
 			m_device_properties.deviceName);
 	}
@@ -2509,7 +2746,9 @@ void GSDeviceVK::SetVSyncMode(GSVSyncMode mode, bool allow_present_throttle)
 
 	// Actually changed? If using a fallback, it might not have.
 	if (m_vsync_mode == mode)
+	{
 		return;
+	}
 
 	m_vsync_mode = mode;
 
@@ -2528,10 +2767,14 @@ GSDevice::PresentResult GSDeviceVK::BeginPresent(bool frame_skip)
 
 	// Check if the device was lost.
 	if (m_last_submit_failed)
+	{
 		return PresentResult::DeviceLost;
+	}
 
 	if (frame_skip)
+	{
 		return PresentResult::FrameSkipped;
+	}
 
 	// If we're running surfaceless, kick the command buffer so we don't run out of descriptors.
 	if (!m_swap_chain)
@@ -2572,7 +2815,9 @@ GSDevice::PresentResult GSDeviceVK::BeginPresent(bool frame_skip)
 			res = m_swap_chain->AcquireNextImage();
 		}
 		else
+		{
 			LOG_VULKAN_ERROR(res, "vkAcquireNextImageKHR() failed: ");
+		}
 
 		// This can happen when multiple resize events happen in quick succession.
 		// In this case, just wait until the next frame to try again.
@@ -2594,7 +2839,9 @@ GSDevice::PresentResult GSDeviceVK::BeginPresent(bool frame_skip)
 	// Present render pass gets started out here, so we can't transition source textures in DoStretchRect
 	// Make sure they're ready now
 	if (!frame_skip && m_current)
+	{
 		static_cast<GSTextureVK*>(m_current)->TransitionToLayout(GSTextureVK::Layout::ShaderReadOnly);
+	}
 	if (m_blur)
 		static_cast<GSTextureVK*>(m_blur)->TransitionToLayout(GSTextureVK::Layout::ShaderReadOnly);
 
@@ -2650,7 +2897,9 @@ void GSDeviceVK::PushDebugGroup(const char* fmt, ...)
 {
 #ifdef ENABLE_OGL_DEBUG
 	if (!vkCmdBeginDebugUtilsLabelEXT || !GSConfig.UseDebugDevice)
+	{
 		return;
+	}
 
 	std::va_list ap;
 	va_start(ap, fmt);
@@ -2663,7 +2912,9 @@ void GSDeviceVK::PushDebugGroup(const char* fmt, ...)
 	VkDebugUtilsLabelEXT label = {VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
 	label.pLabelName = buf.c_str();
 	for (uint32_t i = 0; i < 3; i++)
+	{
 		label.color[i] = color[i];
+	}
 	label.color[3] = 1.0f;
 	vkCmdBeginDebugUtilsLabelEXT(GetCurrentCommandBuffer(), &label);
 #endif
@@ -2673,7 +2924,9 @@ void GSDeviceVK::PopDebugGroup()
 {
 #ifdef ENABLE_OGL_DEBUG
 	if (!vkCmdEndDebugUtilsLabelEXT || !GSConfig.UseDebugDevice)
+	{
 		return;
+	}
 
 	s_debug_scope_depth = (s_debug_scope_depth == 0) ? 0 : (s_debug_scope_depth - 1u);
 
@@ -2685,7 +2938,9 @@ void GSDeviceVK::InsertDebugMessage(DebugMessageCategory category, const char* f
 {
 #ifdef ENABLE_OGL_DEBUG
 	if (!vkCmdInsertDebugUtilsLabelEXT || !GSConfig.UseDebugDevice)
+	{
 		return;
+	}
 
 	std::va_list ap;
 	va_start(ap, fmt);
@@ -2693,7 +2948,9 @@ void GSDeviceVK::InsertDebugMessage(DebugMessageCategory category, const char* f
 	va_end(ap);
 
 	if (buf.empty())
+	{
 		return;
+	}
 
 	static constexpr float colors[][3] = {
 		{0.1f, 0.1f, 0.0f}, // Cache
@@ -2706,7 +2963,9 @@ void GSDeviceVK::InsertDebugMessage(DebugMessageCategory category, const char* f
 	VkDebugUtilsLabelEXT label = {VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
 	label.pLabelName = buf.c_str();
 	for (uint32_t i = 0; i < 3; i++)
+	{
 		label.color[i] = colors[static_cast<int>(category)][i];
+	}
 	label.color[3] = 1.0f;
 	vkCmdInsertDebugUtilsLabelEXT(GetCurrentCommandBuffer(), &label);
 #endif
@@ -2714,7 +2973,7 @@ void GSDeviceVK::InsertDebugMessage(DebugMessageCategory category, const char* f
 
 bool GSDeviceVK::CreateDeviceAndSwapChain()
 {
-	std::unique_lock lock(s_instance_mutex);
+	const std::unique_lock lock(s_instance_mutex);
 	bool enable_debug_utils = GSConfig.UseDebugDevice;
 	bool enable_validation_layer = GSConfig.UseDebugDevice;
 
@@ -2727,7 +2986,9 @@ bool GSDeviceVK::CreateDeviceAndSwapChain()
 	}
 
 	if (!AcquireWindow(true))
+	{
 		return false;
+	}
 
 	m_instance = CreateVulkanInstance(m_window_info, &m_optional_extensions, enable_debug_utils, enable_validation_layer);
 	if (m_instance == VK_NULL_HANDLE)
@@ -2806,27 +3067,37 @@ bool GSDeviceVK::CreateDeviceAndSwapChain()
 		std::max(m_device_properties.limits.bufferImageGranularity, static_cast<VkDeviceSize>(32));
 
 	if (enable_debug_utils)
+	{
 		EnableDebugUtils();
+	}
 
 	VkSurfaceKHR surface = VK_NULL_HANDLE;
 	ScopedGuard surface_cleanup = [this, &surface]() {
 		if (surface != VK_NULL_HANDLE)
+		{
 			vkDestroySurfaceKHR(m_instance, surface, nullptr);
+		}
 	};
 	if (m_window_info.type != WindowInfo::Type::Surfaceless)
 	{
 		surface = VKSwapChain::CreateVulkanSurface(m_instance, m_physical_device, &m_window_info);
 		if (surface == VK_NULL_HANDLE)
+		{
 			return false;
+		}
 	}
 
 	// Attempt to create the device.
 	if (!CreateDevice(surface, enable_validation_layer))
+	{
 		return false;
+	}
 
 	// And critical resources.
 	if (!CreateAllocator() || !CreateGlobalDescriptorPool() || !CreateCommandBuffers())
+	{
 		return false;
+	}
 
 	VKShaderCache::Create();
 
@@ -2835,7 +3106,7 @@ bool GSDeviceVK::CreateDeviceAndSwapChain()
 		VkPresentModeKHR present_mode;
 		if (!VKSwapChain::SelectPresentMode(surface, &m_vsync_mode, &present_mode) ||
 			!(m_swap_chain = VKSwapChain::Create(m_window_info, surface, present_mode,
-				Pcsx2Config::GSOptions::TriStateToOptionalBoolean(GSConfig.ExclusiveFullscreenControl))))
+				  Pcsx2Config::GSOptions::TriStateToOptionalBoolean(GSConfig.ExclusiveFullscreenControl))))
 		{
 			ERROR_LOG("Failed to create swap chain");
 			return false;
@@ -2849,7 +3120,9 @@ bool GSDeviceVK::CreateDeviceAndSwapChain()
 
 	// Render a frame as soon as possible to clear out whatever was previously being displayed.
 	if (m_window_info.type != WindowInfo::Type::Surfaceless)
+	{
 		RenderBlankFrame();
+	}
 
 	return true;
 }
@@ -2877,7 +3150,9 @@ bool GSDeviceVK::CheckFeatures()
 	m_features.vs_expand = !GSConfig.DisableVertexShaderExpand;
 
 	if (!m_features.texture_barrier)
+	{
 		Console.Warning("VK: Texture buffers are disabled. This may break some graphical effects.");
+	}
 
 	// Test for D32S8 support.
 	{
@@ -2900,7 +3175,7 @@ bool GSDeviceVK::CheckFeatures()
 	// whether we can do point/line expand depends on the range of the device
 	const float f_upscale = static_cast<float>(GSConfig.UpscaleMultiplier);
 	m_features.point_expand = (m_device_features.largePoints && limits.pointSizeRange[0] <= f_upscale &&
-	                           limits.pointSizeRange[1] >= f_upscale);
+							   limits.pointSizeRange[1] >= f_upscale);
 	m_features.line_expand =
 		(m_device_features.wideLines && limits.lineWidthRange[0] <= f_upscale && limits.lineWidthRange[1] >= f_upscale);
 
@@ -2935,9 +3210,13 @@ bool GSDeviceVK::CheckFeatures()
 		VkFormatFeatureFlags bits = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
 
 		if (static_cast<GSTexture::Format>(fmt) == GSTexture::Format::DepthStencil)
+		{
 			bits |= VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT;
+		}
 		else
+		{
 			bits |= VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
+		}
 
 		VkFormatProperties props = {};
 		vkGetPhysicalDeviceFormatProperties(m_physical_device, vkfmt, &props);
@@ -2950,7 +3229,9 @@ bool GSDeviceVK::CheckFeatures()
 		}
 
 		if (GSTexture::IsShaderWriteFormat(static_cast<GSTexture::Format>(fmt)))
+		{
 			has_rov_storage_flags &= ((props.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0);
+		}
 	}
 
 	m_features.dxt_textures = m_device_features.textureCompressionBC;
@@ -3032,27 +3313,27 @@ void GSDeviceVK::Draw(const GSHWDrawConfig& config)
 VkFormat GSDeviceVK::LookupNativeFormat(GSTexture::Format format) const
 {
 	static constexpr VkFormat s_format_mapping[] = {
-		VK_FORMAT_UNDEFINED,                // Invalid
-		VK_FORMAT_R8G8B8A8_UNORM,           // Color
+		VK_FORMAT_UNDEFINED, // Invalid
+		VK_FORMAT_R8G8B8A8_UNORM, // Color
 		VK_FORMAT_A2B10G10R10_UNORM_PACK32, // ColorHQ
-		VK_FORMAT_R16G16B16A16_SFLOAT,      // ColorHDR
-		VK_FORMAT_R16G16B16A16_UNORM,       // ColorClip
-		VK_FORMAT_D32_SFLOAT_S8_UINT,       // DepthStencil
-		VK_FORMAT_R32_SFLOAT,               // DepthColor
-		VK_FORMAT_R8_UNORM,                 // UNorm8
-		VK_FORMAT_R16_UINT,                 // UInt16
-		VK_FORMAT_R32_UINT,                 // UInt32
-		VK_FORMAT_R32_SFLOAT,               // PrimID
-		VK_FORMAT_BC1_RGBA_UNORM_BLOCK,     // BC1
-		VK_FORMAT_BC2_UNORM_BLOCK,          // BC2
-		VK_FORMAT_BC3_UNORM_BLOCK,          // BC3
-		VK_FORMAT_BC7_UNORM_BLOCK,          // BC7
+		VK_FORMAT_R16G16B16A16_SFLOAT, // ColorHDR
+		VK_FORMAT_R16G16B16A16_UNORM, // ColorClip
+		VK_FORMAT_D32_SFLOAT_S8_UINT, // DepthStencil
+		VK_FORMAT_R32_SFLOAT, // DepthColor
+		VK_FORMAT_R8_UNORM, // UNorm8
+		VK_FORMAT_R16_UINT, // UInt16
+		VK_FORMAT_R32_UINT, // UInt32
+		VK_FORMAT_R32_SFLOAT, // PrimID
+		VK_FORMAT_BC1_RGBA_UNORM_BLOCK, // BC1
+		VK_FORMAT_BC2_UNORM_BLOCK, // BC2
+		VK_FORMAT_BC3_UNORM_BLOCK, // BC3
+		VK_FORMAT_BC7_UNORM_BLOCK, // BC7
 	};
 	static_assert(std::size(s_format_mapping) == static_cast<u32>(GSTexture::Format::Last) + 1);
 
 	return (format != GSTexture::Format::DepthStencil || m_features.stencil_buffer) ?
-		s_format_mapping[static_cast<int>(format)] :
-		VK_FORMAT_D32_SFLOAT;
+	           s_format_mapping[static_cast<int>(format)] :
+	           VK_FORMAT_D32_SFLOAT;
 }
 
 GSTexture* GSDeviceVK::CreateSurface(GSTexture::Usage usage, int width, int height, int levels, GSTexture::Format format)
@@ -3097,7 +3378,9 @@ void GSDeviceVK::CopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i& r,
 		if (dTexVK->IsRenderTargetOrDepthStencil())
 		{
 			if (ProcessClearsBeforeCopy(sTex, dTex, full_draw_copy))
+			{
 				return;
+			}
 
 			// Do an attachment clear.
 			const bool depth = dTexVK->IsDepthStencil();
@@ -3128,7 +3411,9 @@ void GSDeviceVK::CopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i& r,
 	// if the destination has been cleared, and we're not overwriting the whole thing, commit the clear first
 	// (the area outside of where we're copying to)
 	if (dTexVK->GetState() == GSTexture::State::Cleared && !full_draw_copy)
+	{
 		dTexVK->CommitClear();
+	}
 
 	// *now* we can do a normal image copy.
 	const VkImageAspectFlags src_aspect =
@@ -3145,9 +3430,9 @@ void GSDeviceVK::CopyRect(GSTexture* sTex, GSTexture* dTex, const GSVector4i& r,
 	ic.dstOffset.x = destX;
 	ic.dstOffset.y = destY;
 	ic.dstOffset.z = 0;
-	ic.extent.width  = r.width();
+	ic.extent.width = r.width();
 	ic.extent.height = r.height();
-	ic.extent.depth  = 1u;
+	ic.extent.depth = 1u;
 
 	EndRenderPass();
 
@@ -3240,7 +3525,7 @@ void GSDeviceVK::DoMultiStretchRects(
 	const MultiStretchRect* rects, u32 num_rects, GSTextureVK* dTex, ShaderConvertSelector shader)
 {
 	g_perfmon.Put(GSPerfMon::TextureCopies, 1);
-	
+
 	// Set up vertices first.
 	const u32 vertex_reserve_size = num_rects * 4 * sizeof(GSVertexPT1);
 	const u32 index_reserve_size = num_rects * 6 * sizeof(u16);
@@ -3282,7 +3567,9 @@ void GSDeviceVK::DoMultiStretchRects(
 		verts[vcount++] = {GSVector4(right, bottom, 0.5f, 1.0f), GSVector2(sRect.z, sRect.w)};
 
 		if (i > 0)
+		{
 			idx[icount++] = vstart;
+		}
 
 		idx[icount++] = vstart;
 		idx[icount++] = vstart + 1;
@@ -3303,13 +3590,17 @@ void GSDeviceVK::DoMultiStretchRects(
 	const GSVector4i rc(dTex->GetRect());
 	OMSetRenderTargets(dTex->IsRenderTarget() ? dTex : nullptr, dTex->IsDepthStencil() ? dTex : nullptr, rc);
 	if (!InRenderPass())
+	{
 		BeginRenderPassForStretchRect(dTex, rc, rc, false);
+	}
 	SetUtilityTexture(rects[0].src, rects[0].filter == Biln ? m_linear_sampler : m_point_sampler);
 
 	SetPipeline(GetConvertPipeline(shader.SetMask(rects[0].wmask.wrgba)));
 
 	if (ApplyUtilityState())
+	{
 		DrawIndexedPrimitive();
+	}
 }
 
 void GSDeviceVK::BeginRenderPassForStretchRect(
@@ -3324,18 +3615,28 @@ void GSDeviceVK::BeginRenderPassForStretchRect(
 	if (dTex->IsDepthStencil())
 	{
 		if (load_op == VK_ATTACHMENT_LOAD_OP_CLEAR)
+		{
 			BeginClearRenderPass(m_utility_depth_render_pass_clear, dtex_rc, dTex->GetClearDepth(), 0);
+		}
 		else
+		{
 			BeginRenderPass((load_op == VK_ATTACHMENT_LOAD_OP_DONT_CARE) ? m_utility_depth_render_pass_discard :
-			                                                               m_utility_depth_render_pass_load, dtex_rc);
+																		   m_utility_depth_render_pass_load,
+				dtex_rc);
+		}
 	}
 	else if (dTex->GetFormat() == GSTexture::Format::Color)
 	{
 		if (load_op == VK_ATTACHMENT_LOAD_OP_CLEAR)
+		{
 			BeginClearRenderPass(m_utility_color_render_pass_clear, dtex_rc, dTex->GetClearColor());
+		}
 		else
+		{
 			BeginRenderPass((load_op == VK_ATTACHMENT_LOAD_OP_DONT_CARE) ? m_utility_color_render_pass_discard :
-			                                                               m_utility_color_render_pass_load, dtex_rc);
+																		   m_utility_color_render_pass_load,
+				dtex_rc);
+		}
 	}
 	else
 	{
@@ -3377,7 +3678,9 @@ void GSDeviceVK::DoStretchRect(GSTextureVK* sTex, const GSVector4& sRect, GSText
 	{
 		OMSetRenderTargets(depth ? nullptr : dTex, depth ? dTex : nullptr, dst_rc);
 		if (InRenderPass() && dTex->GetState() == GSTexture::State::Cleared)
+		{
 			EndRenderPass();
+		}
 	}
 	else
 	{
@@ -3386,7 +3689,9 @@ void GSDeviceVK::DoStretchRect(GSTextureVK* sTex, const GSVector4& sRect, GSText
 	}
 
 	if (!is_present && !InRenderPass())
+	{
 		BeginRenderPassForStretchRect(dTex, dtex_rc, dst_rc, allow_discard);
+	}
 
 	DrawStretchRect(sRect, dRect, size);
 }
@@ -3413,7 +3718,9 @@ void GSDeviceVK::DrawStretchRect(const GSVector4& sRect, const GSVector4& dRect,
 	IASetVertexBuffer(vertices, sizeof(vertices[0]), std::size(vertices));
 
 	if (ApplyUtilityState())
+	{
 		DrawPrimitive();
+	}
 }
 
 void GSDeviceVK::BlitRect(GSTexture* sTex, const GSVector4i& sRect, u32 sLevel, GSTexture* dTex,
@@ -3432,7 +3739,9 @@ void GSDeviceVK::BlitRect(GSTexture* sTex, const GSVector4i& sRect, u32 sLevel, 
 
 	// ensure we don't leave this bound later on
 	if (m_tfx_textures[0] == sTexVK)
+	{
 		PSSetShaderResource(0, nullptr, false);
+	}
 
 	pxAssert(sTexVK->IsDepthStencil() == dTexVK->IsDepthStencil());
 	const VkImageAspectFlags aspect =
@@ -3544,9 +3853,9 @@ void GSDeviceVK::DoMerge(GSTexture* sTex[3], GSVector4* sRect, GSTexture* dTex, 
 
 	// transition everything before starting the new render pass
 	const bool has_input_0 = (sTex[0] &&
-		(sTex[0]->GetState() == GSTexture::State::Dirty || (sTex[0]->GetState() == GSTexture::State::Cleared || sTex[0]->GetClearColor() != 0)));
+							  (sTex[0]->GetState() == GSTexture::State::Dirty || (sTex[0]->GetState() == GSTexture::State::Cleared || sTex[0]->GetClearColor() != 0)));
 	const bool has_input_1 = (PMODE.SLBG == 0 || feedback_write_2_but_blend_bg) && sTex[1] &&
-		(sTex[1]->GetState() == GSTexture::State::Dirty || (sTex[1]->GetState() == GSTexture::State::Cleared || sTex[1]->GetClearColor() != 0));
+	                         (sTex[1]->GetState() == GSTexture::State::Dirty || (sTex[1]->GetState() == GSTexture::State::Cleared || sTex[1]->GetClearColor() != 0));
 	if (has_input_0)
 	{
 		static_cast<GSTextureVK*>(sTex[0])->CommitClear();
@@ -3587,7 +3896,9 @@ void GSDeviceVK::DoMerge(GSTexture* sTex[3], GSVector4* sRect, GSTexture* dTex, 
 		EndRenderPass();
 		OMSetRenderTargets(sTex[2], nullptr, fbarea);
 		if (dcleared)
+		{
 			SetUtilityTexture(dTex, sampler);
+		}
 		// sTex[2] can be sTex[0], in which case it might be cleared (e.g. Xenosaga).
 		BeginRenderPassForStretchRect(static_cast<GSTextureVK*>(sTex[2]), fbarea, GSVector4i(dRect[2]));
 		if (dcleared)
@@ -3646,6 +3957,50 @@ void GSDeviceVK::DoMerge(GSTexture* sTex[3], GSVector4* sRect, GSTexture* dTex, 
 	static_cast<GSTextureVK*>(dTex)->TransitionToLayout(GSTextureVK::Layout::ShaderReadOnly);
 }
 
+bool GSDeviceVK::DoMergeDisplayField(GSTexture* source, const GSVector4& src, const GSVector4& dst,
+	GSTexture* history, const GSVector2i& size, int index, u32 background)
+{
+	// A nearest display copy that doubles each source row can feed one packed field directly.
+	if (!history || source->GetState() != GSTexture::State::Dirty || source->GetFormat() != GSTexture::Format::Color ||
+		size.y <= 0 || (size.y & 1) || source->GetWidth() != size.x || history->GetWidth() != size.x ||
+		history->GetHeight() != 2 * size.y || size.y / 2 > source->GetHeight())
+	{
+		return false;
+	}
+	const float src_height = static_cast<float>(size.y / 2) / source->GetHeight();
+	if (!(src == GSVector4(0.0f, 0.0f, 1.0f, src_height)).alltrue() || dst.x != 0.0f ||
+		dst.z != static_cast<float>(size.x) || dst.y != std::floor(dst.y) || dst.y < -size.y ||
+		dst.y > size.y || dst.w != dst.y + size.y)
+	{
+		return false;
+	}
+
+	const int field = index & 1;
+	const int first_row = field * size.y + (index >> 1) * (size.y / 2);
+	const GSVector4i area(0, first_row, size.x, first_row + size.y / 2);
+	struct
+	{
+		s32 row_bias;
+		s32 display_height;
+		u32 background;
+		u32 padding;
+	} constants = {
+		field - 2 * first_row - static_cast<int>(dst.y), size.y, background, 0};
+
+	EndRenderPass();
+	auto* target = static_cast<GSTextureVK*>(history);
+	target->TransitionToLayout(GSTextureVK::Layout::ColorAttachment);
+	OMSetRenderTargets(target, nullptr, area);
+	SetUtilityTexture(source, m_point_sampler);
+	BeginRenderPassForStretchRect(target, target->GetRect(), area, false);
+	SetPipeline(m_interlace[DIRECT_FIELD_PIPELINE]);
+	SetUtilityPushConstants(&constants, sizeof(constants));
+	DrawStretchRect(GSVector4(0.0f, 0.0f, 1.0f, 1.0f), GSVector4(area), target->GetSize());
+	EndRenderPass();
+	target->TransitionToLayout(GSTextureVK::Layout::ShaderReadOnly);
+	return true;
+}
+
 void GSDeviceVK::DoInterlace(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
 	ShaderInterlace shader, Filter filter, const InterlaceConstantBuffer& cb)
 {
@@ -3653,14 +4008,29 @@ void GSDeviceVK::DoInterlace(GSTexture* sTex, const GSVector4& sRect, GSTexture*
 
 	const GSVector4i rc = GSVector4i(dRect);
 	const GSVector4i dtex_rc = dTex->GetRect();
-	const GSVector4i clamped_rc = rc.rintersect(dtex_rc);
+	GSVector4i clamped_rc = rc.rintersect(dtex_rc);
+	GSVector4 destination = dRect;
+	if (shader == ShaderInterlace::MAD_BUFFER)
+	{
+		// Store all even history rows in the top half and odd rows in the bottom half.
+		const int height = dTex->GetHeight();
+		const int index = static_cast<int>(cb.ZrH.x);
+		const int bank_start = (index >> 1) * (height / 2);
+		const int parity = (index & 1) ^ (bank_start & 1);
+		const int base_row = parity * ((height + 1) / 2);
+		clamped_rc.y = base_row + (clamped_rc.y + 1 - parity) / 2;
+		clamped_rc.w = base_row + (clamped_rc.w + 1 - parity) / 2;
+		// Preserve the sample position of each original scanline, including fractional field offsets.
+		destination.y = base_row + (dRect.y + 0.5f - parity) * 0.5f;
+		destination.w = base_row + (dRect.w + 0.5f - parity) * 0.5f;
+	}
 	EndRenderPass();
 	OMSetRenderTargets(dTex, nullptr, clamped_rc);
 	SetUtilityTexture(sTex, filter == Biln ? m_linear_sampler : m_point_sampler);
 	BeginRenderPassForStretchRect(static_cast<GSTextureVK*>(dTex), dTex->GetRect(), clamped_rc, false);
 	SetPipeline(m_interlace[static_cast<int>(shader)]);
 	SetUtilityPushConstants(&cb, sizeof(cb));
-	DrawStretchRect(sRect, dRect, dTex->GetSize());
+	DrawStretchRect(sRect, destination, dTex->GetSize());
 	EndRenderPass();
 
 	static_cast<GSTextureVK*>(dTex)->TransitionToLayout(GSTextureVK::Layout::ShaderReadOnly);
@@ -3706,13 +4076,15 @@ void GSDeviceVK::IASetVertexBuffer(const void* vertex, size_t stride, size_t cou
 	{
 		ExecuteCommandBufferAndRestartRenderPass(false, "Uploading bytes to vertex buffer");
 		if (!m_vertex_stream_buffer.ReserveMemory(size, static_cast<u32>(stride) * align_multiplier))
+		{
 			pxFailRel("Failed to reserve space for vertices");
+		}
 	}
 
 	m_vertex.start = m_vertex_stream_buffer.GetCurrentOffset() / stride;
 	m_vertex.count = count;
 
-	GSVector4i::storent(m_vertex_stream_buffer.GetCurrentHostPointer(), vertex, count * stride);
+	GSVector4i::storent(m_vertex_stream_buffer.GetCurrentHostPointer(), {static_cast<const u8*>(vertex), count * stride});
 	m_vertex_stream_buffer.CommitMemory(size);
 }
 
@@ -3723,7 +4095,9 @@ void GSDeviceVK::UploadIndices(VKStreamBuffer& buffer, const void* index, size_t
 	{
 		ExecuteCommandBufferAndRestartRenderPass(false, "Uploading bytes to index buffer");
 		if (!buffer.ReserveMemory(size, sizeof(u16)))
+		{
 			pxFailRel("Failed to reserve space for vertices");
+		}
 	}
 
 	m_index.start = buffer.GetCurrentOffset() / sizeof(u16);
@@ -3827,7 +4201,7 @@ void GSDeviceVK::OMSetRenderTargets(FramebufferInfo fb, const GSVector4i& scisso
 			{
 				const GSVector2i size = fb.GetSize();
 				VkClearRect cr = {};
-				cr.rect.extent.width  = size.x;
+				cr.rect.extent.width = size.x;
 				cr.rect.extent.height = size.y;
 				cr.layerCount = 1u;
 				vkCmdClearAttachments(GetCurrentCommandBuffer(), num_clear_values, clear_values.data(), 1, &cr);
@@ -3902,7 +4276,7 @@ void GSDeviceVK::OMSetRenderTargets(FramebufferInfo fb, const GSVector4i& scisso
 	// This is used to set/initialize the framebuffer for tfx rendering.
 	const GSVector2i size = fb.FirstAttachment() ? fb.GetSize() : viewport_size;
 	VkViewport vp = {};
-	vp.width  = size.x;
+	vp.width = size.x;
 	vp.height = size.y;
 	vp.maxDepth = 1.0f;
 
@@ -3914,13 +4288,15 @@ VkSampler GSDeviceVK::GetSampler(GSHWDrawConfig::SamplerSelector ss)
 {
 	const auto it = m_samplers.find(ss.key);
 	if (it != m_samplers.end())
+	{
 		return it->second;
+	}
 
 	// See https://www.khronos.org/registry/vulkan/specs/1.2-extensions/man/html/VkSamplerCreateInfo.html#_description
 	// for the reasoning behind 0.25f here.
 	VkSamplerCreateInfo ci = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-	ci.magFilter  = ss.IsMagFilterLinear() ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
-	ci.minFilter  = ss.IsMinFilterLinear() ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+	ci.magFilter = ss.IsMagFilterLinear() ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+	ci.minFilter = ss.IsMinFilterLinear() ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
 	ci.mipmapMode = ss.IsMipFilterLinear() ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
 	ci.addressModeU = ss.tau ? VK_SAMPLER_ADDRESS_MODE_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
 	ci.addressModeV = ss.tav ? VK_SAMPLER_ADDRESS_MODE_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
@@ -3929,9 +4305,11 @@ VkSampler GSDeviceVK::GetSampler(GSHWDrawConfig::SamplerSelector ss)
 	ci.compareOp = VK_COMPARE_OP_ALWAYS;
 	ci.maxLod = (ss.lodclamp || !ss.UseMipmapFiltering()) ? 0.25f : VK_LOD_CLAMP_NONE;
 	VkSampler sampler = VK_NULL_HANDLE;
-	VkResult res = vkCreateSampler(m_device, &ci, nullptr, &sampler);
+	VkResult const res = vkCreateSampler(m_device, &ci, nullptr, &sampler);
 	if (res != VK_SUCCESS)
+	{
 		LOG_VULKAN_ERROR(res, "vkCreateSampler() failed: ");
+	}
 
 	m_samplers.emplace(ss.key, sampler);
 	return sampler;
@@ -3943,7 +4321,9 @@ void GSDeviceVK::ClearSamplerCache()
 	for (const auto& it : m_samplers)
 	{
 		if (it.second != VK_NULL_HANDLE)
+		{
 			vkDestroySampler(m_device, it.second, nullptr);
+		}
 	}
 	m_samplers.clear();
 	m_point_sampler = GetSampler(GSHWDrawConfig::SamplerSelector::Point());
@@ -3966,9 +4346,13 @@ static void AddShaderHeader(std::stringstream& ss)
 	ss << "#extension GL_EXT_samplerless_texture_functions : require\n";
 
 	if (!features.texture_barrier)
+	{
 		ss << "#define DISABLE_TEXTURE_BARRIER 1\n";
+	}
 	if (features.texture_barrier && dev->UseFeedbackLoopLayout())
+	{
 		ss << "#define HAS_FEEDBACK_LOOP_LAYOUT 1\n";
+	}
 	if (features.rov)
 	{
 		ss << "#extension GL_ARB_fragment_shader_interlock : require\n";
@@ -3979,11 +4363,17 @@ static void AddShaderHeader(std::stringstream& ss)
 static void AddShaderStageMacro(std::stringstream& ss, bool vs, bool gs, bool fs)
 {
 	if (vs)
+	{
 		ss << "#define VERTEX_SHADER 1\n";
+	}
 	else if (gs)
+	{
 		ss << "#define GEOMETRY_SHADER 1\n";
+	}
 	else if (fs)
+	{
 		ss << "#define FRAGMENT_SHADER 1\n";
+	}
 }
 
 static void AddUtilityVertexAttributes(Vulkan::GraphicsPipelineBuilder& gpb)
@@ -4000,7 +4390,9 @@ static void SetPipelineProvokingVertex(const GSDevice::FeatureSupport& features,
 	// Normally we wouldn't enable it on the present/swap chain, but apparently the rule is it applies to the last
 	// pipeline bound before the render pass begun, and in this case, we can't bind null.
 	if (features.provoking_vertex_last)
+	{
 		gpb.SetProvokingVertex(VK_PROVOKING_VERTEX_MODE_LAST_VERTEX_EXT);
+	}
 }
 
 VkShaderModule GSDeviceVK::GetUtilityVertexShader(const std::string& source, const char* replace_main = nullptr)
@@ -4009,7 +4401,9 @@ VkShaderModule GSDeviceVK::GetUtilityVertexShader(const std::string& source, con
 	AddShaderHeader(ss);
 	AddShaderStageMacro(ss, true, false, false);
 	if (replace_main)
+	{
 		ss << "#define " << replace_main << " main\n";
+	}
 	ss << source;
 
 	return g_vulkan_shader_cache->GetVertexShader(ss.str());
@@ -4021,7 +4415,9 @@ VkShaderModule GSDeviceVK::GetUtilityFragmentShader(const std::string& source, c
 	AddShaderHeader(ss);
 	AddShaderStageMacro(ss, false, false, true);
 	if (replace_main)
+	{
 		ss << "#define " << replace_main << " main\n";
+	}
 	ss << source;
 
 	return g_vulkan_shader_cache->GetFragmentShader(ss.str());
@@ -4031,7 +4427,9 @@ bool GSDeviceVK::CreateNullTexture()
 {
 	m_null_texture = GSTextureVK::Create(GSTexture::ShaderWriteTarget, GSTexture::Format::Color, 1, 1, 1);
 	if (!m_null_texture)
+	{
 		return false;
+	}
 
 	const VkCommandBuffer cmdbuf = GetCurrentCommandBuffer();
 	VkImageSubresourceRange srr = {};
@@ -4112,13 +4510,17 @@ bool GSDeviceVK::CreatePipelineLayouts()
 	dslb.SetPushFlag();
 	dslb.AddBinding(0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, NUM_UTILITY_SAMPLERS, VK_SHADER_STAGE_FRAGMENT_BIT);
 	if ((m_utility_ds_layout = dslb.Create(dev)) == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 	Vulkan::SetObjectName(dev, m_utility_ds_layout, "Convert descriptor layout");
 
 	plb.AddPushConstants(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, CONVERT_PUSH_CONSTANTS_SIZE);
 	plb.AddDescriptorSet(m_utility_ds_layout);
 	if ((m_utility_pipeline_layout = plb.Create(dev)) == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 	Vulkan::SetObjectName(dev, m_utility_pipeline_layout, "Convert pipeline layout");
 
 	//////////////////////////////////////////////////////////////////////////
@@ -4133,9 +4535,13 @@ bool GSDeviceVK::CreatePipelineLayouts()
 		plb.AddPushConstants(VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(GSHWDrawConfig::VSPushConstants));
 	}
 	if (m_features.aa1)
+	{
 		dslb.AddBinding(3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT);
+	}
 	if ((m_tfx_ubo_ds_layout = dslb.Create(dev)) == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 	Vulkan::SetObjectName(dev, m_tfx_ubo_ds_layout, "TFX UBO descriptor layout");
 
 	dslb.SetPushFlag();
@@ -4143,23 +4549,27 @@ bool GSDeviceVK::CreatePipelineLayouts()
 	dslb.AddBinding(TFX_TEXTURE_PALETTE, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1, VK_SHADER_STAGE_FRAGMENT_BIT);
 	dslb.AddBinding(TFX_TEXTURE_RT,
 		(m_features.texture_barrier && !UseFeedbackLoopLayout()) ? VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT :
-		                                                           VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+																   VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
 		1, VK_SHADER_STAGE_FRAGMENT_BIT);
 	dslb.AddBinding(TFX_TEXTURE_PRIMID, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1, VK_SHADER_STAGE_FRAGMENT_BIT);
 	dslb.AddBinding(TFX_TEXTURE_DEPTH,
 		(m_features.texture_barrier && !UseFeedbackLoopLayout()) ? VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT :
-		                                                           VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+																   VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
 		1, VK_SHADER_STAGE_FRAGMENT_BIT);
 	dslb.AddBinding(TFX_TEXTURE_RT_ROV, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_FRAGMENT_BIT);
 	dslb.AddBinding(TFX_TEXTURE_DEPTH_ROV, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_FRAGMENT_BIT);
 	if ((m_tfx_texture_ds_layout = dslb.Create(dev)) == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 	Vulkan::SetObjectName(dev, m_tfx_texture_ds_layout, "TFX texture descriptor layout");
 
 	plb.AddDescriptorSet(m_tfx_ubo_ds_layout);
 	plb.AddDescriptorSet(m_tfx_texture_ds_layout);
 	if ((m_tfx_pipeline_layout = plb.Create(dev)) == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 	Vulkan::SetObjectName(dev, m_tfx_pipeline_layout, "TFX pipeline layout");
 	return true;
 }
@@ -4167,8 +4577,7 @@ bool GSDeviceVK::CreatePipelineLayouts()
 bool GSDeviceVK::CreateRenderPasses()
 {
 	const auto CreateHelper = [&](VkFormat rt, VkFormat depth, bool feedback_rt, bool feedback_depth,
-		VkAttachmentLoadOp load_rt, VkAttachmentLoadOp load_depth, VkAttachmentLoadOp load_stencil)
-	{
+								  VkAttachmentLoadOp load_rt, VkAttachmentLoadOp load_depth, VkAttachmentLoadOp load_stencil) {
 		return GetRenderPass(
 			rt,
 			VK_FORMAT_UNDEFINED, // For DS as RT (unused)
@@ -4179,18 +4588,18 @@ bool GSDeviceVK::CreateRenderPasses()
 			VK_ATTACHMENT_STORE_OP_DONT_CARE, // For DS as RT (unused)
 			(depth != VK_FORMAT_UNDEFINED) ? load_depth                   : VK_ATTACHMENT_LOAD_OP_DONT_CARE,
 			(depth != VK_FORMAT_UNDEFINED) ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE,
-			(depth != VK_FORMAT_UNDEFINED) ? load_stencil                 : VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+			(depth != VK_FORMAT_UNDEFINED) ? load_stencil : VK_ATTACHMENT_LOAD_OP_DONT_CARE,
 			VK_ATTACHMENT_STORE_OP_DONT_CARE,
 			feedback_rt,
-			feedback_depth
-		);
+			feedback_depth);
 	};
 
 #define GET(dest, rt, depth, fbc, fbd, opc, opd, ops) \
 	do \
 	{ \
 		(dest) = CreateHelper(rt, depth, fbc, fbd, opc, opd, ops); \
-		if (!(dest)) return false; \
+		if (!(dest)) \
+			return false; \
 	} while (false)
 
 	const VkFormat rt_format = LookupNativeFormat(GSTexture::Format::Color);
@@ -4216,7 +4625,8 @@ bool GSDeviceVK::CreateRenderPasses()
 									const VkFormat rp_rt_format = (rt != 0) ? ((colclip != 0) ? colclip_rt_format : rt_format) : VK_FORMAT_UNDEFINED;
 									const VkFormat rp_depth_format = (ds != 0) ? depth_format : VK_FORMAT_UNDEFINED;
 									const VkAttachmentLoadOp load_stencil = (!stencil || !m_features.stencil_buffer) ?
-										VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD;
+									                                            VK_ATTACHMENT_LOAD_OP_DONT_CARE :
+									                                            VK_ATTACHMENT_LOAD_OP_LOAD;
 
 									GET(m_tfx_render_pass[rt][ds][colclip][stencil][feedback_rt][feedback_depth][load_rt][load_depth],
 										rp_rt_format, rp_depth_format, feedback_rt, feedback_depth,
@@ -4252,7 +4662,9 @@ bool GSDeviceVK::CreateRenderPasses()
 		m_features.stencil_buffer ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE,
 		m_features.stencil_buffer ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE);
 	if (m_date_setup_render_pass == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 
 #undef GET
 
@@ -4268,13 +4680,15 @@ bool GSDeviceVK::CompileConvertPipelines()
 			Host::ReportErrorAsync("GS", "Failed to read shaders/vulkan/convert.glsl.");
 			return false;
 		}
-		m_convert_source = std::move(*source);
+		m_convert_source = *source;
 	}
 
 	VkShaderModule vs = GetUtilityVertexShader(m_convert_source);
 	if (vs == VK_NULL_HANDLE)
+	{
 		return false;
-	ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
+	}
+	const ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
 
 	Vulkan::GraphicsPipelineBuilder gpb;
 	SetPipelineProvokingVertex(m_features, gpb);
@@ -4315,7 +4729,9 @@ bool GSDeviceVK::CompileConvertPipelines()
 		}
 
 		if (!rp)
+		{
 			return false;
+		}
 
 		gpb.SetRenderPass(rp, 0);
 
@@ -4348,15 +4764,19 @@ bool GSDeviceVK::CompileConvertPipelines()
 
 		VkShaderModule ps = GetUtilityFragmentShader(shader_with_header, shader.EntryPoint());
 		if (ps == VK_NULL_HANDLE)
+		{
 			return false;
+		}
 
-		ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
+		const ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
 		gpb.SetFragmentShader(ps);
 
 		VkPipeline pipe = gpb.Create(m_device, g_vulkan_shader_cache->GetPipelineCache(true), false);
-					
+
 		if (!pipe)
+		{
 			return false;
+		}
 
 		m_convert[i] = pipe;
 
@@ -4379,7 +4799,9 @@ bool GSDeviceVK::CompileConvertPipelines()
 						0);
 					arr[ds][fbl] = gpb.Create(m_device, g_vulkan_shader_cache->GetPipelineCache(true), false);
 					if (!arr[ds][fbl])
+					{
 						return false;
+					}
 
 					Vulkan::SetObjectName(m_device, arr[ds][fbl], "ColorClip %s/copy pipeline (ds=%u, fbl=%u)",
 						is_setup ? "setup" : "finish", i, ds, fbl);
@@ -4415,9 +4837,11 @@ bool GSDeviceVK::CompileConvertPipelines()
 		const std::string entry_point(StringUtil::StdStringFromFormat("ps_primid_image_init_%d", datm));
 		VkShaderModule ps = GetUtilityFragmentShader(source_with_header, entry_point.c_str());
 		if (ps == VK_NULL_HANDLE)
+		{
 			return false;
+		}
 
-		ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
+		const ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
 		gpb.SetPipelineLayout(m_utility_pipeline_layout);
 		gpb.SetFragmentShader(ps);
 		gpb.SetNoDepthTestState();
@@ -4432,7 +4856,9 @@ bool GSDeviceVK::CompileConvertPipelines()
 			m_primid_image_setup_pipelines[ds][datm] =
 				gpb.Create(m_device, g_vulkan_shader_cache->GetPipelineCache(true), false);
 			if (!m_primid_image_setup_pipelines[ds][datm])
+			{
 				return false;
+			}
 
 			Vulkan::SetObjectName(m_device, m_primid_image_setup_pipelines[ds][datm],
 				"DATE image clear pipeline (ds=%u, datm=%u)", ds, (datm == 1 || datm == 3));
@@ -4449,7 +4875,9 @@ bool GSDeviceVK::CompilePresentPipelines()
 		GetRenderPass(m_swap_chain ? m_swap_chain->GetTextureFormat() : VK_FORMAT_R8G8B8A8_UNORM,
 			VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED);
 	if (m_swap_chain_render_pass == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 
 	const std::optional<std::string> shader = ReadShaderSource("shaders/vulkan/present.glsl");
 	if (!shader)
@@ -4460,8 +4888,10 @@ bool GSDeviceVK::CompilePresentPipelines()
 
 	VkShaderModule vs = GetUtilityVertexShader(*shader);
 	if (vs == VK_NULL_HANDLE)
+	{
 		return false;
-	ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
+	}
+	const ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
 
 	Vulkan::GraphicsPipelineBuilder gpb;
 	SetPipelineProvokingVertex(m_features, gpb);
@@ -4483,14 +4913,18 @@ bool GSDeviceVK::CompilePresentPipelines()
 
 		VkShaderModule ps = GetUtilityFragmentShader(*shader, ShaderEntryPoint(i));
 		if (ps == VK_NULL_HANDLE)
+		{
 			return false;
+		}
 
-		ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
+		const ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
 		gpb.SetFragmentShader(ps);
 
 		m_present[index] = gpb.Create(m_device, g_vulkan_shader_cache->GetPipelineCache(true), false);
 		if (!m_present[index])
+		{
 			return false;
+		}
 
 		Vulkan::SetObjectName(m_device, m_present[index], "Present pipeline %d", i);
 	}
@@ -4512,12 +4946,16 @@ bool GSDeviceVK::CompileInterlacePipelines()
 		GetRenderPass(LookupNativeFormat(GSTexture::Format::Color),
 			VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_ATTACHMENT_LOAD_OP_LOAD);
 	if (!rp)
+	{
 		return false;
+	}
 
 	VkShaderModule vs = GetUtilityVertexShader(*shader);
 	if (vs == VK_NULL_HANDLE)
+	{
 		return false;
-	ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
+	}
+	const ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
 
 	Vulkan::GraphicsPipelineBuilder gpb;
 	SetPipelineProvokingVertex(m_features, gpb);
@@ -4536,14 +4974,18 @@ bool GSDeviceVK::CompileInterlacePipelines()
 	{
 		VkShaderModule ps = GetUtilityFragmentShader(*shader, StringUtil::StdStringFromFormat("ps_main%d", i).c_str());
 		if (ps == VK_NULL_HANDLE)
+		{
 			return false;
+		}
 
 		gpb.SetFragmentShader(ps);
 
 		m_interlace[i] = gpb.Create(m_device, g_vulkan_shader_cache->GetPipelineCache(true), false);
 		vkDestroyShaderModule(m_device, ps, nullptr);
 		if (!m_interlace[i])
+		{
 			return false;
+		}
 
 		Vulkan::SetObjectName(m_device, m_interlace[i], "Interlace pipeline %d", i);
 	}
@@ -4564,12 +5006,16 @@ bool GSDeviceVK::CompileMergePipelines()
 		GetRenderPass(LookupNativeFormat(GSTexture::Format::Color),
 			VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_ATTACHMENT_LOAD_OP_LOAD);
 	if (!rp)
+	{
 		return false;
+	}
 
 	VkShaderModule vs = GetUtilityVertexShader(*shader);
 	if (vs == VK_NULL_HANDLE)
+	{
 		return false;
-	ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
+	}
+	const ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
 
 	Vulkan::GraphicsPipelineBuilder gpb;
 	SetPipelineProvokingVertex(m_features, gpb);
@@ -4587,7 +5033,9 @@ bool GSDeviceVK::CompileMergePipelines()
 	{
 		VkShaderModule ps = GetUtilityFragmentShader(*shader, StringUtil::StdStringFromFormat("ps_main%d", i).c_str());
 		if (ps == VK_NULL_HANDLE)
+		{
 			return false;
+		}
 
 		gpb.SetFragmentShader(ps);
 		gpb.SetBlendAttachment(0, true, VK_BLEND_FACTOR_SRC_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_OP_ADD,
@@ -4596,7 +5044,9 @@ bool GSDeviceVK::CompileMergePipelines()
 		m_merge[i] = gpb.Create(m_device, g_vulkan_shader_cache->GetPipelineCache(true), false);
 		vkDestroyShaderModule(m_device, ps, nullptr);
 		if (!m_merge[i])
+		{
 			return false;
+		}
 
 		Vulkan::SetObjectName(m_device, m_merge[i], "Merge pipeline %d", i);
 	}
@@ -4610,7 +5060,9 @@ bool GSDeviceVK::CompilePostProcessingPipelines()
 		GetRenderPass(LookupNativeFormat(GSTexture::Format::Color),
 			VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_ATTACHMENT_LOAD_OP_LOAD);
 	if (!rp)
+	{
 		return false;
+	}
 
 	Vulkan::GraphicsPipelineBuilder gpb;
 	SetPipelineProvokingVertex(m_features, gpb);
@@ -4643,18 +5095,24 @@ bool GSDeviceVK::CompilePostProcessingPipelines()
 
 		VkShaderModule vs = GetUtilityVertexShader(*vshader);
 		if (vs == VK_NULL_HANDLE)
+		{
 			return false;
-		ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
+		}
+		const ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
 		VkShaderModule ps = GetUtilityFragmentShader(psource, "ps_main");
 		if (ps == VK_NULL_HANDLE)
+		{
 			return false;
-		ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
+		}
+		const ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
 		gpb.SetVertexShader(vs);
 		gpb.SetFragmentShader(ps);
 
 		m_fxaa_pipeline = gpb.Create(m_device, g_vulkan_shader_cache->GetPipelineCache(true), false);
 		if (!m_fxaa_pipeline)
+		{
 			return false;
+		}
 
 		Vulkan::SetObjectName(m_device, m_fxaa_pipeline, "FXAA pipeline");
 	}
@@ -4668,21 +5126,27 @@ bool GSDeviceVK::CompilePostProcessingPipelines()
 		}
 
 		VkShaderModule vs = GetUtilityVertexShader(*shader);
-		ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
+		const ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
 		if (vs == VK_NULL_HANDLE)
+		{
 			return false;
+		}
 
 		VkShaderModule ps = GetUtilityFragmentShader(*shader);
-		ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
+		const ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
 		if (ps == VK_NULL_HANDLE)
+		{
 			return false;
+		}
 
 		gpb.SetVertexShader(vs);
 		gpb.SetFragmentShader(ps);
 
 		m_shadeboost_pipeline = gpb.Create(m_device, g_vulkan_shader_cache->GetPipelineCache(true), false);
 		if (!m_shadeboost_pipeline)
+		{
 			return false;
+		}
 
 		Vulkan::SetObjectName(m_device, m_shadeboost_pipeline, "Shadeboost pipeline");
 	}
@@ -4694,8 +5158,10 @@ bool GSDeviceVK::CompileCASPipelines()
 {
 	VkShaderModule vs = GetUtilityVertexShader(m_convert_source);
 	if (vs == VK_NULL_HANDLE)
+	{
 		return false;
-	ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
+	}
+	const ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
 
 	VkDevice dev = m_device;
 
@@ -4716,26 +5182,32 @@ bool GSDeviceVK::CompileCASPipelines()
 
 	std::optional<std::string> cas_source = ReadShaderSource("shaders/vulkan/cas.glsl");
 	if (!cas_source.has_value() || !GetCASShaderSource(&cas_source.value()))
+	{
 		return false;
+	}
 
 	for (u8 sharpen_only = 0; sharpen_only < 2; sharpen_only++)
 	{
 		std::stringstream source_with_header;
 		AddMacro(source_with_header, "CAS_SHARPEN_ONLY", sharpen_only);
-		
+
 		source_with_header << *cas_source;
 
 		VkShaderModule mod = GetUtilityFragmentShader(source_with_header.str());
 
-		ScopedGuard mod_guard = [this, &mod]() { vkDestroyShaderModule(m_device, mod, nullptr); };
+		const ScopedGuard mod_guard = [this, &mod]() { vkDestroyShaderModule(m_device, mod, nullptr); };
 		if (mod == VK_NULL_HANDLE)
+		{
 			return false;
+		}
 
 		gpb.SetFragmentShader(mod);
 
 		m_cas_pipelines[sharpen_only] = gpb.Create(dev, g_vulkan_shader_cache->GetPipelineCache(true), false);
 		if (!m_cas_pipelines[sharpen_only])
+		{
 			return false;
+		}
 	}
 
 	m_features.cas_sharpening = true;
@@ -4757,7 +5229,7 @@ bool GSDeviceVK::CompileImGuiPipeline()
 		Console.Error("VK: Failed to compile ImGui vertex shader");
 		return false;
 	}
-	ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
+	const ScopedGuard vs_guard([this, &vs]() { vkDestroyShaderModule(m_device, vs, nullptr); });
 
 	VkShaderModule ps = GetUtilityFragmentShader(glsl.value(), "ps_main");
 	if (ps == VK_NULL_HANDLE)
@@ -4765,7 +5237,7 @@ bool GSDeviceVK::CompileImGuiPipeline()
 		Console.Error("VK: Failed to compile ImGui pixel shader");
 		return false;
 	}
-	ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
+	const ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
 
 	Vulkan::GraphicsPipelineBuilder gpb;
 	SetPipelineProvokingVertex(m_features, gpb);
@@ -4802,7 +5274,9 @@ void GSDeviceVK::RenderImGui()
 	ImGui::Render();
 	const ImDrawData* draw_data = ImGui::GetDrawData();
 	if (draw_data->CmdLists.Size == 0)
+	{
 		return;
+	}
 
 	UpdateImGuiTextures();
 
@@ -4852,14 +5326,18 @@ void GSDeviceVK::RenderImGui()
 
 			const GSVector4 clip = GSVector4::load<false>(&pcmd->ClipRect);
 			if ((clip.zwzw() <= clip.xyxy()).mask() != 0)
+			{
 				continue;
+			}
 
 			SetScissor(GSVector4i(clip).max_i32(GSVector4i::zero()));
 
 			// Since we don't have the GSTexture...
 			GSTextureVK* tex = reinterpret_cast<GSTextureVK*>(pcmd->GetTexID());
 			if (tex)
+			{
 				SetUtilityTexture(tex, m_linear_sampler);
+			}
 
 			if (ApplyUtilityState())
 			{
@@ -4874,7 +5352,7 @@ void GSDeviceVK::RenderImGui()
 
 void GSDeviceVK::RenderBlankFrame()
 {
-	VkResult res = m_swap_chain->AcquireNextImage();
+	VkResult const res = m_swap_chain->AcquireNextImage();
 	if (res != VK_SUCCESS)
 	{
 		Console.Error("VK: Failed to acquire image for blank frame present");
@@ -4926,42 +5404,65 @@ bool GSDeviceVK::DoCAS(
 void GSDeviceVK::DestroyResources()
 {
 	if (m_tfx_ubo_descriptor_set != VK_NULL_HANDLE)
+	{
 		FreePersistentDescriptorSet(m_tfx_ubo_descriptor_set);
+	}
 
 	for (auto& it : m_tfx_pipelines)
+	{
 		vkDestroyPipeline(m_device, it.second, nullptr);
-	for (auto& it : m_tfx_fragment_shaders)
-		vkDestroyShaderModule(m_device, it.second, nullptr);
+	}
+	for (const auto& shaders : m_tfx_fragment_shaders)
+	{
+		for (const auto& it : shaders)
+		{
+			vkDestroyShaderModule(m_device, it.second, nullptr);
+		}
+	}
 	for (auto& it : m_tfx_vertex_shaders)
+	{
 		vkDestroyShaderModule(m_device, it.second, nullptr);
+	}
 	for (VkPipeline it : m_interlace)
 	{
 		if (it != VK_NULL_HANDLE)
+		{
 			vkDestroyPipeline(m_device, it, nullptr);
+		}
 	}
 	for (VkPipeline it : m_merge)
 	{
 		if (it != VK_NULL_HANDLE)
+		{
 			vkDestroyPipeline(m_device, it, nullptr);
+		}
 	}
 	for (VkPipeline it : m_present)
 	{
 		if (it != VK_NULL_HANDLE)
+		{
 			vkDestroyPipeline(m_device, it, nullptr);
+		}
 	}
 	for (const auto& pipe : m_convert)
 	{
 		if (pipe != VK_NULL_HANDLE)
+		{
 			vkDestroyPipeline(m_device, pipe, nullptr);
+		}
 	}
 	for (u32 ds = 0; ds < 2; ds++)
 	{
 		for (u32 fbl = 0; fbl < 2; fbl++)
 		{
 			if (m_colclip_setup_pipelines[ds][fbl] != VK_NULL_HANDLE)
+			{
 				vkDestroyPipeline(m_device, m_colclip_setup_pipelines[ds][fbl], nullptr);
+			}
 			if (m_colclip_finish_pipelines[ds][fbl] != VK_NULL_HANDLE)
+			{
 				vkDestroyPipeline(m_device, m_colclip_finish_pipelines[ds][fbl], nullptr);
+			}
 		}
 	}
 	for (u32 ds = 0; ds < 2; ds++)
@@ -4969,27 +5470,39 @@ void GSDeviceVK::DestroyResources()
 		for (u32 datm = 0; datm < 4; datm++)
 		{
 			if (m_primid_image_setup_pipelines[ds][datm] != VK_NULL_HANDLE)
+			{
 				vkDestroyPipeline(m_device, m_primid_image_setup_pipelines[ds][datm], nullptr);
+			}
 		}
 	}
 	if (m_fxaa_pipeline != VK_NULL_HANDLE)
+	{
 		vkDestroyPipeline(m_device, m_fxaa_pipeline, nullptr);
+	}
 	if (m_shadeboost_pipeline != VK_NULL_HANDLE)
+	{
 		vkDestroyPipeline(m_device, m_shadeboost_pipeline, nullptr);
+	}
 
 	for (VkPipeline it : m_cas_pipelines)
 	{
 		if (it != VK_NULL_HANDLE)
+		{
 			vkDestroyPipeline(m_device, it, nullptr);
+		}
 	}
 
 	if (m_imgui_pipeline != VK_NULL_HANDLE)
+	{
 		vkDestroyPipeline(m_device, m_imgui_pipeline, nullptr);
+	}
 
 	for (const auto& it : m_samplers)
 	{
 		if (it.second != VK_NULL_HANDLE)
+		{
 			vkDestroySampler(m_device, it.second, nullptr);
+		}
 	}
 	m_samplers.clear();
 
@@ -5000,18 +5513,30 @@ void GSDeviceVK::DestroyResources()
 	m_vertex_stream_buffer.Destroy(false);
 	m_expand_index_stream_buffer.Destroy(false);
 	if (m_expand_index_buffer != VK_NULL_HANDLE)
+	{
 		vmaDestroyBuffer(m_allocator, m_expand_index_buffer, m_expand_index_buffer_allocation);
+	}
 
 	if (m_tfx_pipeline_layout != VK_NULL_HANDLE)
+	{
 		vkDestroyPipelineLayout(m_device, m_tfx_pipeline_layout, nullptr);
+	}
 	if (m_tfx_texture_ds_layout != VK_NULL_HANDLE)
+	{
 		vkDestroyDescriptorSetLayout(m_device, m_tfx_texture_ds_layout, nullptr);
+	}
 	if (m_tfx_ubo_ds_layout != VK_NULL_HANDLE)
+	{
 		vkDestroyDescriptorSetLayout(m_device, m_tfx_ubo_ds_layout, nullptr);
+	}
 	if (m_utility_pipeline_layout != VK_NULL_HANDLE)
+	{
 		vkDestroyPipelineLayout(m_device, m_utility_pipeline_layout, nullptr);
+	}
 	if (m_utility_ds_layout != VK_NULL_HANDLE)
+	{
 		vkDestroyDescriptorSetLayout(m_device, m_utility_ds_layout, nullptr);
+	}
 
 	if (m_null_framebuffer != VK_NULL_HANDLE)
 	{
@@ -5027,42 +5552,60 @@ void GSDeviceVK::DestroyResources()
 	for (FrameResources& resources : m_frame_resources)
 	{
 		for (auto& it : resources.cleanup_resources)
+		{
 			it();
+		}
 		resources.cleanup_resources.clear();
 
 		if (resources.fence != VK_NULL_HANDLE)
+		{
 			vkDestroyFence(m_device, resources.fence, nullptr);
+		}
 		if (resources.command_buffers[0] != VK_NULL_HANDLE)
 		{
 			vkFreeCommandBuffers(m_device, resources.command_pool, static_cast<u32>(resources.command_buffers.size()),
 				resources.command_buffers.data());
 		}
 		if (resources.command_pool != VK_NULL_HANDLE)
+		{
 			vkDestroyCommandPool(m_device, resources.command_pool, nullptr);
+		}
 	}
 
 	if (m_timestamp_query_pool != VK_NULL_HANDLE)
+	{
 		vkDestroyQueryPool(m_device, m_timestamp_query_pool, nullptr);
+	}
 
 	if (m_pipeline_statistics_query_pool != VK_NULL_HANDLE)
+	{
 		vkDestroyQueryPool(m_device, m_pipeline_statistics_query_pool, nullptr);
+	}
 
 	if (m_global_descriptor_pool != VK_NULL_HANDLE)
+	{
 		vkDestroyDescriptorPool(m_device, m_global_descriptor_pool, nullptr);
+	}
 
 	for (auto& it : m_render_pass_cache)
+	{
 		vkDestroyRenderPass(m_device, it.second, nullptr);
+	}
 	m_render_pass_cache.clear();
 
 	if (m_allocator != VK_NULL_HANDLE)
+	{
 		vmaDestroyAllocator(m_allocator);
+	}
 }
 
 VkShaderModule GSDeviceVK::GetTFXVertexShader(GSHWDrawConfig::VSSelector sel)
 {
 	const auto it = m_tfx_vertex_shaders.find(sel.key);
 	if (it != m_tfx_vertex_shaders.end())
+	{
 		return it->second;
+	}
 
 	std::stringstream ss;
 	AddShaderHeader(ss);
@@ -5077,17 +5620,22 @@ VkShaderModule GSDeviceVK::GetTFXVertexShader(GSHWDrawConfig::VSSelector sel)
 
 	VkShaderModule mod = g_vulkan_shader_cache->GetVertexShader(ss.str());
 	if (mod)
+	{
 		Vulkan::SetObjectName(m_device, mod, "TFX Vertex %08X", sel.key);
+	}
 
 	m_tfx_vertex_shaders.emplace(sel.key, mod);
 	return mod;
 }
 
-VkShaderModule GSDeviceVK::GetTFXFragmentShader(const GSHWDrawConfig::PSSelector& sel)
+VkShaderModule GSDeviceVK::GetTFXFragmentShader(const GSHWDrawConfig::PSSelector& sel, bool independent_color_source)
 {
-	const auto it = m_tfx_fragment_shaders.find(sel);
-	if (it != m_tfx_fragment_shaders.end())
+	auto& shaders = m_tfx_fragment_shaders[independent_color_source];
+	const auto it = shaders.find(sel);
+	if (it != shaders.end())
+	{
 		return it->second;
+	}
 
 	std::stringstream ss;
 	AddShaderHeader(ss);
@@ -5147,6 +5695,7 @@ VkShaderModule GSDeviceVK::GetTFXFragmentShader(const GSHWDrawConfig::PSSelector
 	AddMacro(ss, "PS_PABE", sel.pabe);
 	AddMacro(ss, "PS_SCANMSK", sel.scanmsk);
 	AddMacro(ss, "PS_TEX_IS_FB", sel.tex_is_fb);
+	AddMacro(ss, "PS_INDEPENDENT_SOURCE_COLOR", independent_color_source);
 	AddMacro(ss, "PS_NO_COLOR", sel.no_color);
 	AddMacro(ss, "PS_NO_COLOR1", sel.no_color1);
 	AddMacro(ss, "PS_ZTST", sel.ztst);
@@ -5159,9 +5708,11 @@ VkShaderModule GSDeviceVK::GetTFXFragmentShader(const GSHWDrawConfig::PSSelector
 
 	VkShaderModule mod = g_vulkan_shader_cache->GetFragmentShader(ss.str());
 	if (mod)
+	{
 		Vulkan::SetObjectName(m_device, mod, "TFX Fragment %016" PRIX64 "_%016" PRIX64, sel.key_hi, sel.key_lo);
+	}
 
-	m_tfx_fragment_shaders.emplace(sel, mod);
+	shaders.emplace(sel, mod);
 	return mod;
 }
 
@@ -5183,9 +5734,11 @@ VkPipeline GSDeviceVK::CreateTFXPipeline(const PipelineSelector& p)
 	}
 
 	VkShaderModule vs = GetTFXVertexShader(p.vs);
-	VkShaderModule fs = GetTFXFragmentShader(pps);
+	VkShaderModule fs = GetTFXFragmentShader(pps, p.independent_color_source && !pps.tex_is_fb && (pps.HasColorROV() || pps.HasDepthROV()));
 	if (vs == VK_NULL_HANDLE || fs == VK_NULL_HANDLE)
+	{
 		return VK_NULL_HANDLE;
+	}
 
 	Vulkan::GraphicsPipelineBuilder gpb;
 	SetPipelineProvokingVertex(m_features, gpb);
@@ -5283,9 +5836,13 @@ VkPipeline GSDeviceVK::CreateTFXPipeline(const PipelineSelector& p)
 		// between turning it on and off for different draws, and adding the required barrier between non-rast-order
 		// and rast-order draws.
 		if (m_features.framebuffer_fetch)
+		{
 			gpb.AddBlendFlags(VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT);
+		}
 		else if (UseFeedbackLoopLayout())
+		{
 			gpb.AddFlags(VK_PIPELINE_CREATE_COLOR_ATTACHMENT_FEEDBACK_LOOP_BIT_EXT);
+		}
 	}
 	
 	if (p.IsTestingAndSamplingDepth())
@@ -5314,7 +5871,9 @@ VkPipeline GSDeviceVK::GetTFXPipeline(const PipelineSelector& p)
 {
 	const auto it = m_tfx_pipelines.find(p);
 	if (it != m_tfx_pipelines.end())
+	{
 		return it->second;
+	}
 
 	VkPipeline pipeline = CreateTFXPipeline(p);
 	m_tfx_pipelines.emplace(p, pipeline);
@@ -5325,7 +5884,9 @@ bool GSDeviceVK::BindDrawPipeline(const PipelineSelector& p)
 {
 	VkPipeline pipeline = GetTFXPipeline(p);
 	if (pipeline == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 
 	SetPipeline(pipeline);
 
@@ -5335,19 +5896,26 @@ bool GSDeviceVK::BindDrawPipeline(const PipelineSelector& p)
 void GSDeviceVK::InitializeState()
 {
 	m_current_framebuffer = FramebufferInfo();
+	m_rov_access_area = GSVector4i::zero();
 	m_current_render_pass = VK_NULL_HANDLE;
 
 	for (u32 i = 0; i < NUM_TFX_TEXTURES; i++)
+	{
 		m_tfx_textures[i] = m_null_texture.get();
+	}
 
 	m_utility_texture = m_null_texture.get();
 
 	m_point_sampler = GetSampler(GSHWDrawConfig::SamplerSelector::Point());
 	if (m_point_sampler)
+	{
 		Vulkan::SetObjectName(m_device, m_point_sampler, "Point sampler");
+	}
 	m_linear_sampler = GetSampler(GSHWDrawConfig::SamplerSelector::Linear());
 	if (m_linear_sampler)
+	{
 		Vulkan::SetObjectName(m_device, m_linear_sampler, "Linear sampler");
+	}
 
 	m_tfx_sampler_sel = GSHWDrawConfig::SamplerSelector::Point().key;
 	m_tfx_sampler = m_point_sampler;
@@ -5364,7 +5932,9 @@ bool GSDeviceVK::CreatePersistentDescriptorSets()
 	// Allocate UBO descriptor sets for TFX.
 	m_tfx_ubo_descriptor_set = AllocatePersistentDescriptorSet(m_tfx_ubo_ds_layout);
 	if (m_tfx_ubo_descriptor_set == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 	dsub.AddBufferDescriptorWrite(m_tfx_ubo_descriptor_set, 0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
 		m_vertex_uniform_stream_buffer.GetBuffer(), 0, sizeof(GSHWDrawConfig::VSConstantBuffer));
 	dsub.AddBufferDescriptorWrite(m_tfx_ubo_descriptor_set, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
@@ -5387,11 +5957,17 @@ bool GSDeviceVK::CreatePersistentDescriptorSets()
 GSDeviceVK::WaitType GSDeviceVK::GetWaitType(bool wait, bool spin)
 {
 	if (!wait)
+	{
 		return WaitType::None;
+	}
 	if (spin)
+	{
 		return WaitType::Spin;
+	}
 	else
+	{
 		return WaitType::Sleep;
+	}
 }
 
 void GSDeviceVK::ExecuteCommandBuffer(bool wait_for_completion)
@@ -5455,7 +6031,7 @@ void GSDeviceVK::ExecuteCommandBufferAndRestartPresent(bool wait_for_completion,
 	rp.renderPass = GetRenderPass(swap_chain_texture->GetVkFormat(), VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED,
 	                              VK_ATTACHMENT_LOAD_OP_LOAD, VK_ATTACHMENT_STORE_OP_STORE);
 	rp.framebuffer = fb;
-	rp.renderArea.extent.width  = swap_chain_texture->GetWidth();
+	rp.renderArea.extent.width = swap_chain_texture->GetWidth();
 	rp.renderArea.extent.height = swap_chain_texture->GetHeight();
 	vkCmdBeginRenderPass(GetCurrentCommandBuffer(), &rp, VK_SUBPASS_CONTENTS_INLINE);
 }
@@ -5483,7 +6059,9 @@ void GSDeviceVK::InvalidateCachedState()
 {
 	m_dirty_flags = ALL_DIRTY_STATE;
 	for (u32 i = 0; i < NUM_TFX_TEXTURES; i++)
+	{
 		m_tfx_textures[i] = m_null_texture.get();
+	}
 	m_utility_texture = m_null_texture.get();
 	m_current_framebuffer = FramebufferInfo();
 
@@ -5496,7 +6074,9 @@ void GSDeviceVK::InvalidateCachedState()
 void GSDeviceVK::SetIndexBuffer(VkBuffer buffer)
 {
 	if (m_index_buffer == buffer)
+	{
 		return;
+	}
 
 	m_index_buffer = buffer;
 	m_dirty_flags |= DIRTY_FLAG_INDEX_BUFFER;
@@ -5505,7 +6085,9 @@ void GSDeviceVK::SetIndexBuffer(VkBuffer buffer)
 void GSDeviceVK::SetBlendConstants(u8 color)
 {
 	if (m_blend_constant_color == color)
+	{
 		return;
+	}
 
 	m_blend_constant_color = color;
 	m_dirty_flags |= DIRTY_FLAG_BLEND_CONSTANTS;
@@ -5514,23 +6096,34 @@ void GSDeviceVK::SetBlendConstants(u8 color)
 void GSDeviceVK::SetLineWidth(float width)
 {
 	if (m_current_line_width == width)
+	{
 		return;
+	}
 
 	m_current_line_width = width;
 	m_dirty_flags |= DIRTY_FLAG_LINE_WIDTH;
 }
 
-void GSDeviceVK::PSSetROVs(GSTexture* rt, GSTexture* ds, bool write_rt, bool write_ds)
+void GSDeviceVK::PSSetROVs(GSTexture* rt, GSTexture* ds, const GSHWDrawConfig& config)
 {
 	GSTextureVK* vkRt = static_cast<GSTextureVK*>(rt);
 	GSTextureVK* vkDs = static_cast<GSTextureVK*>(ds);
 	GSTextureVK* oldVkRt = m_tfx_textures[TFX_TEXTURE_RT_ROV] != m_null_texture.get() ?
-	                       m_tfx_textures[TFX_TEXTURE_RT_ROV] : nullptr;
+	                           m_tfx_textures[TFX_TEXTURE_RT_ROV] :
+	                           nullptr;
 	GSTextureVK* oldVkDs = m_tfx_textures[TFX_TEXTURE_DEPTH_ROV] != m_null_texture.get() ?
-	                       m_tfx_textures[TFX_TEXTURE_DEPTH_ROV] : nullptr;
+	                           m_tfx_textures[TFX_TEXTURE_DEPTH_ROV] :
+	                           nullptr;
+
+	if (!GSConfig.HWROVBarriersVK || !(vkRt || vkDs))
+	{
+		m_rov_access_area = GSVector4i::zero();
+	}
 
 	if (!(vkRt || vkDs || oldVkRt || oldVkDs))
+	{
 		return;
+	}
 
 	pxAssert(!(vkRt || vkDs) || m_features.rov);
 
@@ -5547,7 +6140,7 @@ void GSDeviceVK::PSSetROVs(GSTexture* rt, GSTexture* ds, bool write_rt, bool wri
 			PSSetShaderResource(TFX_TEXTURE_TEXTURE, nullptr, false);
 		}
 
-		if (write_rt)
+		if (config.ps.HasColorOutput())
 		{
 			vkRt->SetState(GSTexture::State::Dirty);
 		}
@@ -5571,7 +6164,7 @@ void GSDeviceVK::PSSetROVs(GSTexture* rt, GSTexture* ds, bool write_rt, bool wri
 			PSSetShaderResource(TFX_TEXTURE_TEXTURE, nullptr, false);
 		}
 
-		if (write_ds)
+		if (config.ps.HasDepthROVWrite())
 		{
 			vkDs->SetState(GSTexture::State::Dirty);
 		}
@@ -5595,6 +6188,42 @@ void GSDeviceVK::PSSetROVs(GSTexture* rt, GSTexture* ds, bool write_rt, bool wri
 
 	if (GSConfig.HWROVBarriersVK)
 	{
+		// ROV shaders read and write only at gl_FragCoord.xy. Disjoint draws using
+		// the same storage images can share a barrier until their regions overlap.
+		// In full ROV mode, share only draws with separate color and depth images and independent sampled inputs.
+		const bool full_rov_pair = vkRt && vkDs && vkRt != vkDs && !config.ps.tex_is_fb &&
+		                           config.tex != vkRt && config.tex != vkDs && config.pal != vkRt && config.pal != vkDs;
+		const bool track_area = (vkRt || vkDs) && GSConfig.HWOrderedAlphaTest && IsDeviceNVIDIA() &&
+		                        (!GSConfig.HWROV || full_rov_pair);
+		GSVector4i area = GSVector4i::zero();
+		if (track_area)
+		{
+			// Both storage images use coherent accesses at gl_FragCoord inside the
+			// shader's ordered pixel interlock. Its scope covers this single subpass.
+			if ((m_shared_rov_interlock || !m_rov_access_area.rempty()) && InRenderPass() && !m_current_framebuffer.rt && !m_current_framebuffer.ds &&
+				vkRt && vkDs && vkRt != vkDs && oldVkRt == vkRt && oldVkDs == vkDs &&
+				config.ps.HasColorROV() && config.ps.HasDepthROV() &&
+				vkRt->GetLayout() == GSTextureVK::Layout::ReadWriteImage && vkDs->GetLayout() == GSTextureVK::Layout::ReadWriteImage)
+			{
+				m_rov_access_area = GSVector4i::zero();
+				m_shared_rov_interlock = true;
+				return;
+			}
+
+			area = config.scissor;
+			if (config.topology == GSHWDrawConfig::Topology::Triangle && config.vs.expand == GSHWDrawConfig::VSExpand::None)
+			{
+				area = area.rintersect(config.drawarea);
+			}
+
+			if (!area.rempty() && !m_rov_access_area.rempty() && InRenderPass() && vkRt == oldVkRt && vkDs == oldVkDs &&
+				area.rintersect(m_rov_access_area).rempty())
+			{
+				m_rov_access_area = m_rov_access_area.runion(area);
+				return;
+			}
+		}
+
 		// This is to fix issues with some systems that seem to require barriers even with FSI.
 		// Adds a barriers to the UAVs before every draw. Can result in a large performance hit.
 		if ((vkRt || vkDs) && InRenderPass())
@@ -5602,7 +6231,7 @@ void GSDeviceVK::PSSetROVs(GSTexture* rt, GSTexture* ds, bool write_rt, bool wri
 			GL_INS("Ending render pass due to UAV barrier");
 			EndRenderPass();
 		}
-		for (GSTextureVK* tex : std::array{ vkRt, vkDs })
+		for (GSTextureVK* tex : std::array{vkRt, vkDs})
 		{
 			if (tex)
 			{
@@ -5616,6 +6245,7 @@ void GSDeviceVK::PSSetROVs(GSTexture* rt, GSTexture* ds, bool write_rt, bool wri
 				tex->TransitionSubresourcesToLayout(GetCurrentCommandBuffer(), 0, 1, tex->GetLayout(), tex->GetLayout());
 			}
 		}
+		m_rov_access_area = area;
 	}
 }
 
@@ -5650,7 +6280,9 @@ void GSDeviceVK::PSSetShaderResource(int i, GSTexture* sr, bool check_state, Res
 	}
 
 	if (m_tfx_textures[i] == vkTex && !update_layout)
+	{
 		return;
+	}
 
 	m_tfx_textures[i] = vkTex;
 	m_dirty_flags |= (DIRTY_FLAG_TFX_TEXTURE_0 << i);
@@ -5659,7 +6291,9 @@ void GSDeviceVK::PSSetShaderResource(int i, GSTexture* sr, bool check_state, Res
 void GSDeviceVK::PSSetSampler(GSHWDrawConfig::SamplerSelector sel)
 {
 	if (m_tfx_sampler_sel == sel.key)
+	{
 		return;
+	}
 
 	m_tfx_sampler_sel = sel.key;
 	m_tfx_sampler = GetSampler(sel);
@@ -5681,7 +6315,9 @@ void GSDeviceVK::SetUtilityTexture(GSTexture* tex, VkSampler sampler)
 	}
 
 	if (m_utility_texture == vkTex && m_utility_sampler == sampler)
+	{
 		return;
+	}
 
 	m_utility_texture = vkTex;
 	m_utility_sampler = sampler;
@@ -5724,7 +6360,9 @@ bool GSDeviceVK::InRenderPass()
 void GSDeviceVK::BeginRenderPass(VkRenderPass rp, const GSVector4i& rect)
 {
 	if (m_current_render_pass != VK_NULL_HANDLE)
+	{
 		EndRenderPass();
+	}
 
 	m_current_render_pass = rp;
 	m_current_render_pass_area = rect;
@@ -5734,7 +6372,7 @@ void GSDeviceVK::BeginRenderPass(VkRenderPass rp, const GSVector4i& rect)
 	begin_info.framebuffer = m_current_framebuffer.framebuffer;
 	begin_info.renderArea.offset.x = rect.x;
 	begin_info.renderArea.offset.y = rect.y;
-	begin_info.renderArea.extent.width  = rect.width();
+	begin_info.renderArea.extent.width = rect.width();
 	begin_info.renderArea.extent.height = rect.height();
 	vkCmdBeginRenderPass(GetCurrentCommandBuffer(), &begin_info, VK_SUBPASS_CONTENTS_INLINE);
 
@@ -5744,7 +6382,9 @@ void GSDeviceVK::BeginRenderPass(VkRenderPass rp, const GSVector4i& rect)
 void GSDeviceVK::BeginClearRenderPass(VkRenderPass rp, const GSVector4i& rect, const VkClearValue* cv, u32 cv_count)
 {
 	if (m_current_render_pass != VK_NULL_HANDLE)
+	{
 		EndRenderPass();
+	}
 
 	m_current_render_pass = rp;
 	m_current_render_pass_area = rect;
@@ -5754,7 +6394,7 @@ void GSDeviceVK::BeginClearRenderPass(VkRenderPass rp, const GSVector4i& rect, c
 	begin_info.framebuffer = m_current_framebuffer.framebuffer;
 	begin_info.renderArea.offset.x = rect.x;
 	begin_info.renderArea.offset.y = rect.y;
-	begin_info.renderArea.extent.width  = rect.width();
+	begin_info.renderArea.extent.width = rect.width();
 	begin_info.renderArea.extent.height = rect.height();
 	begin_info.clearValueCount = cv_count;
 	begin_info.pClearValues = cv;
@@ -5781,19 +6421,23 @@ void GSDeviceVK::BeginClearRenderPass(VkRenderPass rp, const GSVector4i& rect, f
 bool GSDeviceVK::BeginPresentRenderPass(VkRenderPass rp, const GSVector4i& rect, GSTextureVK* swap_chain)
 {
 	if (m_current_render_pass != VK_NULL_HANDLE)
+	{
 		EndRenderPass();
+	}
 
 	VkFramebuffer fb = swap_chain->GetFramebuffer(false);
 
 	if (fb == VK_NULL_HANDLE)
+	{
 		return false;
+	}
 
 	VkRenderPassBeginInfo begin_info = {VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
 	begin_info.renderPass = rp;
 	begin_info.framebuffer = fb;
 	begin_info.renderArea.offset.x = rect.x;
 	begin_info.renderArea.offset.y = rect.y;
-	begin_info.renderArea.extent.width  = rect.width();
+	begin_info.renderArea.extent.width = rect.width();
 	begin_info.renderArea.extent.height = rect.height();
 	begin_info.clearValueCount = 1;
 	begin_info.pClearValues = &s_present_clear_color;
@@ -5805,12 +6449,31 @@ bool GSDeviceVK::BeginPresentRenderPass(VkRenderPass rp, const GSVector4i& rect,
 void GSDeviceVK::EndRenderPass()
 {
 	if (m_current_render_pass == VK_NULL_HANDLE)
+	{
 		return;
+	}
 
 	m_current_render_pass = VK_NULL_HANDLE;
+	m_rov_access_area = GSVector4i::zero();
 	g_perfmon.Put(GSPerfMon::RenderPasses, 1);
 
 	vkCmdEndRenderPass(GetCurrentCommandBuffer());
+	if (m_shared_rov_interlock)
+	{
+		// Publish the coherent image writes before work outside the interlock scope.
+		VkMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+		barrier.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+		barrier.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+		barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+		barrier.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+		VkDependencyInfo dependency = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+		dependency.memoryBarrierCount = 1;
+		dependency.pMemoryBarriers = &barrier;
+		vkCmdPipelineBarrier2KHR(GetCurrentCommandBuffer(), &dependency);
+		g_perfmon.Put(GSPerfMon::Barriers, 1);
+		g_perfmon.Put(GSPerfMon::BarriersROV, 1);
+		m_shared_rov_interlock = false;
+	}
 }
 
 void GSDeviceVK::EndPresentRenderPass()
@@ -5825,7 +6488,9 @@ void GSDeviceVK::EndPresentRenderPass()
 void GSDeviceVK::SetViewport(const VkViewport& viewport)
 {
 	if (std::memcmp(&viewport, &m_viewport, sizeof(VkViewport)) == 0)
+	{
 		return;
+	}
 
 	std::memcpy(&m_viewport, &viewport, sizeof(VkViewport));
 	m_dirty_flags |= DIRTY_FLAG_VIEWPORT;
@@ -5834,7 +6499,9 @@ void GSDeviceVK::SetViewport(const VkViewport& viewport)
 void GSDeviceVK::SetScissor(const GSVector4i& scissor)
 {
 	if (m_scissor.eq(scissor))
+	{
 		return;
+	}
 
 	m_scissor = scissor;
 	m_dirty_flags |= DIRTY_FLAG_SCISSOR;
@@ -5843,7 +6510,9 @@ void GSDeviceVK::SetScissor(const GSVector4i& scissor)
 void GSDeviceVK::SetPipeline(VkPipeline pipeline)
 {
 	if (m_current_pipeline == pipeline)
+	{
 		return;
+	}
 
 	m_current_pipeline = pipeline;
 	m_dirty_flags |= DIRTY_FLAG_PIPELINE;
@@ -5859,23 +6528,29 @@ void GSDeviceVK::SetInitialState(VkCommandBuffer cmdbuf)
 	}
 }
 
-__ri void GSDeviceVK::ApplyBaseState(u32 flags, VkCommandBuffer cmdbuf)
+PCSX2_RELEASE_INLINE void GSDeviceVK::ApplyBaseState(u32 flags, VkCommandBuffer cmdbuf)
 {
 	if (flags & DIRTY_FLAG_INDEX_BUFFER)
+	{
 		vkCmdBindIndexBuffer(cmdbuf, m_index_buffer, 0, VK_INDEX_TYPE_UINT16);
+	}
 
 	if (flags & DIRTY_FLAG_PIPELINE)
+	{
 		vkCmdBindPipeline(cmdbuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_current_pipeline);
+	}
 
 	if (flags & DIRTY_FLAG_VIEWPORT)
+	{
 		vkCmdSetViewport(cmdbuf, 0, 1, &m_viewport);
+	}
 
 	if (flags & DIRTY_FLAG_SCISSOR)
 	{
 		VkRect2D vscissor = {};
 		vscissor.offset.x = m_scissor.x;
 		vscissor.offset.y = m_scissor.y;
-		vscissor.extent.width  = m_scissor.width();
+		vscissor.extent.width = m_scissor.width();
 		vscissor.extent.height = m_scissor.height();
 		vkCmdSetScissor(cmdbuf, 0, 1, &vscissor);
 	}
@@ -5887,13 +6562,17 @@ __ri void GSDeviceVK::ApplyBaseState(u32 flags, VkCommandBuffer cmdbuf)
 	}
 
 	if (flags & DIRTY_FLAG_LINE_WIDTH)
+	{
 		vkCmdSetLineWidth(cmdbuf, m_current_line_width);
+	}
 }
 
 bool GSDeviceVK::ApplyTFXState(bool already_execed)
 {
 	if (m_current_pipeline_layout == PipelineLayout::TFX && m_dirty_flags == 0)
+	{
 		return true;
+	}
 
 	const VkCommandBuffer cmdbuf = GetCurrentCommandBuffer();
 	u32 flags = m_dirty_flags;
@@ -5903,7 +6582,7 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 	if (flags & DIRTY_FLAG_VS_CONSTANT_BUFFER)
 	{
 		if (!m_vertex_uniform_stream_buffer.ReserveMemory(
-			sizeof(m_vs_cb_cache), static_cast<u32>(m_device_properties.limits.minUniformBufferOffsetAlignment)))
+				sizeof(m_vs_cb_cache), static_cast<u32>(m_device_properties.limits.minUniformBufferOffsetAlignment)))
 		{
 			if (already_execed)
 			{
@@ -5950,12 +6629,14 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 
 		// Clear out the RT/DS binding if feedback loop isn't on, because it'll be in the wrong state and make
 		// the validation layer cranky. Not a big deal since we need to write it anyway.
-		std::array<TFX_TEXTURES, 2> texture_types = { TFX_TEXTURE_RT, TFX_TEXTURE_DEPTH };
-		for (u32 texture_type : texture_types)
+		std::array<TFX_TEXTURES, 2> texture_types = {TFX_TEXTURE_RT, TFX_TEXTURE_DEPTH};
+		for (u32 const texture_type : texture_types)
 		{
 			const GSTextureVK::Layout tex_layout = m_tfx_textures[texture_type]->GetLayout();
 			if (tex_layout != GSTextureVK::Layout::FeedbackLoop && tex_layout != GSTextureVK::Layout::ShaderReadOnly)
+			{
 				m_tfx_textures[texture_type] = m_null_texture.get();
+			}
 		}
 	}
 
@@ -5967,7 +6648,9 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 	}
 
 	if (m_features.vs_expand && (flags & DIRTY_FLAG_VS_PUSH_CONSTANTS))
+	{
 		SetVSPushConstants(m_vs_pc_cache.base_vertex, m_vs_pc_cache.base_index, true);
+	}
 
 	if (flags & DIRTY_FLAG_TFX_TEXTURES)
 	{
@@ -6034,10 +6717,12 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 bool GSDeviceVK::ApplyUtilityState(bool already_execed)
 {
 	if (m_current_pipeline_layout == PipelineLayout::Utility && m_dirty_flags == 0)
+	{
 		return true;
+	}
 
 	const VkCommandBuffer cmdbuf = GetCurrentCommandBuffer();
-	u32 flags = m_dirty_flags;
+	u32 const flags = m_dirty_flags;
 	m_dirty_flags &= ~DIRTY_UTILITY_STATE;
 
 	if (m_current_pipeline_layout != PipelineLayout::Utility || flags & DIRTY_FLAG_UTILITY_TEXTURE)
@@ -6058,13 +6743,17 @@ bool GSDeviceVK::ApplyUtilityState(bool already_execed)
 void GSDeviceVK::SetVSConstantBuffer(const GSHWDrawConfig::VSConstantBuffer& cb)
 {
 	if (m_vs_cb_cache.Update(cb))
+	{
 		m_dirty_flags |= DIRTY_FLAG_VS_CONSTANT_BUFFER;
+	}
 }
 
 void GSDeviceVK::SetPSConstantBuffer(const GSHWDrawConfig::PSConstantBuffer& cb)
 {
 	if (m_ps_cb_cache.Update(cb))
+	{
 		m_dirty_flags |= DIRTY_FLAG_PS_CONSTANT_BUFFER;
+	}
 }
 
 void GSDeviceVK::SetVSPushConstants(u32 base_vertex, u32 base_index, bool force_update)
@@ -6104,7 +6793,9 @@ void GSDeviceVK::SetupDATE(GSTexture* rt, GSTexture* ds, SetDATM datm, const GSV
 	SetPipeline(GetConvertPipeline(SetDATMShader(datm)));
 	BeginClearRenderPass(m_date_setup_render_pass, bbox, 0.0f, 0);
 	if (ApplyUtilityState())
+	{
 		DrawPrimitive();
+	}
 
 	EndRenderPass();
 }
@@ -6125,7 +6816,9 @@ GSTextureVK* GSDeviceVK::SetupPrimitiveTrackingDATE(GSHWDrawConfig& config)
 	GSTextureVK* image =
 		static_cast<GSTextureVK*>(CreateRenderTarget(rtsize.x, rtsize.y, GSTexture::Format::PrimID, false));
 	if (!image)
+	{
 		return nullptr;
+	}
 
 	EndRenderPass();
 
@@ -6162,7 +6855,9 @@ GSTextureVK* GSDeviceVK::SetupPrimitiveTrackingDATE(GSHWDrawConfig& config)
 	SetPipeline(pipeline);
 	IASetVertexBuffer(vertices, sizeof(vertices[0]), std::size(vertices));
 	if (ApplyUtilityState())
+	{
 		DrawPrimitive();
+	}
 
 	// image is now filled with either -1 or INT_MAX, so now we can do the prepass
 	UploadHWDrawVerticesAndIndices(config);
@@ -6182,7 +6877,9 @@ GSTextureVK* GSDeviceVK::SetupPrimitiveTrackingDATE(GSHWDrawConfig& config)
 	pipe.ps.no_color = false;
 	pipe.ps.no_color1 = true;
 	if (BindDrawPipeline(pipe))
+	{
 		Draw(config);
+	}
 
 	// image is initialized/prepass is done, so finish up and get ready to do the "real" draw
 	EndRenderPass();
@@ -6274,13 +6971,19 @@ void GSDeviceVK::RenderHW(GSHWDrawConfig& config)
 		PSSetSampler(config.sampler);
 	}
 	if (config.pal)
+	{
 		PSSetShaderResource(TFX_TEXTURE_PALETTE, config.pal, true);
+	}
 
 	if (config.blend.constant_enable)
+	{
 		SetBlendConstants(config.blend.constant);
+	}
 
 	if (config.topology == GSHWDrawConfig::Topology::Line)
+	{
 		SetLineWidth(config.line_expand ? config.cb_ps.ScaleFactor.z : 1.0f);
+	}
 
 	// Primitive ID tracking DATE setup.
 	// Needs to be done before
@@ -6291,7 +6994,9 @@ void GSDeviceVK::RenderHW(GSHWDrawConfig& config)
 		GSTexture* backup_rt = config.rt;
 
 		if (colclip_rt)
+		{
 			config.rt = colclip_rt;
+		}
 
 		date_image = SetupPrimitiveTrackingDATE(config);
 		if (!date_image)
@@ -6397,7 +7102,9 @@ void GSDeviceVK::RenderHW(GSHWDrawConfig& config)
 				Console.Warning("VK: Failed to allocate ColorClip render target, aborting draw.");
 
 				if (date_image)
+				{
 					Recycle(date_image);
+				}
 
 				GL_POP();
 				return;
@@ -6515,7 +7222,9 @@ void GSDeviceVK::RenderHW(GSHWDrawConfig& config)
 				PSSetShaderResource(TFX_TEXTURE_TEXTURE, draw_rt_clone, true);
 		}
 		else
+		{
 			Console.Warning("VK: Failed to allocate temp texture for RT copy.");
+		}
 	}
 
 	if (pipe.IsRTFeedbackLoop() && fb.rt)
@@ -6556,8 +7265,8 @@ void GSDeviceVK::RenderHW(GSHWDrawConfig& config)
 		// Unbind to avoid conflicts with framebuffer
 		PSSetShaderResource(TFX_TEXTURE_DEPTH, nullptr, false);
 	}
-	
-	PSSetROVs(draw_rt_rov, draw_ds_rov, config.ps.HasColorOutput(), config.ps.HasDepthROVWrite());
+
+	PSSetROVs(draw_rt_rov, draw_ds_rov, config);
 
 	fb.feedback_loop_flags = pipe.feedback_loop_flags;
 	OMSetRenderTargets(fb, config.scissor, rtsize);
@@ -6577,9 +7286,7 @@ void GSDeviceVK::RenderHW(GSHWDrawConfig& config)
 
 		// Only draw to the active area of the colclip hw target. Except when depth is cleared, we need to use the full
 		// buffer size, otherwise it'll only clear the draw part of the depth buffer.
-		const GSVector4i render_area = (pipe.ps.colclip_hw && (config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertAndResolve) && ds_op != VK_ATTACHMENT_LOAD_OP_CLEAR)
-		                             ? config.drawarea
-		                             : GSVector4i::loadh(rtsize);
+		const GSVector4i render_area = (pipe.ps.colclip_hw && (config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertAndResolve) && ds_op != VK_ATTACHMENT_LOAD_OP_CLEAR) ? config.drawarea : GSVector4i::loadh(rtsize);
 
 		if (is_clearing_rt)
 		{
@@ -6625,19 +7332,25 @@ void GSDeviceVK::RenderHW(GSHWDrawConfig& config)
 
 	// VB/IB upload, if we did DATE setup and it's not colclip hw this has already been done
 	if (!date_image || colclip_rt)
+	{
 		UploadHWDrawVerticesAndIndices(config);
+	}
 
 	// now we can do the actual draw
 	if (BindDrawPipeline(pipe))
+	{
 		SendHWDraw(config, pipe.IsRTFeedbackLoop() ? fb.rt : nullptr,
 			pipe.IsDepthFeedbackLoop() ? depth_for_barrier : nullptr,
 			config.require_one_barrier, config.require_full_barrier);
+	}
 
 	// blend second pass
 	if (config.blend_multi_pass.enable)
 	{
 		if (config.blend_multi_pass.blend.constant_enable)
+		{
 			SetBlendConstants(config.blend_multi_pass.blend.constant);
+		}
 
 		pipe.bs = config.blend_multi_pass.blend;
 		pipe.ps.no_color1 = config.blend_multi_pass.no_color1;
@@ -6673,10 +7386,14 @@ void GSDeviceVK::RenderHW(GSHWDrawConfig& config)
 	}
 
 	if (draw_rt_clone)
+	{
 		Recycle(draw_rt_clone);
+	}
 
 	if (date_image)
+	{
 		Recycle(date_image);
+	}
 
 	// now blit the colclip texture back to the original target
 	if (colclip_rt)
@@ -6743,6 +7460,11 @@ void GSDeviceVK::UpdateHWPipelineSelector(GSHWDrawConfig& config, PipelineSelect
 	pipe.rt = config.rt != nullptr && !config.ps.HasColorROV();
 	pipe.ds_as_rt = m_ds_as_rt != nullptr && config.ps.IsFeedbackLoopDepth() && !config.ps.HasDepthROV();
 	pipe.ds = config.ds != nullptr && !config.ps.HasDepthROV();
+	// Texture and palette reads may leave the pixel interlock only when neither aliases a writable target.
+	// fg-exp: ported from the performance fork onto upstream's framebuffer refactor, needs proper testing.
+	pipe.independent_color_source = (config.ps.HasColorROV() || config.ps.HasDepthROV()) &&
+	                                (!config.tex || (config.tex != config.rt && config.tex != config.ds)) &&
+	                                (!config.pal || (config.pal != config.rt && config.pal != config.ds));
 	FeedbackLoopFlags flags = FeedbackLoopFlags::None;
 	if (m_features.texture_barrier)
 	{
@@ -6865,7 +7587,9 @@ void GSDeviceVK::SendHWDraw(const GSHWDrawConfig& config, GSTextureVK* draw_rt, 
 
 #ifdef PCSX2_DEVBUILD
 	if ((one_barrier || full_barrier) && !(config.IsFeedbackLoopRT(m_pipeline_selector.ps) || config.IsFeedbackLoopDepth(m_pipeline_selector.ps))) [[unlikely]]
+	{
 		Console.Warning("VK: Possible unnecessary barrier detected.");
+	}
 #endif
 	const int n_barriers = (draw_rt ? 1 : 0) + (draw_ds ? 1 : 0);
 
@@ -6900,5 +7624,7 @@ void GSDeviceVK::SendHWDraw(const GSHWDrawConfig& config, GSTextureVK* draw_rt, 
 	Draw(config);
 
 	if (config.ps.HasColorROV() || config.ps.HasDepthROV())
+	{
 		g_perfmon.Put(GSPerfMon::DrawCallsROV, 1);
+	}
 }

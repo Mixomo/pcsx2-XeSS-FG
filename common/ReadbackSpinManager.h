@@ -3,51 +3,85 @@
 
 #pragma once
 
-#include "Pcsx2Defs.h"
+#include "Pcsx2Types.h"
 
+#include <limits>
+#include <optional>
 #include <vector>
 
-/// A class for calculating optimal spin values to trick OSes into not powering down GPUs while waiting for readbacks
+/// Calculates spin values to keep GPUs busy while waiting for readbacks.
+/// Callers serialize access to its state.
 class ReadbackSpinManager
 {
 public:
+	struct Timing
+	{
+		u32 begin = 0;
+		u32 end = 0;
+	};
+
+	struct DrawId
+	{
+		u32 frame;
+		u32 index;
+		u64 generation;
+	};
+
 	struct Event
 	{
-		s64 size;
-		u32 begin;
-		u32 end;
+		enum class Kind : u8
+		{
+			Draw,
+			Readback,
+		};
+
+		Kind kind = Kind::Draw;
+		u64 size = 0;
+		Timing timing;
 	};
 
 private:
+	static constexpr u32 FrameCount = 3;
+	static constexpr u32 EventCapacity = 1u << 28u;
+	static constexpr u64 InvalidGeneration = std::numeric_limits<u64>::max();
+
+	struct Frame
+	{
+		std::vector<Event> events;
+		u64 generation = 0;
+	};
+
 	double m_spins_per_unit_time = 0;
 	double m_total_spin_time = 0;
 	double m_total_spin_cycles = 0;
-	std::vector<Event> m_frames[3];
+	Frame m_frames[FrameCount];
 	u32 m_current_frame = 0;
 	u32 m_reference_frame = 0;
 	u32 m_reference_frame_idx = 0;
 
+	[[nodiscard]] static u32 PrevFrameNo(u32 frame);
+	[[nodiscard]] static u32 NextFrameNo(u32 frame);
+	[[nodiscard]] const Event* FindNextDraw(u32 frame) const;
+
 public:
 	struct DrawSubmittedReturn
 	{
-		u32 id;
-		u32 recommended_spin;
+		std::optional<DrawId> id;
+		u32 recommended_spin = 0;
 	};
 
-	/// Call when a readback is requested
+	/// Call when a readback is requested.
 	void ReadbackRequested();
-	/// Call at the end of a frame
+	/// Call at the end of a frame.
 	void NextFrame();
-	/// Call when a command buffer is submitted to the GPU
-	/// `size` is used to attempt to find patterns in submissions, and can be any metric that approximates the amount of work in a submission (draw calls, command encoders, etc)
-	/// Returns an id to be passed to `DrawCompleted`, and the recommended number of spin cycles to perform on the GPU in order to keep it busy
-	DrawSubmittedReturn DrawSubmitted(u64 size);
-	/// Call once a draw has been finished by the GPU and you have begin/end data for it
-	/// `begin_time` and `end_time` can be in any unit as long as it's consistent.  It's okay if they roll over, as long as it happens less than once every few frames.
-	void DrawCompleted(u32 id, u32 begin_time, u32 end_time);
-	/// Call when a spin completes to help the manager figure out how quickly your GPU spins
-	void SpinCompleted(u32 cycles, u32 begin_time, u32 end_time);
-	/// Get the calculated number of spins per unit of time
-	/// Note: May be zero when there's insufficient data
-	double SpinsPerUnitTime() const { return m_spins_per_unit_time; }
+	/// Size approximates submission work (draw calls, command encoders, etc).
+	/// The optional id is passed to DrawCompleted; spin cycles keep the GPU busy.
+	[[nodiscard]] DrawSubmittedReturn DrawSubmitted(u64 size);
+	/// Timing units must be consistent; wrap must occur less than once per few frames.
+	void DrawCompleted(const std::optional<DrawId>& id, Timing timing);
+	/// Call when a spin completes to calibrate cycles per timing unit.
+	void SpinCompleted(u32 cycles, Timing timing);
+	/// Get spin cycles for a duration in the same units as the timestamps.
+	/// May be zero when there is insufficient data.
+	[[nodiscard]] u32 SpinCyclesForTime(u32 duration) const;
 };

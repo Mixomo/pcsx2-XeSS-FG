@@ -16,20 +16,29 @@ namespace detail
 {
 	/// Marks an enum as supporting boolean operators
 	template <typename T>
-	struct enum_is_flags : public std::false_type {};
+	struct enum_is_flags : public std::false_type
+	{
+	};
 
 	/// For return types that should be convertible to bool
 	template <typename Enum>
 	struct enum_bool_helper
 	{
 		Enum value;
-		constexpr enum_bool_helper(Enum value): value(value) {}
+		constexpr enum_bool_helper(Enum value)
+			: value(value)
+		{
+		}
 		constexpr operator Enum() const { return value; }
 		constexpr operator bool() const { return static_cast<bool>(static_cast<std::underlying_type_t<Enum>>(value)); }
 	};
-};
+}; // namespace detail
 
-#define MARK_ENUM_AS_FLAGS(T) template<> struct detail::enum_is_flags<T> : public std::true_type {}
+#define MARK_ENUM_AS_FLAGS(T) \
+	template <> \
+	struct detail::enum_is_flags<T> : public std::true_type \
+	{ \
+	}
 
 template <typename Enum>
 	requires detail::enum_is_flags<Enum>::value

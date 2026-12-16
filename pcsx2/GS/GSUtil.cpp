@@ -194,6 +194,9 @@ const char* GSUtil::GetPerfMonCounterName(GSPerfMon::counter_t counter, bool hw)
 			"TextureCopiesROV",
 			"DrawCallsROV",
 			"BarriersROV",
+			"RetainedTextureHits",
+			"PrivateTextureBinds",
+			"PrivateIndexImageUploads"
 		};
 		static_assert(std::size(names_hw) == static_cast<std::size_t>(GSPerfMon::CounterLastHW));
 		return counter < std::size(names_hw) ? names_hw[counter] : "";

@@ -16,14 +16,14 @@
 //#define GUNIT_WARN DevCon.WriteLn
 #define GUNIT_WARN(...) do {} while(0)
 
-enum GIF_PATH {
+enum GIF_PATH : u8 {
 	GIF_PATH_1 = 0,
 	GIF_PATH_2,
 	GIF_PATH_3,
 };
 
 // Lower byte contains path minus 1
-enum GIF_TRANSFER_TYPE {
+enum GIF_TRANSFER_TYPE : u16 {
 	GIF_TRANS_INVALID  = 0x000, // Invalid
 	GIF_TRANS_XGKICK   = 0x100, // Path 1
 	GIF_TRANS_MTVU     = 0x200, // Path 1
@@ -43,7 +43,7 @@ static const char Gif_TransferStr[7][32] = {
 	"GIF_TRANS_FIFO"
 };
 
-enum GIF_PATH_STATE {
+enum GIF_PATH_STATE : u8 {
 	GIF_PATH_IDLE    = 0, // Path is idle (hasn't started a GS packet)
 	GIF_PATH_PACKED  = 1, // Path is on a PACKED  gif tag
 	GIF_PATH_REGLIST = 2, // Path is on a REGLIST gif tag
@@ -51,7 +51,7 @@ enum GIF_PATH_STATE {
 	GIF_PATH_WAIT	 = 4  // Used only by PATH3 to simulate packet length (Path 3 Masking)
 };
 
-enum gifstate_t {
+enum gifstate_t : u8 {
 	GIF_STATE_READY = 0,
 	GIF_STATE_EMPTY = 0x10
 };

@@ -6,6 +6,8 @@
 #include "GS/Renderers/SW/GSTextureCacheSW.h"
 #include "GS/Renderers/SW/GSRasterizer.h"
 
+#include <span>
+
 class CURRENT_ISA::GSRendererHWFunctions
 {
 public:
@@ -40,10 +42,10 @@ bool GSRendererHWFunctions::SwPrimRender(GSRendererHW& hw, bool invalidate_tc, b
 	GSScanlineGlobalData& gd = data.global;
 
 	hw.m_sw_vertex_buffer.resize(((hw.m_vertex->next + 1) & ~1));
+	const std::span<GSVertexSW> mutable_vertices(hw.m_sw_vertex_buffer.data(), hw.m_vertex->next);
 
 	data.primclass = vt.m_primclass;
-	data.buff = nullptr;
-	data.vertex = hw.m_sw_vertex_buffer.data();
+	data.vertex = mutable_vertices.data();
 	data.vertex_count = hw.m_vertex->next;
 	data.index = hw.m_index->buff;
 	data.index_count = hw.m_index->tail;
@@ -53,7 +55,7 @@ bool GSRendererHWFunctions::SwPrimRender(GSRendererHW& hw, bool invalidate_tc, b
 	// Optimize the division by 1 with a nop. It also means that GS_SPRITE_CLASS must be processed when !vt.m_eq.q.
 	// If you have both GS_SPRITE_CLASS && vt.m_eq.q, it will depends on the first part of the 'OR'.
 	const u32 q_div = !hw.IsMipMapActive() && ((vt.m_eq.q && vt.m_min.t.z != 1.0f) || (!vt.m_eq.q && vt.m_primclass == GS_SPRITE_CLASS));
-	GSVertexSW::s_cvb[vt.m_primclass][PRIM->TME][PRIM->FST][q_div](context, data.vertex, hw.m_vertex->buff, hw.m_vertex->next);
+	GSVertexSW::s_cvb[vt.m_primclass][PRIM->TME][PRIM->FST][q_div](context, mutable_vertices.data(), hw.m_vertex->buff, hw.m_vertex->next);
 
 	GSVector4i scissor = context->scissor.in;
 	GSVector4i bbox = GSVector4i(vt.m_min.p.floor().xyxy(vt.m_max.p.ceil())).rintersect(scissor);
@@ -126,14 +128,14 @@ bool GSRendererHWFunctions::SwPrimRender(GSRendererHW& hw, bool invalidate_tc, b
 
 			switch (gd.sel.atst)
 			{
-			case ATST_LESS:
-				gd.sel.atst = ATST_LEQUAL;
-				gd.aref -= GSVector4i::x00000001();
-				break;
-			case ATST_GREATER:
-				gd.sel.atst = ATST_GEQUAL;
-				gd.aref += GSVector4i::x00000001();
-				break;
+				case ATST_LESS:
+					gd.sel.atst = ATST_LEQUAL;
+					gd.aref -= GSVector4i::x00000001();
+					break;
+				case ATST_GREATER:
+					gd.sel.atst = ATST_GEQUAL;
+					gd.aref += GSVector4i::x00000001();
+					break;
 			}
 		}
 	}
@@ -312,7 +314,7 @@ bool GSRendererHWFunctions::SwPrimRender(GSRendererHW& hw, bool invalidate_tc, b
 
 					const GSVector4 half(0x8000, 0x8000);
 
-					GSVertexSW* RESTRICT v = data.vertex;
+					GSVertexSW* const RESTRICT v = mutable_vertices.data();
 					for (int i = 0, j = data.vertex_count; i < j; i++)
 					{
 						const GSVector4 t = v[i].t;
@@ -425,12 +427,7 @@ bool GSRendererHWFunctions::SwPrimRender(GSRendererHW& hw, bool invalidate_tc, b
 		}
 
 		const u32 masked_fm = fm & fm_mask;
-		if (gd.sel.date
-			|| gd.sel.aba == 1 || gd.sel.abb == 1 || gd.sel.abc == 1 || gd.sel.abd == 1
-			|| (gd.sel.atst != ATST_ALWAYS && gd.sel.afail == AFAIL_RGB_ONLY)
-			|| (gd.sel.fpsm == 0 && masked_fm != 0 && masked_fm != fm_mask)
-			|| (gd.sel.fpsm == 1 && masked_fm != 0 && masked_fm != fm_mask)
-			|| (gd.sel.fpsm == 2 && masked_fm != 0 && masked_fm != fm_mask))
+		if (gd.sel.date || gd.sel.aba == 1 || gd.sel.abb == 1 || gd.sel.abc == 1 || gd.sel.abd == 1 || (gd.sel.atst != ATST_ALWAYS && gd.sel.afail == AFAIL_RGB_ONLY) || (gd.sel.fpsm == 0 && masked_fm != 0 && masked_fm != fm_mask) || (gd.sel.fpsm == 1 && masked_fm != 0 && masked_fm != fm_mask) || (gd.sel.fpsm == 2 && masked_fm != 0 && masked_fm != fm_mask))
 		{
 			gd.sel.rfb = 1;
 		}

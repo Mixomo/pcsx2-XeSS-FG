@@ -43,14 +43,14 @@ public:
 	ControllerSettingsWindow();
 	~ControllerSettingsWindow();
 
-	__fi HotkeySettingsWidget* getHotkeySettingsWidget() const { return m_hotkey_settings; }
+	PCSX2_FORCE_INLINE HotkeySettingsWidget* getHotkeySettingsWidget() const { return m_hotkey_settings; }
 
-	__fi const QList<QPair<QString, QString>>& getDeviceList() const { return m_device_list; }
-	__fi const QStringList& getVibrationMotors() const { return m_vibration_motors; }
+	PCSX2_FORCE_INLINE const QList<QPair<QString, QString>>& getDeviceList() const { return m_device_list; }
+	PCSX2_FORCE_INLINE const QStringList& getVibrationMotors() const { return m_vibration_motors; }
 
-	__fi bool isEditingGlobalSettings() const { return m_profile_name.isEmpty(); }
-	__fi bool isEditingProfile() const { return !m_profile_name.isEmpty(); }
-	__fi SettingsInterface* getProfileSettingsInterface() { return m_profile_interface.get(); }
+	PCSX2_FORCE_INLINE bool isEditingGlobalSettings() const { return m_profile_name.isEmpty(); }
+	PCSX2_FORCE_INLINE bool isEditingProfile() const { return !m_profile_name.isEmpty(); }
+	PCSX2_FORCE_INLINE SettingsInterface* getProfileSettingsInterface() { return m_profile_interface.get(); }
 
 	void updateListDescription(u32 global_slot, ControllerBindingWidget* widget);
 	void updateListDescription(u32 port, USBDeviceWidget* widget);

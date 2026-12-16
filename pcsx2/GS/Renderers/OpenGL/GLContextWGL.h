@@ -32,7 +32,7 @@ public:
 	std::unique_ptr<GLContext> CreateSharedContext(const WindowInfo& wi, Error* error) override;
 
 private:
-	__fi HWND GetHWND() const { return static_cast<HWND>(m_wi.window_handle); }
+	PCSX2_FORCE_INLINE HWND GetHWND() const { return static_cast<HWND>(m_wi.window_handle); }
 
 	HDC GetDCAndSetPixelFormat(HWND hwnd, Error* error);
 

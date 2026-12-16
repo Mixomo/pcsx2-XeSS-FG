@@ -98,9 +98,9 @@ struct s128
 		return retval;
 	}
 
-	operator u32() const { return (s32)lo; }
-	operator u16() const { return (s16)lo; }
-	operator u8() const { return (s8)lo; }
+	operator u32() const { return static_cast<u32>(lo); }
+	operator u16() const { return static_cast<u16>(lo); }
+	operator u8() const { return static_cast<u8>(lo); }
 
 	bool operator==(const s128& right) const
 	{

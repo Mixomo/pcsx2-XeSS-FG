@@ -45,166 +45,202 @@
 // DEALINGS IN THE SOFTWARE.
 
 #include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <memory>
+#ifdef _MSC_VER
+#include <malloc.h>
+#else
 #include "AlignedMalloc.h"
+#endif
 #include "Pcsx2Defs.h"
 
 template <typename T, size_t max_size>
 class ringbuffer_base
 {
-    static const int padding_size = __cachelinesize - sizeof(size_t);
+	static constexpr size_t storage_alignment = 32;
+	static_assert(max_size != 0, "Ring buffer capacity must be nonzero.");
+	static_assert(max_size <= std::numeric_limits<size_t>::max() / sizeof(T), "Ring buffer allocation size must fit size_t.");
+	static_assert(alignof(T) <= storage_alignment, "Ring buffer storage must satisfy the payload alignment.");
+	static const int padding_size = HostCacheLineSize - sizeof(size_t);
 
-    std::atomic<size_t> write_index_;
-    char padding1[padding_size]; /* force read_index and write_index to different cache lines */
-    std::atomic<size_t> read_index_;
-    char padding2[padding_size]; /* force read_index and pending_pop_read_index to different cache lines */
+	std::atomic<size_t> write_index_;
+	char padding1[padding_size]; /* force read_index and write_index to different cache lines */
+	std::atomic<size_t> read_index_;
+	char padding2[padding_size]; /* force read_index and pending_pop_read_index to different cache lines */
 
-    size_t pending_pop_read_index;
+	size_t pending_pop_read_index;
 
-    T *buffer;
+	T* const buffer;
 
-    ringbuffer_base(ringbuffer_base const &) = delete;
-    ringbuffer_base(ringbuffer_base &&)      = delete;
-    const ringbuffer_base& operator=( const ringbuffer_base& ) = delete;
+	ringbuffer_base(ringbuffer_base const&) = delete;
+	ringbuffer_base(ringbuffer_base&&) = delete;
+	const ringbuffer_base& operator=(const ringbuffer_base&) = delete;
 
 public:
-    ringbuffer_base(void):
-        write_index_(0), read_index_(0), pending_pop_read_index(0)
-    {
-        // Use dynamically allocation here with no T object dependency
-        // Otherwise the ringbuffer_base destructor will call the destructor
-        // of T which crash if T is a (invalid) shared_ptr.
-        //
-        // Note another solution will be to create a char buffer as union of T
-        buffer = (T*)_aligned_malloc(sizeof(T)*max_size, 32);
-    }
+	ringbuffer_base(void)
+		: write_index_(0)
+		, read_index_(0)
+		, pending_pop_read_index(0)
+		, buffer(static_cast<T*>(_aligned_malloc(sizeof(T) * max_size, storage_alignment)))
+	{
+		// Use dynamically allocation here with no T object dependency
+		// Otherwise the ringbuffer_base destructor will call the destructor
+		// of T which crash if T is a (invalid) shared_ptr.
+		//
+		// Note another solution will be to create a char buffer as union of T
+		if (buffer == nullptr)
+		{
+			std::fputs("Ring buffer allocation failed.\n", stderr);
+			std::abort();
+		}
+	}
 
-    ~ringbuffer_base(void) {
-        // destroy all remaining items
-        T out;
-        while (pop(out)) {};
+	~ringbuffer_base(void)
+	{
+		reset();
 
-        _aligned_free(buffer);
-    }
+		_aligned_free(buffer);
+	}
 
 
-    static size_t next_index(size_t arg)
-    {
-        size_t ret = arg + 1;
+	[[nodiscard]] static size_t next_index(const size_t arg)
+	{
+		size_t ret = arg + 1;
 #if 0
         // Initial boost code
         while (unlikely(ret >= max_size))
             ret -= max_size;
 #else
-        ret %= max_size;
+		ret %= max_size;
 #endif
-        return ret;
-    }
+		return ret;
+	}
 
-    bool push(T const & t)
-    {
-        const size_t write_index = write_index_.load(std::memory_order_relaxed);  // only written from push thread
-        const size_t next = next_index(write_index);
+	[[nodiscard]] bool push(T const& t)
+	{
+		const size_t write_index = write_index_.load(std::memory_order_relaxed); // only written from push thread
+		const size_t next = next_index(write_index);
 
-        if (next == read_index_.load(std::memory_order_acquire))
-            return false; /* ringbuffer is full */
+		if (next == read_index_.load(std::memory_order_acquire))
+		{
+			return false; /* ringbuffer is full */
+		}
 
-        new (buffer + write_index) T(t); // copy-construct
+		std::construct_at(buffer + write_index, t);
 
-        write_index_.store(next, std::memory_order_release);
+		write_index_.store(next, std::memory_order_release);
 
-        return true;
-    }
+		return true;
+	}
 
-    bool pop (T & ret)
-    {
-        const size_t write_index = write_index_.load(std::memory_order_acquire);
-        const size_t read_index  = read_index_.load(std::memory_order_relaxed); // only written from pop thread
-        if (empty(write_index, read_index))
-            return false;
+	[[nodiscard]] bool pop(T& ret)
+	{
+		const size_t write_index = write_index_.load(std::memory_order_acquire);
+		const size_t read_index = read_index_.load(std::memory_order_relaxed); // only written from pop thread
+		if (empty(write_index, read_index))
+		{
+			return false;
+		}
 
-        ret = buffer[read_index];
-        buffer[read_index].~T();
+		ret = buffer[read_index];
+		buffer[read_index].~T();
 
-        size_t next = next_index(read_index);
-        read_index_.store(next, std::memory_order_release);
-        return true;
-    }
+		const size_t next = next_index(read_index);
+		read_index_.store(next, std::memory_order_release);
+		return true;
+	}
 
-    T& front()
-    {
-        pending_pop_read_index = read_index_.load(std::memory_order_relaxed); // only written from pop thread
+	[[nodiscard]] T& front()
+	{
+		pending_pop_read_index = read_index_.load(std::memory_order_relaxed); // only written from pop thread
 
-        return buffer[pending_pop_read_index];
-    }
+		return buffer[pending_pop_read_index];
+	}
 
-    void pop()
-    {
-        buffer[pending_pop_read_index].~T();
+	void pop()
+	{
+		buffer[pending_pop_read_index].~T();
 
-        size_t next = next_index(pending_pop_read_index);
-        read_index_.store(next, std::memory_order_release);
-    }
+		const size_t next = next_index(pending_pop_read_index);
+		read_index_.store(next, std::memory_order_release);
+	}
 
-    template <typename Functor>
-    bool consume_one(Functor & f)
-    {
-        const size_t write_index = write_index_.load(std::memory_order_acquire);
-        const size_t read_index  = read_index_.load(std::memory_order_relaxed); // only written from pop thread
-        if (empty(write_index, read_index))
-            return false;
+	template <typename Functor>
+	[[nodiscard]] bool consume_one(Functor& f)
+	{
+		const size_t write_index = write_index_.load(std::memory_order_acquire);
+		const size_t read_index = read_index_.load(std::memory_order_relaxed); // only written from pop thread
+		if (empty(write_index, read_index))
+		{
+			return false;
+		}
 
-        f(buffer[read_index]);
-        buffer[read_index].~T();
+		f(buffer[read_index]);
+		buffer[read_index].~T();
 
-        size_t next = next_index(read_index);
-        read_index_.store(next, std::memory_order_release);
-        return true;
-    }
+		const size_t next = next_index(read_index);
+		read_index_.store(next, std::memory_order_release);
+		return true;
+	}
 
 public:
-    /** reset the ringbuffer
+	/** reset the ringbuffer
      *
      * \note Not thread-safe
      * */
-    void reset(void)
-    {
-        write_index_.store(0, std::memory_order_relaxed);
-        read_index_.store(0, std::memory_order_release);
-    }
+	void reset(void)
+	{
+		const size_t write_index = write_index_.load(std::memory_order_relaxed);
+		size_t read_index = read_index_.load(std::memory_order_relaxed);
+		while (read_index != write_index)
+		{
+			std::destroy_at(buffer + read_index);
+			read_index = next_index(read_index);
+		}
 
-    /** Check if the ringbuffer is empty
+		pending_pop_read_index = 0;
+		write_index_.store(0, std::memory_order_relaxed);
+		read_index_.store(0, std::memory_order_release);
+	}
+
+	/** Check if the ringbuffer is empty
      *
      * \return true, if the ringbuffer is empty, false otherwise
      * \note Due to the concurrent nature of the ringbuffer the result may be inaccurate.
      * */
-    bool empty(void)
-    {
-        return empty(write_index_.load(std::memory_order_relaxed), read_index_.load(std::memory_order_relaxed));
-    }
+	[[nodiscard]] bool empty(void) const
+	{
+		return empty(write_index_.load(std::memory_order_relaxed), read_index_.load(std::memory_order_relaxed));
+	}
 
-    /**
+	/**
      * \return true, if implementation is lock-free.
      *
      * */
-    bool is_lock_free(void) const
-    {
-        return write_index_.is_lock_free() && read_index_.is_lock_free();
-    }
+	[[nodiscard]] bool is_lock_free(void) const
+	{
+		return write_index_.is_lock_free() && read_index_.is_lock_free();
+	}
 
-    size_t size() const
-    {
-        const size_t write_index =  write_index_.load(std::memory_order_relaxed);
-        const size_t read_index = read_index_.load(std::memory_order_relaxed);
-        if (read_index > write_index) {
-            return (write_index + max_size) - read_index;
-        } else {
-            return write_index - read_index;
-        }
-    }
+	[[nodiscard]] size_t size() const
+	{
+		const size_t write_index = write_index_.load(std::memory_order_relaxed);
+		const size_t read_index = read_index_.load(std::memory_order_relaxed);
+		if (read_index > write_index)
+		{
+			return (write_index + max_size) - read_index;
+		}
+		else
+		{
+			return write_index - read_index;
+		}
+	}
 
 private:
-    bool empty(size_t write_index, size_t read_index)
-    {
-        return write_index == read_index;
-    }
+	[[nodiscard]] static bool empty(const size_t write_index, const size_t read_index)
+	{
+		return write_index == read_index;
+	}
 };

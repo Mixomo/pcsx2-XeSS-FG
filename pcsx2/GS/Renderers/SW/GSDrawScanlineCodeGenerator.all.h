@@ -10,13 +10,13 @@
 #undef _t // Conflict with wx, hopefully no one needs this
 
 #if _M_SSE >= 0x501
-	#define DRAW_SCANLINE_VECTOR_REGISTER Xbyak::Ymm
-	#define DRAW_SCANLINE_USING_XMM 0
-	#define DRAW_SCANLINE_USING_YMM 1
+#define DRAW_SCANLINE_VECTOR_REGISTER Xbyak::Ymm
+#define DRAW_SCANLINE_USING_XMM 0
+#define DRAW_SCANLINE_USING_YMM 1
 #else
-	#define DRAW_SCANLINE_VECTOR_REGISTER Xbyak::Xmm
-	#define DRAW_SCANLINE_USING_XMM 1
-	#define DRAW_SCANLINE_USING_YMM 0
+#define DRAW_SCANLINE_VECTOR_REGISTER Xbyak::Xmm
+#define DRAW_SCANLINE_USING_XMM 1
+#define DRAW_SCANLINE_USING_YMM 0
 #endif
 
 MULTI_ISA_UNSHARED_START
@@ -33,7 +33,7 @@ class GSDrawScanlineCodeGenerator : public GSNewCodeGenerator
 	constexpr static int vecints = vecsize / 4;
 
 
-// MARK: - Constants
+	// MARK: - Constants
 
 	constexpr static int _32_args = 16;
 	constexpr static int _invalid = 0xaaaaaaaa;
@@ -54,7 +54,7 @@ class GSDrawScanlineCodeGenerator : public GSNewCodeGenerator
 	constexpr static int _64_rz_r13 = -8 * 3;
 	constexpr static int _64_rz_r14 = -8 * 4;
 	constexpr static int _64_rz_r15 = -8 * 5;
-	constexpr static int _64_top    = -8 * 6;
+	constexpr static int _64_top = -8 * 6;
 #endif
 	constexpr static int _top = _64_top;
 
@@ -143,29 +143,29 @@ private:
 	void WritePixel(const Xmm& src, const AddressReg& addr, u8 i, u8 j, int psm);
 	void ReadTexel1(const XYm& dst, const XYm& src, const XYm& tmp1, const XYm& tmp2, int mip_offset);
 	void ReadTexel4(
-		const XYm& d0,   const XYm& d1,
+		const XYm& d0, const XYm& d1,
 		const XYm& d2s0, const XYm& d3s1,
-		const XYm& s2,   const XYm& s3,
+		const XYm& s2, const XYm& s3,
 		const XYm& tmp1, const XYm& tmp2,
 		int mip_offset);
 	void ReadTexelImpl(
-		const XYm& d0,   const XYm& d1,
+		const XYm& d0, const XYm& d1,
 		const XYm& d2s0, const XYm& d3s1,
-		const XYm& s2,   const XYm& s3,
+		const XYm& s2, const XYm& s3,
 		const XYm& tmp1, const XYm& tmp2,
-		int pixels,      int mip_offset);
+		int pixels, int mip_offset);
 	void ReadTexelImplLoadTexLOD(int lod, int mip_offset);
 	void ReadTexelImplYmm(
-		const Ymm& d0,   const Ymm& d1,
+		const Ymm& d0, const Ymm& d1,
 		const Ymm& d2s0, const Ymm& d3s1,
-		const Ymm& s2,   const Ymm& s3,
+		const Ymm& s2, const Ymm& s3,
 		const Ymm& tmp,
-		int pixels,      int mip_offset);
+		int pixels, int mip_offset);
 	void ReadTexelImplSSE4(
-		const Xmm& d0,   const Xmm& d1,
+		const Xmm& d0, const Xmm& d1,
 		const Xmm& d2s0, const Xmm& d3s1,
-		const Xmm& s2,   const Xmm& s3,
-		int pixels,      int mip_offset);
+		const Xmm& s2, const Xmm& s3,
+		int pixels, int mip_offset);
 	void ReadTexelImpl(const Xmm& dst, const Xmm& addr, u8 i, bool texInA3, bool preserveDst);
 };
 

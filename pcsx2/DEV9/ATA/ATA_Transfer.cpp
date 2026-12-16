@@ -3,6 +3,7 @@
 
 #include "common/Assertions.h"
 #include "common/FileSystem.h"
+#include "common/Timer.h"
 
 #include "ATA.h"
 #include "DEV9/DEV9.h"
@@ -428,6 +429,7 @@ void ATA::HDD_ReadAsync(void (ATA::*drqCMD)())
 //Do one of the other
 void ATA::HDD_ReadSync(void (ATA::*drqCMD)())
 {
+	const auto start = Common::Timer::GetCurrentValue();
 	//unique_lock instead of lock_guard as also used for cv
 	std::unique_lock ioWaitHandle(ioMutex);
 	//Set ioWrite false to prevent reading & writing at the same time
@@ -437,6 +439,7 @@ void ATA::HDD_ReadSync(void (ATA::*drqCMD)())
 	//wait until thread waiting
 	ioThreadIdle_cv.wait(ioWaitHandle, [&] { return ioThreadIdle_bool; });
 	ioWaitHandle.unlock();
+	const auto idle = Common::Timer::GetCurrentValue();
 
 	nsectorLeft = 0;
 
@@ -460,7 +463,14 @@ void ATA::HDD_ReadSync(void (ATA::*drqCMD)())
 		readBufferLen = nsector * 512;
 	}
 
+	const auto read_start = Common::Timer::GetCurrentValue();
 	IO_Read();
+	const auto read_end = Common::Timer::GetCurrentValue();
+	++syncReadStats.commands;
+	syncReadStats.sectors += nsector;
+	syncReadStats.waitTicks += idle - start;
+	syncReadStats.readTicks += read_end - read_start;
+	syncReadStats.maxTicks = std::max(syncReadStats.maxTicks, read_end - start);
 
 	if (ioWritePaused)
 	{

@@ -12,6 +12,6 @@ void smap_write8(u32 addr, u8 value);
 void smap_write16(u32 addr, u16 value);
 void smap_write32(u32 addr, u32 value);
 
-void smap_readDMA8Mem(u32* pMem, int size);
-void smap_writeDMA8Mem(u32* pMem, int size);
+void smap_readDMA8Mem(Dev9DmaRequest request);
+void smap_writeDMA8Mem(Dev9DmaRequest request);
 void smap_async(u32 cycles);

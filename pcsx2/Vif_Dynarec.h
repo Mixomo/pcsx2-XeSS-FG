@@ -10,7 +10,7 @@
 typedef u32 (*nVifCall)(void*, const void*);
 typedef void (*nVifrecCall)(uptr dest, uptr src);
 
-extern void _nVifUnpack(int idx, const u8* data, uint mode, bool isFill);
+extern void nVifUnpack(int idx, const u8* data, uint mode, bool isFill);
 extern void dVifReset(int idx);
 extern void dVifRelease(int idx);
 extern void VifUnpackSSE_Init();

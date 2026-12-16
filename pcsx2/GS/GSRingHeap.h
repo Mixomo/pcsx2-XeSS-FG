@@ -6,8 +6,12 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <memory>
+#include <type_traits>
+#include <utility>
 
 /// A ring buffer pretending to be a heap (screams if you don't actually use it like a ring buffer)
 /// Meant for one producer thread creating data and sharing it with multiple consumer threads
@@ -29,9 +33,46 @@ class GSRingHeap
 
 	static constexpr size_t MIN_ALIGN = std::max(alignof(size_t), alignof(void*));
 
-	static size_t getAlignMask(size_t align)
+	static size_t getAlignMask(const size_t align)
 	{
 		return std::max(MIN_ALIGN, align) - 1;
+	}
+
+	using PayloadDestroyer = void (*)(void*) noexcept;
+
+	struct alignas(MIN_ALIGN) AllocationHeader
+	{
+		const uint32_t size;
+		std::atomic<uint32_t> refcnt;
+		PayloadDestroyer const destroy_payload;
+
+		AllocationHeader(const uint32_t allocation_size, PayloadDestroyer const payload_destroyer) noexcept
+			: size(allocation_size)
+			, refcnt(1)
+			, destroy_payload(payload_destroyer)
+		{
+		}
+
+		void addRef() noexcept
+		{
+			uint32_t count = refcnt.load(std::memory_order_relaxed);
+			for (;;)
+			{
+				if (count == std::numeric_limits<uint32_t>::max())
+				{
+					std::fprintf(stderr, "GSRingHeap: Shared reference count is full. Aborting ownership copy.\n");
+					std::abort();
+				}
+				if (refcnt.compare_exchange_weak(count, count + 1, std::memory_order_relaxed, std::memory_order_relaxed))
+					return;
+			}
+		}
+	};
+
+	template <typename T>
+	static void destroyPayload(void* const payload) noexcept
+	{
+		static_cast<T*>(payload)->~T();
 	}
 
 public:
@@ -40,43 +81,54 @@ public:
 	~GSRingHeap() noexcept;
 
 	/// Allocate a piece of memory with the given size and alignment
-	void* alloc(size_t size, size_t align)
+	[[nodiscard]] void* alloc(const size_t size, const size_t align)
 	{
-		size_t alloc_size = size + sizeof(size_t);
-		void* ptr = alloc_internal(size, getAlignMask(align), sizeof(size_t));
-		size_t* header = static_cast<size_t*>(ptr);
-		*header = alloc_size;
+		if (size > std::numeric_limits<size_t>::max() - sizeof(size_t))
+		{
+			std::fprintf(stderr, "GSRingHeap: Payload of %zu bytes overflows its tracking size. Aborting allocation.\n", size);
+			std::abort();
+		}
+
+		const size_t alloc_size = size + sizeof(size_t);
+		void* const ptr = alloc_internal(size, getAlignMask(align), sizeof(size_t));
+		size_t* const header = std::construct_at(static_cast<size_t*>(ptr), alloc_size);
 		return static_cast<void*>(header + 1);
 	};
 
 	/// Allocate and initialize a T*
 	template <typename T, typename... Args>
-	T* make(Args&&... args)
+	[[nodiscard]] T* make(Args&&... args)
 	{
-		std::unique_ptr<void, void(*)(void*)> ptr(alloc(sizeof(T), alignof(T)), GSRingHeap::free);
+		std::unique_ptr<void, void (*)(void*)> ptr(alloc(sizeof(T), alignof(T)), GSRingHeap::free);
 		new (ptr.get()) T(std::forward<Args>(args)...);
 		return static_cast<T*>(ptr.release());
 	}
 
 	/// Allocate and default-initialize `count` `T`s
 	template <typename T>
-	T* make_array(size_t count)
+	[[nodiscard]] T* make_array(const size_t count)
 	{
-		std::unique_ptr<void, void(*)(void*)> ptr(alloc(sizeof(T) * count, alignof(T)), GSRingHeap::free);
+		if (count > std::numeric_limits<size_t>::max() / sizeof(T))
+		{
+			std::fprintf(stderr, "GSRingHeap: Array count %zu overflows its payload size. Aborting allocation.\n", count);
+			std::abort();
+		}
+
+		std::unique_ptr<void, void (*)(void*)> ptr(alloc(sizeof(T) * count, alignof(T)), GSRingHeap::free);
 		new (ptr.get()) T[count]();
 		return static_cast<T*>(ptr.release());
 	}
 
 	/// Free a pointer allocated with `alloc`
-	static void free(void* ptr)
+	static void free(void* const ptr)
 	{
-		size_t* header = static_cast<size_t*>(ptr) - 1;
+		size_t* const header = static_cast<size_t*>(ptr) - 1;
 		free_internal(static_cast<void*>(header), *header);
 	}
 
 	/// Deinitialize and free a pointer created with `make`
 	template <typename T>
-	static void destroy(T* ptr)
+	static void destroy(T* const ptr)
 	{
 		ptr->~T();
 		free(ptr);
@@ -84,89 +136,95 @@ public:
 
 	/// Deinitialize and free an array allocated with `make_array`
 	template <typename T>
-	static void destroy_array(T* ptr)
+	static void destroy_array(T* const ptr)
 	{
-		size_t* header = const_cast<size_t*>(reinterpret_cast<const size_t*>(ptr)) - 1;
-		size_t size = (*header - sizeof(size_t)) / sizeof(T);
-		for (size_t i = 0; i < size; i++)
-			ptr[i].~T();
+		const size_t* const header = reinterpret_cast<const size_t*>(ptr) - 1;
+		const size_t size = (*header - sizeof(size_t)) / sizeof(T);
+		for (size_t remaining_count = size; remaining_count > 0; --remaining_count)
+			ptr[remaining_count - 1].~T();
 		free(ptr);
 	}
 
 	/// Like `std::shared_ptr` but holds a pointer on this allocator
+	/// The pointee type controls access; use SharedPtr<const T> for a read-only payload.
 	template <typename T>
 	class SharedPtr
 	{
 		friend class GSRingHeap;
 
-		struct alignas(MIN_ALIGN) AllocationHeader
-		{
-			uint32_t size;
-			std::atomic<uint32_t> refcnt;
-		};
-
 		T* m_ptr;
+		AllocationHeader* m_header;
 
-		SharedPtr(T* ptr)
+		SharedPtr(T* const ptr, AllocationHeader* const header) noexcept
 			: m_ptr(ptr)
+			, m_header(header)
 		{
 		}
 
-		AllocationHeader* getHeader()
+		AllocationHeader* getHeader() const
 		{
-			return const_cast<AllocationHeader*>(reinterpret_cast<const AllocationHeader*>(m_ptr)) - 1;
+			return m_header;
 		}
 
 	public:
 		SharedPtr()
 			: m_ptr(nullptr)
+			, m_header(nullptr)
 		{
 		}
 
 		SharedPtr(std::nullptr_t)
 			: m_ptr(nullptr)
+			, m_header(nullptr)
 		{
 		}
 
 		SharedPtr(const SharedPtr& other)
 			: m_ptr(other.m_ptr)
+			, m_header(other.m_header)
 		{
-			if (m_ptr)
-				getHeader()->refcnt.fetch_add(1, std::memory_order_relaxed);
+			if (m_header)
+				getHeader()->addRef();
 		}
 
-		SharedPtr(SharedPtr&& other)
+		SharedPtr(SharedPtr&& other) noexcept
 			: m_ptr(other.m_ptr)
+			, m_header(other.m_header)
 		{
 			other.m_ptr = nullptr;
+			other.m_header = nullptr;
 		}
 
 		SharedPtr& operator=(const SharedPtr& other)
 		{
-			this->~SharedPtr();
-			new (this) SharedPtr(other);
+			SharedPtr<T> replacement(other);
+			std::swap(m_ptr, replacement.m_ptr);
+			std::swap(m_header, replacement.m_header);
 			return *this;
 		}
 
-		SharedPtr& operator=(SharedPtr&& other)
+		SharedPtr& operator=(SharedPtr&& other) noexcept
 		{
-			this->~SharedPtr();
-			new (this) SharedPtr(other);
+			SharedPtr<T> replacement(std::move(other));
+			std::swap(m_ptr, replacement.m_ptr);
+			std::swap(m_header, replacement.m_header);
 			return *this;
 		}
 
 		~SharedPtr()
 		{
-			if (!m_ptr)
+			if (!m_header)
 				return;
-			AllocationHeader* header = getHeader();
-			// (See top) Expectation: Once shared, no one writes
-			// Therefore we don't need acquire/release semantics here
-			if (header->refcnt.fetch_sub(1, std::memory_order_relaxed) == 1)
-			{
-				m_ptr->~T();
-				free_internal(static_cast<void*>(header), header->size);
-			}
+			AllocationHeader* const header = getHeader();
+			if (header->refcnt.fetch_sub(1, std::memory_order_release) != 1)
+				return;
+
+			// Join prior owners before destroying the shared payload.
+			std::atomic_thread_fence(std::memory_order_acquire);
+			header->destroy_payload(static_cast<void*>(header + 1));
+			const uint32_t alloc_size = header->size;
+			std::destroy_at(header);
+			free_internal(static_cast<void*>(header), alloc_size);
 		}
 
 		T& operator*() const { return *m_ptr; }
@@ -175,60 +233,62 @@ public:
 
 		/// static_cast the pointer to another type
 		template <typename Other>
-		SharedPtr<Other> cast() const&
+		[[nodiscard]] SharedPtr<Other> cast() const&
 		{
-			getHeader().refcount.fetch_add(1, std::memory_order_relaxed);
-			return SharedPtr<Other>(static_cast<Other*>(m_ptr));
+			SharedPtr<T> copy(*this);
+			return std::move(copy).template cast<Other>();
 		}
 
 		/// static_cast the pointer to another type
 		template <typename Other>
-		SharedPtr<Other> cast() &&
+		[[nodiscard]] SharedPtr<Other> cast() &&
 		{
-			SharedPtr<Other> other(static_cast<Other*>(m_ptr));
+			SharedPtr<Other> other(static_cast<Other*>(m_ptr), m_header);
 			m_ptr = nullptr;
+			m_header = nullptr;
 			return other;
 		}
 	};
 
 	/// Make a shared pointer with a different alignment from what the type would normally expect
 	template <typename T, typename... Args>
-	SharedPtr<T> make_shared(Args&&... args)
+	[[nodiscard]] SharedPtr<T> make_shared(Args&&... args)
 	{
-		using Header = typename SharedPtr<T>::AllocationHeader;
-		static constexpr size_t alloc_size = sizeof(T) + sizeof(Header);
+		using Header = AllocationHeader;
 		static_assert(alignof(Header) <= MIN_ALIGN, "Header alignment too high");
-		static_assert(alloc_size <= UINT32_MAX, "Allocation overflow");
+		static_assert(sizeof(T) <= UINT32_MAX - sizeof(Header), "Allocation overflow");
+		static constexpr size_t alloc_size = sizeof(T) + sizeof(Header);
 
-		void* ptr = alloc_internal(sizeof(T), getAlignMask(alignof(T)), sizeof(Header));
-		std::unique_ptr<void, void(*)(void*)> guard(ptr, [](void* p){ free_internal(p, alloc_size); });
-		Header* header = static_cast<Header*>(ptr);
-		header->size = static_cast<uint32_t>(alloc_size);
-		header->refcnt.store(1, std::memory_order_relaxed);
+		void* const ptr = alloc_internal(sizeof(T), getAlignMask(alignof(T)), sizeof(Header));
+		Header* const header = std::construct_at(static_cast<Header*>(ptr), static_cast<uint32_t>(alloc_size), &destroyPayload<T>);
+		std::unique_ptr<Header, void (*)(Header*)> guard(header, [](Header* const allocation_header) -> void {
+			std::destroy_at(allocation_header);
+			free_internal(static_cast<void*>(allocation_header), alloc_size);
+		});
 
-		T* tptr = reinterpret_cast<T*>(header + 1);
-		new (tptr) T(std::forward<Args>(args)...);
-		guard.release();
-		return SharedPtr<T>(tptr);
+		T* const payload = reinterpret_cast<T*>(header + 1);
+		new (payload) T(std::forward<Args>(args)...);
+		Header* const released_header = guard.release();
+		return SharedPtr<T>(reinterpret_cast<T*>(released_header + 1), released_header);
 	}
 
 	template <typename T>
 	struct Deleter
 	{
-		void operator()(T* t)
+		void operator()(T* const value) const
 		{
-			if (t)
-				destroy(t);
+			if (value)
+				destroy(value);
 		}
 	};
 
 	template <typename T>
 	struct Deleter<T[]>
 	{
-		void operator()(T* t)
+		void operator()(T* const value) const
 		{
-			if (t)
-				destroy_array(t);
+			if (value)
+				destroy_array(value);
 		}
 	};
 
@@ -254,18 +314,15 @@ public:
 	};
 
 	template <typename T, typename... Args>
-	typename _unique_if<T>::_unique_single make_unique(Args&&... args)
+	[[nodiscard]] typename _unique_if<T>::_unique_single make_unique(Args&&... args)
 	{
 		return UniquePtr<T>(make<T>(std::forward<Args>(args)...));
 	}
 
 	template <typename T>
-	typename _unique_if<T>::_unique_array_unknown_bound make_unique(size_t count)
+	[[nodiscard]] typename _unique_if<T>::_unique_array_unknown_bound make_unique(const size_t count)
 	{
 		typedef std::remove_extent_t<T> Base;
 		return UniquePtr<T>(make_array<Base>(count));
 	}
-
-	template <class T, class... _Args>
-	typename _unique_if<T>::_unique_array_known_bound make_unique(_Args&&...) = delete;
 };

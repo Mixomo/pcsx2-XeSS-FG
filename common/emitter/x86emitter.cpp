@@ -63,22 +63,22 @@ namespace x86Emitter
 	template void xWrite<u64>(u64 val);
 	template void xWrite<u128>(u128 val);
 
-	__fi void xWrite8(u8 val)
+	PCSX2_FORCE_INLINE void xWrite8(u8 val)
 	{
 		xWrite(val);
 	}
 
-	__fi void xWrite16(u16 val)
+	PCSX2_FORCE_INLINE void xWrite16(u16 val)
 	{
 		xWrite(val);
 	}
 
-	__fi void xWrite32(u32 val)
+	PCSX2_FORCE_INLINE void xWrite32(u32 val)
 	{
 		xWrite(val);
 	}
 
-	__fi void xWrite64(u64 val)
+	PCSX2_FORCE_INLINE void xWrite64(u64 val)
 	{
 		xWrite(val);
 	}
@@ -193,44 +193,39 @@ const xRegister32
 	const xRegisterCL cl;
 
 	const char* const x86_regnames_gpr8[] =
-	{
-		"al", "cl", "dl", "bl",
-		"ah", "ch", "dh", "bh",
-		"b8", "b9", "b10", "b11",
-		"b12", "b13", "b14", "b15"
-	};
+		{
+			"al", "cl", "dl", "bl",
+			"ah", "ch", "dh", "bh",
+			"b8", "b9", "b10", "b11",
+			"b12", "b13", "b14", "b15"};
 
 	const char* const x86_regnames_gpr16[] =
-	{
-		"ax", "cx", "dx", "bx",
-		"sp", "bp", "si", "di",
-		"h8", "h9", "h10", "h11",
-		"h12", "h13", "h14", "h15"
-	};
+		{
+			"ax", "cx", "dx", "bx",
+			"sp", "bp", "si", "di",
+			"h8", "h9", "h10", "h11",
+			"h12", "h13", "h14", "h15"};
 
 	const char* const x86_regnames_gpr32[] =
-	{
-		"eax", "ecx", "edx", "ebx",
-		"esp", "ebp", "esi", "edi",
-		"e8", "e9", "e10", "e11",
-		"e12", "e13", "e14", "e15"
-	};
+		{
+			"eax", "ecx", "edx", "ebx",
+			"esp", "ebp", "esi", "edi",
+			"e8", "e9", "e10", "e11",
+			"e12", "e13", "e14", "e15"};
 
 	const char* const x86_regnames_gpr64[] =
-	{
-		"rax", "rcx", "rdx", "rbx",
-		"rsp", "rbp", "rsi", "rdi",
-		"r8", "r9", "r10", "r11",
-		"r12", "r13", "r14", "r15"
-	};
+		{
+			"rax", "rcx", "rdx", "rbx",
+			"rsp", "rbp", "rsi", "rdi",
+			"r8", "r9", "r10", "r11",
+			"r12", "r13", "r14", "r15"};
 
 	const char* const x86_regnames_sse[] =
-	{
-		"xmm0", "xmm1", "xmm2", "xmm3",
-		"xmm4", "xmm5", "xmm6", "xmm7",
-		"xmm8", "xmm9", "xmm10", "xmm11",
-		"xmm12", "xmm13", "xmm14", "xmm15"
-	};
+		{
+			"xmm0", "xmm1", "xmm2", "xmm3",
+			"xmm4", "xmm5", "xmm6", "xmm7",
+			"xmm8", "xmm9", "xmm10", "xmm11",
+			"xmm12", "xmm13", "xmm14", "xmm15"};
 
 	const char* xRegisterBase::GetName()
 	{
@@ -285,12 +280,12 @@ const xRegister32
 	// (btw, I know this isn't a critical performance item by any means, but it's
 	//  annoying simply because it *should* be an easy thing to optimize)
 
-	static __fi void ModRM(uint mod, uint reg, uint rm)
+	static PCSX2_FORCE_INLINE void ModRM(uint mod, uint reg, uint rm)
 	{
 		xWrite8((mod << 6) | (reg << 3) | rm);
 	}
 
-	static __fi void SibSB(u32 ss, u32 index, u32 base)
+	static PCSX2_FORCE_INLINE void SibSB(u32 ss, u32 index, u32 base)
 	{
 		xWrite8((ss << 6) | (index << 3) | base);
 	}
@@ -332,7 +327,7 @@ const xRegister32
 	//////////////////////////////////////////////////////////////////////////////////////////
 	// returns TRUE if this instruction requires SIB to be encoded, or FALSE if the
 	// instruction ca be encoded as ModRm alone.
-	static __fi bool NeedsSibMagic(const xIndirectVoid& info)
+	static PCSX2_FORCE_INLINE bool NeedsSibMagic(const xIndirectVoid& info)
 	{
 		// no registers? no sibs!
 		// (xIndirectVoid::Reduce always places a register in Index, and optionally leaves
@@ -363,7 +358,7 @@ const xRegister32
 		// We might need to mask it on x86_64
 		pxAssertMsg(regfield < 8, "Invalid x86 register identifier.");
 		int displacement_size = (info.Displacement == 0) ? 0 :
-                                                           ((info.IsByteSizeDisp()) ? 1 : 2);
+		                                                   ((info.IsByteSizeDisp()) ? 1 : 2);
 
 		pxAssert(!info.Base.IsEmpty() || !info.Index.IsEmpty() || displacement_size == 2);
 		// Displacement is only 64 bits for rip-relative addressing
@@ -383,10 +378,14 @@ const xRegister32
 			}
 			else
 			{
-				if (info.Index == rbp && displacement_size == 0)
-					displacement_size = 1; // forces [ebp] to be encoded as [ebp+0]!
+				if ((info.Index.Id & 7) == ModRm_UseDisp32 && displacement_size == 0)
+					displacement_size = 1; // rbp and r13 require a displacement byte.
 
-				ModRM(displacement_size, regfield, info.Index.Id & 7);
+				const int base = info.Index.Id & 7;
+				ModRM(displacement_size, regfield, base);
+				// A sole r12 base needs a no-index SIB, just like rsp.
+				if (base == ModRm_UseSib)
+					SibSB(0, Sib_EIZ, base);
 			}
 		}
 		else
@@ -406,8 +405,8 @@ const xRegister32
 			}
 			else
 			{
-				if (info.Base == rbp && displacement_size == 0)
-					displacement_size = 1; // forces [ebp] to be encoded as [ebp+0]!
+				if ((info.Base.Id & 7) == Sib_UseDisp32 && displacement_size == 0)
+					displacement_size = 1; // rbp and r13 require a displacement byte.
 
 				ModRM(displacement_size, regfield, ModRm_UseSib);
 				SibSB(info.Scale, info.Index.Id & 7, info.Base.Id & 7);
@@ -620,12 +619,15 @@ const xRegister32
 		u8 m = static_cast<u8>(info.map);
 		u8 p = static_cast<u8>(info.prefix);
 		u8 w = 0;
-		if (info.src_w || info.dst_w) {
+		if (info.src_w || info.dst_w)
+		{
 			if (info.dst_w)
 				w |= GetVEXW(dst);
 			if (info.src_w)
 				w |= GetVEXW(src2);
-		} else {
+		}
+		else
+		{
 			w = info.w_bit << 7;
 		}
 		u8 l = GetL(dst) | GetL(src2); // Needed for 256-bit movemask.
@@ -1028,7 +1030,7 @@ const xRegister32
 	static void EmitLeaMagic(const xRegisterInt& to, const xIndirectVoid& src, bool preserve_flags)
 	{
 		int displacement_size = (src.Displacement == 0) ? 0 :
-                                                          ((src.IsByteSizeDisp()) ? 1 : 2);
+		                                                  ((src.IsByteSizeDisp()) ? 1 : 2);
 
 		// See EmitSibMagic for commenting on SIB encoding.
 
@@ -1248,13 +1250,13 @@ const xRegister32
 		EmitSibMagic(6, from);
 	}
 
-	__fi void xPOP(xRegister32or64 from)
+	PCSX2_FORCE_INLINE void xPOP(xRegister32or64 from)
 	{
 		EmitRexImplicitlyWide(from);
 		xWrite8(0x58 | (from->Id & 7));
 	}
 
-	__fi void xPUSH(u32 imm)
+	PCSX2_FORCE_INLINE void xPUSH(u32 imm)
 	{
 		if (is_s8(imm))
 		{
@@ -1267,39 +1269,39 @@ const xRegister32
 			xWrite32(imm);
 		}
 	}
-	__fi void xPUSH(xRegister32or64 from)
+	PCSX2_FORCE_INLINE void xPUSH(xRegister32or64 from)
 	{
 		EmitRexImplicitlyWide(from);
 		xWrite8(0x50 | (from->Id & 7));
 	}
 
 	// pushes the EFLAGS register onto the stack
-	__fi void xPUSHFD() { xWrite8(0x9C); }
+	PCSX2_FORCE_INLINE void xPUSHFD() { xWrite8(0x9C); }
 	// pops the EFLAGS register from the stack
-	__fi void xPOPFD() { xWrite8(0x9D); }
+	PCSX2_FORCE_INLINE void xPOPFD() { xWrite8(0x9D); }
 
 
 	//////////////////////////////////////////////////////////////////////////////////////////
 	//
 
-	__fi void xLEAVE() { xWrite8(0xC9); }
-	__fi void xRET() { xWrite8(0xC3); }
-	__fi void xCBW() { xWrite16(0x9866); }
-	__fi void xCWD() { xWrite8(0x98); }
-	__fi void xCDQ() { xWrite8(0x99); }
-	__fi void xCWDE() { xWrite8(0x98); }
-	__fi void xCDQE() { xWrite16(0x9848); }
+	PCSX2_FORCE_INLINE void xLEAVE() { xWrite8(0xC9); }
+	PCSX2_FORCE_INLINE void xRET() { xWrite8(0xC3); }
+	PCSX2_FORCE_INLINE void xCBW() { xWrite16(0x9866); }
+	PCSX2_FORCE_INLINE void xCWD() { xWrite8(0x98); }
+	PCSX2_FORCE_INLINE void xCDQ() { xWrite8(0x99); }
+	PCSX2_FORCE_INLINE void xCWDE() { xWrite8(0x98); }
+	PCSX2_FORCE_INLINE void xCDQE() { xWrite16(0x9848); }
 
-	__fi void xLAHF() { xWrite8(0x9f); }
-	__fi void xSAHF() { xWrite8(0x9e); }
+	PCSX2_FORCE_INLINE void xLAHF() { xWrite8(0x9f); }
+	PCSX2_FORCE_INLINE void xSAHF() { xWrite8(0x9e); }
 
-	__fi void xSTC() { xWrite8(0xF9); }
-	__fi void xCLC() { xWrite8(0xF8); }
+	PCSX2_FORCE_INLINE void xSTC() { xWrite8(0xF9); }
+	PCSX2_FORCE_INLINE void xCLC() { xWrite8(0xF8); }
 
 	// NOP 1-byte
-	__fi void xNOP() { xWrite8(0x90); }
+	PCSX2_FORCE_INLINE void xNOP() { xWrite8(0x90); }
 
-	__fi void xINT(u8 imm)
+	PCSX2_FORCE_INLINE void xINT(u8 imm)
 	{
 		if (imm == 3)
 			xWrite8(0xcc);
@@ -1310,7 +1312,7 @@ const xRegister32
 		}
 	}
 
-	__fi void xINTO() { xWrite8(0xce); }
+	PCSX2_FORCE_INLINE void xINTO() { xWrite8(0xce); }
 
 	__emitinline void xBSWAP(const xRegister32or64& to)
 	{

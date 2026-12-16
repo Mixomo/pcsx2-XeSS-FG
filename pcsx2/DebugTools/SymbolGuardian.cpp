@@ -187,7 +187,7 @@ std::optional<ccc::FunctionHash> SymbolGuardian::HashFunction(const ccc::Functio
 	if (!function.address().valid())
 		return std::nullopt;
 
-	if (function.size() == 0 || function.size() > _1mb)
+	if (function.size() == 0 || function.size() > Size1MiB)
 		return std::nullopt;
 
 	ccc::FunctionHash hash;

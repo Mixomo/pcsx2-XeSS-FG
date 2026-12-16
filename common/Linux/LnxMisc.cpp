@@ -57,7 +57,7 @@ u64 GetAvailablePhysicalMemory()
 			if (sscanf(line, "MemAvailable: %lu kB", &mem_available) == 1)
 			{
 				fclose(file);
-				return mem_available * _1kb;
+				return mem_available * Size1KiB;
 			}
 
 			// Fallback values for manual approximation.
@@ -72,7 +72,7 @@ u64 GetAvailablePhysicalMemory()
 		// Fallback approximation: Linux-like heuristic.
 		// available = MemFree + Buffers + Cached + SReclaimable - Shmem.
 		const u64 available_kb = mem_free + buffers + cached + sreclaimable - shmem;
-		return available_kb * _1kb;
+		return available_kb * Size1KiB;
 	}
 
 	// Fallback to sysinfo if /proc/meminfo couldn't be read.
@@ -128,7 +128,7 @@ std::string GetOSVersionString()
 			distro = distro.substr(1, distro.size() - 2);
 
 		if (version.starts_with("\"") && version.ends_with("\""))
-					version = version.substr(1, version.size() - 2);
+			version = version.substr(1, version.size() - 2);
 
 		if (!distro.empty() && !version.empty())
 			return fmt::format("{} {}", distro, version);

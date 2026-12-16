@@ -67,7 +67,7 @@ static u32 MeasurePauseTime()
 	}
 }
 
-__noinline static void UpdatePauseTime()
+PCSX2_NOINLINE static void UpdatePauseTime()
 {
 	u64 wait = GetCPUTicks() + GetTickFrequency() / 100; // Wake up processor (spin for 10ms)
 	while (GetCPUTicks() < wait)
@@ -127,7 +127,7 @@ struct crash_info_t
 };
 #define CRASH_ANNOTATION __attribute__((used, section("__DATA,__crash_info")))
 #define CRASH_VERSION 4
-extern "C" crash_info_t gCRAnnotations CRASH_ANNOTATION = { CRASH_VERSION };
+extern "C" crash_info_t gCRAnnotations CRASH_ANNOTATION = {CRASH_VERSION};
 #endif
 
 void AbortWithMessage(const char* msg)

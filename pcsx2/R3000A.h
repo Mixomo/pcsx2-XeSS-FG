@@ -119,8 +119,10 @@ struct psxRegisters {
 };
 
 alignas(16) extern psxRegisters psxRegs;
+// Retired instruction clocks pending the next IOP peripheral tick.
+extern u32 iopClockPhase;
 
-#ifndef _PC_
+#ifndef MIPS_PC
 
 #define _i32(x) (s32)x //R3000A
 #define _u32(x) (u32)x //R3000A
@@ -132,37 +134,54 @@ alignas(16) extern psxRegisters psxRegs;
 #define _u8(x) (u8)x //R3000A - once
 
 /**** R3000A Instruction Macros ****/
-#define _PC_       psxRegs.pc       // The next PC to be executed
+#define MIPS_PC       psxRegs.pc       // The next PC to be executed
 
-#define _Funct_          ((psxRegs.code      ) & 0x3F)  // The funct part of the instruction register
-#define _Rd_             ((psxRegs.code >> 11) & 0x1F)  // The rd part of the instruction register
-#define _Rt_             ((psxRegs.code >> 16) & 0x1F)  // The rt part of the instruction register
-#define _Rs_             ((psxRegs.code >> 21) & 0x1F)  // The rs part of the instruction register
-#define _Sa_             ((psxRegs.code >>  6) & 0x1F)  // The sa part of the instruction register
-#define _Im_             ((u16)psxRegs.code) // The immediate part of the instruction register
-#define _InstrucTarget_  (psxRegs.code & 0x03ffffff)    // The target part of the instruction register
+#define MIPS_Funct          ((psxRegs.code      ) & 0x3Fu)  // The funct part of the instruction register
+#define MIPS_Rd             ((psxRegs.code >> 11u) & 0x1Fu)  // The rd part of the instruction register
+#define MIPS_Rt             ((psxRegs.code >> 16u) & 0x1Fu)  // The rt part of the instruction register
+#define MIPS_Rs             ((psxRegs.code >> 21u) & 0x1Fu)  // The rs part of the instruction register
+#define MIPS_Sa             ((psxRegs.code >>  6u) & 0x1Fu)  // The sa part of the instruction register
+#define MIPS_Im             ((u16)psxRegs.code) // The immediate part of the instruction register
+#define MIPS_InstrucTarget  (psxRegs.code & 0x03ffffffu)    // The target part of the instruction register
 
-#define _Imm_	((short)psxRegs.code) // sign-extended immediate
-#define _ImmU_	(psxRegs.code&0xffff) // zero-extended immediate
+#define MIPS_Imm	((short)psxRegs.code) // sign-extended immediate
+#define MIPS_ImmU	(psxRegs.code&0xffffu) // zero-extended immediate
 
-#define _rRs_   psxRegs.GPR.r[_Rs_]   // Rs register
-#define _rRt_   psxRegs.GPR.r[_Rt_]   // Rt register
-#define _rRd_   psxRegs.GPR.r[_Rd_]   // Rd register
-#define _rSa_   psxRegs.GPR.r[_Sa_]   // Sa register
-#define _rFs_   psxRegs.CP0.r[_Rd_]   // Fs register
+#define _rRs_   psxRegs.GPR.r[MIPS_Rs]   // Rs register
+#define _rRt_   psxRegs.GPR.r[MIPS_Rt]   // Rt register
+#define _rRd_   psxRegs.GPR.r[MIPS_Rd]   // Rd register
+#define _rSa_   psxRegs.GPR.r[MIPS_Sa]   // Sa register
+#define _rFs_   psxRegs.CP0.r[MIPS_Rd]   // Fs register
 
-#define _c2dRs_ psxRegs.CP2D.r[_Rs_]  // Rs cop2 data register
-#define _c2dRt_ psxRegs.CP2D.r[_Rt_]  // Rt cop2 data register
-#define _c2dRd_ psxRegs.CP2D.r[_Rd_]  // Rd cop2 data register
-#define _c2dSa_ psxRegs.CP2D.r[_Sa_]  // Sa cop2 data register
+#define _c2dRs_ psxRegs.CP2D.r[MIPS_Rs]  // Rs cop2 data register
+#define _c2dRt_ psxRegs.CP2D.r[MIPS_Rt]  // Rt cop2 data register
+#define _c2dRd_ psxRegs.CP2D.r[MIPS_Rd]  // Rd cop2 data register
+#define _c2dSa_ psxRegs.CP2D.r[MIPS_Sa]  // Sa cop2 data register
 
 #define _rHi_   psxRegs.GPR.n.hi   // The HI register
 #define _rLo_   psxRegs.GPR.n.lo   // The LO register
 
-#define _JumpTarget_    ((_InstrucTarget_ << 2) + (_PC_ & 0xf0000000))   // Calculates the target during a jump instruction
-#define _BranchTarget_  (((s32)(s16)_Imm_ * 4) + _PC_)                 // Calculates the target during a branch instruction
+#define MIPS_JumpTarget    ((MIPS_InstrucTarget << 2u) + (MIPS_PC & 0xf0000000))   // Calculates the target during a jump instruction
+#define MIPS_BranchTarget  (((s32)(s16)MIPS_Imm * 4) + MIPS_PC)                 // Calculates the target during a branch instruction
 
-#define _SetLink(x)     psxRegs.GPR.r[x] = _PC_ + 4;       // Sets the return address in the link register
+#define MIPS_SetLink(x)     psxRegs.GPR.r[x] = MIPS_PC + 4;       // Sets the return address in the link register
+
+// fg-exp: old names for the instruction fields (see R5900.h).
+#ifndef _Rs_
+#define _PC_ MIPS_PC
+#define _Funct_ MIPS_Funct
+#define _Rd_ MIPS_Rd
+#define _Rt_ MIPS_Rt
+#define _Rs_ MIPS_Rs
+#define _Sa_ MIPS_Sa
+#define _Im_ MIPS_Im
+#define _InstrucTarget_ MIPS_InstrucTarget
+#define _Imm_ MIPS_Imm
+#define _ImmU_ MIPS_ImmU
+#define _JumpTarget_ MIPS_JumpTarget
+#define _BranchTarget_ MIPS_BranchTarget
+#define _SetLink(x) MIPS_SetLink(x)
+#endif
 
 #endif
 

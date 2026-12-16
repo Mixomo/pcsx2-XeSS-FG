@@ -26,19 +26,19 @@ struct D3D12DescriptorHandle final
 	D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle{};
 	u32 index = INVALID_INDEX;
 
-	__fi operator bool() const { return index != INVALID_INDEX; }
+	PCSX2_FORCE_INLINE operator bool() const { return index != INVALID_INDEX; }
 
-	__fi operator D3D12_CPU_DESCRIPTOR_HANDLE() const { return cpu_handle; }
-	__fi operator D3D12_GPU_DESCRIPTOR_HANDLE() const { return gpu_handle; }
+	PCSX2_FORCE_INLINE operator D3D12_CPU_DESCRIPTOR_HANDLE() const { return cpu_handle; }
+	PCSX2_FORCE_INLINE operator D3D12_GPU_DESCRIPTOR_HANDLE() const { return gpu_handle; }
 
-	__fi bool operator==(const D3D12DescriptorHandle& rhs) const { return (index == rhs.index); }
-	__fi bool operator!=(const D3D12DescriptorHandle& rhs) const { return (index != rhs.index); }
-	__fi bool operator<(const D3D12DescriptorHandle& rhs) const { return (index < rhs.index); }
-	__fi bool operator<=(const D3D12DescriptorHandle& rhs) const { return (index <= rhs.index); }
-	__fi bool operator>(const D3D12DescriptorHandle& rhs) const { return (index > rhs.index); }
-	__fi bool operator>=(const D3D12DescriptorHandle& rhs) const { return (index >= rhs.index); }
+	PCSX2_FORCE_INLINE bool operator==(const D3D12DescriptorHandle& rhs) const { return (index == rhs.index); }
+	PCSX2_FORCE_INLINE bool operator!=(const D3D12DescriptorHandle& rhs) const { return (index != rhs.index); }
+	PCSX2_FORCE_INLINE bool operator<(const D3D12DescriptorHandle& rhs) const { return (index < rhs.index); }
+	PCSX2_FORCE_INLINE bool operator<=(const D3D12DescriptorHandle& rhs) const { return (index <= rhs.index); }
+	PCSX2_FORCE_INLINE bool operator>(const D3D12DescriptorHandle& rhs) const { return (index > rhs.index); }
+	PCSX2_FORCE_INLINE bool operator>=(const D3D12DescriptorHandle& rhs) const { return (index >= rhs.index); }
 
-	__fi void Clear()
+	PCSX2_FORCE_INLINE void Clear()
 	{
 		cpu_handle = {};
 		gpu_handle = {};
@@ -85,8 +85,8 @@ public:
 	D3D12DescriptorAllocator();
 	~D3D12DescriptorAllocator();
 
-	__fi ID3D12DescriptorHeap* GetDescriptorHeap() const { return m_descriptor_heap.get(); }
-	__fi u32 GetDescriptorIncrementSize() const { return m_descriptor_increment_size; }
+	PCSX2_FORCE_INLINE ID3D12DescriptorHeap* GetDescriptorHeap() const { return m_descriptor_heap.get(); }
+	PCSX2_FORCE_INLINE u32 GetDescriptorIncrementSize() const { return m_descriptor_increment_size; }
 
 	bool Create(ID3D12Device* device, D3D12_DESCRIPTOR_HEAP_TYPE type, u32 num_descriptors);
 	void Destroy();
@@ -111,13 +111,13 @@ class D3D12GroupedSamplerAllocator : private D3D12DescriptorAllocator
 	{
 		u32 idx[NumSamplers];
 
-		__fi bool operator==(const Key& rhs) const { return (std::memcmp(idx, rhs.idx, sizeof(idx)) == 0); }
-		__fi bool operator!=(const Key& rhs) const { return (std::memcmp(idx, rhs.idx, sizeof(idx)) != 0); }
+		PCSX2_FORCE_INLINE bool operator==(const Key& rhs) const { return (std::memcmp(idx, rhs.idx, sizeof(idx)) == 0); }
+		PCSX2_FORCE_INLINE bool operator!=(const Key& rhs) const { return (std::memcmp(idx, rhs.idx, sizeof(idx)) != 0); }
 	};
 
 	struct KeyHash
 	{
-		__fi std::size_t operator()(const Key& key) const
+		PCSX2_FORCE_INLINE std::size_t operator()(const Key& key) const
 		{
 			size_t seed = 0;
 			for (u32 key : key.idx)

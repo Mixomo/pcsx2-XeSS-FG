@@ -21,10 +21,19 @@ void main()
 layout(location = 0) in vec2 v_tex;
 layout(location = 0) out vec4 o_col0;
 
+#ifdef ps_main5
+layout(push_constant) uniform DirectField
+{
+	int rowBias;
+	int displayHeight;
+	uint background;
+};
+#else
 layout(push_constant) uniform cb0
 {
 	vec4 ZrH;
 };
+#endif
 
 layout(set = 0, binding = 0) uniform sampler2D samp0;
 
@@ -35,7 +44,7 @@ void ps_main0()
 {
 	const int idx   = int(ZrH.x);          // buffer index passed from CPU
 	const int field = idx & 1;             // current field
-	const int vpos  = int(gl_FragCoord.y); // vertical position of destination texture
+	const int vpos  = int(gl_FragCoord.y * (ZrH.z * ZrH.y)); // native scanline at the pixel center
 
 	if ((vpos & 1) == field)
 		o_col0 = textureLod(samp0, v_tex, 0);
@@ -72,91 +81,82 @@ void ps_main2()
 #ifdef ps_main3
 void ps_main3()
 {
-	// We take half the lines from the current frame and stores them in the MAD frame buffer.
-	// the MAD frame buffer is split in 2 consecutive banks of 2 fields each, the fields in each bank
-	// are interleaved (top field at even lines and bottom field at odd lines).
-	// When the source texture has an odd vres, the first line of bank 1 would be an odd index
-	// causing the wrong lines to be discarded, so a vertical offset (lofs) is added to the vertical
-	// position of the destination texture to force the proper field alignment
-
-	const int  idx    = int(ZrH.x);                               // buffer index passed from CPU
-	const int  bank   = idx >> 1;                                 // current bank
-	const int  field  = idx & 1;                                  // current field
-	const int  vres   = int(ZrH.z) >> 1;                          // vertical resolution of source texture
-	const int  lofs   = ((((vres + 1) >> 1) << 1) - vres) & bank; // line alignment offset for bank 1
-	const int  vpos   = int(gl_FragCoord.y) + lofs;               // vertical position of destination texture
-
-	// if the index of current destination line belongs to the current fiels we update it, otherwise
-	// we leave the old line in the destination buffer
-	if ((vpos & 1) == field)
-		o_col0 = textureLod(samp0, v_tex, 0);
-	else
-		discard;
+	// The destination rectangle contains only the rows of this field.
+	o_col0 = textureLod(samp0, v_tex, 0);
 }
 #endif
 
 
+// Write the selected rows of a single display circuit into packed field history.
+#ifdef ps_main5
+void ps_main5()
+{
+	int row = 2 * int(gl_FragCoord.y) + rowBias;
+	if (row < 0 || row >= displayHeight)
+		o_col0 = unpackUnorm4x8(background);
+	else
+		o_col0 = texelFetch(samp0, ivec2(int(gl_FragCoord.x), row >> 1), 0);
+}
+#endif
+
 // MAD shader - reconstruction
 #ifdef ps_main4
+int packedRow(int row, int height)
+{
+	return (row >> 1) + (row & 1) * ((height + 1) >> 1);
+}
+
+ivec3 historyRows(int bank, int outputRow, int height)
+{
+	// The device can clamp the double-height history texture at its size limit.
+	if (height == 2 * int(ZrH.z))
+	{
+		return clamp(ivec3(outputRow + bank * int(ZrH.z)) + ivec3(-1, 0, 1), 0, height - 1);
+	}
+	float center = v_tex.y * 0.5f + float(bank) * 0.5f;
+	float stepY = ZrH.y * 0.5f;
+	return clamp(ivec3(floor(vec3(center - stepY, center, center + stepY) * float(height))), 0, height - 1);
+}
+
 void ps_main4()
 {
-	// we use the contents of the MAD frame buffer to reconstruct the missing lines from the current
-	// field.
-
-	const int   idx          = int(ZrH.x);                         // buffer index passed from CPU
-	const int   bank         = idx >> 1;                           // current bank
-	const int   field        = idx & 1;                            // current field
-	const int   vpos         = int(gl_FragCoord.y);                // vertical position of destination texture
-	const float sensitivity  = ZrH.w;                              // passed from CPU, higher values mean more likely to use weave
-	const vec3  motion_thr   = vec3(1.0, 1.0, 1.0) * sensitivity;  //
-	const vec2  bofs         = vec2(0.0f, 0.5f);                   // position of the bank 1 relative to source texture size
-	const vec2  vscale       = vec2(1.0f, 0.5f);                   // scaling factor from source to destination texture
-	const vec2  lofs         = vec2(0.0f, ZrH.y) * vscale;         // distance between two adjacent lines relative to source texture size
-	const vec2  iptr         = v_tex * vscale;                     // pointer to the current pixel in the source texture
-
-	vec2 p_t0; // pointer to current pixel (missing or not) from most recent frame
-	vec2 p_t1; // pointer to current pixel (missing or not) from one frame back
-	vec2 p_t2; // pointer to current pixel (missing or not) from two frames back
-	vec2 p_t3; // pointer to current pixel (missing or not) from three frames back
-
-	switch (idx)
+	int idx = int(ZrH.x);
+	int field = idx & 1;
+	int bank = idx >> 1;
+	int previousBank = ((idx + 3) & 3) >> 1;
+	int row = int(gl_FragCoord.y);
+	ivec2 size = textureSize(samp0, 0);
+	int x = clamp(int(floor(v_tex.x * size.x)), 0, size.x - 1);
+	ivec3 current = historyRows(bank, row, size.y);
+	if ((row & 1) == field)
 	{
-		case 1:
-			p_t0 = iptr;
-			p_t1 = iptr;
-			p_t2 = iptr + bofs;
-			p_t3 = iptr + bofs;
-			break;
-		case 2:
-			p_t0 = iptr + bofs;
-			p_t1 = iptr;
-			p_t2 = iptr;
-			p_t3 = iptr + bofs;
-			break;
-		case 3:
-			p_t0 = iptr + bofs;
-			p_t1 = iptr + bofs;
-			p_t2 = iptr;
-			p_t3 = iptr;
-			break;
-		default:
-			p_t0 = iptr;
-			p_t1 = iptr + bofs;
-			p_t2 = iptr + bofs;
-			p_t3 = iptr;
-			break;
+		o_col0 = texelFetch(samp0, ivec2(x, packedRow(current.y, size.y)), 0);
+		return;
+	}
+	if (ZrH.w < 0.0f)
+	{
+		int above = (row == 0) ? current.z : current.x;
+		int below = (row == int(ZrH.z) - 1) ? current.x : current.z;
+		o_col0 = 0.5f * (texelFetch(samp0, ivec2(x, packedRow(above, size.y)), 0) +
+			texelFetch(samp0, ivec2(x, packedRow(below, size.y)), 0));
+		return;
+	}
+	ivec3 previous = historyRows(previousBank, row, size.y);
+	vec4 cn = texelFetch(samp0, ivec2(x, packedRow(previous.y, size.y)), 0);
+	if (row == 0 || row == int(ZrH.z) - 1)
+	{
+		o_col0 = cn;
+		return;
 	}
 
-	// calculating motion, only relevant for missing lines where the "center line" is pointed by p_t1
-
-	vec4 hn = textureLod(samp0, p_t0 - lofs, 0); // new high pixel
-	vec4 cn = textureLod(samp0, p_t1, 0);        // new center pixel
-	vec4 ln = textureLod(samp0, p_t0 + lofs, 0); // new low pixel
-
-	vec4 ho = textureLod(samp0, p_t2 - lofs, 0); // old high pixel
-	vec4 co = textureLod(samp0, p_t3, 0);        // old center pixel
-	vec4 lo = textureLod(samp0, p_t2 + lofs, 0); // old low pixel
-
+	ivec3 older = historyRows(1 - bank, row, size.y);
+	ivec3 oldest = historyRows(1 - previousBank, row, size.y);
+	vec4 hn = texelFetch(samp0, ivec2(x, packedRow(current.x, size.y)), 0);
+	vec4 ln = texelFetch(samp0, ivec2(x, packedRow(current.z, size.y)), 0);
+	vec4 ho = texelFetch(samp0, ivec2(x, packedRow(older.x, size.y)), 0);
+	vec4 lo = texelFetch(samp0, ivec2(x, packedRow(older.z, size.y)), 0);
+	vec4 co = texelFetch(samp0, ivec2(x, packedRow(oldest.y, size.y)), 0);
+	vec3 motion_thr = vec3(ZrH.w);
 	vec3 mh = hn.rgb - ho.rgb; // high pixel motion
 	vec3 mc = cn.rgb - co.rgb; // center pixel motion
 	vec3 ml = ln.rgb - lo.rgb; // low pixel motion
@@ -175,19 +175,6 @@ void ps_main4()
 		float ml_max = ml.x + ml.y + ml.z;
 	#endif
 
-	// selecting deinterlacing output
-
-	if ((vpos & 1) == field) // output coordinate present on current field
-	{
-		// output coordinate present on current field
-		o_col0 = textureLod(samp0, p_t0, 0);
-	}
-	else if ((iptr.y > 0.5f - lofs.y) || (iptr.y < 0.0 + lofs.y))
-	{
-		// top and bottom lines are always weaved
-		o_col0 = cn;
-	}
-	else
 	{
 		// missing line needs to be reconstructed
 		if(((mh_max > 0.0f) || (ml_max > 0.0f)) || (mc_max > 0.0f))

@@ -220,8 +220,8 @@ namespace x86Emitter
 		pxAssertMsg(cctype != Jcc_Unknown, "Invalid ForwardJump conditional type.");
 
 		BasePtr = (s8*)xGetPtr() +
-				  ((opsize == 1) ? 2 : // j8's are always 2 bytes.
-                                   ((cctype == Jcc_Unconditional) ? 5 : 6)); // j32's are either 5 or 6 bytes
+		          ((opsize == 1) ? 2 : // j8's are always 2 bytes.
+								   ((cctype == Jcc_Unconditional) ? 5 : 6)); // j32's are either 5 or 6 bytes
 
 		if (opsize == 1)
 			xWrite8((cctype == Jcc_Unconditional) ? 0xeb : (0x70 | cctype));
@@ -257,7 +257,7 @@ namespace x86Emitter
 	}
 
 	// returns the inverted conditional type for this Jcc condition.  Ie, JNS will become JS.
-	__fi JccComparisonType xInvertCond(JccComparisonType src)
+	PCSX2_FORCE_INLINE JccComparisonType xInvertCond(JccComparisonType src)
 	{
 		pxAssert(src != Jcc_Unknown);
 		if (Jcc_Unconditional == src)

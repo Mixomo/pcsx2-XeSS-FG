@@ -115,6 +115,9 @@ GraphicsSettingsWidget::GraphicsSettingsWidget(SettingsWindow* settings_dialog, 
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_hw.accurateAlphaTest, "EmuCore/GS", "HWAccurateAlphaTest", false);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_hw.hwAA1, "EmuCore/GS", "HWAA1", false);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_hw.rov, "EmuCore/GS", "HWROV", false);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_hw.adaptiveTextureCache, "EmuCore/GS", "HWAdaptiveTextureCache", false);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_hw.directDisplayField, "EmuCore/GS", "HWDirectDisplayField", false);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_hw.orderedAlphaTest, "EmuCore/GS", "HWOrderedAlphaTest", false);
 	SettingWidgetBinder::BindWidgetToIntSetting(
 		sif, m_hw.blending, "EmuCore/GS", "accurate_blending_unit", static_cast<int>(AccBlendLevel::Basic));
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_hw.enableHWFixes, "EmuCore/GS", "UserHacks", false);
@@ -263,7 +266,7 @@ GraphicsSettingsWidget::GraphicsSettingsWidget(SettingsWindow* settings_dialog, 
 	SettingWidgetBinder::BindWidgetToFloatSetting(sif, m_advanced.palFrameRate, "EmuCore/GS", "FrameRatePAL", 50.00f);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_advanced.spinCPUDuringReadbacks, "EmuCore/GS", "HWSpinCPUForReadbacks", false);
 	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_advanced.spinGPUDuringReadbacks, "EmuCore/GS", "HWSpinGPUForReadbacks", false);
-	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_advanced.rovBarriersVK, "EmuCore/GS", "HWROVBarriersVK", false);
+	SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_hw.rovBarriersVK, "EmuCore/GS", "HWROVBarriersVK", false);
 	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_advanced.texturePreloading, "EmuCore/GS", "texture_preloading", static_cast<int>(TexturePreloadingLevel::Off));
 	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_advanced.depthFeedback, "EmuCore/GS", "DepthFeedbackMode", static_cast<int>(GSDepthFeedbackMode::Auto));
 
@@ -535,6 +538,10 @@ GraphicsSettingsWidget::GraphicsSettingsWidget(SettingsWindow* settings_dialog, 
 
 		dialog()->registerWidgetHelp(
 			m_hw.rov, tr("Rasterizer Ordered View"), tr("Unchecked"), tr("Enables Rasterizer Ordered View (ROV), which allows feedback loops to be executed with fewer draw calls. Can improve performance in feedback heavy games with higher accuracy settings."));
+
+		dialog()->registerWidgetHelp(
+			m_hw.orderedAlphaTest, tr("Raster-Ordered Alpha Tests"), tr("Unchecked"),
+			tr("Uses raster-ordered access on supported GPUs when accurate alpha testing would split an overlapping draw. With full ROV and Vulkan ROV barriers enabled on NVIDIA GPUs, compatible draws can also share a render pass. Turn this option off to restore per-draw barriers in full ROV mode."));
 
 		dialog()->registerWidgetHelp(
 			m_hw.textureFiltering, tr("Texture Filtering"), tr("Bilinear (PS2)"),
@@ -867,7 +874,7 @@ GraphicsSettingsWidget::GraphicsSettingsWidget(SettingsWindow* settings_dialog, 
 		dialog()->registerWidgetHelp(m_advanced.overrideTextureBarriers, tr("Override Texture Barriers"), tr("Automatic (Default)"),
 			tr("Forces texture barrier functionality to the specified value."));
 
-		dialog()->registerWidgetHelp(m_advanced.rovBarriersVK, tr("ROV Barriers Vulkan"), tr("Unchecked"),
+		dialog()->registerWidgetHelp(m_hw.rovBarriersVK, tr("ROV Barriers Vulkan"), tr("Unchecked"),
 			tr("Forces extra barriers when using ROV with Vulkan to fix graphical issues present in some games and hardware configurations."));
 
 		dialog()->registerWidgetHelp(m_advanced.disableFramebufferFetch, tr("Disable Framebuffer Fetch"), tr("Unchecked"),
@@ -1170,8 +1177,16 @@ void GraphicsSettingsWidget::updateRendererDependentOptions()
 	if (m_hw.rov)
 		m_hw.rov->setDisabled(!is_hardware || is_ogl);
 
-	if (m_advanced.rovBarriersVK)
-		m_advanced.rovBarriersVK->setDisabled(!is_hardware || !is_vk);
+	m_hw.adaptiveTextureCache->setEnabled(is_auto || is_vk || type == GSRendererType::DX12);
+	m_hw.directDisplayField->setEnabled(is_auto || is_vk);
+
+	if (m_hw.orderedAlphaTest)
+	{
+		m_hw.orderedAlphaTest->setDisabled(!is_hardware || is_ogl);
+	}
+
+	if (m_hw.rovBarriersVK)
+		m_hw.rovBarriersVK->setDisabled(!is_hardware || !is_vk);
 
 	// populate adapters
 	std::vector<GSAdapterInfo> adapters = GSGetAdapterInfo(type);

@@ -6,7 +6,55 @@
 #include "GS/GSGL.h"
 #include "GS/GSUtil.h"
 
+#include <bit>
 #include <cmath>
+#include <optional>
+
+namespace
+{
+	[[nodiscard]] std::optional<int> TryTruncateHackCoordinate(const float coordinate)
+	{
+		constexpr u32 sign_mask = 0x80000000u;
+		constexpr u32 magnitude_mask = 0x7FFFFFFFu;
+		constexpr u32 signed_limit_bits = std::bit_cast<u32>(0x1p31f);
+		const u32 bits = std::bit_cast<u32>(coordinate);
+		const u32 magnitude = bits & magnitude_mask;
+		if (magnitude > signed_limit_bits)
+		{
+			return std::nullopt;
+		}
+		if (magnitude == signed_limit_bits && (bits & sign_mask) == 0u)
+		{
+			return std::nullopt;
+		}
+		return std::optional<int>{static_cast<int>(coordinate)};
+	}
+
+	[[nodiscard]] std::optional<GSVector4i> TryTruncateHackRectangle(const GSVector4& coordinates)
+	{
+		const std::optional<int> left = TryTruncateHackCoordinate(coordinates.x);
+		if (!left)
+		{
+			return std::nullopt;
+		}
+		const std::optional<int> top = TryTruncateHackCoordinate(coordinates.y);
+		if (!top)
+		{
+			return std::nullopt;
+		}
+		const std::optional<int> right = TryTruncateHackCoordinate(coordinates.z);
+		if (!right)
+		{
+			return std::nullopt;
+		}
+		const std::optional<int> bottom = TryTruncateHackCoordinate(coordinates.w);
+		if (!bottom)
+		{
+			return std::nullopt;
+		}
+		return std::optional<GSVector4i>{GSVector4i(*left, *top, *right, *bottom)};
+	}
+} // namespace
 
 static bool s_nativeres;
 
@@ -47,21 +95,27 @@ bool GSHwHack::GSC_IRem(GSRendererHW& r, int& skip)
 		{
 			first_shuffle = false;
 
-			GIFRegTEX0 RTLookup = GIFRegTEX0::Create(RTBP0, RFBW, RFPSM);
+			const GIFRegTEX0 RTLookup = GIFRegTEX0::Create({.block_pointer = RTBP0, .buffer_width = RFBW, .pixel_storage = RFPSM});
 			GSTextureCache::Source* src = g_texture_cache->LookupSource(true, RTLookup, r.m_cached_ctx.TEXA, r.m_cached_ctx.CLAMP, GSVector4i(0, 0, 1, 1), nullptr, true, false, r.m_cached_ctx.FRAME, true, true);
 
-			GSTextureCache::Target* rt = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create(RTBP0, RFBW, RFPSM),
+			const GSTextureCache::Target* rt = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create({.block_pointer = RTBP0, .buffer_width = RFBW, .pixel_storage = RFPSM}),
 				GSVector2i(1, 1), r.GetTextureScaleFactor(), GSTextureCache::RenderTarget, true, 0, false, true, true, GSVector4i(0, 0, 1, 1), true, false, true, src);
 
 			if (!rt)
+			{
 				return false;
+			}
 
-			GSLocalMemory::psm_t rt_psm = GSLocalMemory::m_psm[RFPSM];
-			int page_offset = (RTBP0 - rt->m_TEX0.TBP0) >> 5;
-			int vertical_offset = page_offset / std::max(rt->m_TEX0.TBW, 1U) * rt_psm.pgs.y;
-			int horizontal_offset = page_offset % std::max(rt->m_TEX0.TBW, 1U) * rt_psm.pgs.x;
+			const GSLocalMemory::psm_t rt_psm = GSLocalMemory::m_psm[RFPSM];
+			const int block_offset = static_cast<int>(RTBP0) - static_cast<int>(rt->m_TEX0.TBP0);
+			const int page_offset = (block_offset >= 0) ? (block_offset / 32) : (((block_offset + 1) / 32) - 1);
+			const int pages_per_row = std::max(static_cast<int>(rt->m_TEX0.TBW), 1);
+			const int page_row = page_offset / pages_per_row;
+			const int page_column = page_offset % pages_per_row;
+			const int vertical_offset = (page_row - (page_column < 0 ? 1 : 0)) * rt_psm.pgs.y;
+			const int horizontal_offset = (page_column + (page_column < 0 ? pages_per_row : 0)) * rt_psm.pgs.x;
 
-			GSVector4i draw_size = GSVector4i(0, 0, 64, 32) + GSVector4i(horizontal_offset, vertical_offset, horizontal_offset, vertical_offset);
+			const GSVector4i draw_size = GSVector4i(0, 0, 64, 32) + GSVector4i(horizontal_offset, vertical_offset, horizontal_offset, vertical_offset);
 
 			// We need the original red back now for the next channel shuffle.
 			GSHWDrawConfig& config = r.BeginHLEHardwareDraw(
@@ -95,7 +149,7 @@ bool GSHwHack::GSC_IRem(GSRendererHW& r, int& skip)
 
 	if (skip == 0)
 	{
-		const int get_next_ctx = r.m_env.PRIM.CTXT;
+		const int get_next_ctx = static_cast<int>(r.m_env.PRIM.CTXT);
 		const GSDrawingContext& next_ctx = r.m_env.CTXT[get_next_ctx];
 
 		// Uses these to do some shuffle tricks, it breaks things for us
@@ -113,8 +167,18 @@ bool GSHwHack::GSC_IRem(GSRendererHW& r, int& skip)
 		{
 			if (r.m_vt.m_max.p.x == 64 && r.m_vt.m_max.p.y == 64 && r.m_index->tail == 128)
 			{
-				const GSVector4i draw_size(r.m_vt.m_min.p.x, r.m_vt.m_min.p.y/2, r.m_vt.m_max.p.x, r.m_vt.m_max.p.y/2);
-				const GSVector4i read_size(r.m_vt.m_min.t.x, r.m_vt.m_min.t.y/2, r.m_vt.m_max.t.x, r.m_vt.m_max.t.y/2);
+				const std::optional<GSVector4i> draw_size_candidate = TryTruncateHackRectangle(GSVector4(r.m_vt.m_min.p.x, r.m_vt.m_min.p.y / 2, r.m_vt.m_max.p.x, r.m_vt.m_max.p.y / 2));
+				if (!draw_size_candidate)
+				{
+					return true;
+				}
+				const GSVector4i draw_size = *draw_size_candidate;
+				const std::optional<GSVector4i> read_size_candidate = TryTruncateHackRectangle(GSVector4(r.m_vt.m_min.t.x, r.m_vt.m_min.t.y / 2, r.m_vt.m_max.t.x, r.m_vt.m_max.t.y / 2));
+				if (!read_size_candidate)
+				{
+					return true;
+				}
+				const GSVector4i read_size = *read_size_candidate;
 				r.m_cached_ctx.TEX0.PSM = PSMCT32;
 				r.m_cached_ctx.FRAME.PSM = PSMCT32;
 				r.ReplaceVerticesWithSprite(draw_size, read_size, GSVector2i(read_size.width(), read_size.height()), draw_size);
@@ -124,26 +188,42 @@ bool GSHwHack::GSC_IRem(GSRendererHW& r, int& skip)
 		// Following the previous draw, it tries to copy everything read from depth and offset it by 2, for the alternate line channel shuffle (skipped above).
 		if (RTBP0 == (RFBP - 0x20) && r.m_vt.m_max.p.x == 64 && r.m_vt.m_max.p.y == 34 && r.m_index->tail == 2)
 		{
-			GSVector4i draw_size(r.m_vt.m_min.p.x, r.m_vt.m_min.p.y - 2.0f, r.m_vt.m_max.p.x, r.m_vt.m_max.p.y - 2.0f);
-			GSVector4i read_size(r.m_vt.m_min.t.x, r.m_vt.m_min.t.y, r.m_vt.m_max.t.x, r.m_vt.m_max.t.y);
+			const std::optional<GSVector4i> draw_size_candidate = TryTruncateHackRectangle(GSVector4(r.m_vt.m_min.p.x, r.m_vt.m_min.p.y - 2.0f, r.m_vt.m_max.p.x, r.m_vt.m_max.p.y - 2.0f));
+			if (!draw_size_candidate)
+			{
+				return true;
+			}
+			GSVector4i draw_size = *draw_size_candidate;
+			const std::optional<GSVector4i> read_size_candidate = TryTruncateHackRectangle(GSVector4(r.m_vt.m_min.t.x, r.m_vt.m_min.t.y, r.m_vt.m_max.t.x, r.m_vt.m_max.t.y));
+			if (!read_size_candidate)
+			{
+				return true;
+			}
+			const GSVector4i read_size = *read_size_candidate;
 			r.ReplaceVerticesWithSprite(draw_size, read_size, GSVector2i(read_size.width(), read_size.height()), draw_size);
 
 
 			// Fix up the shuffle from last draw.
 			{
-				GIFRegTEX0 RTLookup = GIFRegTEX0::Create(RTBP0, RFBW, RFPSM);
-				GSTextureCache::Source* src = g_texture_cache->LookupSource(true, RTLookup, r.m_cached_ctx.TEXA, r.m_cached_ctx.CLAMP, GSVector4i(0,0,1,1), nullptr, true, false, r.m_cached_ctx.FRAME, true, true);
+				const GIFRegTEX0 RTLookup = GIFRegTEX0::Create({.block_pointer = RTBP0, .buffer_width = RFBW, .pixel_storage = RFPSM});
+				GSTextureCache::Source* src = g_texture_cache->LookupSource(true, RTLookup, r.m_cached_ctx.TEXA, r.m_cached_ctx.CLAMP, GSVector4i(0, 0, 1, 1), nullptr, true, false, r.m_cached_ctx.FRAME, true, true);
 
-				GSTextureCache::Target* rt = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create(RTBP0, RFBW, RFPSM),
-					GSVector2i(1, 1), r.GetTextureScaleFactor(), GSTextureCache::RenderTarget, true, 0, false, true, true, GSVector4i(0,0,1,1), true, false, true, src);
+				const GSTextureCache::Target* rt = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create({.block_pointer = RTBP0, .buffer_width = RFBW, .pixel_storage = RFPSM}),
+					GSVector2i(1, 1), r.GetTextureScaleFactor(), GSTextureCache::RenderTarget, true, 0, false, true, true, GSVector4i(0, 0, 1, 1), true, false, true, src);
 
 				if (!rt)
+				{
 					return false;
+				}
 
-				GSLocalMemory::psm_t rt_psm = GSLocalMemory::m_psm[RFPSM];
-				int page_offset = (RTBP0 - rt->m_TEX0.TBP0) >> 5;
-				int vertical_offset = page_offset / std::max(rt->m_TEX0.TBW, 1U) * rt_psm.pgs.y;
-				int horizontal_offset = page_offset % std::max(rt->m_TEX0.TBW, 1U) * rt_psm.pgs.x;
+				const GSLocalMemory::psm_t rt_psm = GSLocalMemory::m_psm[RFPSM];
+				const int block_offset = static_cast<int>(RTBP0) - static_cast<int>(rt->m_TEX0.TBP0);
+				const int page_offset = (block_offset >= 0) ? (block_offset / 32) : (((block_offset + 1) / 32) - 1);
+				const int pages_per_row = std::max(static_cast<int>(rt->m_TEX0.TBW), 1);
+				const int page_row = page_offset / pages_per_row;
+				const int page_column = page_offset % pages_per_row;
+				const int vertical_offset = (page_row - (page_column < 0 ? 1 : 0)) * rt_psm.pgs.y;
+				const int horizontal_offset = (page_column + (page_column < 0 ? pages_per_row : 0)) * rt_psm.pgs.x;
 
 				draw_size = draw_size + GSVector4i(horizontal_offset, vertical_offset, horizontal_offset, vertical_offset);
 
@@ -232,9 +312,9 @@ bool GSHwHack::GSC_GuitarHero(GSRendererHW& r, int& skip)
 	// Crowd sprite generation is a mess, better done in software.
 	if (skip == 0)
 	{
-		if (RTBW <= 4 && RTME && RFBW <= 4 && (r.m_context->TEX1.MMIN & 1) == 0)
+		if (RTBW <= 4 && RTME && RFBW <= 4 && (r.m_context->TEX1.MMIN & 1U) == 0)
 		{
-			r.ClearGSLocalMemory(r.m_context->offset.zb, r.m_r, 0);
+			r.ClearGSLocalMemory(r.m_context->offset.zb, r.m_r, 0, GSRendererHW::LocalMemoryClearTarget::Depth);
 			r.SwPrimRender(r, RFBP != 0x2DC0, false);
 			skip = 1;
 		}
@@ -252,11 +332,13 @@ bool GSHwHack::GSC_DTGames(GSRendererHW& r, int& skip)
 		// The further problem to this is the limitation of alpha we can save on an RT as they copy in 255, so I can cheese it here pretending it's RTA'd
 		if (RTME && RFPSM == PSMCT32 && RTBP0 == RFBP && RTPSM == PSMCT16 && RTEST.ATE && RTEST.ATST == ATST_NEVER && RTEST.AFAIL == AFAIL_FB_ONLY && RFBMSK == 0xFFFFFF)
 		{
-			GSTextureCache::Target* rt = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create(RTBP0, RFBW, RFPSM),
+			GSTextureCache::Target* rt = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create({.block_pointer = RTBP0, .buffer_width = RFBW, .pixel_storage = RFPSM}),
 				GSVector2i(1, 1), r.GetTextureScaleFactor(), GSTextureCache::RenderTarget);
 
 			if (!rt)
+			{
 				return false;
+			}
 
 			// Clear down the alpha first.
 			GSHWDrawConfig& clear = r.BeginHLEHardwareDraw(
@@ -291,7 +373,9 @@ bool GSHwHack::GSC_DTGames(GSRendererHW& r, int& skip)
 	else
 	{
 		if (RTPSM != PSMCT16)
+		{
 			skip = 0;
+		}
 	}
 
 	return true;
@@ -308,16 +392,26 @@ bool GSHwHack::GSC_NamcoGames(GSRendererHW& r, int& skip)
 			// Fixes ghosting/blur effect and white lines appearing in stages: Moonfit Wilderness, Acid Rain - caused by upscaling.
 			// Game copies the framebuffer as individual page rects with slight offsets (like 1/16 of a pixel etc) which doesn't wokr well with upscaling.
 			// This should catch all the scenarios, maybe overdoes it, but it's for 1 game and it's non-detrimental, it's better than squares all over the screen.
-			if (v[0].XYZ.X & 0xF)
+			if (v[0].XYZ.X & 0xFU)
 			{
-				const GSVector4i draw_size(r.m_vt.m_min.p.x, r.m_vt.m_min.p.y, r.m_vt.m_max.p.x + 1.0f, r.m_vt.m_max.p.y + 1.0f);
-				const GSVector4i read_size(r.m_vt.m_min.t.x, r.m_vt.m_min.t.y, r.m_vt.m_max.t.x + 0.5f, r.m_vt.m_max.t.y + 0.5f);
+				const std::optional<GSVector4i> draw_size_candidate = TryTruncateHackRectangle(GSVector4(r.m_vt.m_min.p.x, r.m_vt.m_min.p.y, r.m_vt.m_max.p.x + 1.0f, r.m_vt.m_max.p.y + 1.0f));
+				if (!draw_size_candidate)
+				{
+					return true;
+				}
+				const GSVector4i draw_size = *draw_size_candidate;
+				const std::optional<GSVector4i> read_size_candidate = TryTruncateHackRectangle(GSVector4(r.m_vt.m_min.t.x, r.m_vt.m_min.t.y, r.m_vt.m_max.t.x + 0.5f, r.m_vt.m_max.t.y + 0.5f));
+				if (!read_size_candidate)
+				{
+					return true;
+				}
+				const GSVector4i read_size = *read_size_candidate;
 				r.ReplaceVerticesWithSprite(draw_size, read_size, GSVector2i(read_size.width(), read_size.height()), draw_size);
 			}
 			else
 			{
 				// Fixes the alignment of the two halves for the heat haze on the temple stage.
-				for (u32 i = 0; i < r.m_index->tail; i+=2)
+				for (u32 i = 0; i < r.m_index->tail; i += 2)
 				{
 					v[i].XYZ.Y -= 0x8;
 				}
@@ -337,29 +431,35 @@ bool GSHwHack::GSC_SandGrainGames(GSRendererHW& r, int& skip)
 		// This then gets read as PSMT8H using a palette where the bottom two alphas are quite extreme, then a slight gradient, to create a kind of depth plain distance for the blur effect.
 		// This is kind of akin to a manual G->A shuffle (in this case it's the upper 8bits of the depth buffer), but with use of a palette in between.
 		// So here we use a channel shuffle to copy Green->Alpha (green being the upper 8 bits of the depth), then read itself in PSMT8H mode with the palette and update it to the correct value.
-		const int get_next_ctx = r.m_env.PRIM.CTXT;
+		const int get_next_ctx = static_cast<int>(r.m_env.PRIM.CTXT);
 		const GSDrawingContext& next_ctx = r.m_env.CTXT[get_next_ctx];
 
 		if (r.PRIM->PRIM == GS_SPRITE && RTME && RFPSM == PSMCT16S && RTPSM == PSMZ16S && next_ctx.TEX0.TBP0 == RFBP && next_ctx.TEX0.PSM == PSMT8H)
 		{
-			GSTextureCache::Target* texsrc = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create(RTBP0, RTBW, RTPSM),
+			const GSTextureCache::Target* const texsrc = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create({.block_pointer = RTBP0, .buffer_width = RTBW, .pixel_storage = RTPSM}),
 				GSVector2i(1, 1), r.GetTextureScaleFactor(), GSTextureCache::DepthStencil);
 
 			if (!texsrc)
+			{
 				return false;
+			}
 
-			GSTextureCache::Target* rt = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create(next_ctx.FRAME.Block(), next_ctx.FRAME.FBW, next_ctx.FRAME.PSM),
+			GSTextureCache::Target* rt = g_texture_cache->LookupDrawTarget(GIFRegTEX0::Create({.block_pointer = next_ctx.FRAME.Block(), .buffer_width = next_ctx.FRAME.FBW, .pixel_storage = next_ctx.FRAME.PSM}),
 				GSVector2i(1, 1), r.GetTextureScaleFactor(), GSTextureCache::RenderTarget);
 
 			if (!rt)
+			{
 				return false;
+			}
 
 			r.m_mem.m_clut.Read32(next_ctx.TEX0, r.m_env.TEXA);
-			std::shared_ptr<GSTextureCache::Palette> palette =
+			const std::shared_ptr<GSTextureCache::Palette> palette =
 				g_texture_cache->LookupPaletteObject(r.m_mem.m_clut, GSLocalMemory::m_psm[next_ctx.TEX0.PSM].pal, true);
 
 			if (!palette)
+			{
 				return false;
+			}
 
 			// Shuffle the green depth channel in to the destination RT alpha.
 			GSHWDrawConfig& config = r.BeginHLEHardwareDraw(
@@ -430,17 +530,23 @@ bool GSHwHack::GSC_BurnoutGames(GSRendererHW& r, int& skip)
 		case 0: // waiting for double striped clear
 		{
 			if (RFBW != 2 || RFBP != RZBP || RTME)
+			{
 				break;
+			}
 
 			// Need a backed up context to grab the framebuffer.
 			if (r.m_backed_up_ctx < 0)
+			{
 				break;
+			}
 
 			// Next draw should contain our source.
-			GSTextureCache::Target* tgt = g_texture_cache->LookupDrawTarget(r.m_env.CTXT[r.m_backed_up_ctx].TEX0,
+			const GSTextureCache::Target* const tgt = g_texture_cache->LookupDrawTarget(r.m_env.CTXT[r.m_backed_up_ctx].TEX0,
 				GSVector2i(1, 1), r.GetTextureScaleFactor(), GSTextureCache::RenderTarget);
 			if (!tgt)
+			{
 				break;
+			}
 
 			// Clear temp render target.
 			main_fb = tgt->m_TEX0;
@@ -448,7 +554,7 @@ bool GSHwHack::GSC_BurnoutGames(GSRendererHW& r, int& skip)
 			r.m_cached_ctx.FRAME.FBW = tgt->m_TEX0.TBW;
 			r.m_cached_ctx.ZBUF.ZMSK = true;
 			r.ReplaceVerticesWithSprite(GSVector4i::loadh(main_fb_size), main_fb_size);
-			bloom_fb = GIFRegTEX0::Create(RFBP, RFBW, RFPSM);
+			bloom_fb = GIFRegTEX0::Create({.block_pointer = RFBP, .buffer_width = RFBW, .pixel_storage = RFPSM});
 			state = 1;
 			GL_INS("GSC_BurnoutGames(): Initial double-striped clear.");
 			return true;
@@ -468,7 +574,7 @@ bool GSHwHack::GSC_BurnoutGames(GSRendererHW& r, int& skip)
 			const GSVector4i downsample_rect = GSVector4i(0, 0, ((main_fb_size.x / 2)), ((main_fb_size.y / 2)));
 			const GSVector4i uv_rect = GSVector4i(0, 0, main_fb_size.x, main_fb_size.y);
 			r.ReplaceVerticesWithSprite(downsample_rect, uv_rect, main_fb_size, downsample_rect);
-			downsample_fb = GIFRegTEX0::Create(RFBP, RFBW, RFPSM);
+			downsample_fb = GIFRegTEX0::Create({.block_pointer = RFBP, .buffer_width = RFBW, .pixel_storage = RFPSM});
 			state = 3;
 			GL_INS("GSC_BurnoutGames(): Downsampling.");
 			// Fix up the texture width so the native scaling code can properly detect it as a downscale.
@@ -500,6 +606,10 @@ bool GSHwHack::GSC_BurnoutGames(GSRendererHW& r, int& skip)
 			state = 0;
 			return true;
 		}
+		default:
+		{
+			break;
+		}
 	}
 
 	return GSC_BlackAndBurnoutSky(r, skip);
@@ -508,7 +618,9 @@ bool GSHwHack::GSC_BurnoutGames(GSRendererHW& r, int& skip)
 bool GSHwHack::GSC_BlackAndBurnoutSky(GSRendererHW& r, int& skip)
 {
 	if (skip != 0)
+	{
 		return true;
+	}
 
 	const GIFRegTEX0& TEX0 = RTEX0;
 	const GIFRegFRAME& FRAME = RFRAME;
@@ -527,7 +639,7 @@ bool GSHwHack::GSC_BlackAndBurnoutSky(GSRendererHW& r, int& skip)
 			r.SwPrimRender(r, true, false);
 			skip = 1;
 		}
-		if (TEX0.TBW == 2 && TEX0.TW == 7 && ((TEX0.PSM == PSMT4 && FRAME.FBW == 3) || (TEX0.PSM == PSMT8 && FRAME.FBW == 2)) && TEX0.TH == 6 && (FRAME.FBMSK & 0xFFFFFF) == 0xFFFFFF)
+		if (TEX0.TBW == 2 && TEX0.TW == 7 && ((TEX0.PSM == PSMT4 && FRAME.FBW == 3) || (TEX0.PSM == PSMT8 && FRAME.FBW == 2)) && TEX0.TH == 6 && (FRAME.FBMSK & 0xFFFFFFU) == 0xFFFFFFU)
 		{
 			// Rendering of the glass smashing effect and some chassis decal in to the alpha channel of the FRAME on boot (before the menu).
 			// This gets ejected from the texture cache due to old age, but never gets written back.
@@ -676,14 +788,18 @@ bool GSHwHack::GSC_PolyphonyDigitalGames(GSRendererHW& r, int& skip)
 	GSTextureCache::Target* src = g_texture_cache->LookupDrawTarget(RTEX0, GSVector2i(1, 1), r.GetTextureScaleFactor(),
 		GSTextureCache::RenderTarget, true, 0, false, true, true, GSVector4i::zero(), true);
 	if (!src)
+	{
 		return false;
+	}
 
 	// have to set up the palette ourselves too, since GSC executes before it does
 	r.m_mem.m_clut.Read32(RTEX0, r.m_draw_env->TEXA);
-	std::shared_ptr<GSTextureCache::Palette> palette =
+	const std::shared_ptr<GSTextureCache::Palette> palette =
 		g_texture_cache->LookupPaletteObject(r.m_mem.m_clut, GSLocalMemory::m_psm[RTEX0.PSM].pal, true);
 	if (!palette)
+	{
 		return false;
+	}
 
 	// skip this draw, and until the end of the CS, ignoring fbmsk and cbp
 	shuffle_hle_active = true;
@@ -698,7 +814,7 @@ bool GSHwHack::GSC_PolyphonyDigitalGames(GSRendererHW& r, int& skip)
 			src->GetTexture(), nullptr, src->GetScale(), src->GetTexture(), src->GetScale(), src->GetUnscaledRect());
 		config.pal = palette->GetPaletteGSTexture();
 		config.ps.channel = ChannelFetch_RGB;
-		config.colormask.wrgba = 1 | 2 | 4;
+		config.colormask.wrgba = 1U | 2U | 4U;
 		r.EndHLEHardwareDraw(false);
 		src->m_last_draw = r.s_n;
 		return true;
@@ -731,13 +847,15 @@ bool GSHwHack::GSC_PolyphonyDigitalGames(GSRendererHW& r, int& skip)
 
 		for (u32 channel = 0; channel < 3; channel++)
 		{
-			const GIFRegTEX0 TEX0 = GIFRegTEX0::Create(base + channel * page_offset, 10, PSMCT32);
+			const GIFRegTEX0 TEX0 = GIFRegTEX0::Create({.block_pointer = base + channel * page_offset, .buffer_width = 10, .pixel_storage = PSMCT32});
 			GSTextureCache::Target* dst = g_texture_cache->LookupDrawTarget(TEX0, src->GetUnscaledSize(), src->GetScale(), GSTextureCache::RenderTarget, true, fbmsk);
 			if (!dst)
 			{
 				dst = g_texture_cache->CreateTarget(TEX0, size, size, src->GetScale(), GSTextureCache::RenderTarget, true, fbmsk);
 				if (!dst)
+				{
 					continue;
+				}
 			}
 
 			// Need the alpha channel.
@@ -747,7 +865,11 @@ bool GSHwHack::GSC_PolyphonyDigitalGames(GSRendererHW& r, int& skip)
 			dst->m_alpha_min = 0;
 			dst->m_alpha_max = 255;
 			dst->m_alpha_range = true;
-			dst->UpdateValidChannels(PSMCT32, fbmsk);
+			const GSTextureCache::TargetValidChannelParams valid_channel_params{
+				.pixel_storage_mode = PSMCT32,
+				.framebuffer_mask = fbmsk,
+			};
+			dst->UpdateValidChannels(valid_channel_params);
 			dst->UpdateValidity(GSVector4i::loadh(size));
 
 			GSHWDrawConfig& config = r.BeginHLEHardwareDraw(
@@ -777,15 +899,17 @@ bool GSHwHack::GSC_Battlefield2(GSRendererHW& r, int& skip)
 			GIFRegTEX0 TEX0 = {};
 			TEX0.TBP0 = RFBP;
 			TEX0.TBW = 8;
-			GSTextureCache::Target* dst = g_texture_cache->LookupDrawTarget(TEX0, r.GetTargetSize(), r.GetTextureScaleFactor(), GSTextureCache::DepthStencil);
+			const GSTextureCache::Target* dst = g_texture_cache->LookupDrawTarget(TEX0, r.GetTargetSize(), r.GetTextureScaleFactor(), GSTextureCache::DepthStencil);
 
 			if (!dst)
+			{
 				dst = g_texture_cache->CreateTarget(TEX0, r.GetTargetSize(), r.GetValidSize(nullptr), r.GetTextureScaleFactor(), GSTextureCache::DepthStencil,
-					true, 0, false, false, false, GSVector4i(0,0,1,1), nullptr);
+					true, 0, false, false, false, GSVector4i(0, 0, 1, 1), nullptr);
+			}
 
 			if (dst)
 			{
-				float dc = r.m_vertex->buff[1].XYZ.Z;
+				const float dc = static_cast<float>(r.m_vertex->buff[1].XYZ.Z);
 				g_gs_device->ClearDepth(dst->m_texture, dc * std::exp2(-32.0f));
 			}
 		}
@@ -803,37 +927,49 @@ bool GSHwHack::GSC_BlueTongueGames(GSRendererHW& r, int& skip)
 	if (RPRIM->TME && RTEX0.TW == 3 && RTEX0.TH == 3 && RTEX0.PSM == 0 && RFRAME.FBMSK == 0x00FFFFFF && RFRAME.FBW == 8 && r.PCRTCDisplays.GetResolution().x > 512)
 	{
 		// Check we are drawing stripes
-		for (u32 i = 1; i < r.m_vertex->tail; i+=2)
+		for (u32 i = 1; i < r.m_vertex->tail; i += 2)
 		{
-			int value = (((r.m_vertex->buff[i].XYZ.X - r.m_vertex->buff[i - 1].XYZ.X) + 8) >> 4);
+			const int value = ((r.m_vertex->buff[i].XYZ.X - r.m_vertex->buff[i - 1].XYZ.X) + 8) / 16;
 			if (value != 32)
+			{
 				return false;
+			}
 		}
 
-		r.m_r.x = r.m_vt.m_min.p.x;
-		r.m_r.y = r.m_vt.m_min.p.y;
+		const std::optional<int> draw_left = TryTruncateHackCoordinate(r.m_vt.m_min.p.x);
+		if (!draw_left)
+		{
+			return false;
+		}
+		const std::optional<int> draw_top = TryTruncateHackCoordinate(r.m_vt.m_min.p.y);
+		if (!draw_top)
+		{
+			return false;
+		}
+		r.m_r.x = *draw_left;
+		r.m_r.y = *draw_top;
 		r.m_r.z = r.PCRTCDisplays.GetResolution().x;
 		r.m_r.w = r.PCRTCDisplays.GetResolution().y;
 
-		for (int vert = 32; vert < 40; vert+=2)
+		for (u32 vert = 32; vert < 40; vert += 2)
 		{
-			r.m_vertex->buff[vert].XYZ.X = context->XYOFFSET.OFX + (((vert * 16) << 4) - 8);
-			r.m_vertex->buff[vert].XYZ.Y = context->XYOFFSET.OFY;
-			r.m_vertex->buff[vert].U = (vert * 16) << 4;
+			r.m_vertex->buff[vert].XYZ.X = static_cast<u16>(context->XYOFFSET.OFX + (((vert * 16U) << 4U) - 8U));
+			r.m_vertex->buff[vert].XYZ.Y = static_cast<u16>(context->XYOFFSET.OFY);
+			r.m_vertex->buff[vert].U = static_cast<u16>((vert * 16U) << 4U);
 			r.m_vertex->buff[vert].V = 0;
-			r.m_vertex->buff[vert+1].XYZ.X = context->XYOFFSET.OFX + ((((vert * 16) + 32) << 4) - 8);
-			r.m_vertex->buff[vert+1].XYZ.Y = context->XYOFFSET.OFY + (r.PCRTCDisplays.GetResolution().y << 4) + 8;
-			r.m_vertex->buff[vert+1].U = ((vert * 16) + 32) << 4;
-			r.m_vertex->buff[vert+1].V = r.PCRTCDisplays.GetResolution().y << 4;
+			r.m_vertex->buff[vert + 1].XYZ.X = static_cast<u16>(context->XYOFFSET.OFX + ((((vert * 16U) + 32U) << 4U) - 8U));
+			r.m_vertex->buff[vert + 1].XYZ.Y = static_cast<u16>(context->XYOFFSET.OFY + (static_cast<u32>(r.PCRTCDisplays.GetResolution().y) << 4U) + 8U);
+			r.m_vertex->buff[vert + 1].U = static_cast<u16>(((vert * 16U) + 32U) << 4U);
+			r.m_vertex->buff[vert + 1].V = static_cast<u16>(static_cast<u32>(r.PCRTCDisplays.GetResolution().y) << 4U);
 		}
 
 		/*r.m_vertex->head = r.m_vertex->tail = r.m_vertex->next = 2;
 		r.m_index->tail = 2;*/
 
-		r.m_vt.m_max.p.x = r.m_r.z;
-		r.m_vt.m_max.p.y = r.m_r.w;
-		r.m_vt.m_max.t.x = r.m_r.z;
-		r.m_vt.m_max.t.y = r.m_r.w;
+		r.m_vt.m_max.p.x = static_cast<float>(r.m_r.z);
+		r.m_vt.m_max.p.y = static_cast<float>(r.m_r.w);
+		r.m_vt.m_max.t.x = static_cast<float>(r.m_r.z);
+		r.m_vt.m_max.t.y = static_cast<float>(r.m_r.w);
 		context->scissor.in.z = r.m_r.z;
 		context->scissor.in.w = r.m_r.w;
 
@@ -885,69 +1021,76 @@ bool GSHwHack::GSC_MetalGearSolid3(GSRendererHW& r, int& skip)
 
 	// Drawing with FPSM of Z24 is pretty unlikely, so hopefully this doesn't hit any false positives.
 	if (RFPSM != PSMZ24 || RTPSM != PSMZ24 || !RTME)
+	{
 		return false;
+	}
 
 	// For some reason, instead of being sensible and masking Z, they set up AFAIL instead.
 	if (!RZMSK)
 	{
 		u32 fm = 0, zm = 0;
 		if (!r.m_cached_ctx.TEST.ATE || !r.TryAlphaTest(fm, zm) || zm == 0)
+		{
 			return false;
+		}
 	}
 
 	const int w_sub = (RFBW / 2) * 64;
-	const u32 w_sub_fp = w_sub << 4;
+	const u32 w_sub_fp = static_cast<u32>(w_sub) << 4U;
 	r.m_cached_ctx.FRAME.FBP += RFBW / 2;
 
 	GL_INS("OI_MetalGearSolid3(): %x -> %x, %dx%d, subtract %d", RFBP, RFBP + (RFBW / 2), r.m_r.width(), r.m_r.height(),
 		w_sub);
 
 	for (u32 i = 0; i < r.m_vertex->next; i++)
+	{
 		r.m_vertex->buff[i].XYZ.X -= w_sub_fp;
+	}
 
 	// No point adjusting the scissor, it just ends up expanding out anyway.. but we do have to fix up the draw rect.
 	r.m_r -= GSVector4i(w_sub);
 	return true;
 }
 
-bool GSHwHack::OI_PointListPalette(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t)
+bool GSHwHack::OI_PointListPalette(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs&)
 {
 	const u32 n_vertices = r.m_vertex->next;
 	const int w = r.m_r.width();
 	const int h = r.m_r.height();
-	const bool is_copy = !r.PRIM->ABE || (
-		r.m_context->ALPHA.A == r.m_context->ALPHA.B // (A - B) == 0 in blending equation, makes C value irrelevant.
-		&& r.m_context->ALPHA.D == 0 // Copy source RGB(A) color into frame buffer.
-	);
+	const bool is_copy = !r.PRIM->ABE || (r.m_context->ALPHA.A == r.m_context->ALPHA.B // (A - B) == 0 in blending equation, makes C value irrelevant.
+	                                         && r.m_context->ALPHA.D == 0 // Copy source RGB(A) color into frame buffer.
+										 );
 	if (r.m_vt.m_primclass == GS_POINT_CLASS && w <= 64 // Small draws.
-		&& h <= 64 // Small draws.
-		&& n_vertices <= 256 // Small draws.
-		&& is_copy // Copy (no blending).
-		&& !r.PRIM->TME // No texturing please.
-		&& r.m_context->FRAME.PSM == PSMCT32 // Only 32-bit pixel format (CLUT format).
-		&& !r.PRIM->FGE // No FOG.
-		&& !r.PRIM->AA1 // No antialiasing.
-		&& !r.PRIM->FIX // Normal fragment value control.
-		&& !r.m_draw_env->DTHE.DTHE // No dithering.
-		&& !r.m_cached_ctx.TEST.ATE // No alpha test.
-		&& !r.m_cached_ctx.TEST.DATE // No destination alpha test.
-		&& (!r.m_cached_ctx.DepthRead() && !r.m_cached_ctx.DepthWrite()) // No depth handling.
-		&& !RTEX0.CSM // No CLUT usage.
-		&& !r.m_draw_env->PABE.PABE // No PABE.
-		&& r.m_context->FBA.FBA == 0 // No Alpha Correction.
-		&& r.m_cached_ctx.FRAME.FBMSK == 0 // No frame buffer masking.
+	    && h <= 64 // Small draws.
+	    && n_vertices <= 256 // Small draws.
+	    && is_copy // Copy (no blending).
+	    && !r.PRIM->TME // No texturing please.
+	    && r.m_context->FRAME.PSM == PSMCT32 // Only 32-bit pixel format (CLUT format).
+	    && !r.PRIM->FGE // No FOG.
+	    && !r.PRIM->AA1 // No antialiasing.
+	    && !r.PRIM->FIX // Normal fragment value control.
+	    && !r.m_draw_env->DTHE.DTHE // No dithering.
+	    && !r.m_cached_ctx.TEST.ATE // No alpha test.
+	    && !r.m_cached_ctx.TEST.DATE // No destination alpha test.
+	    && (!r.m_cached_ctx.DepthRead() && !r.m_cached_ctx.DepthWrite()) // No depth handling.
+	    && !RTEX0.CSM // No CLUT usage.
+	    && !r.m_draw_env->PABE.PABE // No PABE.
+	    && r.m_context->FBA.FBA == 0 // No Alpha Correction.
+	    && r.m_cached_ctx.FRAME.FBMSK == 0 // No frame buffer masking.
 	)
 	{
 		const int mask = (r.m_vt.m_max.p.xyxy() == r.m_vt.m_min.p.xyxy()).mask();
 		if (mask == 0xf)
+		{
 			return true;
+		}
 
 		const u32 FBP = r.m_cached_ctx.FRAME.Block();
 		const u32 FBW = r.m_cached_ctx.FRAME.FBW;
 		GL_INS("PointListPalette - m_r = <%d, %d => %d, %d>, n_vertices = %u, FBP = 0x%x, FBW = %u", r.m_r.x, r.m_r.y, r.m_r.z, r.m_r.w, n_vertices, FBP, FBW);
 		const GSVertex* RESTRICT v = r.m_vertex->buff;
-		const int ox(r.m_context->XYOFFSET.OFX);
-		const int oy(r.m_context->XYOFFSET.OFY);
+		const int ox = static_cast<int>(r.m_context->XYOFFSET.OFX);
+		const int oy = static_cast<int>(r.m_context->XYOFFSET.OFY);
 		for (size_t i = 0; i < n_vertices; ++i)
 		{
 			const GSVertex& vi = v[i];
@@ -955,9 +1098,13 @@ bool GSHwHack::OI_PointListPalette(GSRendererHW& r, GSTexture* rt, GSTexture* ds
 			const int x = (int(xyz.X) - ox) / 16;
 			const int y = (int(xyz.Y) - oy) / 16;
 			if (x < r.m_r.x || x > r.m_r.z)
+			{
 				continue;
+			}
 			if (y < r.m_r.y || y > r.m_r.w)
+			{
 				continue;
+			}
 			const u32 c = vi.RGBAQ.U32[0];
 			r.m_mem.WritePixel32(x, y, c, FBP, FBW);
 		}
@@ -967,24 +1114,30 @@ bool GSHwHack::OI_PointListPalette(GSRendererHW& r, GSTexture* rt, GSTexture* ds
 	return true;
 }
 
-bool GSHwHack::OI_DBZBTGames(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t)
+bool GSHwHack::OI_DBZBTGames(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs)
 {
-	if (t && t->m_from_target) // Avoid slow framebuffer readback
+	if (inputs.texture_source && inputs.texture_source->m_from_target) // Avoid slow framebuffer readback
+	{
 		return true;
+	}
 
 	if (!((r.m_r == GSVector4i(0, 0, 16, 16)).alltrue() || (r.m_r == GSVector4i(0, 0, 64, 64)).alltrue()))
+	{
 		return true; // Only 16x16 or 64x64 draws.
+	}
 
 	// Sprite rendering
 	if (!r.CanUseSwSpriteRender())
+	{
 		return true;
+	}
 
 	r.SwSpriteRender();
 
 	return false; // Skip current draw
 }
 
-bool GSHwHack::OI_RozenMaidenGebetGarden(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t)
+bool GSHwHack::OI_RozenMaidenGebetGarden(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs&)
 {
 	if (!RPRIM->TME)
 	{
@@ -1023,7 +1176,7 @@ bool GSHwHack::OI_RozenMaidenGebetGarden(GSRendererHW& r, GSTexture* rt, GSTextu
 			TEX0.TBW = RFRAME.FBW;
 			TEX0.PSM = RZBUF.PSM;
 
-			if (GSTextureCache::Target* tmp_ds = g_texture_cache->LookupDrawTarget(TEX0, r.GetTargetSize(), r.GetTextureScaleFactor(), GSTextureCache::DepthStencil))
+			if (const GSTextureCache::Target* const tmp_ds = g_texture_cache->LookupDrawTarget(TEX0, r.GetTargetSize(), r.GetTextureScaleFactor(), GSTextureCache::DepthStencil))
 			{
 				GL_INS("OI_RozenMaidenGebetGarden ZB clear");
 				g_gs_device->ClearDepth(tmp_ds->m_texture, 0.0f);
@@ -1036,8 +1189,9 @@ bool GSHwHack::OI_RozenMaidenGebetGarden(GSRendererHW& r, GSTexture* rt, GSTextu
 	return true;
 }
 
-bool GSHwHack::OI_SonicUnleashed(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t)
+bool GSHwHack::OI_SonicUnleashed(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs)
 {
+	GSTexture* rt = inputs.render_target;
 	// Rendering pattern is:
 	// Save RG channel with a kind of a TS (replaced by a copy in this hack),
 	// compute shadow in RG,
@@ -1052,43 +1206,54 @@ bool GSHwHack::OI_SonicUnleashed(GSRendererHW& r, GSTexture* rt, GSTexture* ds, 
 	Frame.PSM = RFRAME.PSM;
 
 	if ((!rt) || (!RPRIM->TME) || (GSLocalMemory::m_psm[Texture.PSM].bpp != 16) || (GSLocalMemory::m_psm[Frame.PSM].bpp != 16) || (Texture.TBP0 == Frame.TBP0) || (Frame.TBW != 16 && Texture.TBW != 16))
+	{
 		return true;
+	}
 
 	GL_INS("OI_SonicUnleashed replace draw by a copy draw %lld", r.s_n);
 
-	GSTextureCache::Target* src = g_texture_cache->LookupDrawTarget(Texture, GSVector2i(1, 1), r.GetTextureScaleFactor(), GSTextureCache::RenderTarget, true, 0, false, true, true, GSVector4i::zero(), true);
+	const GSTextureCache::Target* const src = g_texture_cache->LookupDrawTarget(Texture, GSVector2i(1, 1), r.GetTextureScaleFactor(), GSTextureCache::RenderTarget, true, 0, false, true, true, GSVector4i::zero(), true);
 
 	if (!src)
+	{
 		return true;
+	}
 
 	const GSVector2i src_size(src->m_texture->GetSize());
 
-	GSTextureCache::Target* rt_again = g_texture_cache->LookupDrawTarget(Frame, src_size, src->m_scale, GSTextureCache::RenderTarget);
-	if ((rt_again->m_TEX0.PSM & 0x3) == PSMCT16)
+	GSTextureCache::Target* const rt_again = g_texture_cache->LookupDrawTarget(Frame, src_size, src->m_scale, GSTextureCache::RenderTarget);
+	if (!rt_again)
+	{
+		GL_INS("HW: ERROR: OI_SonicUnleashed destination target is unavailable.");
+		return false;
+	}
+
+	if ((rt_again->m_TEX0.PSM & 0x3U) == PSMCT16)
 	{
 		GSVector4 dRect;
 
-		GSVector4 source_rect = GSVector4(static_cast<float>(rt_again->m_valid.x) / static_cast<float>(rt_again->m_unscaled_size.x), static_cast<float>(rt_again->m_valid.y) / static_cast<float>(rt_again->m_unscaled_size.y),
+		const GSVector4 source_rect = GSVector4(static_cast<float>(rt_again->m_valid.x) / static_cast<float>(rt_again->m_unscaled_size.x), static_cast<float>(rt_again->m_valid.y) / static_cast<float>(rt_again->m_unscaled_size.y),
 			static_cast<float>(rt_again->m_valid.z) / static_cast<float>(rt_again->m_unscaled_size.x), static_cast<float>(rt_again->m_valid.w) / static_cast<float>(rt_again->m_unscaled_size.y));
 
 		dRect = GSVector4(rt_again->m_valid) * rt_again->m_scale;
 		dRect.y /= 2;
 		dRect.w /= 2;
+		GSTexture* const previous_texture = rt_again->m_texture;
+		GSTexture* const tex = g_gs_device->CreateCompatible(previous_texture, false);
+
+		if (!tex)
+		{
+			return false;
+		}
+
+		g_gs_device->StretchRectAuto(previous_texture, source_rect, tex, dRect, Nearest);
+
 		rt_again->m_valid.y /= 2;
 		rt_again->m_valid.w /= 2;
 		rt_again->m_TEX0.PSM = PSMCT32;
-		GSTexture* tex = g_gs_device->CreateCompatible(rt_again->m_texture,
-			static_cast<int>(rt_again->m_unscaled_size.x * rt_again->m_scale),
-			static_cast<int>(rt_again->m_unscaled_size.y * rt_again->m_scale), false);
-
-		if (!tex)
-			return false;
-
-		g_gs_device->StretchRectAuto(rt_again->m_texture, source_rect, tex, dRect, Nearest);
-
-		g_gs_device->Recycle(rt_again->m_texture);
 		rt_again->m_texture = tex;
 		rt = tex;
+		g_gs_device->Recycle(previous_texture);
 	}
 
 	GSVector2i rt_size(rt->GetSize());
@@ -1098,11 +1263,14 @@ bool GSHwHack::OI_SonicUnleashed(GSRendererHW& r, GSTexture* rt, GSTexture* ds, 
 	{
 		if (rt_again->m_unscaled_size.x < src->m_unscaled_size.x || rt_again->m_unscaled_size.y < src->m_unscaled_size.y)
 		{
-			GSVector2i new_size = GSVector2i(std::max(rt_again->m_unscaled_size.x, src->m_unscaled_size.x),
+			const GSVector2i new_size = GSVector2i(std::max(rt_again->m_unscaled_size.x, src->m_unscaled_size.x),
 				std::max(rt_again->m_unscaled_size.y, src->m_unscaled_size.y));
-			rt_again->ResizeTexture(new_size.x, new_size.y);
+			if (!rt_again->ResizeTexture({.unscaled_size = new_size}))
+			{
+				return false;
+			}
 			rt = rt_again->m_texture;
-			rt_size = new_size * GSVector2i(src->GetScale());
+			rt_size = rt->GetSize();
 			rt_again->UpdateDrawn(GSVector4i::loadh(new_size));
 		}
 	}
@@ -1120,7 +1288,7 @@ bool GSHwHack::OI_SonicUnleashed(GSRendererHW& r, GSTexture* rt, GSTexture* ds, 
 }
 
 
-bool GSHwHack::OI_ArTonelico2(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t)
+bool GSHwHack::OI_ArTonelico2(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs)
 {
 	// world map clipping
 	//
@@ -1145,28 +1313,36 @@ bool GSHwHack::OI_ArTonelico2(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GST
 
 	const GSVertex* v = &r.m_vertex->buff[0];
 
-	if (ds && r.m_vertex->next == 2 && !RPRIM->TME && RFRAME.FBW == 10 && v->XYZ.Z == 0 && RTEST.ZTST == ZTST_ALWAYS)
+	if (inputs.depth_target && r.m_vertex->next == 2 && !RPRIM->TME && RFRAME.FBW == 10 && v->XYZ.Z == 0 && RTEST.ZTST == ZTST_ALWAYS)
 	{
 		GL_INS("OI_ArTonelico2");
-		g_gs_device->ClearDepth(ds, 0.0f);
+		g_gs_device->ClearDepth(inputs.depth_target, 0.0f);
 	}
 
 	return true;
 }
 
-bool GSHwHack::OI_BurnoutGames(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t)
+bool GSHwHack::OI_BurnoutGames(GSRendererHW& r, const GSRendererHW::BeforeDrawInputs& inputs)
 {
-	if (!OI_PointListPalette(r, rt, ds, t))
+	if (!OI_PointListPalette(r, inputs))
+	{
 		return false; // Render point list palette.
+	}
 
-	if (t && t->m_from_target) // Avoid slow framebuffer readback
+	if (inputs.texture_source && inputs.texture_source->m_from_target) // Avoid slow framebuffer readback
+	{
 		return true;
+	}
 
 	if (!r.CanUseSwSpriteRender())
+	{
 		return true;
+	}
 
 	if (!r.PRIM->TME)
+	{
 		return true;
+	}
 	// Render palette via CPU.
 	r.SwSpriteRender();
 
@@ -1220,7 +1396,9 @@ static bool GetMoveTargetPair(GSRendererHW& r, GSTextureCache::Target** src, GIF
 	GSTextureCache::Target* tsrc =
 		g_texture_cache->LookupDrawTarget(src_desc, GSVector2i(1, 1), r.GetTextureScaleFactor(), src_type);
 	if (!tsrc)
+	{
 		return false;
+	}
 
 	// The target might not.
 	const int dst_type =
@@ -1230,12 +1408,16 @@ static bool GetMoveTargetPair(GSRendererHW& r, GSTextureCache::Target** src, GIF
 	if (!tdst)
 	{
 		if (req_target)
+		{
 			return false;
+		}
 
 		tdst = g_texture_cache->CreateTarget(dst_desc, tsrc->GetUnscaledSize(), tsrc->GetUnscaledSize(), tsrc->GetScale(), dst_type, true, 0,
 			false, false, true, tsrc->GetUnscaledRect());
 		if (!tdst)
+		{
 			return false;
+		}
 	}
 
 	if (!preserve_target)
@@ -1263,7 +1445,7 @@ static bool GetMoveTargetPair(GSRendererHW& r, GSTextureCache::Target** src, GIF
 static bool GetMoveTargetPair(GSRendererHW& r, GSTextureCache::Target** src, GSTextureCache::Target** dst,
 	bool req_target = false, bool preserve_target = false)
 {
-	return GetMoveTargetPair(r, src, GIFRegTEX0::Create(RSBP, RSBW, RSPSM), dst, GIFRegTEX0::Create(RDBP, RDBW, RDPSM),
+	return GetMoveTargetPair(r, src, GIFRegTEX0::Create({.block_pointer = RSBP, .buffer_width = RSBW, .pixel_storage = RSPSM}), dst, GIFRegTEX0::Create({.block_pointer = RDBP, .buffer_width = RDBW, .pixel_storage = RDPSM}),
 		req_target, preserve_target);
 }
 
@@ -1281,15 +1463,19 @@ bool GSHwHack::MV_Growlanser(GSRendererHW& r)
 
 	// Only 32x16 moves in C32.
 	if (RWIDTH != 32 || RHEIGHT != 16 || RSPSM != PSMCT32 || RDPSM != PSMCT32)
+	{
 		return false;
+	}
 
 	// All the moves happen inbetween two draws, so we can take advantage of that to know when to stop.
 	if (r.s_n == s_last_hacked_move_n)
+	{
 		return true;
+	}
 
 	GSTextureCache::Target *src, *dst;
 	if (!GetMoveTargetPair(
-			r, &src, GIFRegTEX0::Create(RSBP, RSBW, RSPSM), &dst, GIFRegTEX0::Create(RDBP, RDBW, PSMZ32), false, false))
+			r, &src, GIFRegTEX0::Create({.block_pointer = RSBP, .buffer_width = RSBW, .pixel_storage = RSPSM}), &dst, GIFRegTEX0::Create({.block_pointer = RDBP, .buffer_width = RDBW, .pixel_storage = PSMZ32}), false, false))
 	{
 		return false;
 	}
@@ -1318,37 +1504,52 @@ bool GSHwHack::MV_Ico(GSRendererHW& r)
 
 	// If we've started skipping moves (i.e. HLE'ed the first one), skip the others.
 	if (r.s_n == s_last_hacked_move_n && RSPSM == PSMT4 && RDPSM == PSMT4)
+	{
 		return true;
+	}
 
 	// 512x448 moves from C32->Z32.
 	if (RSPSM != PSMZ32 || RDPSM != PSMCT32 || RWIDTH < 512 || RHEIGHT < 448)
+	{
 		return false;
+	}
 
 	GL_PUSH("MV_Ico: %x -> %x %dx%d", RSBP, RDBP, RWIDTH, RHEIGHT);
 
 	GSTextureCache::Target *src, *dst;
 	if (!GetMoveTargetPair(r, &src, &dst, false, false))
+	{
 		return false;
+	}
 
 	// Store B -> A using a channel shuffle.
 	u32 pal[256];
 	for (u32 i = 0; i < std::size(pal); i++)
-		pal[i] = i << 24;
-	std::shared_ptr<GSTextureCache::Palette> palette = g_texture_cache->LookupPaletteObject(pal, 256, true);
+	{
+		pal[i] = i << 24U;
+	}
+	const std::shared_ptr<GSTextureCache::Palette> palette = g_texture_cache->LookupPaletteObject(pal, 256, true);
 	if (!palette)
+	{
 		return false;
+	}
 
 	if (dst->GetUnscaledWidth() < static_cast<int>(RWIDTH) || dst->GetUnscaledHeight() < static_cast<int>(RHEIGHT))
 	{
-		if (!dst->ResizeTexture(std::max(dst->GetUnscaledWidth(), static_cast<int>(RWIDTH)),
-				std::max(dst->GetUnscaledHeight(), static_cast<int>(RHEIGHT))))
+		if (!dst->ResizeTexture({.unscaled_size = GSVector2i(
+									 std::max(dst->GetUnscaledWidth(), static_cast<int>(RWIDTH)),
+									 std::max(dst->GetUnscaledHeight(), static_cast<int>(RHEIGHT)))}))
 		{
 			return false;
 		}
 	}
 
 	const GSVector4i draw_rc = GSVector4i(0, 0, RWIDTH, RHEIGHT).rintersect(dst->GetUnscaledRect());
-	dst->UpdateValidChannels(PSMCT32, 0);
+	const GSTextureCache::TargetValidChannelParams valid_channel_params{
+		.pixel_storage_mode = PSMCT32,
+		.framebuffer_mask = 0u,
+	};
+	dst->UpdateValidChannels(valid_channel_params);
 	dst->UpdateValidity(draw_rc);
 	dst->UnscaleRTAlpha();
 	dst->m_alpha_min = 0;
@@ -1383,7 +1584,7 @@ bool GSHwHack::MV_Ico(GSRendererHW& r)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-#define CRC_F(name) { #name, &GSHwHack::name }
+#define CRC_F(name) {#name, &GSHwHack::name}
 
 const GSHwHack::Entry<GSRendererHW::GSC_Ptr> GSHwHack::s_get_skip_count_functions[] = {
 	CRC_F(GSC_IRem),
@@ -1431,7 +1632,9 @@ s16 GSLookupGetSkipCountFunctionId(const std::string_view name)
 	for (u32 i = 0; i < std::size(GSHwHack::s_get_skip_count_functions); i++)
 	{
 		if (name == GSHwHack::s_get_skip_count_functions[i].name)
+		{
 			return static_cast<s16>(i);
+		}
 	}
 
 	return -1;
@@ -1442,7 +1645,9 @@ s16 GSLookupBeforeDrawFunctionId(const std::string_view name)
 	for (u32 i = 0; i < std::size(GSHwHack::s_before_draw_functions); i++)
 	{
 		if (name == GSHwHack::s_before_draw_functions[i].name)
+		{
 			return static_cast<s16>(i);
+		}
 	}
 
 	return -1;
@@ -1453,7 +1658,9 @@ s16 GSLookupMoveHandlerFunctionId(const std::string_view name)
 	for (u32 i = 0; i < std::size(GSHwHack::s_move_handler_functions); i++)
 	{
 		if (name == GSHwHack::s_move_handler_functions[i].name)
+		{
 			return static_cast<s16>(i);
+		}
 	}
 
 	return -1;
@@ -1497,7 +1704,9 @@ bool GSRendererHW::IsBadFrame()
 	if (m_gsc)
 	{
 		if (!m_gsc(*this, m_skip))
+		{
 			return false;
+		}
 	}
 
 	if (m_skip == 0 && GSConfig.SkipDrawEnd > 0)
@@ -1520,9 +1729,13 @@ bool GSRendererHW::IsBadFrame()
 		m_skip--;
 
 		if (m_skip_offset > 1)
+		{
 			m_skip_offset--;
+		}
 		else
+		{
 			return true;
+		}
 	}
 
 	return false;

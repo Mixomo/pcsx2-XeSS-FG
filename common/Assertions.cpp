@@ -3,94 +3,183 @@
 
 #include "Assertions.h"
 #include "CrashHandler.h"
-#include "HostSys.h"
-#include "Threading.h"
 
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+#include <limits>
+#include <memory>
 #include <mutex>
+// Declares placement array-new for the frozen-thread storage.
+#include <new> // IWYU pragma: keep
 
 #ifdef _WIN32
-#include "RedtapeWindows.h"
+// Configures the Windows 10 SDK boundary, lean headers and NOMINMAX.
+#include "RedtapeWindows.h" // IWYU pragma: keep
 #include <intrin.h>
 #include <tlhelp32.h>
 #endif
 
-#ifdef __UNIX__
-#include <signal.h>
+#ifndef _WIN32
+#include "HostSys.h"
 #endif
 
 static std::mutex s_assertion_failed_mutex;
 
-static inline void FreezeThreads(void** handle)
-{
 #if defined(_WIN32)
-	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-	if (snapshot != INVALID_HANDLE_VALUE)
+namespace
+{
+	struct ThreadHandleCloser
 	{
-		THREADENTRY32 threadEntry;
-		if (Thread32First(snapshot, &threadEntry))
+		void operator()(void* handle) const
 		{
-			do
+			CloseHandle(handle);
+		}
+	};
+
+	using UniqueThreadHandle = std::unique_ptr<void, ThreadHandleCloser>;
+
+	class ScopedThreadFreeze final
+	{
+		struct FrozenThread
+		{
+			HANDLE handle;
+			bool suspended;
+		};
+
+		struct ThreadStorageReleaser
+		{
+			void operator()(FrozenThread* threads) const
 			{
-				if (threadEntry.th32ThreadID == GetCurrentThreadId())
+				VirtualFree(threads, 0, MEM_RELEASE);
+			}
+		};
+
+	public:
+		ScopedThreadFreeze()
+		{
+			const HANDLE snapshot_handle = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+			if (snapshot_handle == INVALID_HANDLE_VALUE)
+				return;
+
+			UniqueThreadHandle snapshot(snapshot_handle);
+			THREADENTRY32 entry{};
+			entry.dwSize = sizeof(entry);
+			std::size_t capacity = 0;
+			for (bool available = Thread32First(snapshot.get(), &entry) != FALSE; available; available = ReadNextThread(snapshot.get(), entry))
+			{
+				if (!IsTargetThread(entry))
 					continue;
 
-				HANDLE hThread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, threadEntry.th32ThreadID);
-				if (hThread != nullptr)
-				{
-					SuspendThread(hThread);
-					CloseHandle(hThread);
-				}
-			} while (Thread32Next(snapshot, &threadEntry));
-		}
-	}
+				++capacity;
+			}
+			if (capacity == 0)
+				return;
+			if (capacity > static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max()) / sizeof(FrozenThread))
+				return;
 
-	*handle = static_cast<void*>(snapshot);
-#else
-	* handle = nullptr;
-#endif
-}
+			// Reserve storage before suspension, without relying on the CRT heap.
+			void* const storage = VirtualAlloc(nullptr, capacity * sizeof(FrozenThread), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+			if (storage == nullptr)
+				return;
 
-static inline void ResumeThreads(void* handle)
-{
-#if defined(_WIN32)
-	if (handle != INVALID_HANDLE_VALUE)
-	{
-		THREADENTRY32 threadEntry;
-		if (Thread32First(reinterpret_cast<HANDLE>(handle), &threadEntry))
-		{
-			do
+			m_threads.reset(::new (storage) FrozenThread[capacity]{});
+			entry.dwSize = sizeof(entry);
+			for (bool available = Thread32First(snapshot.get(), &entry) != FALSE; available; available = ReadNextThread(snapshot.get(), entry))
 			{
-				if (threadEntry.th32ThreadID == GetCurrentThreadId())
+				if (!IsTargetThread(entry))
+					continue;
+				if (m_thread_count == capacity)
+					break;
+
+				constexpr DWORD access = static_cast<DWORD>(THREAD_SUSPEND_RESUME) | static_cast<DWORD>(THREAD_QUERY_LIMITED_INFORMATION);
+				UniqueThreadHandle thread(OpenThread(access, FALSE, entry.th32ThreadID));
+				if (!thread)
+					continue;
+				// A snapshot ID may have been reused; verify the live handle's owner.
+				if (GetProcessIdOfThread(thread.get()) != m_process_id)
 					continue;
 
-				HANDLE hThread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, threadEntry.th32ThreadID);
-				if (hThread != nullptr)
-				{
-					ResumeThread(hThread);
-					CloseHandle(hThread);
-				}
-			} while (Thread32Next(reinterpret_cast<HANDLE>(handle), &threadEntry));
+				m_threads[m_thread_count].handle = thread.release();
+				++m_thread_count;
+			}
+			snapshot.reset();
+
+			for (std::size_t index = 0; index < m_thread_count; ++index)
+			{
+				if (SuspendThread(m_threads[index].handle) == std::numeric_limits<DWORD>::max())
+					continue;
+
+				m_threads[index].suspended = true;
+			}
 		}
-		CloseHandle(reinterpret_cast<HANDLE>(handle));
+
+		~ScopedThreadFreeze()
+		{
+			for (std::size_t index = 0; index < m_thread_count; ++index)
+			{
+				if (!m_threads[index].suspended)
+					continue;
+
+				ResumeThread(m_threads[index].handle);
+			}
+			for (std::size_t index = 0; index < m_thread_count; ++index)
+				CloseHandle(m_threads[index].handle);
+		}
+
+		ScopedThreadFreeze(const ScopedThreadFreeze&) = delete;
+		ScopedThreadFreeze& operator=(const ScopedThreadFreeze&) = delete;
+		ScopedThreadFreeze(ScopedThreadFreeze&&) = delete;
+		ScopedThreadFreeze& operator=(ScopedThreadFreeze&&) = delete;
+
+	private:
+		[[nodiscard]] static bool ReadNextThread(HANDLE snapshot, THREADENTRY32& entry)
+		{
+			entry.dwSize = sizeof(entry);
+			return Thread32Next(snapshot, &entry) != FALSE;
+		}
+
+		[[nodiscard]] bool IsTargetThread(const THREADENTRY32& entry) const
+		{
+			if (entry.dwSize < offsetof(THREADENTRY32, th32OwnerProcessID) + sizeof(entry.th32OwnerProcessID))
+				return false;
+			if (entry.th32OwnerProcessID != m_process_id)
+				return false;
+
+			return entry.th32ThreadID != m_thread_id;
+		}
+
+		const DWORD m_process_id = GetCurrentProcessId();
+		const DWORD m_thread_id = GetCurrentThreadId();
+		std::unique_ptr<FrozenThread[], ThreadStorageReleaser> m_threads;
+		std::size_t m_thread_count = 0;
+	};
+	void WriteAssertionToConsole(const char* const message)
+	{
+		const HANDLE error_handle = GetStdHandle(STD_ERROR_HANDLE);
+		if (error_handle == nullptr)
+			return;
+		if (error_handle == INVALID_HANDLE_VALUE)
+			return;
+
+		WriteConsoleA(error_handle, message, static_cast<DWORD>(std::strlen(message)), nullptr, nullptr);
 	}
-#else
+} // namespace
 #endif
-}
 
 void pxOnAssertFail(const char* file, int line, const char* func, const char* msg)
 {
-	std::unique_lock guard(s_assertion_failed_mutex);
+	const std::unique_lock<std::mutex> guard(s_assertion_failed_mutex);
 
-	void* handle;
-	FreezeThreads(&handle);
+#if defined(_WIN32)
+	const ScopedThreadFreeze frozen_threads;
+#endif
 
-	char full_msg[512];
+	char full_msg[512]{};
 	std::snprintf(full_msg, sizeof(full_msg), "%s:%d: assertion failed in function %s: %s\n", file, line, func, msg);
 
 #if defined(_WIN32)
-	HANDLE error_handle = GetStdHandle(STD_ERROR_HANDLE);
-	if (error_handle != INVALID_HANDLE_VALUE)
-		WriteConsoleA(GetStdHandle(STD_ERROR_HANDLE), full_msg, static_cast<DWORD>(std::strlen(full_msg)), NULL, NULL);
+	WriteAssertionToConsole(full_msg);
 	OutputDebugStringA(full_msg);
 
 	std::snprintf(
@@ -98,16 +187,18 @@ void pxOnAssertFail(const char* file, int line, const char* func, const char* ms
 		"Assertion failed in function %s (%s:%d):\n\n%s\n\nPress Abort to exit, Retry to break to debugger, or Ignore to attempt to continue.",
 		func, file, line, msg);
 
-	int result = MessageBoxA(NULL, full_msg, NULL, MB_ABORTRETRYIGNORE | MB_ICONERROR);
-	if (result == IDRETRY)
+	const int result = MessageBoxA(nullptr, full_msg, nullptr, MB_ABORTRETRYIGNORE | MB_ICONERROR);
+	switch (result)
 	{
-		__debugbreak();
-	}
-	else if (result != IDIGNORE)
-	{
-		// try to save a crash dump before exiting
-		CrashHandler::WriteDumpForCaller();
-		TerminateProcess(GetCurrentProcess(), 0xBAADC0DE);
+		case IDIGNORE:
+			return;
+		case IDRETRY:
+			__debugbreak();
+			return;
+		default:
+			// Try to save a crash dump before exiting.
+			CrashHandler::WriteDumpForCaller();
+			TerminateProcess(GetCurrentProcess(), 0xBAADC0DE);
 	}
 #else
 	fputs(full_msg, stderr);
@@ -115,6 +206,4 @@ void pxOnAssertFail(const char* file, int line, const char* func, const char* ms
 	fflush(stderr);
 	AbortWithMessage(full_msg);
 #endif
-
-	ResumeThreads(handle);
 }

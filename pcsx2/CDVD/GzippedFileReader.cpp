@@ -107,8 +107,8 @@ static std::string ApplyTemplate(const std::string& name, const std::string& bas
 
 	std::string::size_type first = trimmedTemplate.find(INDEX_TEMPLATE_KEY);
 	if (first == std::string::npos // not found
-		|| first != trimmedTemplate.rfind(INDEX_TEMPLATE_KEY) // more than one instance
-		|| (!canEndWithKey && first == trimmedTemplate.length() - std::strlen(INDEX_TEMPLATE_KEY)))
+	    || first != trimmedTemplate.rfind(INDEX_TEMPLATE_KEY) // more than one instance
+	    || (!canEndWithKey && first == trimmedTemplate.length() - std::strlen(INDEX_TEMPLATE_KEY)))
 	{
 		Error::SetStringFmt(error, "Invalid {} template '{}'.\n"
 								   "Template must contain exactly one '%s' and must not end with it. Aborting.",
@@ -120,7 +120,7 @@ static std::string ApplyTemplate(const std::string& name, const std::string& bas
 	if (first > 0)
 		fname = Path::GetFileName(fname); // without path
 
-	StringUtil::ReplaceAll(&trimmedTemplate, INDEX_TEMPLATE_KEY, fname);
+	StringUtil::ReplaceAll(&trimmedTemplate, StringUtil::StringReplacement{.search = INDEX_TEMPLATE_KEY, .replacement = fname});
 	if (!Path::IsAbsolute(trimmedTemplate))
 		trimmedTemplate = Path::Combine(base, trimmedTemplate); // ignores appRoot if tem is absolute
 
@@ -238,6 +238,11 @@ int GzippedFileReader::ReadChunk(void* dst, s64 chunkID)
 	const s64 file_offset = chunkID * m_index->span;
 	const u32 read_len = static_cast<u32>(std::min<s64>(m_index->uncompressed_size - file_offset, m_index->span));
 	return extract(m_src, m_index, file_offset, static_cast<unsigned char*>(dst), read_len, &m_z_state);
+}
+
+u64 GzippedFileReader::GetImageSize() const
+{
+	return m_index ? m_index->uncompressed_size : 0;
 }
 
 u32 GzippedFileReader::GetBlockCount() const

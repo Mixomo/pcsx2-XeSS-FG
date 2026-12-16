@@ -13,10 +13,18 @@ void mVUunpack_xyzw(const xmm& dstreg, const xmm& srcreg, int xyzw)
 {
 	switch (xyzw)
 	{
-		case 0: xPSHUF.D(dstreg, srcreg, 0x00); break; // XXXX
-		case 1: xPSHUF.D(dstreg, srcreg, 0x55); break; // YYYY
-		case 2: xPSHUF.D(dstreg, srcreg, 0xaa); break; // ZZZZ
-		case 3: xPSHUF.D(dstreg, srcreg, 0xff); break; // WWWW
+		case 0:
+			xPSHUF.D(dstreg, srcreg, 0x00);
+			break; // XXXX
+		case 1:
+			xPSHUF.D(dstreg, srcreg, 0x55);
+			break; // YYYY
+		case 2:
+			xPSHUF.D(dstreg, srcreg, 0xaa);
+			break; // ZZZZ
+		case 3:
+			xPSHUF.D(dstreg, srcreg, 0xff);
+			break; // WWWW
 	}
 }
 
@@ -24,11 +32,21 @@ void mVUloadReg(const xmm& reg, xAddressVoid ptr, int xyzw)
 {
 	switch (xyzw)
 	{
-		case 8:  xMOVSSZX(reg, ptr32[ptr     ]); break; // X
-		case 4:  xMOVSSZX(reg, ptr32[ptr +  4]); break; // Y
-		case 2:  xMOVSSZX(reg, ptr32[ptr +  8]); break; // Z
-		case 1:  xMOVSSZX(reg, ptr32[ptr + 12]); break; // W
-		default: xMOVAPS (reg, ptr128[ptr]);     break;
+		case 8:
+			xMOVSSZX(reg, ptr32[ptr]);
+			break; // X
+		case 4:
+			xMOVSSZX(reg, ptr32[ptr + 4]);
+			break; // Y
+		case 2:
+			xMOVSSZX(reg, ptr32[ptr + 8]);
+			break; // Z
+		case 1:
+			xMOVSSZX(reg, ptr32[ptr + 12]);
+			break; // W
+		default:
+			xMOVAPS(reg, ptr128[ptr]);
+			break;
 	}
 }
 
@@ -120,9 +138,21 @@ void mVUmergeRegs(const xmm& dest, const xmm& src, int xyzw, bool modXYZW)
 		{
 			if (modXYZW)
 			{
-				if      (xyzw == 1) { xINSERTPS(dest, src, _MM_MK_INSERTPS_NDX(0, 3, 0)); return; }
-				else if (xyzw == 2) { xINSERTPS(dest, src, _MM_MK_INSERTPS_NDX(0, 2, 0)); return; }
-				else if (xyzw == 4) { xINSERTPS(dest, src, _MM_MK_INSERTPS_NDX(0, 1, 0)); return; }
+				if (xyzw == 1)
+				{
+					xINSERTPS(dest, src, _MM_MK_INSERTPS_NDX(0, 3, 0));
+					return;
+				}
+				else if (xyzw == 2)
+				{
+					xINSERTPS(dest, src, _MM_MK_INSERTPS_NDX(0, 2, 0));
+					return;
+				}
+				else if (xyzw == 4)
+				{
+					xINSERTPS(dest, src, _MM_MK_INSERTPS_NDX(0, 1, 0));
+					return;
+				}
 			}
 			xyzw = ((xyzw & 1) << 3) | ((xyzw & 2) << 1) | ((xyzw & 4) >> 1) | ((xyzw & 8) >> 3);
 			xBLEND.PS(dest, src, xyzw);
@@ -135,7 +165,7 @@ void mVUmergeRegs(const xmm& dest, const xmm& src, int xyzw, bool modXYZW)
 //------------------------------------------------------------------
 
 // Backup Volatile Regs (EAX, ECX, EDX, MM0~7, XMM0~7, are all volatile according to 32bit Win/Linux ABI)
-__fi void mVUbackupRegs(microVU& mVU, bool toMemory = false, bool onlyNeeded = false)
+PCSX2_FORCE_INLINE void mVUbackupRegs(microVU& mVU, bool toMemory = false, bool onlyNeeded = false)
 {
 	if (toMemory)
 	{
@@ -196,7 +226,7 @@ __fi void mVUbackupRegs(microVU& mVU, bool toMemory = false, bool onlyNeeded = f
 }
 
 // Restore Volatile Regs
-__fi void mVUrestoreRegs(microVU& mVU, bool fromMemory = false, bool onlyNeeded = false)
+PCSX2_FORCE_INLINE void mVUrestoreRegs(microVU& mVU, bool fromMemory = false, bool onlyNeeded = false)
 {
 	if (fromMemory)
 	{
@@ -295,7 +325,7 @@ static void mVUwaitMTVU()
 }
 
 // Transforms the Address in gprReg to valid VU0/VU1 Address
-__fi void mVUaddrFix(mV, const xAddressReg& gprReg, const xAddressReg& tmpReg)
+PCSX2_FORCE_INLINE void mVUaddrFix(mV, const xAddressReg& gprReg, const xAddressReg& tmpReg)
 {
 	if (isVU1)
 	{
@@ -306,11 +336,11 @@ __fi void mVUaddrFix(mV, const xAddressReg& gprReg, const xAddressReg& tmpReg)
 	{
 		xTEST(xRegister32(gprReg.Id), 0x400);
 		xForwardJNZ8 jmpA; // if addr & 0x4000, reads VU1's VF regs and VI regs
-			xAND(xRegister32(gprReg.Id), 0xff); // if !(addr & 0x4000), wrap around
-			xForwardJump32 jmpB;
+		xAND(xRegister32(gprReg.Id), 0xff); // if !(addr & 0x4000), wrap around
+		xForwardJump32 jmpB;
 		jmpA.SetTarget();
-			if (THREAD_VU1)
-			{
+		if (THREAD_VU1)
+		{
 #if 0
 					if (IsDevBuild && !isCOP2) // Lets see which games do this!
 					{
@@ -321,25 +351,25 @@ __fi void mVUaddrFix(mV, const xAddressReg& gprReg, const xAddressReg& tmpReg)
 						mVUrestoreRegs(mVU, true, false);
 					}
 #endif
-				xFastCall((void*)mVU.waitMTVU);
-			}
-			xAND(xRegister32(gprReg.Id), 0x3f); // ToDo: theres a potential problem if VU0 overrides VU1's VF0/VI0 regs!
-			sptr offset = (u128*)VU1.VF - (u128*)VU0.Mem;
-			if (offset == (s32)offset)
-			{
-				xADD(gprReg, (s32)offset);
-			}
-			else
-			{
-				xMOV64(tmpReg, offset);
-				xADD(gprReg, tmpReg);
-			}
+			xFastCall((void*)mVU.waitMTVU);
+		}
+		xAND(xRegister32(gprReg.Id), 0x3f); // ToDo: theres a potential problem if VU0 overrides VU1's VF0/VI0 regs!
+		sptr offset = (u128*)VU1.VF - (u128*)VU0.Mem;
+		if (offset == (s32)offset)
+		{
+			xADD(gprReg, (s32)offset);
+		}
+		else
+		{
+			xMOV64(tmpReg, offset);
+			xADD(gprReg, tmpReg);
+		}
 		jmpB.SetTarget();
 		xSHL(gprReg, 4); // multiply by 16 (shift left by 4)
 	}
 }
 
-__fi std::optional<xAddressVoid> mVUoptimizeConstantAddr(mV, u32 srcreg, s32 offset, s32 offsetSS_)
+PCSX2_FORCE_INLINE std::optional<xAddressVoid> mVUoptimizeConstantAddr(mV, u32 srcreg, s32 offset, s32 offsetSS_)
 {
 	// if we had const prop for VIs, we could do that here..
 	if (srcreg != 0)
@@ -369,10 +399,10 @@ struct SSEMasks
 };
 
 alignas(16) static const SSEMasks sseMasks =
-{
-	{0xffffffff, 0x80000000, 0xffffffff, 0x80000000},
-	{0x00000000, 0x40000000, 0x00000000, 0x40000000},
-	{0x80000000, 0xffffffff, 0xffffffff, 0xffffffff},
+	{
+		{0xffffffff, 0x80000000, 0xffffffff, 0x80000000},
+		{0x00000000, 0x40000000, 0x00000000, 0x40000000},
+		{0x80000000, 0xffffffff, 0xffffffff, 0xffffffff},
 };
 
 
@@ -386,23 +416,27 @@ void MIN_MAX_PS(microVU& mVU, const xmm& to, const xmm& from, const xmm& t1in, c
 	{
 		// ZW
 		xPSHUF.D(t1, to, 0xfa);
-		xPAND   (t1, ptr128[sseMasks.MIN_MAX_1]);
-		xPOR    (t1, ptr128[sseMasks.MIN_MAX_2]);
+		xPAND(t1, ptr128[sseMasks.MIN_MAX_1]);
+		xPOR(t1, ptr128[sseMasks.MIN_MAX_2]);
 		xPSHUF.D(t2, from, 0xfa);
-		xPAND   (t2, ptr128[sseMasks.MIN_MAX_1]);
-		xPOR    (t2, ptr128[sseMasks.MIN_MAX_2]);
-		if (min) xMIN.PD(t1, t2);
-		else     xMAX.PD(t1, t2);
+		xPAND(t2, ptr128[sseMasks.MIN_MAX_1]);
+		xPOR(t2, ptr128[sseMasks.MIN_MAX_2]);
+		if (min)
+			xMIN.PD(t1, t2);
+		else
+			xMAX.PD(t1, t2);
 
 		// XY
 		xPSHUF.D(t2, from, 0x50);
-		xPAND   (t2, ptr128[sseMasks.MIN_MAX_1]);
-		xPOR    (t2, ptr128[sseMasks.MIN_MAX_2]);
+		xPAND(t2, ptr128[sseMasks.MIN_MAX_1]);
+		xPOR(t2, ptr128[sseMasks.MIN_MAX_2]);
 		xPSHUF.D(to, to, 0x50);
-		xPAND   (to, ptr128[sseMasks.MIN_MAX_1]);
-		xPOR    (to, ptr128[sseMasks.MIN_MAX_2]);
-		if (min) xMIN.PD(to, t2);
-		else     xMAX.PD(to, t2);
+		xPAND(to, ptr128[sseMasks.MIN_MAX_1]);
+		xPOR(to, ptr128[sseMasks.MIN_MAX_2]);
+		if (min)
+			xMIN.PD(to, t2);
+		else
+			xMAX.PD(to, t2);
 
 		xSHUF.PS(to, t1, 0x88);
 	}
@@ -411,24 +445,26 @@ void MIN_MAX_PS(microVU& mVU, const xmm& to, const xmm& from, const xmm& t1in, c
 		const xmm& c1 = min ? t2 : t1;
 		const xmm& c2 = min ? t1 : t2;
 
-		xMOVAPS  (t1, to);
-		xPSRA.D  (t1, 31);
-		xPSRL.D  (t1,  1);
-		xPXOR    (t1, to);
+		xMOVAPS(t1, to);
+		xPSRA.D(t1, 31);
+		xPSRL.D(t1, 1);
+		xPXOR(t1, to);
 
-		xMOVAPS  (t2, from);
-		xPSRA.D  (t2, 31);
-		xPSRL.D  (t2,  1);
-		xPXOR    (t2, from);
+		xMOVAPS(t2, from);
+		xPSRA.D(t2, 31);
+		xPSRL.D(t2, 1);
+		xPXOR(t2, from);
 
 		xPCMP.GTD(c1, c2);
-		xPAND    (to, c1);
-		xPANDN   (c1, from);
-		xPOR     (to, c1);
+		xPAND(to, c1);
+		xPANDN(c1, from);
+		xPOR(to, c1);
 	}
 
-	if (t1 != t1in) mVU.regAlloc->clearNeeded(t1);
-	if (t2 != t2in) mVU.regAlloc->clearNeeded(t2);
+	if (t1 != t1in)
+		mVU.regAlloc->clearNeeded(t1);
+	if (t2 != t2in)
+		mVU.regAlloc->clearNeeded(t2);
 }
 
 // Warning: Modifies to's upper 3 vectors, and t1
@@ -436,11 +472,13 @@ void MIN_MAX_SS(mV, const xmm& to, const xmm& from, const xmm& t1in, bool min)
 {
 	const xmm& t1 = t1in.IsEmpty() ? mVU.regAlloc->allocReg() : t1in;
 	xSHUF.PS(to, from, 0);
-	xPAND   (to, ptr128[sseMasks.MIN_MAX_1]);
-	xPOR    (to, ptr128[sseMasks.MIN_MAX_2]);
+	xPAND(to, ptr128[sseMasks.MIN_MAX_1]);
+	xPOR(to, ptr128[sseMasks.MIN_MAX_2]);
 	xPSHUF.D(t1, to, 0xee);
-	if (min) xMIN.PD(to, t1);
-	else	 xMAX.PD(to, t1);
+	if (min)
+		xMIN.PD(to, t1);
+	else
+		xMAX.PD(to, t1);
 	if (t1 != t1in)
 		mVU.regAlloc->clearNeeded(t1);
 }
@@ -455,16 +493,16 @@ void ADD_SS_Single_Guard_Bit(microVU& mVU, const xmm& to, const xmm& from, const
 
 	xMOVD(eax, to);
 	xMOVD(ecx, from);
-	xSHR (eax, 23);
-	xSHR (ecx, 23);
-	xAND (eax, 0xff);
-	xAND (ecx, 0xff);
-	xSUB (ecx, eax); // Exponent Difference
+	xSHR(eax, 23);
+	xSHR(ecx, 23);
+	xAND(eax, 0xff);
+	xAND(ecx, 0xff);
+	xSUB(ecx, eax); // Exponent Difference
 
 	xForwardJL8 case_neg;
 	xForwardJE8 case_end1;
 
-	xCMP (ecx, 24);
+	xCMP(ecx, 24);
 	xForwardJLE8 case_pos_small;
 
 	// case_pos_big:
@@ -472,15 +510,15 @@ void ADD_SS_Single_Guard_Bit(microVU& mVU, const xmm& to, const xmm& from, const
 	xForwardJump8 case_end2;
 
 	case_pos_small.SetTarget();
-	xDEC   (ecx);
-	xMOV   (eax, 0xffffffff);
-	xSHL   (eax, cl);
+	xDEC(ecx);
+	xMOV(eax, 0xffffffff);
+	xSHL(eax, cl);
 	xMOVDZX(t1, eax);
-	xPAND  (to, t1);
+	xPAND(to, t1);
 	xForwardJump8 case_end3;
 
 	case_neg.SetTarget();
-	xCMP (ecx, -24);
+	xCMP(ecx, -24);
 	xForwardJGE8 case_neg_small;
 
 	// case_neg_big:
@@ -488,11 +526,11 @@ void ADD_SS_Single_Guard_Bit(microVU& mVU, const xmm& to, const xmm& from, const
 	xForwardJump8 case_end4;
 
 	case_neg_small.SetTarget();
-	xNOT   (ecx); // -ecx - 1
-	xMOV   (eax, 0xffffffff);
-	xSHL   (eax, cl);
+	xNOT(ecx); // -ecx - 1
+	xMOV(eax, 0xffffffff);
+	xSHL(eax, cl);
 	xMOVDZX(t1, eax);
-	xPAND  (from, t1);
+	xPAND(from, t1);
 
 	case_end1.SetTarget();
 	case_end2.SetTarget();
@@ -510,16 +548,16 @@ void ADD_SS_TriAceHack(microVU& mVU, const xmm& to, const xmm& from)
 {
 	xMOVD(eax, to);
 	xMOVD(ecx, from);
-	xSHR (eax, 23);
-	xSHR (ecx, 23);
-	xAND (eax, 0xff);
-	xAND (ecx, 0xff);
-	xSUB (ecx, eax); // Exponent Difference
+	xSHR(eax, 23);
+	xSHR(ecx, 23);
+	xAND(eax, 0xff);
+	xAND(ecx, 0xff);
+	xSUB(ecx, eax); // Exponent Difference
 
-	xCMP (ecx, -25);
+	xCMP(ecx, -25);
 	xForwardJLE8 case_neg_big;
-	xCMP (ecx,  25);
-	xForwardJL8  case_end1;
+	xCMP(ecx, 25);
+	xForwardJL8 case_end1;
 
 	// case_pos_big:
 	xPAND(to, ptr128[sseMasks.ADD_SS]);
@@ -535,7 +573,8 @@ void ADD_SS_TriAceHack(microVU& mVU, const xmm& to, const xmm& from)
 }
 
 #define clampOp(opX, isPS) \
-	do { \
+	do \
+	{ \
 		mVUclamp3(mVU, to, t1, (isPS) ? 0xf : 0x8); \
 		mVUclamp3(mVU, from, t1, (isPS) ? 0xf : 0x8); \
 		opX(to, from); \

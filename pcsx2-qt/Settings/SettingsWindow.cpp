@@ -18,7 +18,6 @@
 #include "Settings/GameSummaryWidget.h"
 #include "Settings/GraphicsSettingsWidget.h"
 #include "Settings/OSDSettingsWidget.h"
-#include "Settings/HotkeySettingsWidget.h"
 #include "Settings/InterfaceSettingsWidget.h"
 #include "Settings/MemoryCardSettingsWidget.h"
 #include "Settings/DebugSettingsWidget.h"
@@ -31,7 +30,10 @@
 
 #include "common/FileSystem.h"
 #include "common/Path.h"
-#include "common/StringUtil.h"
+
+#include <algorithm>
+#include <mutex>
+#include <utility>
 
 #include <QtGui/QWheelEvent>
 #include <QtWidgets/QMessageBox>
@@ -71,7 +73,9 @@ void SettingsWindow::setupUi(const GameList::Entry* game)
 	const bool show_advanced_settings = QtHost::ShouldShowAdvancedSettings();
 
 	m_ui.setupUi(this);
-	setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
+	Qt::WindowFlags flags = windowFlags();
+	flags.setFlag(Qt::WindowContextHelpButtonHint, false);
+	setWindowFlags(flags);
 
 	if (isPerGameSettings())
 	{
@@ -81,15 +85,22 @@ void SettingsWindow::setupUi(const GameList::Entry* game)
 							 "if your disc image matches a known good dump. If it does not match, the game may be broken.");
 		if (game)
 		{
-			addWidget(new GameSummaryWidget(game, this, m_ui.settingsContainer), tr("Summary"),
-				QStringLiteral("file-list-line"), std::move(summary));
+			addWidget(WidgetMetadata{
+						  .title = tr("Summary"),
+						  .icon = QStringLiteral("file-list-line"),
+						  .help_text = std::move(summary)},
+				new GameSummaryWidget(*game, *this, m_ui.settingsContainer));
 		}
 		else
 		{
 			QLabel* placeholder_label =
 				new QLabel(tr("Summary is unavailable for files not present in game list."), m_ui.settingsContainer);
 			placeholder_label->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-			addWidget(placeholder_label, tr("Summary"), QStringLiteral("file-list-line"), std::move(summary));
+			addWidget(WidgetMetadata{
+						  .title = tr("Summary"),
+						  .icon = QStringLiteral("file-list-line"),
+						  .help_text = std::move(summary)},
+				placeholder_label);
 		}
 
 		m_ui.restoreDefaultsButton->setVisible(false);
@@ -110,80 +121,114 @@ void SettingsWindow::setupUi(const GameList::Entry* game)
 		m_ui.clearGameSettingsButton = nullptr;
 	}
 
-	addWidget(m_interface_settings = new InterfaceSettingsWidget(this, m_ui.settingsContainer), tr("Interface"),
-		QStringLiteral("interface-line"),
-		tr("<strong>Interface Settings</strong><hr>These options control how the software looks and behaves.<br><br>Mouse over an option "
-		   "for additional information, and Shift+Wheel to scroll this panel."));
+	addWidget(WidgetMetadata{
+				  .title = tr("Interface"),
+				  .icon = QStringLiteral("interface-line"),
+				  .help_text = tr("<strong>Interface Settings</strong><hr>These options control how the software looks and behaves.<br><br>Mouse over an option "
+								  "for additional information, and Shift+Wheel to scroll this panel.")},
+		m_interface_settings = new InterfaceSettingsWidget(this, m_ui.settingsContainer));
 
 	// We don't include game list/bios settings in per-game settings.
 	if (!isPerGameSettings())
 	{
-		addWidget(m_game_list_settings = new GameListSettingsWidget(this, m_ui.settingsContainer), tr("Game List"),
-			QStringLiteral("folder-open-line"),
-			tr("<strong>Game List Settings</strong><hr>The list above shows the directories which will be searched by PCSX2 to populate "
-			   "the game list. Search directories can be added, removed, and switched to recursive/non-recursive."));
-		addWidget(m_bios_settings = new BIOSSettingsWidget(this, m_ui.settingsContainer), tr("BIOS"), QStringLiteral("chip-line"),
-			tr("<strong>BIOS Settings</strong><hr>Configure your BIOS here.<br><br>Mouse over an option for additional information, "
-			   "and Shift+Wheel to scroll this panel."));
+		addWidget(WidgetMetadata{
+					  .title = tr("Game List"),
+					  .icon = QStringLiteral("folder-open-line"),
+					  .help_text = tr("<strong>Game List Settings</strong><hr>The list above shows the directories which will be searched by PCSX2 to populate "
+									  "the game list. Search directories can be added, removed, and switched to recursive/non-recursive.")},
+			m_game_list_settings = new GameListSettingsWidget(this, m_ui.settingsContainer));
+		addWidget(WidgetMetadata{
+					  .title = tr("BIOS"),
+					  .icon = QStringLiteral("chip-line"),
+					  .help_text = tr("<strong>BIOS Settings</strong><hr>Configure your BIOS here.<br><br>Mouse over an option for additional information, "
+									  "and Shift+Wheel to scroll this panel.")},
+			m_bios_settings = new BIOSSettingsWidget(this, m_ui.settingsContainer));
 	}
 
 	// Common to both per-game and global settings.
-	addWidget(m_emulation_settings = new EmulationSettingsWidget(this, m_ui.settingsContainer), tr("Emulation"),
-		QStringLiteral("emulation-line"),
-		tr("<strong>Emulation Settings</strong><hr>These options determine the configuration of frame pacing and game "
-		   "settings.<br><br>Mouse over an option for additional information, and Shift+Wheel to scroll this panel."));
+	addWidget(WidgetMetadata{
+				  .title = tr("Emulation"),
+				  .icon = QStringLiteral("emulation-line"),
+				  .help_text = tr("<strong>Emulation Settings</strong><hr>These options determine the configuration of frame pacing and game "
+								  "settings.<br><br>Mouse over an option for additional information, and Shift+Wheel to scroll this panel.")},
+		m_emulation_settings = new EmulationSettingsWidget(this, m_ui.settingsContainer));
 
 	if (isPerGameSettings())
 	{
-		addWidget(m_game_patch_settings_widget = new GamePatchSettingsWidget(this, m_ui.settingsContainer),
-			tr("Patches"), QStringLiteral("band-aid-line"),
-			tr("<strong>Patches</strong><hr>This section allows you to select optional patches to apply to the game, "
-			   "which may provide performance, visual, or gameplay improvements."));
-		addWidget(m_game_cheat_settings_widget = new GameCheatSettingsWidget(this, m_ui.settingsContainer),
-			tr("Cheats"), QStringLiteral("cheats-line"),
-			tr("<strong>Cheats</strong><hr>This section allows you to select which cheats you wish to enable. You "
-			   "cannot enable/disable cheats without labels for old-format pnach files, those will automatically "
-			   "activate if the main cheat enable option is checked."));
+		addWidget(WidgetMetadata{
+					  .title =
+						  tr("Patches"),
+					  .icon = QStringLiteral("band-aid-line"),
+					  .help_text =
+						  tr("<strong>Patches</strong><hr>This section allows you to select optional patches to apply to the game, "
+							 "which may provide performance, visual, or gameplay improvements.")},
+			m_game_patch_settings_widget = new GamePatchSettingsWidget(this, m_ui.settingsContainer));
+		addWidget(WidgetMetadata{
+					  .title =
+						  tr("Cheats"),
+					  .icon = QStringLiteral("cheats-line"),
+					  .help_text =
+						  tr("<strong>Cheats</strong><hr>This section allows you to select which cheats you wish to enable. You "
+							 "cannot enable/disable cheats without labels for old-format pnach files, those will automatically "
+							 "activate if the main cheat enable option is checked.")},
+			m_game_cheat_settings_widget = new GameCheatSettingsWidget(this, m_ui.settingsContainer));
 	}
 
 	// Only show the game fixes for per-game settings, there's really no reason to be setting them globally.
 	if (show_advanced_settings && isPerGameSettings())
 	{
-		addWidget(m_game_fix_settings_widget = new GameFixSettingsWidget(this, m_ui.settingsContainer), tr("Game Fixes"),
-			QStringLiteral("tools-line"),
-			tr("<strong>Game Fixes Settings</strong><hr>Game Fixes can work around incorrect emulation in some titles.<br>However, they can "
-			   "also cause problems in games if used incorrectly.<br>It is best to leave them all disabled unless advised otherwise."));
+		addWidget(WidgetMetadata{
+					  .title = tr("Game Fixes"),
+					  .icon = QStringLiteral("tools-line"),
+					  .help_text = tr("<strong>Game Fixes Settings</strong><hr>Game Fixes can work around incorrect emulation in some titles.<br>However, they can "
+									  "also cause problems in games if used incorrectly.<br>It is best to leave them all disabled unless advised otherwise.")},
+			m_game_fix_settings_widget = new GameFixSettingsWidget(this, m_ui.settingsContainer));
 	}
 
-	addWidget(m_graphics_settings = new GraphicsSettingsWidget(this, m_ui.settingsContainer), tr("Graphics"), QStringLiteral("image-fill"),
-		tr("<strong>Graphics Settings</strong><hr>These options determine the configuration of the graphical output.<br><br>Mouse over an "
-		   "option for additional information, and Shift+Wheel to scroll this panel."));
-	addWidget(m_osd_settings = new OSDSettingsWidget(this, m_ui.settingsContainer), tr("On-Screen Display"),
-		QStringLiteral("heart-circle-line"),
-		tr("<strong>On-Screen Display Settings</strong><hr>These options control the on-screen display (OSD) overlays shown during gameplay.<br><br>Mouse over an option for additional information, and Shift+Wheel to scroll this panel."));
-	addWidget(m_audio_settings = new AudioSettingsWidget(this, m_ui.settingsContainer), tr("Audio"), QStringLiteral("volume-up-line"),
-		tr("<strong>Audio Settings</strong><hr>These options control the audio output of the console.<br><br>Mouse over an option for "
-		   "additional information, and Shift+Wheel to scroll this panel."));
+	addWidget(WidgetMetadata{
+				  .title = tr("Graphics"),
+				  .icon = QStringLiteral("image-fill"),
+				  .help_text = tr("<strong>Graphics Settings</strong><hr>These options determine the configuration of the graphical output.<br><br>Mouse over an "
+								  "option for additional information, and Shift+Wheel to scroll this panel.")},
+		m_graphics_settings = new GraphicsSettingsWidget(this, m_ui.settingsContainer));
+	addWidget(WidgetMetadata{
+				  .title = tr("On-Screen Display"),
+				  .icon = QStringLiteral("heart-circle-line"),
+				  .help_text = tr("<strong>On-Screen Display Settings</strong><hr>These options control the on-screen display (OSD) overlays shown during gameplay.<br><br>Mouse over an option for additional information, and Shift+Wheel to scroll this panel.")},
+		m_osd_settings = new OSDSettingsWidget(this, m_ui.settingsContainer));
+	addWidget(WidgetMetadata{
+				  .title = tr("Audio"),
+				  .icon = QStringLiteral("volume-up-line"),
+				  .help_text = tr("<strong>Audio Settings</strong><hr>These options control the audio output of the console.<br><br>Mouse over an option for "
+								  "additional information, and Shift+Wheel to scroll this panel.")},
+		m_audio_settings = new AudioSettingsWidget(this, m_ui.settingsContainer));
 
-	addWidget(m_memory_card_settings = new MemoryCardSettingsWidget(this, m_ui.settingsContainer), tr("Memory Cards"),
-		QStringLiteral("memcard-line"),
-		tr("<strong>Memory Card Settings</strong><hr>Create and configure Memory Cards here.<br><br>Mouse over an option for "
-		   "additional information, and Shift+Wheel to scroll this panel."));
+	addWidget(WidgetMetadata{
+				  .title = tr("Memory Cards"),
+				  .icon = QStringLiteral("memcard-line"),
+				  .help_text = tr("<strong>Memory Card Settings</strong><hr>Create and configure Memory Cards here.<br><br>Mouse over an option for "
+								  "additional information, and Shift+Wheel to scroll this panel.")},
+		m_memory_card_settings = new MemoryCardSettingsWidget(this, m_ui.settingsContainer));
 
-	addWidget(m_dev9_settings = new DEV9SettingsWidget(this, m_ui.settingsContainer), tr("Network & HDD"), QStringLiteral("global-line"),
-		tr("<strong>Network & HDD Settings</strong><hr>These options control the network connectivity and internal HDD storage of the "
-		   "console.<br><br>Mouse over an option for additional information, and Shift+Wheel to scroll this panel."));
+	addWidget(WidgetMetadata{
+				  .title = tr("Network & HDD"),
+				  .icon = QStringLiteral("global-line"),
+				  .help_text = tr("<strong>Network & HDD Settings</strong><hr>These options control the network connectivity and internal HDD storage of the "
+								  "console.<br><br>Mouse over an option for additional information, and Shift+Wheel to scroll this panel.")},
+		m_dev9_settings = new DEV9SettingsWidget(this, m_ui.settingsContainer));
 
 	if (!isPerGameSettings())
 	{
-		addWidget(m_folder_settings = new FolderSettingsWidget(this, m_ui.settingsContainer), tr("Folders"),
-			QStringLiteral("folder-settings-line"),
-			tr("<strong>Folder Settings</strong><hr>These options control where PCSX2 will save runtime data files."));
+		addWidget(WidgetMetadata{
+					  .title = tr("Folders"),
+					  .icon = QStringLiteral("folder-settings-line"),
+					  .help_text = tr("<strong>Folder Settings</strong><hr>These options control where PCSX2 will save runtime data files.")},
+			m_folder_settings = new FolderSettingsWidget(this, m_ui.settingsContainer));
 	}
 
 	{
-		QString title = tr("Achievements");
-		QString icon_text(QStringLiteral("trophy-line"));
+		const QString title = tr("Achievements");
+		const QString icon_text(QStringLiteral("trophy-line"));
 		QString help_text =
 			tr("<strong>Achievements Settings</strong><hr>"
 			   "These options control the RetroAchievements implementation in PCSX2, allowing you to earn achievements in your games.");
@@ -192,26 +237,37 @@ void SettingsWindow::setupUi(const GameList::Entry* game)
 			QLabel* placeholder_label =
 				new QLabel(tr("RAIntegration is being used, built-in RetroAchievements support is disabled."), m_ui.settingsContainer);
 			placeholder_label->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-			addWidget(placeholder_label, std::move(title), std::move(icon_text), std::move(help_text));
+			addWidget(WidgetMetadata{
+						  .title = title,
+						  .icon = icon_text,
+						  .help_text = std::move(help_text)},
+				placeholder_label);
 		}
 		else
 		{
-			addWidget((m_achievement_settings = new AchievementSettingsWidget(this, m_ui.settingsContainer)), std::move(title),
-				std::move(icon_text), std::move(help_text));
+			addWidget(WidgetMetadata{
+						  .title = title,
+						  .icon = icon_text,
+						  .help_text = std::move(help_text)},
+				(m_achievement_settings = new AchievementSettingsWidget(this, m_ui.settingsContainer)));
 		}
 	}
 
 	if (show_advanced_settings)
 	{
-		addWidget(m_advanced_settings = new AdvancedSettingsWidget(this, m_ui.settingsContainer), tr("Advanced"),
-			QStringLiteral("warning-line"),
-			tr("<strong>Advanced Settings</strong><hr>These are advanced options to determine the configuration of the simulated "
-			   "console.<br><br>Mouse over an option for additional information, and Shift+Wheel to scroll this panel."));
-		addWidget(m_debug_settings = new DebugSettingsWidget(this, m_ui.settingsContainer), tr("Debug"),
-			QStringLiteral("bug-line"),
-			tr("<strong>Debug Settings</strong><hr>These are options which can be used to log internal information about the application. "
-			   "<strong>Do not modify unless you know what you are doing</strong>, it will cause significant slowdown, and can waste large "
-			   "amounts of disk space."));
+		addWidget(WidgetMetadata{
+					  .title = tr("Advanced"),
+					  .icon = QStringLiteral("warning-line"),
+					  .help_text = tr("<strong>Advanced Settings</strong><hr>These are advanced options to determine the configuration of the simulated "
+									  "console.<br><br>Mouse over an option for additional information, and Shift+Wheel to scroll this panel.")},
+			m_advanced_settings = new AdvancedSettingsWidget(this, m_ui.settingsContainer));
+		addWidget(WidgetMetadata{
+					  .title = tr("Debug"),
+					  .icon = QStringLiteral("bug-line"),
+					  .help_text = tr("<strong>Debug Settings</strong><hr>These are options which can be used to log internal information about the application. "
+									  "<strong>Do not modify unless you know what you are doing</strong>, it will cause significant slowdown, and can waste large "
+									  "amounts of disk space.")},
+			m_debug_settings = new DebugSettingsWidget(this, m_ui.settingsContainer));
 	}
 
 	m_ui.settingsCategory->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Minimum);
@@ -221,24 +277,34 @@ void SettingsWindow::setupUi(const GameList::Entry* game)
 	connect(m_ui.settingsCategory, &QListWidget::currentRowChanged, this, &SettingsWindow::onCategoryCurrentRowChanged);
 	connect(m_ui.closeButton, &QPushButton::clicked, this, &SettingsWindow::close);
 	if (m_ui.restoreDefaultsButton)
+	{
 		connect(m_ui.restoreDefaultsButton, &QPushButton::clicked, this, &SettingsWindow::onRestoreDefaultsClicked);
+	}
 	if (m_ui.copyGlobalSettingsButton)
+	{
 		connect(m_ui.copyGlobalSettingsButton, &QPushButton::clicked, this, &SettingsWindow::onCopyGlobalSettingsClicked);
+	}
 	if (m_ui.clearGameSettingsButton)
+	{
 		connect(m_ui.clearGameSettingsButton, &QPushButton::clicked, this, &SettingsWindow::onClearSettingsClicked);
+	}
 }
 
 SettingsWindow::~SettingsWindow()
 {
 	if (isPerGameSettings())
+	{
 		s_open_game_properties_dialogs.removeOne(this);
+	}
 }
 
 void SettingsWindow::closeEvent(QCloseEvent*)
 {
 	// we need to clean up ourselves, since we're not modal
 	if (isPerGameSettings())
+	{
 		deleteLater();
+	}
 }
 
 QString SettingsWindow::getCategory() const
@@ -282,7 +348,9 @@ void SettingsWindow::onRestoreDefaultsClicked()
 	msgbox.addButton(QMessageBox::No);
 	msgbox.setDefaultButton(QMessageBox::Yes);
 	if (msgbox.exec() != QMessageBox::Yes)
+	{
 		return;
+	}
 
 	g_main_window->resetSettings(ui_cb->isChecked());
 }
@@ -290,7 +358,9 @@ void SettingsWindow::onRestoreDefaultsClicked()
 void SettingsWindow::onCopyGlobalSettingsClicked()
 {
 	if (!isPerGameSettings())
+	{
 		return;
+	}
 
 	if (QMessageBox::question(this, tr("PCSX2 Settings"),
 			tr("The configuration for this game will be replaced by the current global settings.\n\nAny current setting values will be "
@@ -301,7 +371,7 @@ void SettingsWindow::onCopyGlobalSettingsClicked()
 	}
 
 	{
-		auto lock = Host::GetSettingsLock();
+		const std::unique_lock<std::mutex> lock = Host::GetSettingsLock();
 		Pcsx2Config::CopyConfiguration(m_sif.get(), *Host::Internal::GetBaseSettingsLayer());
 		Pcsx2Config::ClearInvalidPerGameConfiguration(m_sif.get());
 	}
@@ -314,7 +384,9 @@ void SettingsWindow::onCopyGlobalSettingsClicked()
 void SettingsWindow::onClearSettingsClicked()
 {
 	if (!isPerGameSettings())
+	{
 		return;
+	}
 
 	if (QMessageBox::question(this, tr("PCSX2 Settings"),
 			tr("The configuration for this game will be cleared.\n\nAny current setting values will be lost.\n\nDo you want to continue?"),
@@ -336,14 +408,18 @@ void SettingsWindow::reopen(const QString& message)
 {
 	// This doesn't work for global settings, because MainWindow maintains a pointer.
 	if (!m_sif)
+	{
 		return;
+	}
 
 	// After closing, this pointer is freed. So we need to grab everything early.
 	std::unique_ptr<INISettingsInterface> new_sif = std::make_unique<INISettingsInterface>(m_sif->GetFileName());
 	if (FileSystem::FileExists(new_sif->GetFileName().c_str()))
+	{
 		new_sif->Load();
+	}
 
-	auto lock = GameList::GetLock();
+	const std::unique_lock<std::recursive_mutex> lock = GameList::GetLock();
 	const GameList::Entry* game = m_game_list_filename.empty() ? nullptr : GameList::GetEntryForPath(m_game_list_filename.c_str());
 
 	SettingsWindow* dlg = new SettingsWindow(std::move(new_sif), game, m_serial, m_disc_crc, m_filename);
@@ -354,28 +430,34 @@ void SettingsWindow::reopen(const QString& message)
 		close();
 		dlg->show();
 		if (!message.isEmpty())
+		{
 			QMessageBox::information(dlg, tr("PCSX2 Settings"), message);
+		}
 	});
 }
 
-void SettingsWindow::addWidget(QWidget* widget, QString title, QString icon, QString help_text)
+void SettingsWindow::addWidget(WidgetMetadata metadata, QWidget* widget)
 {
 	const int index = m_ui.settingsCategory->count();
 
 	QListWidgetItem* item = new QListWidgetItem(m_ui.settingsCategory);
-	item->setText(title);
-	if (!icon.isEmpty())
-		item->setIcon(QIcon::fromTheme(icon));
+	item->setText(metadata.title);
+	if (!metadata.icon.isEmpty())
+	{
+		item->setIcon(QIcon::fromTheme(metadata.icon));
+	}
 
 	m_ui.settingsContainer->addWidget(widget);
 
-	m_category_help_text[index] = std::move(help_text);
+	m_category_help_text[index] = std::move(metadata.help_text);
 }
 
-void SettingsWindow::registerWidgetHelp(QObject* object, QString title, QString recommended_value, QString text)
+void SettingsWindow::registerWidgetHelp(QObject* object, const QString& title, const QString& recommended_value, const QString& text)
 {
 	if (!object)
+	{
 		return;
+	}
 
 	// construct rich text with formatted description
 	QString full_text;
@@ -394,27 +476,39 @@ void SettingsWindow::registerWidgetHelp(QObject* object, QString title, QString 
 
 bool SettingsWindow::eventFilter(QObject* object, QEvent* event)
 {
-	if (event->type() == QEvent::Enter)
+	switch (event->type())
 	{
-		auto iter = m_widget_help_text_map.constFind(object);
-		if (iter != m_widget_help_text_map.end())
+		case QEvent::Enter:
 		{
-			m_current_help_widget = object;
-			m_ui.helpText->setText(iter.value());
+			const QMap<QObject*, QString>::const_iterator iter = m_widget_help_text_map.constFind(object);
+			if (iter != m_widget_help_text_map.end())
+			{
+				m_current_help_widget = object;
+				m_ui.helpText->setText(iter.value());
+			}
+			break;
 		}
-	}
-	else if (event->type() == QEvent::Leave)
-	{
-		if (m_current_help_widget)
+		case QEvent::Leave:
 		{
-			m_current_help_widget = nullptr;
-			m_ui.helpText->setText(m_category_help_text[m_ui.settingsCategory->currentRow()]);
+			if (m_current_help_widget)
+			{
+				m_current_help_widget = nullptr;
+				m_ui.helpText->setText(m_category_help_text[m_ui.settingsCategory->currentRow()]);
+			}
+			break;
 		}
-	}
-	else if (event->type() == QEvent::Wheel)
-	{
-		if (handleWheelEvent(static_cast<QWheelEvent*>(event)))
-			return true;
+		case QEvent::Wheel:
+		{
+			if (handleWheelEvent(static_cast<QWheelEvent*>(event)))
+			{
+				return true;
+			}
+			break;
+		}
+		default:
+		{
+			break;
+		}
 	}
 
 	return QWidget::eventFilter(object, event);
@@ -423,13 +517,17 @@ bool SettingsWindow::eventFilter(QObject* object, QEvent* event)
 bool SettingsWindow::handleWheelEvent(QWheelEvent* event)
 {
 	if (!(event->modifiers() & Qt::ShiftModifier))
+	{
 		return false;
+	}
 
 	const int amount = event->hasPixelDelta() ? event->pixelDelta().y() : (event->angleDelta().y() / 20);
 
 	QScrollBar* sb = m_ui.helpText->verticalScrollBar();
 	if (!sb)
+	{
 		return false;
+	}
 
 	sb->setSliderPosition(std::max(sb->sliderPosition() - amount, 0));
 	return true;
@@ -438,17 +536,23 @@ bool SettingsWindow::handleWheelEvent(QWheelEvent* event)
 void SettingsWindow::wheelEvent(QWheelEvent* event)
 {
 	if (handleWheelEvent(event))
+	{
 		return;
+	}
 
 	QWidget::wheelEvent(event);
 }
 
-void SettingsWindow::setWindowTitle(const QString& title)
+void SettingsWindow::setGameWindowTitle(const QString& title)
 {
 	if (m_filename.isEmpty())
+	{
 		QWidget::setWindowTitle(title);
+	}
 	else
+	{
 		QWidget::setWindowTitle(QStringLiteral("%1 [%2]").arg(title, m_filename));
+	}
 }
 
 void SettingsWindow::setSerial(std::string serial)
@@ -461,34 +565,48 @@ bool SettingsWindow::getEffectiveBoolValue(const char* section, const char* key,
 {
 	bool value;
 	if (m_sif && m_sif->GetBoolValue(section, key, &value))
+	{
 		return value;
+	}
 	else
+	{
 		return Host::GetBaseBoolSettingValue(section, key, default_value);
+	}
 }
 
 int SettingsWindow::getEffectiveIntValue(const char* section, const char* key, int default_value) const
 {
 	int value;
 	if (m_sif && m_sif->GetIntValue(section, key, &value))
+	{
 		return value;
+	}
 	else
+	{
 		return Host::GetBaseIntSettingValue(section, key, default_value);
+	}
 }
 
 float SettingsWindow::getEffectiveFloatValue(const char* section, const char* key, float default_value) const
 {
 	float value;
 	if (m_sif && m_sif->GetFloatValue(section, key, &value))
+	{
 		return value;
+	}
 	else
+	{
 		return Host::GetBaseFloatSettingValue(section, key, default_value);
+	}
 }
 
 std::string SettingsWindow::getEffectiveStringValue(const char* section, const char* key, const char* default_value) const
 {
 	std::string value;
 	if (!m_sif || !m_sif->GetStringValue(section, key, &value))
+	{
 		value = Host::GetBaseStringSettingValue(section, key, default_value);
+	}
 	return value;
 }
 
@@ -499,9 +617,13 @@ std::optional<bool> SettingsWindow::getBoolValue(const char* section, const char
 	{
 		bool bvalue;
 		if (m_sif->GetBoolValue(section, key, &bvalue))
+		{
 			value = bvalue;
+		}
 		else
+		{
 			value = default_value;
+		}
 	}
 	else
 	{
@@ -518,9 +640,13 @@ std::optional<int> SettingsWindow::getIntValue(const char* section, const char* 
 	{
 		int ivalue;
 		if (m_sif->GetIntValue(section, key, &ivalue))
+		{
 			value = ivalue;
+		}
 		else
+		{
 			value = default_value;
+		}
 	}
 	else
 	{
@@ -537,9 +663,13 @@ std::optional<float> SettingsWindow::getFloatValue(const char* section, const ch
 	{
 		float fvalue;
 		if (m_sif->GetFloatValue(section, key, &fvalue))
+		{
 			value = fvalue;
+		}
 		else
+		{
 			value = default_value;
+		}
 	}
 	else
 	{
@@ -557,9 +687,13 @@ std::optional<std::string> SettingsWindow::getStringValue(
 	{
 		std::string svalue;
 		if (m_sif->GetStringValue(section, key, &svalue))
+		{
 			value = std::move(svalue);
+		}
 		else if (default_value.has_value())
+		{
 			value = default_value.value();
+		}
 	}
 	else
 	{
@@ -632,9 +766,13 @@ void SettingsWindow::setStringSettingValue(const char* section, const char* key,
 bool SettingsWindow::containsSettingValue(const char* section, const char* key) const
 {
 	if (m_sif)
+	{
 		return m_sif->ContainsValue(section, key);
+	}
 	else
+	{
 		return Host::ContainsBaseSettingValue(section, key);
+	}
 }
 
 void SettingsWindow::removeSettingValue(const char* section, const char* key)
@@ -661,7 +799,7 @@ void SettingsWindow::saveAndReloadGameSettings()
 
 void SettingsWindow::openGamePropertiesDialog(const GameList::Entry* game, const std::string_view title, std::string serial, u32 disc_crc, bool is_elf, const char* category)
 {
-	std::string filename = VMManager::GetGameSettingsPath(!is_elf ? serial : std::string_view(), disc_crc);
+	const std::string filename = VMManager::GetGameSettingsPath(!is_elf ? serial : std::string_view(), disc_crc);
 
 	// check for an existing dialog with this filename
 	for (SettingsWindow* dialog : s_open_game_properties_dialogs)
@@ -669,7 +807,9 @@ void SettingsWindow::openGamePropertiesDialog(const GameList::Entry* game, const
 		if (dialog->isPerGameSettings() && static_cast<INISettingsInterface*>(dialog->m_sif.get())->GetFileName() == filename)
 		{
 			if (category)
+			{
 				dialog->setCategory(category);
+			}
 			dialog->show();
 			dialog->raise();
 			dialog->activateWindow();
@@ -680,12 +820,16 @@ void SettingsWindow::openGamePropertiesDialog(const GameList::Entry* game, const
 
 	std::unique_ptr<INISettingsInterface> sif = std::make_unique<INISettingsInterface>(filename);
 	if (FileSystem::FileExists(sif->GetFileName().c_str()))
+	{
 		sif->Load();
+	}
 
 	SettingsWindow* dialog = new SettingsWindow(std::move(sif), game, std::move(serial), disc_crc, QtUtils::StringViewToQString(Path::GetFileName(filename)));
-	dialog->setWindowTitle(QtUtils::StringViewToQString(title));
+	dialog->setGameWindowTitle(QtUtils::StringViewToQString(title));
 	if (category)
+	{
 		dialog->setCategory(category);
+	}
 	dialog->show();
 }
 
@@ -706,4 +850,5 @@ std::string SettingsWindow::getActiveGameSettingsEntryPath()
 	return std::string();
 }
 
+// NOLINTNEXTLINE(bugprone-suspicious-include)
 #include "moc_SettingsWindow.cpp"

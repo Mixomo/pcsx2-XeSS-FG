@@ -213,16 +213,33 @@ void GSLocalMemoryFunctions::WriteImageColumn(GSLocalMemory& mem, int l, int r, 
 		{
 			switch (psm)
 			{
-				case PSMCT32: GSBlock::WriteColumn32<alignment, 0xffffffff>(y, mem.BlockPtr32(x, y, bp, bw), &src[x * 4], srcpitch); break;
-				case PSMCT16: GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMCT16S: GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16S(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMT8: GSBlock::WriteColumn8<alignment>(y, mem.BlockPtr8(x, y, bp, bw), &src[x], srcpitch); break;
-				case PSMT4: GSBlock::WriteColumn4<alignment>(y, mem.BlockPtr4(x, y, bp, bw), &src[x >> 1], srcpitch); break;
-				case PSMZ32: GSBlock::WriteColumn32<alignment, 0xffffffff>(y, mem.BlockPtr32Z(x, y, bp, bw), &src[x * 4], srcpitch); break;
-				case PSMZ16: GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16Z(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMZ16S: GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16SZ(x, y, bp, bw), &src[x * 2], srcpitch); break;
+				case PSMCT32:
+					GSBlock::WriteColumn32<alignment, 0xffffffff>(y, mem.BlockPtr32(x, y, bp, bw), &src[x * 4], srcpitch);
+					break;
+				case PSMCT16:
+					GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16(x, y, bp, bw), &src[x * 2], srcpitch);
+					break;
+				case PSMCT16S:
+					GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16S(x, y, bp, bw), &src[x * 2], srcpitch);
+					break;
+				case PSMT8:
+					GSBlock::WriteColumn8<alignment>(y, mem.BlockPtr8(x, y, bp, bw), &src[x], srcpitch);
+					break;
+				case PSMT4:
+					GSBlock::WriteColumn4<alignment>(y, mem.BlockPtr4(x, y, bp, bw), &src[x >> 1], srcpitch);
+					break;
+				case PSMZ32:
+					GSBlock::WriteColumn32<alignment, 0xffffffff>(y, mem.BlockPtr32Z(x, y, bp, bw), &src[x * 4], srcpitch);
+					break;
+				case PSMZ16:
+					GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16Z(x, y, bp, bw), &src[x * 2], srcpitch);
+					break;
+				case PSMZ16S:
+					GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16SZ(x, y, bp, bw), &src[x * 2], srcpitch);
+					break;
 				// TODO
-				default: ASSUME(0);
+				default:
+					ASSUME(0);
 			}
 		}
 	}
@@ -240,16 +257,33 @@ void GSLocalMemoryFunctions::WriteImageBlock(GSLocalMemory& mem, int l, int r, i
 		{
 			switch (psm)
 			{
-				case PSMCT32: GSBlock::WriteBlock32<alignment, 0xffffffff>(mem.BlockPtr32(x, y, bp, bw), &src[x * 4], srcpitch); break;
-				case PSMCT16: GSBlock::WriteBlock16<alignment>(mem.BlockPtr16(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMCT16S: GSBlock::WriteBlock16<alignment>(mem.BlockPtr16S(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMT8: GSBlock::WriteBlock8<alignment>(mem.BlockPtr8(x, y, bp, bw), &src[x], srcpitch); break;
-				case PSMT4: GSBlock::WriteBlock4<alignment>(mem.BlockPtr4(x, y, bp, bw), &src[x >> 1], srcpitch); break;
-				case PSMZ32: GSBlock::WriteBlock32<alignment, 0xffffffff>(mem.BlockPtr32Z(x, y, bp, bw), &src[x * 4], srcpitch); break;
-				case PSMZ16: GSBlock::WriteBlock16<alignment>(mem.BlockPtr16Z(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMZ16S: GSBlock::WriteBlock16<alignment>(mem.BlockPtr16SZ(x, y, bp, bw), &src[x * 2], srcpitch); break;
+				case PSMCT32:
+					GSBlock::WriteBlock32<alignment, 0xffffffff>(mem.BlockPtr32(x, y, bp, bw), &src[x * 4], srcpitch);
+					break;
+				case PSMCT16:
+					GSBlock::WriteBlock16<alignment>(mem.BlockPtr16(x, y, bp, bw), &src[x * 2], srcpitch);
+					break;
+				case PSMCT16S:
+					GSBlock::WriteBlock16<alignment>(mem.BlockPtr16S(x, y, bp, bw), &src[x * 2], srcpitch);
+					break;
+				case PSMT8:
+					GSBlock::WriteBlock8<alignment>(mem.BlockPtr8(x, y, bp, bw), &src[x], srcpitch);
+					break;
+				case PSMT4:
+					GSBlock::WriteBlock4<alignment>(mem.BlockPtr4(x, y, bp, bw), &src[x >> 1], srcpitch);
+					break;
+				case PSMZ32:
+					GSBlock::WriteBlock32<alignment, 0xffffffff>(mem.BlockPtr32Z(x, y, bp, bw), &src[x * 4], srcpitch);
+					break;
+				case PSMZ16:
+					GSBlock::WriteBlock16<alignment>(mem.BlockPtr16Z(x, y, bp, bw), &src[x * 2], srcpitch);
+					break;
+				case PSMZ16S:
+					GSBlock::WriteBlock16<alignment>(mem.BlockPtr16SZ(x, y, bp, bw), &src[x * 2], srcpitch);
+					break;
 				// TODO
-				default: ASSUME(0);
+				default:
+					ASSUME(0);
 			}
 		}
 	}
@@ -267,16 +301,33 @@ void GSLocalMemoryFunctions::WriteImageLeftRight(GSLocalMemory& mem, int l, int 
 		{
 			switch (psm)
 			{
-				case PSMCT32: mem.WritePixel32(x, y, *(u32*)&src[x * 4], bp, bw); break;
-				case PSMCT16: mem.WritePixel16(x, y, *(u16*)&src[x * 2], bp, bw); break;
-				case PSMCT16S: mem.WritePixel16S(x, y, *(u16*)&src[x * 2], bp, bw); break;
-				case PSMT8: mem.WritePixel8(x, y, src[x], bp, bw); break;
-				case PSMT4: mem.WritePixel4(x, y, src[x >> 1] >> ((x & 1) << 2), bp, bw); break;
-				case PSMZ32: mem.WritePixel32Z(x, y, *(u32*)&src[x * 4], bp, bw); break;
-				case PSMZ16: mem.WritePixel16Z(x, y, *(u16*)&src[x * 2], bp, bw); break;
-				case PSMZ16S: mem.WritePixel16SZ(x, y, *(u16*)&src[x * 2], bp, bw); break;
+				case PSMCT32:
+					mem.WritePixel32(x, y, *(u32*)&src[x * 4], bp, bw);
+					break;
+				case PSMCT16:
+					mem.WritePixel16(x, y, *(u16*)&src[x * 2], bp, bw);
+					break;
+				case PSMCT16S:
+					mem.WritePixel16S(x, y, *(u16*)&src[x * 2], bp, bw);
+					break;
+				case PSMT8:
+					mem.WritePixel8(x, y, src[x], bp, bw);
+					break;
+				case PSMT4:
+					mem.WritePixel4(x, y, src[x >> 1] >> ((x & 1) << 2), bp, bw);
+					break;
+				case PSMZ32:
+					mem.WritePixel32Z(x, y, *(u32*)&src[x * 4], bp, bw);
+					break;
+				case PSMZ16:
+					mem.WritePixel16Z(x, y, *(u16*)&src[x * 2], bp, bw);
+					break;
+				case PSMZ16S:
+					mem.WritePixel16SZ(x, y, *(u16*)&src[x * 2], bp, bw);
+					break;
 				// TODO
-				default: ASSUME(0);
+				default:
+					ASSUME(0);
 			}
 		}
 	}
@@ -306,16 +357,33 @@ void GSLocalMemoryFunctions::WriteImageTopBottom(GSLocalMemory& mem, int l, int 
 
 			switch (psm)
 			{
-				case PSMCT32: dst = mem.BlockPtr32(x, y, bp, bw); break;
-				case PSMCT16: dst = mem.BlockPtr16(x, y, bp, bw); break;
-				case PSMCT16S: dst = mem.BlockPtr16S(x, y, bp, bw); break;
-				case PSMT8: dst = mem.BlockPtr8(x, y, bp, bw); break;
-				case PSMT4: dst = mem.BlockPtr4(x, y, bp, bw); break;
-				case PSMZ32: dst = mem.BlockPtr32Z(x, y, bp, bw); break;
-				case PSMZ16: dst = mem.BlockPtr16Z(x, y, bp, bw); break;
-				case PSMZ16S: dst = mem.BlockPtr16SZ(x, y, bp, bw); break;
+				case PSMCT32:
+					dst = mem.BlockPtr32(x, y, bp, bw);
+					break;
+				case PSMCT16:
+					dst = mem.BlockPtr16(x, y, bp, bw);
+					break;
+				case PSMCT16S:
+					dst = mem.BlockPtr16S(x, y, bp, bw);
+					break;
+				case PSMT8:
+					dst = mem.BlockPtr8(x, y, bp, bw);
+					break;
+				case PSMT4:
+					dst = mem.BlockPtr4(x, y, bp, bw);
+					break;
+				case PSMZ32:
+					dst = mem.BlockPtr32Z(x, y, bp, bw);
+					break;
+				case PSMZ16:
+					dst = mem.BlockPtr16Z(x, y, bp, bw);
+					break;
+				case PSMZ16S:
+					dst = mem.BlockPtr16SZ(x, y, bp, bw);
+					break;
 				// TODO
-				default: ASSUME(0);
+				default:
+					ASSUME(0);
 			}
 
 			switch (psm)
@@ -399,16 +467,33 @@ void GSLocalMemoryFunctions::WriteImageTopBottom(GSLocalMemory& mem, int l, int 
 
 			switch (psm)
 			{
-			case PSMCT32: dst = mem.BlockPtr32(x, y, bp, bw); break;
-			case PSMCT16: dst = mem.BlockPtr16(x, y, bp, bw); break;
-			case PSMCT16S: dst = mem.BlockPtr16S(x, y, bp, bw); break;
-			case PSMT8: dst = mem.BlockPtr8(x, y, bp, bw); break;
-			case PSMT4: dst = mem.BlockPtr4(x, y, bp, bw); break;
-			case PSMZ32: dst = mem.BlockPtr32Z(x, y, bp, bw); break;
-			case PSMZ16: dst = mem.BlockPtr16Z(x, y, bp, bw); break;
-			case PSMZ16S: dst = mem.BlockPtr16SZ(x, y, bp, bw); break;
-			// TODO
-			default: ASSUME(0);
+				case PSMCT32:
+					dst = mem.BlockPtr32(x, y, bp, bw);
+					break;
+				case PSMCT16:
+					dst = mem.BlockPtr16(x, y, bp, bw);
+					break;
+				case PSMCT16S:
+					dst = mem.BlockPtr16S(x, y, bp, bw);
+					break;
+				case PSMT8:
+					dst = mem.BlockPtr8(x, y, bp, bw);
+					break;
+				case PSMT4:
+					dst = mem.BlockPtr4(x, y, bp, bw);
+					break;
+				case PSMZ32:
+					dst = mem.BlockPtr32Z(x, y, bp, bw);
+					break;
+				case PSMZ16:
+					dst = mem.BlockPtr16Z(x, y, bp, bw);
+					break;
+				case PSMZ16S:
+					dst = mem.BlockPtr16SZ(x, y, bp, bw);
+					break;
+				// TODO
+				default:
+					ASSUME(0);
 			}
 
 			switch (psm)
@@ -835,8 +920,7 @@ void GSLocalMemoryFunctions::WriteImageX(GSLocalMemory& mem, int& tx, int& ty, c
 	{
 		case PSMCT32:
 		case PSMZ32:
-			readWriteHelper(tx, ty, len / 4, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle32), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len / 4, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle32), [&](GSOffset::PAHelper& pa, int x) {
 				vm32[pa.value(x)] = *pd;
 				pd++;
 			});
@@ -844,8 +928,7 @@ void GSLocalMemoryFunctions::WriteImageX(GSLocalMemory& mem, int& tx, int& ty, c
 
 		case PSMCT24:
 		case PSMZ24:
-			readWriteHelper(tx, ty, len / 3, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle32), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len / 3, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle32), [&](GSOffset::PAHelper& pa, int x) {
 				mem.WritePixel24(&vm32[pa.value(x)], *(u32*)pb);
 				pb += 3;
 			});
@@ -855,24 +938,21 @@ void GSLocalMemoryFunctions::WriteImageX(GSLocalMemory& mem, int& tx, int& ty, c
 		case PSMCT16S:
 		case PSMZ16:
 		case PSMZ16S:
-			readWriteHelper(tx, ty, len / 2, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle16), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len / 2, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle16), [&](GSOffset::PAHelper& pa, int x) {
 				vm16[pa.value(x)] = *pw;
 				pw++;
 			});
 			break;
 
 		case PSMT8:
-			readWriteHelper(tx, ty, len, 1, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT8), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len, 1, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT8), [&](GSOffset::PAHelper& pa, int x) {
 				vm8[pa.value(x)] = *pb;
 				pb++;
 			});
 			break;
 
 		case PSMT4:
-			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4), [&](GSOffset::PAHelper& pa, int x) {
 				mem.WritePixel4(pa.value(x), *pb & 0xf);
 				mem.WritePixel4(pa.value(x + 1), *pb >> 4);
 				pb++;
@@ -880,16 +960,14 @@ void GSLocalMemoryFunctions::WriteImageX(GSLocalMemory& mem, int& tx, int& ty, c
 			break;
 
 		case PSMT8H:
-			readWriteHelper(tx, ty, len, 1, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT8H), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len, 1, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT8H), [&](GSOffset::PAHelper& pa, int x) {
 				mem.WritePixel8H(&vm32[pa.value(x)], *pb);
 				pb++;
 			});
 			break;
 
 		case PSMT4HL:
-			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4HL), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4HL), [&](GSOffset::PAHelper& pa, int x) {
 				mem.WritePixel4HL(&vm32[pa.value(x)], *pb & 0xf);
 				mem.WritePixel4HL(&vm32[pa.value(x + 1)], *pb >> 4);
 				pb++;
@@ -897,8 +975,7 @@ void GSLocalMemoryFunctions::WriteImageX(GSLocalMemory& mem, int& tx, int& ty, c
 			break;
 
 		case PSMT4HH:
-			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4HH), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4HH), [&](GSOffset::PAHelper& pa, int x) {
 				mem.WritePixel4HH(&vm32[pa.value(x)], *pb & 0xf);
 				mem.WritePixel4HH(&vm32[pa.value(x + 1)], *pb >> 4);
 				pb++;
@@ -987,8 +1064,7 @@ void GSLocalMemoryFunctions::ReadImageX(const GSLocalMemory& mem, int& tx, int& 
 
 		case PSMCT24:
 		case PSMZ24:
-			readWriteHelper(tx, ty, len / 3, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle32), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len / 3, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle32), [&](GSOffset::PAHelper& pa, int x) {
 				u32 c = vm32[pa.value(x)];
 				pb[0] = (u8)(c);
 				pb[1] = (u8)(c >> 8);
@@ -1000,24 +1076,21 @@ void GSLocalMemoryFunctions::ReadImageX(const GSLocalMemory& mem, int& tx, int& 
 		case PSMCT16S:
 		case PSMZ16:
 		case PSMZ16S:
-			readWriteHelper(tx, ty, len / 2, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle16), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len / 2, 1, sx, w, off.assertSizesMatch(GSLocalMemory::swizzle16), [&](GSOffset::PAHelper& pa, int x) {
 				*pw = vm16[pa.value(x)];
 				pw++;
 			});
 			break;
 
 		case PSMT8:
-			readWriteHelper(tx, ty, len, 1, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT8), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len, 1, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT8), [&](GSOffset::PAHelper& pa, int x) {
 				*pb = vm8[pa.value(x)];
 				pb++;
 			});
 			break;
 
 		case PSMT4:
-			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4), [&](GSOffset::PAHelper& pa, int x) {
 				u8 low = mem.ReadPixel4(pa.value(x));
 				u8 high = mem.ReadPixel4(pa.value(x + 1));
 				*pb = low | (high << 4);
@@ -1025,16 +1098,14 @@ void GSLocalMemoryFunctions::ReadImageX(const GSLocalMemory& mem, int& tx, int& 
 			break;
 
 		case PSMT8H:
-			readWriteHelper(tx, ty, len, 1, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT8H), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len, 1, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT8H), [&](GSOffset::PAHelper& pa, int x) {
 				*pb = (u8)(vm32[pa.value(x)] >> 24);
 				pb++;
 			});
 			break;
 
 		case PSMT4HL:
-			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4HL), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4HL), [&](GSOffset::PAHelper& pa, int x) {
 				u32 c0 = vm32[pa.value(x)] >> 24 & 0x0f;
 				u32 c1 = vm32[pa.value(x + 1)] >> 20 & 0xf0;
 				*pb = (u8)(c0 | c1);
@@ -1043,8 +1114,7 @@ void GSLocalMemoryFunctions::ReadImageX(const GSLocalMemory& mem, int& tx, int& 
 			break;
 
 		case PSMT4HH:
-			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4HH), [&](GSOffset::PAHelper& pa, int x)
-			{
+			readWriteHelper(tx, ty, len * 2, 2, sx, w, GSOffset::fromKnownPSM(bp, bw, PSMT4HH), [&](GSOffset::PAHelper& pa, int x) {
 				u32 c0 = vm32[pa.value(x)] >> 28 & 0x0f;
 				u32 c1 = vm32[pa.value(x + 1)] >> 24 & 0xf0;
 				*pb = (u8)(c0 | c1);
@@ -1058,8 +1128,7 @@ void GSLocalMemoryFunctions::ReadImageX(const GSLocalMemory& mem, int& tx, int& 
 
 void GSLocalMemoryFunctions::ReadTexture32(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
 {
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadBlock32(src, read_dst, dstpitch);
 	});
 }
@@ -1068,15 +1137,13 @@ void GSLocalMemoryFunctions::ReadTexture24(GSLocalMemory& mem, const GSOffset& o
 {
 	if (TEXA.AEM)
 	{
-		foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-		{
+		foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 			GSBlock::ReadAndExpandBlock24<true>(src, read_dst, dstpitch, TEXA);
 		});
 	}
 	else
 	{
-		foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-		{
+		foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 			GSBlock::ReadAndExpandBlock24<false>(src, read_dst, dstpitch, TEXA);
 		});
 	}
@@ -1084,8 +1151,7 @@ void GSLocalMemoryFunctions::ReadTexture24(GSLocalMemory& mem, const GSOffset& o
 
 void GSLocalMemoryFunctions::ReadTextureGPU24(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
 {
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle16), mem, r, dst, dstpitch, 16, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle16), mem, r, dst, dstpitch, 16, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadBlock16(src, read_dst, dstpitch);
 	});
 
@@ -1106,15 +1172,13 @@ void GSLocalMemoryFunctions::ReadTexture16(GSLocalMemory& mem, const GSOffset& o
 {
 	if (TEXA.AEM)
 	{
-		foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle16), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-		{
+		foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle16), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 			GSBlock::ReadAndExpandBlock16<true>(src, read_dst, dstpitch, TEXA);
 		});
 	}
 	else
 	{
-		foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle16), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-		{
+		foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle16), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 			GSBlock::ReadAndExpandBlock16<false>(src, read_dst, dstpitch, TEXA);
 		});
 	}
@@ -1124,8 +1188,7 @@ void GSLocalMemoryFunctions::ReadTexture8(GSLocalMemory& mem, const GSOffset& of
 {
 	const u32* pal = mem.m_clut;
 
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle8), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle8), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadAndExpandBlock8_32(src, read_dst, dstpitch, pal);
 	});
 }
@@ -1134,8 +1197,7 @@ void GSLocalMemoryFunctions::ReadTexture4(GSLocalMemory& mem, const GSOffset& of
 {
 	const u32* pal = mem.m_clut;
 
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle4), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle4), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadAndExpandBlock4_32(src, read_dst, dstpitch, pal);
 	});
 }
@@ -1144,8 +1206,7 @@ void GSLocalMemoryFunctions::ReadTexture8H(GSLocalMemory& mem, const GSOffset& o
 {
 	const u32* pal = mem.m_clut;
 
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadAndExpandBlock8H_32(src, read_dst, dstpitch, pal);
 	});
 }
@@ -1155,8 +1216,7 @@ void GSLocalMemoryFunctions::ReadTexture8HSW(GSLocalMemory& mem, const GSOffset&
 {
 	const u32* pal = mem.m_clut;
 
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle8), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle8), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadAndExpandBlock8_32HSW(src, read_dst, dstpitch, pal);
 	});
 }
@@ -1165,8 +1225,7 @@ void GSLocalMemoryFunctions::ReadTexture8HHSW(GSLocalMemory& mem, const GSOffset
 {
 	const u32* pal = mem.m_clut;
 
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadAndExpandBlock8H_32HSW(src, read_dst, dstpitch, pal);
 	});
 }
@@ -1176,8 +1235,7 @@ void GSLocalMemoryFunctions::ReadTexture4HL(GSLocalMemory& mem, const GSOffset& 
 {
 	const u32* pal = mem.m_clut;
 
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadAndExpandBlock4HL_32(src, read_dst, dstpitch, pal);
 	});
 }
@@ -1186,8 +1244,7 @@ void GSLocalMemoryFunctions::ReadTexture4HH(GSLocalMemory& mem, const GSOffset& 
 {
 	const u32* pal = mem.m_clut;
 
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadAndExpandBlock4HH_32(src, read_dst, dstpitch, pal);
 	});
 }
@@ -1284,40 +1341,35 @@ void GSLocalMemoryFunctions::ReadTextureBlock4HH(const GSLocalMemory& mem, u32 b
 
 void GSLocalMemoryFunctions::ReadTexture8P(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
 {
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle8), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle8), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadBlock8(src, read_dst, dstpitch);
 	});
 }
 
 void GSLocalMemoryFunctions::ReadTexture4P(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
 {
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle4), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle4), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadBlock4P(src, read_dst, dstpitch);
 	});
 }
 
 void GSLocalMemoryFunctions::ReadTexture8HP(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
 {
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadBlock8HP(src, read_dst, dstpitch);
 	});
 }
 
 void GSLocalMemoryFunctions::ReadTexture4HLP(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
 {
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadBlock4HLP(src, read_dst, dstpitch);
 	});
 }
 
 void GSLocalMemoryFunctions::ReadTexture4HHP(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
 {
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src)
-	{
+	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 8, [&](u8* read_dst, const u8* src) {
 		GSBlock::ReadBlock4HHP(src, read_dst, dstpitch);
 	});
 }

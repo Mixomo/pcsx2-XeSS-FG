@@ -24,7 +24,7 @@ struct BASEBLOCKEX
 {
 	uptr fnptr;
 	u32 startpc;
-	u32 size;    // The size in dwords (equivalent to the number of instructions)
+	u32 size; // The size in dwords (equivalent to the number of instructions)
 	u32 x86size; // The size in byte of the translated x86 instructions
 
 #ifdef PCSX2_DEVBUILD
@@ -40,7 +40,7 @@ class BaseBlockArray
 	s32 _Size;
 	BASEBLOCKEX* blocks;
 
-	__fi void resize(s32 size)
+	PCSX2_FORCE_INLINE void resize(s32 size)
 	{
 		pxAssert(size > 0);
 		BASEBLOCKEX* newMem = new BASEBLOCKEX[size];
@@ -110,7 +110,7 @@ public:
 		return &blocks[imin];
 	}
 
-	__fi BASEBLOCKEX& operator[](int idx) const
+	PCSX2_FORCE_INLINE BASEBLOCKEX& operator[](int idx) const
 	{
 		return *(blocks + idx);
 	}
@@ -120,12 +120,12 @@ public:
 		_Size = 0;
 	}
 
-	__fi u32 size() const
+	PCSX2_FORCE_INLINE u32 size() const
 	{
 		return _Size;
 	}
 
-	__fi void erase(s32 first, s32 last)
+	PCSX2_FORCE_INLINE void erase(s32 first, s32 last)
 	{
 		int range = last - first;
 
@@ -155,7 +155,7 @@ public:
 	{
 	}
 
-	void SetJITCompile(const void *recompiler_)
+	void SetJITCompile(const void* recompiler_)
 	{
 		recompiler = reinterpret_cast<uptr>(recompiler_);
 	}
@@ -164,7 +164,7 @@ public:
 	int LastIndex(u32 startpc) const;
 	//BASEBLOCKEX* GetByX86(uptr ip);
 
-	__fi int Index(u32 startpc) const
+	PCSX2_FORCE_INLINE int Index(u32 startpc) const
 	{
 		int idx = LastIndex(startpc);
 
@@ -175,7 +175,7 @@ public:
 			return idx;
 	}
 
-	__fi BASEBLOCKEX* operator[](int idx)
+	PCSX2_FORCE_INLINE BASEBLOCKEX* operator[](int idx)
 	{
 		if (idx < 0 || idx >= (int)blocks.size())
 			return 0;
@@ -183,12 +183,12 @@ public:
 		return &blocks[idx];
 	}
 
-	__fi BASEBLOCKEX* Get(u32 startpc)
+	PCSX2_FORCE_INLINE BASEBLOCKEX* Get(u32 startpc)
 	{
 		return (*this)[Index(startpc)];
 	}
 
-	__fi void Remove(int first, int last)
+	PCSX2_FORCE_INLINE void Remove(int first, int last)
 	{
 		pxAssert(first <= last);
 		int idx = first;
@@ -219,7 +219,7 @@ public:
 
 	void Link(u32 pc, s32* jumpptr);
 
-	__fi void Reset()
+	PCSX2_FORCE_INLINE void Reset()
 	{
 		blocks.clear();
 		links.clear();
@@ -235,7 +235,7 @@ public:
  * Will associate `hwlut[pagebase + pageidx]` with `pageidx << 16`
  */
 static inline void recLUT_SetPage(uptr reclut[0x10000], u32 hwlut[0x10000],
-                                  BASEBLOCK* mapbase, uint pagebase, uint pageidx, uint mappage)
+	BASEBLOCK* mapbase, uint pagebase, uint pageidx, uint mappage)
 {
 	// this value is in 64k pages!
 	uint page = pagebase + pageidx;

@@ -50,26 +50,29 @@ extern void psxRecompileNextInstruction(bool delayslot, bool swapped_delayslot);
 ////////////////////////////////////////////////////////////////////
 // IOP Constant Propagation Defines, Vars, and API - From here down!
 
-#define PSX_IS_CONST1(reg) ((reg) < 32 && (g_psxHasConstReg & (1 << (reg))))
-#define PSX_IS_CONST2(reg1, reg2) ((g_psxHasConstReg & (1 << (reg1))) && (g_psxHasConstReg & (1 << (reg2))))
-#define PSX_IS_DIRTY_CONST(reg) ((reg) < 32 && (g_psxHasConstReg & (1 << (reg))) && (!(g_psxFlushedConstReg & (1 << (reg)))))
-#define PSX_SET_CONST(reg) \
-	{ \
-		if ((reg) < 32) \
-		{ \
-			g_psxHasConstReg |= (1u << (reg)); \
-			g_psxFlushedConstReg &= ~(1u << (reg)); \
-		} \
-	}
-
-#define PSX_DEL_CONST(reg) \
-	{ \
-		if ((reg) < 32) \
-			g_psxHasConstReg &= ~(1 << (reg)); \
-	}
+#define PSX_IS_CONST1(reg) ((g_psxHasConstReg & GprConstMask(static_cast<u32>(reg))) != 0u)
+#define PSX_IS_CONST2(reg1, reg2) (PSX_IS_CONST1(reg1) && PSX_IS_CONST1(reg2))
+#define PSX_IS_DIRTY_CONST(reg) (((g_psxHasConstReg & ~g_psxFlushedConstReg) & GprConstMask(static_cast<u32>(reg))) != 0u)
 
 extern u32 g_psxConstRegs[32];
 extern u32 g_psxHasConstReg, g_psxFlushedConstReg;
+
+inline void PSX_SET_CONST(u32 reg)
+{
+	const u32 bit = GprConstMask(reg);
+	if (bit != 0u)
+	{
+		g_psxHasConstReg |= bit;
+		g_psxFlushedConstReg &= ~bit;
+	}
+}
+
+inline void PSX_DEL_CONST(u32 reg)
+{
+	const u32 bit = GprConstMask(reg);
+	if (bit != 0u)
+		g_psxHasConstReg &= ~bit;
+}
 
 typedef void (*R3000AFNPTR)();
 typedef void (*R3000AFNPTR_INFO)(int info);

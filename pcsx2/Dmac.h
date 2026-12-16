@@ -7,7 +7,7 @@
 #include "common/StringUtil.h"
 
 // Useful enums for some of the fields.
-enum pce_values
+enum pce_values : u8
 {
 	PCE_NOTHING = 0,
 	PCE_RESERVED,
@@ -16,20 +16,20 @@ enum pce_values
 };
 
 
-enum tag_id
+enum tag_id : u8
 {
 	TAG_CNTS = 0,
-	TAG_REFE = 0, 	// Transfer Packet According to ADDR field, clear STR, and end
-	TAG_CNT, 		// Transfer QWC following the tag.
-	TAG_NEXT,		// Transfer QWC following tag. TADR = ADDR
-	TAG_REF,			// Transfer QWC from ADDR field
-	TAG_REFS,		// Transfer QWC from ADDR field (Stall Control)
-	TAG_CALL,		// Transfer QWC following the tag, save succeeding tag
-	TAG_RET,			// Transfer QWC following the tag, load next tag
-	TAG_END			// Transfer QWC following the tag
+	TAG_REFE = 0, // Transfer Packet According to ADDR field, clear STR, and end
+	TAG_CNT, // Transfer QWC following the tag.
+	TAG_NEXT, // Transfer QWC following tag. TADR = ADDR
+	TAG_REF, // Transfer QWC from ADDR field
+	TAG_REFS, // Transfer QWC from ADDR field (Stall Control)
+	TAG_CALL, // Transfer QWC following the tag, save succeeding tag
+	TAG_RET, // Transfer QWC following the tag, load next tag
+	TAG_END // Transfer QWC following the tag
 };
 
-enum mfd_type
+enum mfd_type : u8
 {
 	NO_MFD = 0,
 	MFD_RESERVED,
@@ -37,7 +37,7 @@ enum mfd_type
 	MFD_GIF
 };
 
-enum sts_type
+enum sts_type : u8
 {
 	NO_STS = 0,
 	STS_SIF0,
@@ -45,7 +45,7 @@ enum sts_type
 	STS_fromIPU
 };
 
-enum std_type
+enum std_type : u8
 {
 	NO_STD = 0,
 	STD_VIF1,
@@ -53,7 +53,7 @@ enum std_type
 	STD_SIF1
 };
 
-enum LogicalTransferMode
+enum LogicalTransferMode : u8
 {
 	NORMAL_MODE = 0,
 	CHAIN_MODE,
@@ -69,15 +69,18 @@ enum LogicalTransferMode
 // Theoretically should probably both be in a u64 together, but with the way the
 // code is layed out, this is easier for the moment.
 
-union tDMA_TAG {
-	struct {
+union tDMA_TAG
+{
+	struct
+	{
 		u32 QWC : 16;
 		u32 _reserved2 : 10;
 		u32 PCE : 2;
 		u32 ID : 3;
 		u32 IRQ : 1;
 	};
-	struct {
+	struct
+	{
 		u32 ADDR : 31;
 		u32 SPR : 1;
 	};
@@ -86,50 +89,61 @@ union tDMA_TAG {
 	tDMA_TAG() = default;
 
 	tDMA_TAG(u32 val) { _u32 = val; }
-	u16 upper() const { return (_u32 >> 16); }
+	u16 upper() const { return (_u32 >> 16u); }
 	u16 lower() const { return (u16)_u32; }
 	std::string tag_to_str() const
 	{
-		switch(ID)
+		switch (ID)
 		{
-			case TAG_REFE: return StringUtil::StdStringFromFormat("REFE %08X", _u32);
-			case TAG_CNT: return "CNT";
-			case TAG_NEXT: return StringUtil::StdStringFromFormat("NEXT %08X", _u32);
-			case TAG_REF: return StringUtil::StdStringFromFormat("REF %08X", _u32);
-			case TAG_REFS: return StringUtil::StdStringFromFormat("REFS %08X", _u32);
-			case TAG_CALL: return "CALL";
-			case TAG_RET: return "RET";
-			case TAG_END: return "END";
-			default: return "????";
+			case TAG_REFE:
+				return StringUtil::StdStringFromFormat("REFE %08X", _u32);
+			case TAG_CNT:
+				return "CNT";
+			case TAG_NEXT:
+				return StringUtil::StdStringFromFormat("NEXT %08X", _u32);
+			case TAG_REF:
+				return StringUtil::StdStringFromFormat("REF %08X", _u32);
+			case TAG_REFS:
+				return StringUtil::StdStringFromFormat("REFS %08X", _u32);
+			case TAG_CALL:
+				return "CALL";
+			case TAG_RET:
+				return "RET";
+			case TAG_END:
+				return "END";
+			default:
+				return "????";
 		}
 	}
 	void reset() { _u32 = 0; }
 };
 #define DMA_TAG(value) ((tDMA_TAG)(value))
 
-union tDMA_CHCR {
-	struct {
-		u32 DIR : 1;        // Direction: 0 - to memory, 1 - from memory. VIF1 & SIF2 only.
+union tDMA_CHCR
+{
+	struct
+	{
+		u32 DIR : 1; // Direction: 0 - to memory, 1 - from memory. VIF1 & SIF2 only.
 		u32 _reserved1 : 1;
-		u32 MOD : 2;		// Logical transfer mode. Normal, Chain, or Interleave (see LogicalTransferMode enum)
-		u32 ASP : 2;        // ASP1 & ASP2; Address stack pointer. 0, 1, or 2 addresses.
-		u32 TTE : 1;        // Tag Transfer Enable. 0 - Disable / 1 - Enable.
-		u32 TIE : 1;        // Tag Interrupt Enable. 0 - Disable / 1 - Enable.
-		u32 STR : 1;        // Start. 0 while stopping DMA, 1 while it's running.
+		u32 MOD : 2; // Logical transfer mode. Normal, Chain, or Interleave (see LogicalTransferMode enum)
+		u32 ASP : 2; // ASP1 & ASP2; Address stack pointer. 0, 1, or 2 addresses.
+		u32 TTE : 1; // Tag Transfer Enable. 0 - Disable / 1 - Enable.
+		u32 TIE : 1; // Tag Interrupt Enable. 0 - Disable / 1 - Enable.
+		u32 STR : 1; // Start. 0 while stopping DMA, 1 while it's running.
 		u32 _reserved2 : 7;
-		u32 TAG : 16;		// Maintains upper 16 bits of the most recently read DMAtag.
+		u32 TAG : 16; // Maintains upper 16 bits of the most recently read DMAtag.
 	};
 	u32 _u32;
 
 	tDMA_CHCR() = default;
-	tDMA_CHCR( u32 val) { _u32 = val; }
+	tDMA_CHCR(u32 val) { _u32 = val; }
 
 	bool test(u32 flags) const { return !!(_u32 & flags); }
 	void set(u32 value) { _u32 = value; }
 	void set_flags(u32 flags) { _u32 |= flags; }
 	void clear_flags(u32 flags) { _u32 &= ~flags; }
 	void reset() { _u32 = 0; }
-	u16 upper() const { return (_u32 >> 16); }
+	u16 upper() const { return (_u32 >> 16u); }
 	u16 lower() const { return (u16)_u32; }
 	std::string desc() const { return StringUtil::StdStringFromFormat("Chcr: 0x%x", _u32); }
 	tDMA_TAG tag() { return (tDMA_TAG)_u32; }
@@ -137,8 +151,10 @@ union tDMA_CHCR {
 
 #define CHCR(value) ((tDMA_CHCR)(value))
 
-union tDMA_SADR {
-	struct {
+union tDMA_SADR
+{
+	struct
+	{
 		u32 ADDR : 14;
 		u32 reserved2 : 18;
 	};
@@ -152,8 +168,10 @@ union tDMA_SADR {
 	tDMA_TAG tag() const { return (tDMA_TAG)_u32; }
 };
 
-union tDMA_QWC {
-	struct {
+union tDMA_QWC
+{
+	struct
+	{
 		u32 QWC;
 	};
 	u32 _u32;
@@ -166,7 +184,8 @@ union tDMA_QWC {
 	tDMA_TAG tag() const { return (tDMA_TAG)_u32; }
 };
 
-struct DMACh {
+struct DMACh
+{
 	tDMA_CHCR chcr;
 	u32 _null0[3];
 	u32 madr;
@@ -183,25 +202,25 @@ struct DMACh {
 
 	void chcrTransfer(tDMA_TAG* ptag)
 	{
-	    chcr.TAG = ptag[0].upper();
+		chcr.TAG = ptag[0].upper();
 	}
 
 	void qwcTransfer(tDMA_TAG* ptag)
 	{
-	    qwc = ptag[0].QWC;
+		qwc = ptag[0].QWC;
 	}
 
-	bool transfer(const char *s, tDMA_TAG* ptag);
+	bool transfer(const char* s, tDMA_TAG* ptag);
 	void unsafeTransfer(tDMA_TAG* ptag);
-	tDMA_TAG *getAddr(u32 addr, u32 num, bool write);
-	tDMA_TAG *DMAtransfer(u32 addr, u32 num);
+	tDMA_TAG* getAddr(u32 addr, u32 num, bool write);
+	tDMA_TAG* DMAtransfer(u32 addr, u32 num);
 	tDMA_TAG dma_tag();
 
 	std::string cmq_to_str() const;
 	std::string cmqt_to_str() const;
 };
 
-enum INTCIrqs
+enum INTCIrqs : u8
 {
 	INTC_GS = 0,
 	INTC_SBUS,
@@ -222,11 +241,11 @@ enum INTCIrqs
 
 enum dmac_conditions
 {
-	DMAC_STAT_SIS	= (1<<13),	 // stall condition
-	DMAC_STAT_MEIS	= (1<<14),	 // mfifo empty
-	DMAC_STAT_BEIS	= (1<<15),	 // bus error
-	DMAC_STAT_SIM	= (1<<29),	 // stall mask
-	DMAC_STAT_MEIM	= (1<<30)	 // mfifo mask
+	DMAC_STAT_SIS = (1u << 13u), // stall condition
+	DMAC_STAT_MEIS = (1u << 14u), // mfifo empty
+	DMAC_STAT_BEIS = (1u << 15u), // bus error
+	DMAC_STAT_SIM = (1u << 29u), // stall mask
+	DMAC_STAT_MEIM = (1u << 30u) // mfifo mask
 };
 
 //DMA interrupts & masks
@@ -235,7 +254,7 @@ enum DMAInter
 	BEISintr = 0x00008000,
 	VIF0intr = 0x00010001,
 	VIF1intr = 0x00020002,
-	GIFintr =  0x00040004,
+	GIFintr = 0x00040004,
 	IPU0intr = 0x00080008,
 	IPU1intr = 0x00100010,
 	SIF0intr = 0x00200020,
@@ -243,7 +262,7 @@ enum DMAInter
 	SIF2intr = 0x00800080,
 	SPR0intr = 0x01000100,
 	SPR1intr = 0x02000200,
-	SISintr  = 0x20002000,
+	SISintr = 0x20002000,
 	MEISintr = 0x40004000
 };
 
@@ -251,19 +270,19 @@ union tDMAC_QUEUE
 {
 	struct
 	{
-	    u16 VIF0 : 1;
-	    u16 VIF1 : 1;
-	    u16 GIF  : 1;
-	    u16 IPU0 : 1;
-	    u16 IPU1 : 1;
-	    u16 SIF0 : 1;
-	    u16 SIF1 : 1;
-	    u16 SIF2 : 1;
-	    u16 SPR0 : 1;
-        u16 SPR1 : 1;
-	    u16 SIS  : 1;
-	    u16 MEIS : 1;
-	    u16 BEIS : 1;
+		u16 VIF0 : 1;
+		u16 VIF1 : 1;
+		u16 GIF : 1;
+		u16 IPU0 : 1;
+		u16 IPU1 : 1;
+		u16 SIF0 : 1;
+		u16 SIF1 : 1;
+		u16 SIF2 : 1;
+		u16 SPR0 : 1;
+		u16 SPR1 : 1;
+		u16 SIS : 1;
+		u16 MEIS : 1;
+		u16 BEIS : 1;
 	};
 	u16 _u16;
 
@@ -273,55 +292,78 @@ union tDMAC_QUEUE
 	bool empty() const { return (_u16 == 0); }
 };
 
-static __fi const char* ChcrName(u32 addr)
+static PCSX2_FORCE_INLINE const char* ChcrName(u32 addr)
 {
-    switch (addr)
-    {
-        case D0_CHCR: return "Vif 0";
-        case D1_CHCR: return "Vif 1";
-        case D2_CHCR: return "GIF";
-        case D3_CHCR: return "Ipu 0";
-        case D4_CHCR: return "Ipu 1";
-        case D5_CHCR: return "Sif 0";
-        case D6_CHCR: return "Sif 1";
-        case D7_CHCR: return "Sif 2";
-        case D8_CHCR: return "SPR 0";
-        case D9_CHCR: return "SPR 1";
-        default: return "???";
-    }
+	switch (addr)
+	{
+		case D0_CHCR:
+			return "Vif 0";
+		case D1_CHCR:
+			return "Vif 1";
+		case D2_CHCR:
+			return "GIF";
+		case D3_CHCR:
+			return "Ipu 0";
+		case D4_CHCR:
+			return "Ipu 1";
+		case D5_CHCR:
+			return "Sif 0";
+		case D6_CHCR:
+			return "Sif 1";
+		case D7_CHCR:
+			return "Sif 2";
+		case D8_CHCR:
+			return "SPR 0";
+		case D9_CHCR:
+			return "SPR 1";
+		default:
+			return "???";
+	}
 }
 
 // Believe it or not, making this const can generate compiler warnings in gcc.
-static __fi int ChannelNumber(u32 addr)
+static PCSX2_FORCE_INLINE int ChannelNumber(u32 addr)
 {
-    switch (addr)
-    {
-        case D0_CHCR: return 0;
-        case D1_CHCR: return 1;
-        case D2_CHCR: return 2;
-        case D3_CHCR: return 3;
-        case D4_CHCR: return 4;
-        case D5_CHCR: return 5;
-        case D6_CHCR: return 6;
-        case D7_CHCR: return 7;
-        case D8_CHCR: return 8;
-        case D9_CHCR: return 9;
+	switch (addr)
+	{
+		case D0_CHCR:
+			return 0;
+		case D1_CHCR:
+			return 1;
+		case D2_CHCR:
+			return 2;
+		case D3_CHCR:
+			return 3;
+		case D4_CHCR:
+			return 4;
+		case D5_CHCR:
+			return 5;
+		case D6_CHCR:
+			return 6;
+		case D7_CHCR:
+			return 7;
+		case D8_CHCR:
+			return 8;
+		case D9_CHCR:
+			return 9;
 		default:
 		{
 			pxFail("Invalid DMA channel number");
 			return 51; // some value
 		}
-    }
+	}
 }
 
-union tDMAC_CTRL {
-	struct {
-		u32 DMAE : 1;       // 0/1 - disables/enables all DMAs
-		u32 RELE : 1;       // 0/1 - cycle stealing off/on
-		u32 MFD : 2;        // Memory FIFO drain channel (mfd_type)
-		u32 STS : 2;        // Stall Control source channel (sts type)
-		u32 STD : 2;        // Stall Control drain channel (std_type)
-		u32 RCYC : 3;       // Release cycle (8/16/32/64/128/256)
+union tDMAC_CTRL
+{
+	struct
+	{
+		u32 DMAE : 1; // 0/1 - disables/enables all DMAs
+		u32 RELE : 1; // 0/1 - cycle stealing off/on
+		u32 MFD : 2; // Memory FIFO drain channel (mfd_type)
+		u32 STS : 2; // Stall Control source channel (sts type)
+		u32 STD : 2; // Stall Control drain channel (std_type)
+		u32 RCYC : 3; // Release cycle (8/16/32/64/128/256)
 		u32 _reserved1 : 21;
 	};
 	u32 _u32;
@@ -337,8 +379,10 @@ union tDMAC_CTRL {
 	std::string desc() const { return StringUtil::StdStringFromFormat("Ctrl: 0x%x", _u32); }
 };
 
-union tDMAC_STAT {
-	struct {
+union tDMAC_STAT
+{
+	struct
+	{
 		u32 CIS : 10;
 		u32 _reserved1 : 3;
 		u32 SIS : 1;
@@ -368,8 +412,10 @@ union tDMAC_STAT {
 	}
 };
 
-union tDMAC_PCR {
-	struct {
+union tDMAC_PCR
+{
+	struct
+	{
 		u32 CPC : 10;
 		u32 _reserved1 : 6;
 		u32 CDE : 10;
@@ -388,8 +434,10 @@ union tDMAC_PCR {
 	std::string desc() const { return StringUtil::StdStringFromFormat("Pcr: 0x%x", _u32); }
 };
 
-union tDMAC_SQWC {
-	struct {
+union tDMAC_SQWC
+{
+	struct
+	{
 		u32 SQWC : 8;
 		u32 _reserved1 : 8;
 		u32 TQWC : 8;
@@ -407,8 +455,10 @@ union tDMAC_SQWC {
 	std::string desc() const { return StringUtil::StdStringFromFormat("Sqwc: 0x%x", _u32); }
 };
 
-union tDMAC_RBSR {
-	struct {
+union tDMAC_RBSR
+{
+	struct
+	{
 		u32 RMSK : 31;
 		u32 _reserved1 : 1;
 	};
@@ -421,8 +471,10 @@ union tDMAC_RBSR {
 	std::string desc() const { return StringUtil::StdStringFromFormat("Rbsr: 0x%x", _u32); }
 };
 
-union tDMAC_RBOR {
-	struct {
+union tDMAC_RBOR
+{
+	struct
+	{
 		u32 ADDR : 31;
 		u32 _reserved1 : 1;
 	};
@@ -444,9 +496,10 @@ union tDMAC_RBOR {
 //
 union tDMAC_ADDR
 {
-	struct {
-		u32 ADDR : 31;	// Transfer memory address
-		u32 SPR : 1;	// Memory/SPR Address (only effective for MADR and TADR of non-SPR DMAs)
+	struct
+	{
+		u32 ADDR : 31; // Transfer memory address
+		u32 SPR : 1; // Memory/SPR Address (only effective for MADR and TADR of non-SPR DMAs)
 	};
 	u32 _u32;
 
@@ -458,16 +511,22 @@ union tDMAC_ADDR
 	void AssignADDR(uint addr)
 	{
 		ADDR = addr;
-		if (SPR) ADDR &= (Ps2MemSize::Scratch-1);
+		if (SPR)
+		{
+			ADDR &= (Ps2MemSize::Scratch - 1);
+		}
 	}
 
 	void IncrementQWC(uint incval = 1)
 	{
 		ADDR += incval;
-		if (SPR) ADDR &= (Ps2MemSize::Scratch-1);
+		if (SPR)
+		{
+			ADDR &= (Ps2MemSize::Scratch - 1);
+		}
 	}
 
-	std::string ToString(bool sprIsValid=true) const
+	std::string ToString(bool sprIsValid = true) const
 	{
 		return StringUtil::StdStringFromFormat((sprIsValid && SPR) ? "0x%04X(SPR)" : "0x%08X", ADDR);
 	}
@@ -475,28 +534,30 @@ union tDMAC_ADDR
 
 struct DMACregisters
 {
-	tDMAC_CTRL	ctrl;
+	tDMAC_CTRL ctrl;
 	u32 _padding[3];
-	tDMAC_STAT	stat;
+	tDMAC_STAT stat;
 	u32 _padding1[3];
-	tDMAC_PCR	pcr;
+	tDMAC_PCR pcr;
 	u32 _padding2[3];
 
-	tDMAC_SQWC	sqwc;
+	tDMAC_SQWC sqwc;
 	u32 _padding3[3];
-	tDMAC_RBSR	rbsr;
+	tDMAC_RBSR rbsr;
 	u32 _padding4[3];
-	tDMAC_RBOR	rbor;
+	tDMAC_RBOR rbor;
 	u32 _padding5[3];
-	tDMAC_ADDR	stadr;
+	tDMAC_ADDR stadr;
 	u32 _padding6[3];
 };
 
 // Currently guesswork.
-union tINTC_STAT {
-	struct {
+union tINTC_STAT
+{
+	struct
+	{
 		u32 interrupts : 10;
-	    u32 _placeholder : 22;
+		u32 _placeholder : 22;
 	};
 	u32 _u32;
 
@@ -510,10 +571,12 @@ union tINTC_STAT {
 	std::string desc() const { return StringUtil::StdStringFromFormat("Stat: 0x%x", _u32); }
 };
 
-union tINTC_MASK {
-	struct {
-	    u32 int_mask : 10;
-	    u32 _placeholder:22;
+union tINTC_MASK
+{
+	struct
+	{
+		u32 int_mask : 10;
+		u32 _placeholder : 22;
 	};
 	u32 _u32;
 
@@ -529,32 +592,32 @@ union tINTC_MASK {
 
 struct INTCregisters
 {
-	tINTC_STAT  stat;
+	tINTC_STAT stat;
 	u32 _padding1[3];
-	tINTC_MASK  mask;
+	tINTC_MASK mask;
 	u32 _padding2[3];
 };
 
-#define intcRegs ((INTCregisters*)(eeHw+0xF000))
+#define intcRegs ((INTCregisters*)(eeHw + 0xF000))
 
-static DMACregisters& dmacRegs	= (DMACregisters&)eeHw[0xE000];
+static DMACregisters& dmacRegs = (DMACregisters&)eeHw[0xE000];
 
 // Various useful locations
-static DMACh& vif0ch	= (DMACh&)eeHw[0x8000];
-static DMACh& vif1ch	= (DMACh&)eeHw[0x9000];
-static DMACh& gifch		= (DMACh&)eeHw[0xA000];
-static DMACh& spr0ch	= (DMACh&)eeHw[0xD000];
-static DMACh& spr1ch	= (DMACh&)eeHw[0xD400];
-static DMACh& ipu0ch	= (DMACh&)eeHw[0xb000];
-static DMACh& ipu1ch	= (DMACh&)eeHw[0xb400];
-static DMACh& sif0ch	= (DMACh&)eeHw[0xc000];
-static DMACh& sif1ch	= (DMACh&)eeHw[0xc400];
-static DMACh& sif2dma	= (DMACh&)eeHw[0xc800];
+static DMACh& vif0ch = (DMACh&)eeHw[0x8000];
+static DMACh& vif1ch = (DMACh&)eeHw[0x9000];
+static DMACh& gifch = (DMACh&)eeHw[0xA000];
+static DMACh& spr0ch = (DMACh&)eeHw[0xD000];
+static DMACh& spr1ch = (DMACh&)eeHw[0xD400];
+static DMACh& ipu0ch = (DMACh&)eeHw[0xb000];
+static DMACh& ipu1ch = (DMACh&)eeHw[0xb400];
+static DMACh& sif0ch = (DMACh&)eeHw[0xc000];
+static DMACh& sif1ch = (DMACh&)eeHw[0xc400];
+static DMACh& sif2dma = (DMACh&)eeHw[0xc800];
 
-extern void throwBusError(const char *s);
+extern void throwBusError(const char* s);
 extern void setDmacStat(u32 num);
-extern tDMA_TAG *SPRdmaGetAddr(u32 addr, bool write);
-extern tDMA_TAG *dmaGetAddr(u32 addr, bool write);
+extern tDMA_TAG* SPRdmaGetAddr(u32 addr, bool write);
+extern tDMA_TAG* dmaGetAddr(u32 addr, bool write);
 
 extern void hwIntcIrq(int n);
 extern void hwDmacIrq(int n);
@@ -563,8 +626,29 @@ extern void FireMFIFOEmpty();
 extern bool hwMFIFOWrite(u32 addr, const u128* data, uint size_qwc);
 extern void hwMFIFOResume();
 extern void hwDmacSrcTadrInc(DMACh& dma);
+
+// EE-thread measurements enabled by PCSX2_DMA_PROFILE=1.
+namespace DmaProfile
+{
+	enum class Block : u8
+	{
+		PathBusy,
+		FifoFull,
+		VuBusy
+	};
+	extern bool enabled;
+	void Reset();
+	void Vsync(u32 frame);
+	void ResetSif1();
+	void SampleSif1(u32 frame, bool end_window);
+	void Dispatch(u32 event);
+	void Payload(u32 event, u32 bytes);
+	void Blocked(u32 event, Block reason);
+} // namespace DmaProfile
 extern bool hwDmacSrcChainWithStack(DMACh& dma, int id);
 extern bool hwDmacSrcChain(DMACh& dma, int id);
 
-template< uint page > u32 dmacRead32( u32 mem );
-template< uint page > extern bool dmacWrite32( u32 mem, mem32_t& value );
+template <uint page>
+u32 dmacRead32(u32 mem);
+template <uint page>
+extern bool dmacWrite32(u32 mem, mem32_t& value);

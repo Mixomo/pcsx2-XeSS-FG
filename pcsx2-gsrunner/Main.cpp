@@ -79,7 +79,13 @@ static std::string s_output_prefix;
 static s32 s_loop_count = 1;
 static std::optional<bool> s_use_window;
 static bool s_no_console = false;
-static bool s_perf_enable = false;
+enum class PerfMode
+{
+	Disabled,
+	Unlimited,
+	Paced
+};
+static PerfMode s_perf_mode = PerfMode::Disabled;
 
 // Owned by the GS thread.
 static u32 s_dump_frame_number = 0;
@@ -440,7 +446,8 @@ static void PrintCommandLineHelp(const char* progname)
 	std::fprintf(stderr, "  -surfaceless: Disables showing a window.\n");
 	std::fprintf(stderr, "  -logfile <filename>: Writes emu log to filename.\n");
 	std::fprintf(stderr, "  -noshadercache: Disables the shader cache (useful for parallel runs).\n");
-	std::fprintf(stderr, "  -perf: Enable frame timing performance stats.\n");
+	std::fprintf(stderr, "  -perf: Collect frame timing stats with unlimited replay speed.\n");
+	std::fprintf(stderr, "  -perf-paced: Collect frame timing stats with the nominal dump replay limiter.\n");
 	std::fprintf(stderr, "  --: Signals that no more arguments will follow and the remaining\n"
 						 "    parameters make up the filename. Use when the filename contains\n"
 						 "    spaces or starts with a dash.\n");
@@ -730,8 +737,14 @@ bool GSRunner::ParseCommandLineArgs(int argc, char* argv[], VMBootParameters& pa
 			}
 			else if (CHECK_ARG("-perf"))
 			{
-				Console.WriteLn("Enable performance stats");
-				s_perf_enable = true;
+				s_perf_mode = PerfMode::Unlimited;
+				Console.WriteLn("Performance stats enabled with unlimited replay speed.");
+				continue;
+			}
+			else if (CHECK_ARG("-perf-paced"))
+			{
+				s_perf_mode = PerfMode::Paced;
+				Console.WriteLn("Performance stats enabled with nominal replay speed.");
 				continue;
 			}
 			else if (CHECK_ARG("-debugdevice"))
@@ -851,15 +864,15 @@ static void CPUThreadMain(VMBootParameters* params, std::atomic<int>* ret)
 	{
 		// apply new settings (e.g. pick up renderer change)
 		VMManager::ApplySettings();
-		GSDumpReplayer::SetIsDumpRunner(true, s_perf_enable);
+		GSDumpReplayer::SetIsDumpRunner(true, s_perf_mode != PerfMode::Disabled);
 
 		if (VMManager::Initialize(*params) == VMBootResult::StartupSuccess)
 		{
 			// run until end
 			VMManager::SetState(VMState::Running);
-			if (s_perf_enable)
+			if (s_perf_mode != PerfMode::Disabled)
 			{
-				VMManager::SetLimiterMode(LimiterModeType::Unlimited);
+				VMManager::SetLimiterMode(s_perf_mode == PerfMode::Paced ? LimiterModeType::Nominal : LimiterModeType::Unlimited);
 				g_gs_device->SetGPUTimingEnabled(true);
 			}
 			while (VMManager::GetState() == VMState::Running)

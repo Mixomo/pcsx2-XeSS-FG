@@ -137,6 +137,14 @@ private:
 	//Max tranfer on 24bit is 256*512 = 128KB
 	//Max tranfer on 48bit is 65536*512 = 32MB
 	int readBufferLen;
+	struct
+	{
+		u64 commands = 0;
+		u64 sectors = 0;
+		u64 waitTicks = 0;
+		u64 readTicks = 0;
+		u64 maxTicks = 0;
+	} syncReadStats;
 	u8* readBuffer = nullptr;
 	//Read Buffer
 
